@@ -1275,7 +1275,9 @@ forcing the process to exit.
 If checks are interrupted, the watcher records completed passes in the shared
 queue report. A replacement can reuse them for 30 minutes when the request IDs,
 merge tree and check inputs still match. It checks approvals again. Clean runs
-and distrusted checks skip this recovery. Running checks restart. A hard kill
+and distrusted checks skip this recovery. The primary group also saves completed checks
+as the queue updates, so the next watcher can take over before shutdown finishes.
+Speculative and split groups start afresh. Running checks restart. A hard kill
 before publication can lose this progress.
 
 During a landing, `trib status` shows queue position, time since submission and

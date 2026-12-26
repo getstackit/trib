@@ -53,11 +53,15 @@ func batchIDs(work []Request) []RequestID {
 	return ids
 }
 
+func progressOf(a *attempt) *interruptedBatch {
+	return &interruptedBatch{At: time.Now(), Tree: a.tree, Requests: batchIDs(a.work), Passed: map[EvidenceKey]time.Duration{}, On: map[EvidenceKey]Platform{}}
+}
+
 func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
 	if l.hotfix != "" || l.clean {
 		return
 	}
-	saved := &interruptedBatch{At: time.Now(), Tree: a.tree, Requests: batchIDs(a.work), Passed: map[EvidenceKey]time.Duration{}, On: map[EvidenceKey]Platform{}}
+	saved := progressOf(a)
 	for _, c := range checks {
 		if p, ok := l.history.passed[c.key]; ok && !l.doubts(c) && len(p.muted) == 0 {
 			saved.Passed[c.key], saved.On[c.key] = p.took, p.on
@@ -68,23 +72,83 @@ func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
 	}
 }
 
-func (l *lander) recoverChecks(a *attempt, checks []plannedCheck) {
+func (l *lander) recoverChecks(a *attempt, checks []plannedCheck) *interruptedBatch {
 	saved := l.report.Interrupted
 	l.report.Interrupted = nil
 	if saved == nil || l.clean || l.hotfix != "" || saved.Tree != a.tree || !slices.Equal(saved.Requests, batchIDs(a.work)) {
-		return
+		return nil
 	}
 	if age := time.Since(saved.At); age < 0 || age > 30*time.Minute {
-		return
+		return nil
 	}
 	l.recovered = maps.Clone(l.recovered) // copies of the lander share the old one
 	if l.recovered == nil {
 		l.recovered = map[EvidenceKey]bool{}
 	}
+	accepted := progressOf(a)
+	accepted.At = saved.At // repeated replacements must not extend the lifetime
 	for _, c := range checks {
 		if took, ok := saved.Passed[c.key]; ok && took >= 0 && !l.doubts(c) {
 			l.history.recordPass(c.key, pastPass{took: took, on: saved.On[c.key]})
 			l.recovered[c.key] = true
+			accepted.Passed[c.key], accepted.On[c.key] = took, saved.On[c.key]
 		}
+	}
+	if len(accepted.Passed) == 0 {
+		return nil
+	}
+	return accepted
+}
+
+// The result collector is the only writer. Publish immutable snapshots so
+// normal queue updates can carry progress even before a watcher is replaced.
+func (r *group) completed(c plannedCheck, res Result) {
+	saved := progressOf(r.attempt)
+	if prev := r.checkpoint.Load(); prev != nil {
+		saved.At = prev.At
+		maps.Copy(saved.Passed, prev.Passed)
+		maps.Copy(saved.On, prev.On)
+	}
+	saved.Passed[c.key], saved.On[c.key] = res.Run, res.on
+	r.checkpoint.Store(saved)
+}
+
+// Only the ordinary batch can resume. Probes, split runs and speculative
+// successors must be planned anew. A new owner rechecks every evidence key.
+func (g *groups) checkpoint() *interruptedBatch {
+	for _, r := range g.running {
+		if r.primary() {
+			return r.checkpoint.Load()
+		}
+	}
+	return nil
+}
+
+// A group outlives a landing turn. Shutdown can also arrive between
+// turns, while Watch is asleep. Join the checks before the last report.
+func (g *groups) interrupt() {
+	for _, r := range g.running {
+		r.stop()
+	}
+	for _, r := range g.running {
+		<-r.done
+		g.end(r, RunInterrupted, "")
+	}
+	if saved := g.checkpoint(); saved != nil && g.report.Interrupted == nil {
+		g.report.Interrupted = saved
+	}
+	g.running, g.report.Groups = nil, nil
+	g.report.Checking, g.report.With, g.report.Run = nil, nil, nil
+}
+
+func (g *groups) shutdown() {
+	if len(g.running) == 0 {
+		return
+	}
+	g.interrupt()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(g.ctx), 5*time.Second)
+	defer cancel()
+	if err := g.publish(ctx); err != nil {
+		g.logger.Warn("Could not save interrupted checks", "error", err)
 	}
 }

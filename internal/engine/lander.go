@@ -134,9 +134,7 @@ func (l *lander) next(ctx context.Context, ref string) (busy bool, err error) {
 	if ctx.Err() != nil {
 		// Interrupted, so take back the claim that something is being checked.
 		if l.groups != nil {
-			for _, r := range l.groups.running {
-				l.groups.end(r, RunInterrupted, "")
-			}
+			l.groups.interrupt()
 		}
 		l.report.Groups = nil
 		var cancel context.CancelFunc
@@ -976,7 +974,13 @@ func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]Check
 
 // publish shares the report if it changed.
 func (l *lander) publish(ctx context.Context) error {
-	data, err := json.Marshal(l.report)
+	// The running watcher already has these passes. Only a replacement
+	// should recover them from the shared report.
+	report := l.report
+	if l.groups != nil && report.Interrupted == nil {
+		report.Interrupted = l.groups.checkpoint()
+	}
+	data, err := json.Marshal(report)
 	if err != nil {
 		return err
 	}
