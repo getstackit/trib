@@ -2074,8 +2074,10 @@ A promotion then has the name of the account. trib asks GitHub what somebody can
 minutes, and right before they promote something. Signing in lasts 12 hours. While GitHub can't be
 asked, whoever is signed in can go on looking for an hour.
 
-`TRIB_PASSWORD` is still needed, because `trib watch` uses it. It is also the way in while GitHub
-is down, and a promotion made that way says so. To sign everybody out, change it.
+`TRIB_PASSWORD` is still needed, but only for programs: `trib watch` uses it, and `/metrics` takes it.
+It no longer opens the page for people. To sign everybody out, change it. If GitHub is down for
+long, `trib status` and `trib promote` go on without the page, or start `trib serve` without
+`-people` to let the password in again.
 
 It takes a GitHub App of your own, which may only read what the repository is called and who has
 access to it:

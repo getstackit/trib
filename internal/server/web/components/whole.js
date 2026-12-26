@@ -15,11 +15,15 @@ for (const image of page.images) image.setAttribute("src", new URL(image.getAttr
 document.body.replaceChildren(...page.body.childNodes);
 document.documentElement.style.colorScheme = asked.get("theme") ?? "";
 
+if (asked.has("person")) document.documentElement.dataset.person = asked.get("person");
 const data = (states[asked.get("state")] ?? states.busy)();
 const answers = { "status.json": data, "events.json": { events: [...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), more: true }, "manifest.json": manifest(data), "releases.json": released(data), "diff.txt": diff, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken" };
 // With away, somebody looks who wasn't here for three hours.
 localStorage.setItem(`seen ${new URL("../", location).pathname}`, JSON.stringify(asked.has("away") ? { last: Date.now() - 3 * 3600e3 } : null));
+let polls = 0;
 globalThis.fetch = async path => {
+  // With ended, somebody's sign-in ends after the page has opened.
+  if (asked.has("ended") && String(path).endsWith("status.json") && polls++) return new Answer("sign in first", { status: 401 });
   const answer = answers[String(path).split("?")[0].split("/").at(-1)];
   return answer == null ? new Answer("not here", { status: 404 }) : new Answer(typeof answer === "string" ? answer : JSON.stringify(answer));
 };

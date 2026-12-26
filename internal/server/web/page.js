@@ -6,6 +6,7 @@ import { below, root } from "./address.js";
 import { act, offers, open as openPromotion, shownCommit } from "./promote.js";
 import { strandedFixes } from "./hotfixes.js";
 import { logOf, shows } from "./log.js";
+import { showAccount } from "./parts/account.js";
 import * as away from "./away.js";
 import { dialOf } from "./behind.js";
 import * as releases from "./releases.js";
@@ -508,12 +509,11 @@ $("list").addEventListener("change", e => {
 });
 
 $("reload").addEventListener("click", () => location.reload());
-$("sign-in-again").addEventListener("click", () => location.reload());
+$("enter").addEventListener("click", () => location.reload()); // which asks them to sign in
 
 // Whoever signed in is on the page itself, since the status is the same for everybody.
 const { person } = document.documentElement.dataset;
-$("person").hidden = !person;
-$("person").firstElementChild.textContent = person;
+showAccount(document.querySelector("header"), person);
 $("sign-out").addEventListener("click", async () => {
   try {
     const reply = await fetch(below("sign-out"), { method: "POST" });
@@ -574,7 +574,9 @@ async function poll() {
   if (told) events.fresh(draw);
   try {
     const reply = await fetch(below("status.json"), { signal: AbortSignal.timeout(150_000) });
-    $("signed-out").hidden = !person || reply.status !== 401;
+    const ended = Boolean(person) && reply.status === 401;
+    $("signed-out").hidden = $("enter").hidden = !ended;
+    $("person").hidden = !person || ended;
     if (!reply.ok) throw new Error(reply.status);
     data = await reply.json();
     reached = Date.now();
