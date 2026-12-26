@@ -63,18 +63,15 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			if job.Command, err = t.commandWith(ctx, c, p.target); err == nil {
 				res, err = t.runForgiving(ctx, backend, c, job, &output)
 			}
-			// Or it may just fail at random. If it was seen to do that on these very files, then
-			// failing twice says nothing new.
 			var n tries
 			var past checkHistory
-			known, random := t.live.seenRandom(c), false
 			if err == nil {
 				n.add(res.Passed, res.Tests)
 			}
-			for err == nil && n.again(res) && (n.runs < 2 || !known) {
-				t.saw(c, p.target, res, past.failed[c.key])
+			for err == nil && n.again(res) {
+				t.saw(c, p.target, res, past.failed[c.key], true)
 				was := c
-				was.tests, was.took = res.Tests, res.Run
+				was.tests = res.Tests
 				past.recordFailure(was, failureOf(res.Tests, output.String()))
 				output.Reset()
 				if res, err = t.runForgiving(ctx, backend, c, job, &output); err == nil {
@@ -82,28 +79,22 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				}
 			}
 			before := past.failed[c.key]
-			if err == nil && n.failed > 0 && (n.random() || known) {
-				random = true
-				if res.Passed {
-					flake := t.flake(c, p.target, before)
-					flake.By = "clean"
-					t.live.flaked(flake)
-				}
-				tests := before.tests
-				if len(tests) == 0 {
-					tests = testNames(res.Tests.failed())
-				}
-				said := fmt.Sprintf("%s fails at random: it %s from nothing", withNames(c.name, tests, len(tests)), &n)
-				if known && n.failed == n.runs {
-					said += ", but passed on the same files before"
-				}
+			if err == nil && n.failed > 0 && res.Passed {
+				flake := t.flake(c, p.target, before)
+				flake.By = "clean"
+				t.live.flaked(flake)
+				said := fmt.Sprintf("%s fails at random: it %s from nothing", withNames(c.name, before.tests, len(before.tests)), &n)
 				result.Random = append(result.Random, said)
 			}
 			var answer string
-			if err == nil && !res.Passed && !random {
-				var lacks bool
-				if lacks, answer, err = side.explain(ctx, c, last.Passed, p.target); lacks {
-					lacking[c.name] = c.Asks()
+			if err == nil && !res.Passed {
+				if res.Late == 0 && t.uncertain(c, &n) {
+					answer = fmt.Sprintf("inconclusive after %d runs. Every failing test also passed on these files. A fresh pass is required", n.runs)
+				} else {
+					var lacks bool
+					if lacks, answer, err = side.explain(ctx, c, last.Passed, p.target); lacks {
+						lacking[c.name] = c.Asks()
+					}
 				}
 			}
 			if ctx.Err() != nil {
@@ -113,12 +104,10 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				fmt.Fprintf(t.out, "couldn't check %s from nothing: %s: %v\n", short(p.target), c.name, err)
 				return
 			}
-			t.saw(c, p.target, res, before)
+			t.saw(c, p.target, res, before, true)
 			state := CheckStatePassed
 			if !res.Passed {
 				state = "failed"
-			}
-			if !res.Passed && !random {
 				result.Failed = append(result.Failed, c.name)
 				wrong = append(wrong, Disproof{Check: c.name, Key: c.key, Commit: p.target, Time: time.Now()})
 				if answer != "" {

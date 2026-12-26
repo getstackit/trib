@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -24,6 +25,7 @@ func TestDisprovedEvidenceCountsAgainOnceItPassesFromNothing(t *testing.T) {
 		os.WriteFile(a.log+".outage", nil, 0o644)
 		b.schedule.interval = time.Millisecond
 		stop := b.watch()
+		synctest.Wait() // let Watch install its reporter before reading it
 		eventually(t, "the pass is disproved", func() bool { return b.disproved("fast", key) })
 		stop()
 		config, _ := b.repo.config(head)

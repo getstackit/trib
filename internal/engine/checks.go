@@ -282,6 +282,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			if err == nil {
 				t.forgive(c, &res)
 			}
+			var retries []Result
 			verdict := ""
 			if err == nil && !res.Passed && t.base != "" {
 				mu.Lock()
@@ -293,7 +294,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					mu.Lock()
 					fmt.Fprintf(t.out, "        %s\n        in case it fails at random, %s runs up to %d more times with your change\n", verdict, c.name, mostTries-2)
 					mu.Unlock()
-					res, verdict, err = t.failsAgain(ctx, c, job, res)
+					res, retries, verdict, err = t.failsAgain(ctx, c, job, res)
 				}
 				mu.Lock()
 				if same {
@@ -334,7 +335,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			state := CheckStatePassed
 			if !res.Passed {
-				c.tests, c.took = res.Tests, res.Run
+				c.tests = res.Tests
 				state, failed = CheckStateFailed, append(failed, c)
 				twice = twice && res.Twice
 				hurry()
@@ -368,7 +369,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				t.onFailure(c.name, true)
 			}
 			if !res.Passed {
-				t.saw(c, commit, res, failures{})
+				t.saw(c, commit, res, failures{}, false)
 				said := failureOf(c.tests, output.String())
 				fmt.Fprintf(&printed, "%s:\n%s\n", c.name, said)
 				t.history.recordFailure(c, said)
@@ -379,16 +380,22 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				}
 				return
 			}
+			// Only the result collector holds the lock on the shared history.
+			for _, attempt := range retries {
+				was := c
+				was.tests = attempt.Tests
+				t.history.recordFailure(was, "")
+			}
 			if res.First != "" {
 				first := c
-				first.tests, first.took = res.Before, res.Run/2 // which is both runs together
+				first.tests = res.Before
 				t.history.recordFailure(first, failureOf(res.Before, res.First))
 			}
 			if distrusted {
 				t.live.trust(c)
 			}
 			before := t.history.failed[c.key]
-			t.saw(c, commit, res, before)
+			t.saw(c, commit, res, before, false)
 			if before.count > 0 {
 				t.live.flaked(t.flake(c, commit, before))
 			}

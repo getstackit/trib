@@ -40,9 +40,7 @@ stages:
 	r := &testRecorder{repo: b.repo, branch: "main", shared: true, tell: func() {}, wake: make(chan struct{}, 1)}
 	flaky := func(at time.Time, passed bool) testRun {
 		run := testRun{check: "good", key: "k", at: at, tests: &Tests{Results: []TestResult{{Group: "s", Name: "always", State: TestPassed}, {Group: "s", Name: "shaky", State: TestPassed}}}, passed: passed}
-		if passed {
-			run.doubted, run.wasted = []TestResult{{Group: "s", Name: "shaky"}}, time.Second
-		} else {
+		if !passed {
 			run.tests.Results[1].State = TestFailed
 		}
 		return run
@@ -61,10 +59,11 @@ func TestOnlyAFlakyTestCanBeMuted(t *testing.T) {
 	if err := a.Mute(t.Context(), "main", mute); !errors.Is(err, ErrNotMuted) || !strings.Contains(err.Error(), "newer version") {
 		t.Fatalf("without a watcher that knows mutes: %v", err)
 	}
+	reader := newReader(b.repo, false)
 	stop := b.watch()
 	defer stop()
 	eventually(t, "the watcher says what it can do", func() bool {
-		w, _ := b.repo.readWorker("main")
+		w, _ := reader.repo.readWorker("main")
 		return slices.Contains(w.Capabilities, muting)
 	})
 	if err := a.Mute(t.Context(), "main", MuteOptions{Test: "shaky"}); err == nil {
@@ -76,7 +75,7 @@ func TestOnlyAFlakyTestCanBeMuted(t *testing.T) {
 	if err := a.Mute(t.Context(), "main", mute); err != nil {
 		t.Fatal(err)
 	}
-	s, err := b.FreshTests(t.Context(), "main")
+	s, err := reader.FreshTests(t.Context(), "main")
 	if err != nil || len(s.Random) != 0 || len(s.Muted) != 1 || s.Muted[0].Mute.By != "Ann" || s.Muted[0].Mute.Why != mute.Why {
 		t.Fatalf("%+v, %v", s, err)
 	}
@@ -102,14 +101,14 @@ func TestOnlyAFlakyTestCanBeMuted(t *testing.T) {
 			t.Errorf("%s: %v\n%s", branch, err, a.out)
 		}
 	}
-	if !strings.Contains(b.out.String(), "shaky is muted, but this counts, because 1 other test of the check didn't run") {
-		t.Errorf("the watcher said\n%s", b.out)
+	if !strings.Contains(b.said(), "shaky is muted, but this counts, because 1 other test of the check didn't run") {
+		t.Errorf("the watcher said\n%s", b.said())
 	}
 
 	if err := a.Unmute(t.Context(), "main", MuteOptions{Test: "shaky"}); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := b.FreshTests(t.Context(), "main"); err != nil || len(s.Muted) != 0 || len(s.Random) != 1 || s.Random[0].Name != "shaky" {
+	if s, err := reader.FreshTests(t.Context(), "main"); err != nil || len(s.Muted) != 0 || len(s.Random) != 1 || s.Random[0].Name != "shaky" {
 		t.Errorf("after unmuting: %+v, %v", s, err)
 	}
 }

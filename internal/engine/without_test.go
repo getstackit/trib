@@ -130,3 +130,23 @@ func TestCommitInStepsSaysWhoIsToBlame(t *testing.T) {
 		t.Errorf("err = %v after %d runs, said\n%s", err, f.runs(), out)
 	}
 }
+
+func TestConcurrentChecksRecoverOnRetry(t *testing.T) {
+	f := newFixture(t)
+	var checks strings.Builder
+	checks.WriteString("checks:\n")
+	for _, name := range []string{"a", "b"} {
+		log := f.log + "." + name
+		checks.WriteString("  " + name + ": echo ran >> " + log + "; test $(wc -l < " + log + ") -gt 2\n")
+	}
+	f.write("trib.yaml", checks.String()+"stages:\n  - name: fast\n    checks: [a, b]\n")
+	f.git("commit", "-q", "-m", "checks")
+	f.write("a", "")
+	if err := f.Commit(t.Context(), CommitOptions{}, []string{"-m", "good"}); err != nil {
+		t.Fatalf("%v\n%s", err, f.out)
+	}
+	proofs := parseTrailers(f.git("log", "-1", "--format=%B"))
+	if len(proofs) != 2 || proofs[0].failed != 2 || proofs[1].failed != 2 {
+		t.Fatalf("expected two failures for each check, got %+v", proofs)
+	}
+}

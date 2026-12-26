@@ -38,9 +38,11 @@ func newsNames(all []TestNews) (names []string) {
 
 func TestOnlyWhatPassesOnTheSameFilesIsFlaky(t *testing.T) {
 	var b TestBook
-	b.add(ran(bookStart, "1", "a", "-b", "-c", "~d"))
+	first := ran(bookStart, "1", "a", "-b", "-c", "~d")
+	first.seconds = 60
+	b.add(first)
 	again := ran(bookStart.Add(time.Minute), "1", "a", "b", "~d") // c isn't in it
-	again.doubted, again.wasted = b.Checks[0].results("b", "c"), time.Minute
+
 	b.add(again)
 	b.add(again) // the same files can pass more than once
 	b.add(ran(bookStart.Add(2*time.Minute), "2", "-a"))
@@ -62,13 +64,6 @@ func TestOnlyWhatPassesOnTheSameFilesIsFlaky(t *testing.T) {
 	if s := b.summary(bookStart.Add(bookTime+time.Hour), nil); len(s.Random) != 0 || s.Known != 0 || s.Runs != 0 {
 		t.Errorf("two weeks later: %+v", s)
 	}
-}
-
-func (c CheckTests) results(names ...string) (all []TestResult) {
-	for _, name := range names {
-		all = append(all, TestResult{Group: "g", Name: name})
-	}
-	return all
 }
 
 // A busy machine makes all tests slower, which says nothing about any of them.
@@ -167,5 +162,46 @@ func TestTheWatcherFindsAFlakyTest(t *testing.T) {
 	}
 	if data, _ := json.Marshal(book); len(data) > 2000 {
 		t.Errorf("two tests take %d bytes: %s", len(data), data)
+	}
+}
+
+func TestEachFailedAttemptCountsOnceOnItsOwnDay(t *testing.T) {
+	var b TestBook
+	first := ran(bookStart, "k", "-a", "-b")
+	first.seconds = 10
+	b.add(first)
+	second := ran(bookStart.Add(time.Minute), "k", "-a", "b")
+	second.seconds = 7
+	b.add(second)
+	next := bookStart.Add(24 * time.Hour)
+	b.add(ran(next, "k", "a", "b"))
+	b.add(ran(next.Add(time.Minute), "k", "a", "b"))
+	s := b.summary(next.Add(time.Hour), nil)
+	if s.Flaky != 2 || s.Runs != 4 || s.Wasted != 17 || len(s.Random) != 2 || s.Random[0].Flaky != 2 || s.Random[0].Wasted != 12 || s.Random[1].Wasted != 5 {
+		t.Fatalf("summary %+v", s)
+	}
+	days := b.Checks[0].Days
+	if days[0].Flaky != 2 || days[1].Flaky != 0 {
+		t.Fatal(days)
+	}
+}
+
+func TestFailureDetailsStayWithTheirAttemptAfterARename(t *testing.T) {
+	var b TestBook
+	b.add(ran(bookStart, "k", "-a"))
+	b.add(ran(bookStart, "k", "a"))
+	later := ran(bookStart, "other", "-a")
+	later.tests.Results[0].Said = "another failure"
+	b.add(later)
+	s := b.summary(bookStart, nil)
+	if len(s.Random) != 1 || s.Random[0].Last.Said != "wrong" || s.Random[0].Failures[0].Said != "another failure" {
+		t.Fatal(s)
+	}
+	renamed := ran(bookStart, "new", "a")
+	renamed.tests.Results[0].Group = "renamed"
+	b.add(renamed)
+	s = b.summary(bookStart, nil)
+	if s.Known != 1 || len(s.Random) != 0 || len(s.Inactive) != 1 || s.Inactive[0].Group != "g" || s.Inactive[0].Last.Said != "another failure" {
+		t.Fatal(s)
 	}
 }

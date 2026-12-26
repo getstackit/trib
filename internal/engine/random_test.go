@@ -49,6 +49,11 @@ func TestTries(t *testing.T) {
 func randomly(t *testing.T, passes string, verify int) (a *fixture, c *CleanCheck, said string) {
 	a, b := twoMachines(t)
 	a.check("echo ran >>LOG; n=$(wc -l <LOG); " + passes)
+	return verifyClean(t, a, b, verify)
+}
+
+func verifyClean(t *testing.T, a, b *fixture, verify int) (*fixture, *CleanCheck, string) {
+	var c *CleanCheck
 	a.git("push", "-q", "origin", "main")
 	for range verify {
 		b.run()
@@ -88,17 +93,40 @@ func (f *fixture) reported() Report {
 	return rep
 }
 
-// What was seen on the same files counts, however often the check fails now.
-func TestACleanCheckRemembersWhatFailsAtRandom(t *testing.T) {
-	a, c, out := randomly(t, "test $n = 2", 2)
-	if len(c.Failed) > 0 || a.runs() != 4 || len(a.reported().Disproved) > 0 {
-		t.Errorf("%d runs, %+v\n%s", a.runs(), c, out)
+// A prior check-level recovery cannot excuse an unrelated persistent failure.
+func TestACleanCheckDoesNotTrustAnOldRecovery(t *testing.T) {
+	a, c, out := randomly(t, "if test $n = 1; then echo transient; exit 1; fi; test $n = 2 || { echo persistent; exit 1; }", 2)
+	if len(c.Failed) != 1 || c.Passed != "" || len(c.Random) != 0 || a.runs() != 6 || len(a.reported().Disproved) != 1 || !strings.Contains(c.Log, "persistent") {
+		t.Fatalf("%d runs, %+v\n%s", a.runs(), c, out)
 	}
-	if c.Passed != "" {
-		t.Error("it says that the commit passed from nothing")
+}
+
+func TestInconclusiveNeedsTheSameTestAndInputs(t *testing.T) {
+	c := plannedCheck{name: "test", key: "key"}
+	var book TestBook
+	book.add(ran(bookStart, "key", "-a", "b"))
+	book.add(ran(bookStart, "key", "a", "b"))
+	var n tries
+	n.add(false, ran(bookStart, "key", "-a").tests)
+	if !n.inconclusive(c, book) {
+		t.Fatal("blamed a known intermittent failure")
 	}
-	if len(c.Random) != 1 || !strings.Contains(c.Random[0], "it failed all 2 times from nothing, but passed on the same files before") {
-		t.Errorf("said %q", c.Random)
+	for _, other := range []plannedCheck{{name: "other", key: c.key}, {name: c.name, key: "other"}} {
+		if n.inconclusive(other, book) {
+			t.Fatal("matched an unrelated recovery")
+		}
+	}
+	n.add(false, ran(bookStart, "key", "-a", "-b").tests)
+	if n.inconclusive(c, book) {
+		t.Fatal("a concealed b")
+	}
+	n.add(false, ran(bookStart, "key", "-a", "b").tests)
+	if !n.inconclusive(c, book) {
+		t.Fatal("didn't use current passes")
+	}
+	n.add(false, nil)
+	if n.inconclusive(c, book) {
+		t.Fatal("ignored an unreported failure")
 	}
 }
 
@@ -106,5 +134,20 @@ func TestACleanCheckStillFindsWhatFailsEachTime(t *testing.T) {
 	a, c, out := randomly(t, "test $n = 1", 1)
 	if len(c.Failed) != 1 || len(c.Random) > 0 || a.runs() != 5 || len(a.reported().Disproved) != 1 {
 		t.Errorf("%d runs, %+v\n%s", a.runs(), c, out)
+	}
+}
+
+func TestACleanCheckWithAlternatingFailuresNeedsAFreshPass(t *testing.T) {
+	a, b := twoMachines(t)
+	cmd := `n=$(wc -l <LOG)
+      test "$n" != 1 || exit 0
+      if test "$n" = 2; then bad=a; good=b; else bad=b; good=a; fi
+      echo "<testsuite><testcase name='$bad'><failure/></testcase><testcase name='$good'/></testsuite>" >junit.xml
+      exit 1`
+	a.write("trib.yaml", strings.ReplaceAll(strings.Replace(reports, "! ls fail-* 2>/dev/null", cmd, 1), "LOG", a.log))
+	a.git("commit", "-q", "-m", "alternating failures")
+	_, c, out := verifyClean(t, a, b, 1)
+	if c.Passed != "" || len(c.Failed) != 1 || len(c.Broke) != 1 || !strings.Contains(c.Broke[0], "inconclusive") || len(a.reported().Disproved) != 1 {
+		t.Fatalf("%+v\n%s", c, out)
 	}
 }

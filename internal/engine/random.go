@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -75,29 +76,62 @@ func (n *tries) String() string {
 	return fmt.Sprintf("failed %d of %d times", n.failed, n.runs)
 }
 
-// seenRandom says whether this has seen a check fail and then pass on the same files.
-func (r *reporter) seenRandom(c plannedCheck) bool {
-	if r == nil {
+// inconclusive withholds blame only when every failure has a matching pass.
+// A pass from an earlier verification must be for this test on these inputs.
+// Without a test report we cannot tell if an old failure is the same one.
+func (n *tries) inconclusive(c plannedCheck, book TestBook) bool {
+	if n.unnamed || len(n.broken) == 0 {
 		return false
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.ContainsFunc(r.report.Flaky, func(f Flake) bool { return f.Check == c.name && f.Key == c.key })
+	unresolved := map[[2]string]bool{}
+	for id := range n.broken {
+		if !n.passed[id] {
+			unresolved[id] = true
+		}
+	}
+	for _, check := range book.Checks {
+		if check.Name != c.name {
+			continue
+		}
+		for _, test := range check.Tests {
+			id := [2]string{test.Group, test.Name}
+			if unresolved[id] && slices.ContainsFunc(test.Failures, func(f TestFailure) bool { return f.Key == c.key && f.Flaky }) {
+				delete(unresolved, id)
+			}
+		}
+	}
+	return len(unresolved) == 0
+}
+
+// uncertain is only about attribution. Even an inconclusive failure invalidates evidence.
+func (t *Trib) uncertain(c plannedCheck, n *tries) bool {
+	if n.random() {
+		return true
+	}
+	if n.unnamed || len(n.broken) == 0 {
+		return false
+	}
+	var book TestBook
+	if t.repo.readReport(protocol.TestsOf(t.mutes.target()), &book) != nil {
+		return false
+	}
+	book.forget(time.Now())
+	return n.inconclusive(c, book)
 }
 
 // failsAgain runs a check some more that failed twice with the staged files and passes without
 // them. If it passes after all, that is the result, with how often it failed noted for the evidence.
-func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first Result) (Result, string, error) {
+func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first Result) (Result, []Result, string, error) {
 	n := &tries{}
 	n.add(false, first.Before)
 	n.add(false, first.Tests)
 	// Neither what earlier runs left nor a second opinion within the run.
 	job.Keep, job.Sure, job.Forget, job.Doubt = false, false, false, nil
-	last, failed := first, []Result{{Tests: first.Before, Run: first.Run / 2}, {Tests: first.Tests, Run: first.Run / 2}}
+	last, failed := first, []Result{{Tests: first.Before, Run: first.FirstRun}, {Tests: first.Tests, Run: first.Run - first.FirstRun}}
 	for n.again(last) {
 		res, err := t.runForgiving(ctx, t.backend, c, job, io.Discard)
 		if err != nil {
-			return first, "", err
+			return first, nil, "", err
 		}
 		n.add(res.Passed, res.Tests)
 		if last = res; !res.Passed {
@@ -107,19 +141,14 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first
 	verdict := fmt.Sprintf("it %s with your change", n)
 	switch {
 	case last.Passed:
-		for _, f := range failed {
-			was := c
-			was.tests, was.took = f.Tests, f.Run
-			t.history.recordFailure(was, "")
-		}
-		return last, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
+		return last, failed, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
 	case n.random():
 		verdict += ", but not because of the same tests each time, so they fail at random"
 	}
 	if known := t.knownRandom(c.name, first.Tests.failed()); len(known) > 0 {
 		verdict += fmt.Sprintf(". trib has seen %s fail at random before", listed(testNames(known), len(known)))
 	}
-	return first, verdict, nil
+	return first, nil, verdict, nil
 }
 
 // knownRandom returns those of some tests that trib watch saw fail and then pass on the same files.
