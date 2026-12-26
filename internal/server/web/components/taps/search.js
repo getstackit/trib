@@ -3,7 +3,7 @@ import { $, search, sheet } from "./tools.js";
 
 export const wide = [
   ["begin a search", () => search("ca"), () => $("find").value === "ca"],
-  ["finish the search", () => search("cart"), () => new URL(location).searchParams.get("find") === "cart"],
+  ["finish the search", () => search("cart"), () => new URL(location).searchParams.get("find") === "cart" && $("pane").getBoundingClientRect().top < innerHeight / 2],
   ["Back clears the whole search", () => history.back(), () => !$("find").value && !new URL(location).searchParams.has("find")],
 ];
 

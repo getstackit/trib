@@ -157,6 +157,7 @@ function drawWork(bad, measured) {
   views.follow(looked, data, draw);
   const content = looked.draw(page, looked.name);
   $("work").classList.toggle("picked", !looked.quiet);
+  $("work").classList.toggle("finding", Boolean(matches));
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
   $("close").hidden = Boolean(looked.quiet);
   sheet(mobile.matches && !looked.quiet && !matches);
@@ -468,6 +469,7 @@ $("bands").addEventListener("keydown", e => {
 document.addEventListener("keydown", e => {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.matches("select, textarea")) return;
   if (e.key === "Escape") {
+    if (e.target === $("find")) e.target.blur();
     if (cursor) tip();
     else if (view.find || view.show !== "events") show("events");
     else if ($("list").querySelector(".piece[open]")) {
@@ -490,6 +492,8 @@ mobile.addEventListener("change", () => { pin(); draw(); });
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);
   draw();
+  const { top } = $("pane").getBoundingClientRect();
+  if (view.find && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
 });
 $("me").addEventListener("change", () => {
   navigation.highlight($("me").value);

@@ -88,8 +88,8 @@ const edges = [
 
 // With room for a third column the events are in that, apart from the lists beside them.
 function thirdColumn() {
-  const [events, find] = ["events", "find"].map(id => document.getElementById(id));
-  return events && find && shown(events) && events.getBoundingClientRect().left > find.getBoundingClientRect().right ? events : null;
+  const [events, work] = ["events", "work"].map(id => document.getElementById(id));
+  return events && work && shown(events) && getComputedStyle(work).gridTemplateColumns.split(" ").length > 2 ? events : null;
 }
 
 function alignment(root) {
@@ -148,9 +148,9 @@ export function pageFaults() {
   const gap = name => parseFloat(style.getPropertyValue(name)) * 16, box = node => node.getBoundingClientRect();
   const wide = matchMedia("(min-width: 900px)").matches;
   const third = thirdColumn();
-  const sections = (wide ? ["asks", "offers", "find", "pane", ...third ? [] : ["events"]] : []).map($).filter(n => shown(n) && box(n).height > 0);
+  const sections = (wide ? ["asks", "offers", "pane", ...third ? [] : ["events"]] : []).map($).filter(n => shown(n) && box(n).height > 0);
   sections.slice(1).forEach((node, i) => {
-    const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap(node.id === "pane" ? "--apart" : "--far");
+    const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--far");
     if (Math.abs(is - should) > near) found.push(`Positioning: #${node.id} is ${px(is)} below #${sections[i].id}, and that is ${px(should)}`);
   });
   // The river is the main view, so a phone shows its start at once, whatever is above it. The font of this check is wide.
