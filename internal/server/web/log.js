@@ -50,11 +50,10 @@ export function logOf(data, me, picked) {
   const homes = stages.filter(s => s.environment?.running).map(s => ({ name: s.name, at: baseOf(data, s), same: data.commits.findIndex(c => c.sha === s.environment.same) }));
   const say = (i, labels) => {
     const here = homes.filter(h => labels.some(l => l.key === `stage ${h.name}`)).at(-1), next = here ? homes[homes.indexOf(here) + 1] : homes[0];
-    if (!here && !labels.some(l => l.key === "main")) return labels.some(l => !l.next && l.key !== "main") ? "has passed from here down" : "";
+    if (!here && !labels.some(l => l.key === "main")) return "";
     // Some commits change nothing there, such as one that brings a hotfix that it runs already.
     const from = next && next.same >= 0 ? Math.min(next.same, next.at) : next?.at;
-    const ahead = from > i ? `${from - i} ahead of ${next.name}` : next?.at > i ? `nothing new for ${next.name}` : "";
-    return ahead || (here ? next ? "runs this too" : "runs this and all below" : "");
+    return from > i ? `${from - i} ahead of ${next.name}` : next?.at > i ? `nothing new for ${next.name}` : "";
   };
   const level = i => stages.findLastIndex(s => s.tagged && i >= s.behind);
   const water = i => !gate || i >= gate.behind ? "" : broken ? "bad" : "";
@@ -73,7 +72,7 @@ export function logOf(data, me, picked) {
   places.forEach((i, n) => {
     for (const h of fixes.filter(h => h.base === i)) h.fixes.forEach(f => {
       const s = stages[h.level], show = `stage ${h.stage}`, lacks = f.runs && !underWay(data, s) && lacking(data, s);
-      lines.push({ key: `hotfix ${f.sha}`, side: true, fix: f, line: h, title: f.title, show, say: f.runs ? "runs this" : f.pending || !s.environment.running ? "" : f.live ? `also on ${h.stage}` : "", labels: [
+      lines.push({ key: `hotfix ${f.sha}`, side: true, fix: f, line: h, title: f.title, show, say: f.runs || f.pending || !s.environment.running ? "" : f.live ? `also on ${h.stage}` : "", labels: [
         ...f.runs ? [{ key: show, name: h.stage, level: h.level, live: isLive(stages, h.level), bad: troubled(s), note: s.state === "failed" ? failed(s) : doing[s.state] ? `${s.name}: ${doing[s.state]}` : lacks?.wait ? `${s.environment.after}’s version doesn’t have this hotfix, so it can’t go to ${s.name} yet` : "" }] : [],
         { key: `fix ${f.sha}`, show, name: "hotfix", hotfix: true, bad: f.bad, note: [f.runs ? `on top of ${data.branch.replace(/^origin\//, "")} from ${clock(commits[h.base]?.time ?? 0)}` : "", f.note].filter(Boolean).join(" · ") }] });
     });

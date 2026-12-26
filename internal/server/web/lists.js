@@ -139,12 +139,15 @@ function countsOf(pieces) {
 // A longer stack folds up what of it is in other stretches.
 const longStack = 8;
 
+// furthest is the piece of a stack that is the closest to landing.
+const far = ["checking", "ready", "aside", "review", "held", "back", "draft"];
+const furthest = group => group.reduce((a, b) => far.indexOf(b.state) < far.indexOf(a.state) ? b : a);
+
 // stack draws the work that builds on each other. The whole stack is where the first of it is,
 // with a bar that says how far it has got and every step from its base up. Everywhere else are
 // only the pieces that are there, since each says which step it is.
 function stack(key, group, here) {
-  const far = ["checking", "ready", "aside", "review", "held", "back", "draft"], n = sizeOf(group);
-  const first = group.reduce((a, b) => far.indexOf(b.state) < far.indexOf(a.state) ? b : a);
+  const n = sizeOf(group), first = furthest(group);
   if (!here.includes(first)) return el("section", "", ...here.map(p => work(p, { by: `step ${stepOf(p)} of ${n}` })));
   const held = holder(group)?.piece, rest = group.filter(p => !here.includes(p)), folds = n > longStack && rest.length;
   const parts = group.flatMap(p => p.stack?.members.length ? p.stack.members.map(() => p) : [p]);
@@ -261,13 +264,13 @@ export function matcher(text) {
 }
 
 // overview lists some of all work that is on its way, the closest to landing first. Asked is
-// the work that is listed under what needs a person.
+// the work that is listed under what needs a person. A stack is only listed where all of it is.
 export function overview(upper, pieces, asked) {
   const of = closedOf(pieces);
-  const rest = upper.toReversed().map(s => [s, lines(s.key, s.pieces.filter(p => p.group || !asked.has(p)), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
+  const rest = upper.toReversed().map(s => [s, lines(s.key, s.pieces.filter(p => p.group ? s.pieces.includes(furthest(p.group)) : !asked.has(p)), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
   if (!of.length && !rest.length) return [];
   return [el("h2", "", "Work"),
-    ...rest.flatMap(([s, listed]) => [heading(s.name, s.note), ...listed]),
+    ...rest.flatMap(([s, listed]) => [heading(s.name), ...listed]),
     of.length ? more("closed", plural(of.length, "closed pull request"), ...lines("closed", of)) : null];
 }
 

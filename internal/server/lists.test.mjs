@@ -12,7 +12,7 @@ class Node {
 }
 globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag) };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { groupsOf, listStretch, matcher } = await import("./web/lists.js");
+const { groupsOf, listStretch, matcher, overview } = await import("./web/lists.js");
 
 const first = { name: "codex", session: "thread-A" };
 const second = { name: "codex", session: "thread-B" };
@@ -43,7 +43,7 @@ test("find a person's work by tool and partial session ID", () => {
   assert.deepEqual([shared, own, {}].filter(matcher("ann Codex ad-a")), [shared]);
 });
 
-const { piecesOf, stretches } = await import("./web/work.js");
+const { landing, piecesOf, stretches } = await import("./web/work.js");
 const { states } = await import("./web/components/samples.js");
 
 // titles lists the work that is drawn, and folded the lines that open the rest of a stack.
@@ -82,6 +82,23 @@ test("a stack is whole where the first of it is, and elsewhere only what is ther
   assert.match(find(line, "by").map(n => n.textContent).join("|"), /step 3 of 6/);
 });
 
+test("all work at a glance has every piece once, a stack where all of it is", () => {
+  for (const data of [spread, states.busy()]) {
+    const pieces = piecesOf(data), listed = overview(stretches(data, pieces), pieces, new Set()).filter(Boolean);
+    const names = listed.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key.split(" ")[1]);
+    assert.deepEqual(names.sort(), pieces.filter(p => p.state !== "closed").map(p => p.name).sort());
+  }
+});
+
+test("the forecast is only there for what the river doesn’t say", () => {
+  const stages = [{ name: "fast", checks: [], timings: [{ by: "land", checks: [{ name: "test", seconds: 120 }] }] }];
+  const of = (...requests) => landing({ ...spread, stages, queue: { ...spread.queue, requests } });
+  assert.equal(of(work("a", "waiting"), work("b", "waiting")), "", "one run");
+  assert.equal(of(work("a", "waiting"), work("b", "waiting"), work("c", "waiting")), "3 pieces of work land in about 4m.");
+  assert.equal(of(work("a", "waiting"), work("b", "held", { why: "waits" })), "1 piece of work lands in about 2m.");
+  assert.equal(landing(states.busy()), "", "no time is known");
+});
+
 test("a long stack folds up what of it is elsewhere", () => {
   const long = { ...spread, queue: { ...spread.queue, requests: Array.from({ length: 10 }, (_, i) => work(`s${i}`, i ? "held" : "checking", i ? { on: `s${i - 1}`, why: "waits" } : {})) } };
   assert.deepEqual(folded(section(long, "checking")), ["9 more of this stack are held"]);
@@ -98,7 +115,7 @@ test("one predicted batch has its own progress alongside the landing", () => {
   assert.equal(landing.note, "2/3 passed");
   assert.match(ahead.batches[0].text, /^0\/3 passed/);
   assert.match(section(data, "ahead")[1].textContent, /on top of 1 change/);
-  assert.equal(bands.find(b => b.key === "line").note, "next to be checked");
+  assert.equal(bands.find(b => b.key === "line").note, "");
 });
 
 test("a failed batch is split into parts with no invented check total", () => {
