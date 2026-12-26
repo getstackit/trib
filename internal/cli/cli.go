@@ -244,6 +244,7 @@ var commands = []command{
 	{"tests", `  trib tests [-ref main]                 show which tests fail at random, got slower or
                                          never run, for checks that say in trib.yaml where
                                          their test reports are
+      -retries                           show retry costs, recoveries and related failures
       -json                              show it for programs
       mute NAME -why "reason"            have the failures of a test that fails at random
                                          not count for 7 days; it still runs
