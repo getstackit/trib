@@ -76,3 +76,17 @@ func TestWriteRetries(t *testing.T) {
 		t.Fatal(out.String(), err)
 	}
 }
+
+func TestTestsShowExpiringMuteAndPreviousFailure(t *testing.T) {
+	now := time.Now()
+	s := engine.TestSummary{Updated: &now, Muted: []engine.TestNews{{Name: "waiting", Check: "test", Mute: &engine.Mute{Until: now.Add(time.Hour)}, Streak: 60, AtLeast: true}}, Inactive: []engine.TestNews{{Name: "retired", Group: "old/package", Check: "test", Failed: 1, Last: &engine.TestFailure{Time: now, Said: "no lock"}}}}
+	var out strings.Builder
+	if err := writeTests(&out, s, "main", now); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"expires within a day", "passed at least 60 times in a row", "old/package", "no lock"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in %s", want, out.String())
+		}
+	}
+}

@@ -288,6 +288,8 @@ never run
 
 - A test fails at random if it failed and then passed on the same files.
 - Below it is what it printed when it last failed, at most 12 lines. `trib tests -json` has more.
+- Previous failures lists tests missing from the latest passing report for the check. Renaming
+  a package can put its former tests here. Their history stays separate from current tests.
 - A test got slower if its last few passes took at least half as long again as is usual for it, and
   over a second more. What a busy machine adds to all tests of the check doesn't count.
 - The runs are those that `trib watch` and its workers did, not those of `trib commit`. A pass that
@@ -339,7 +341,10 @@ $ trib tests unmute TestCheckout
   the week is over, files that passed that way are checked again.
 - trib can't see what a command does beside its tests. If it also cleans up or runs a linter,
   and that fails in the same run as a muted test, it isn't noticed. Give those a check of their own.
-- `trib tests` says what is muted, by whom, why, and how many failures were let through.
+- `trib tests` lists mutes by expiry, who asked for them and why. It shows suppressed failures
+  and consecutive observed passes since muting, up to the last 60 runs. Skips do not count
+  as passes. Review a long streak before renewing. A mute in its final day is marked in the CLI
+  and the page shows the time remaining.
   `trib events` has each of those. The mutes are on a branch, `trib/requests/@mute/main`, as a
   pause is, and [hotfixes](#hotfixes) go by them too.
 - Tests on the page has the same: open a test and press "Mute for 7 days". It asks why. The page

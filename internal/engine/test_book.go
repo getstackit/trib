@@ -501,12 +501,14 @@ type CheckTotals struct {
 
 // TestNews is a test that there is something to say about.
 type TestNews struct {
-	Check  string `json:"check"`
-	Group  string `json:"group,omitempty"`
-	Name   string `json:"name"`
-	Runs   int    `json:"runs"`   // of its check since it was first seen, in the last 14 days
-	Failed int    `json:"failed"` // in that time, for whatever reason
-	Flaky  int    `json:"flaky"`  // and how many of them passed on the same files
+	Streak  int    `json:"streak,omitempty"`   // consecutive observed passes since the mute
+	AtLeast bool   `json:"at_least,omitempty"` // the streak fills the retained history
+	Check   string `json:"check"`
+	Group   string `json:"group,omitempty"`
+	Name    string `json:"name"`
+	Runs    int    `json:"runs"`   // of its check since it was first seen, in the last 14 days
+	Failed  int    `json:"failed"` // in that time, for whatever reason
+	Flaky   int    `json:"flaky"`  // and how many of them passed on the same files
 	// Wasted is the seconds that its part of those runs took.
 	Wasted   float64       `json:"wasted,omitempty"`
 	Lately   float64       `json:"lately,omitempty"`
@@ -569,6 +571,13 @@ func (b *TestBook) summary(now time.Time, muted []Mute) TestSummary {
 			n := t.news(c)
 			if i := slices.IndexFunc(muted, func(m Mute) bool { return m.covers(c.Name, t.Group, t.Name) }); i >= 0 && (n.Failed > 0 || muted[i].Name == t.Name) {
 				n.Mute = &muted[i]
+				for _, run := range slices.Backward(t.Runs) {
+					if run.Time.Before(n.Mute.Time) || run.Failed {
+						break
+					}
+					n.Streak++
+				}
+				n.AtLeast = n.Streak == mostRuns
 				for _, f := range t.Failures {
 					if f.Let && !f.Time.Before(n.Mute.Time) {
 						n.Let++
