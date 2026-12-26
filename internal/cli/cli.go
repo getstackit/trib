@@ -298,6 +298,8 @@ var commands = []command{
 `, guardCommand},
 	{"skill", `  trib skill                             print a skill for coding agents, as SKILL.md
 `, skillCommand},
+	{"version", `  trib version                           say which release this is, or which commit
+`, versionCommand},
 }
 
 var usage = overview()
@@ -333,6 +335,9 @@ func run(ctx context.Context, args []string, help io.Writer) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || (args[0] == "help" && len(args) == 1) {
 		fmt.Fprint(help, usage)
 		return nil
+	}
+	if args[0] == "--version" {
+		args = []string{"version"}
 	}
 	if args[0] == "help" {
 		if len(args) != 2 {
