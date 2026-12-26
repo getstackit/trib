@@ -105,9 +105,7 @@ func TestInconclusiveNeedsTheSameTestAndInputs(t *testing.T) {
 	c := plannedCheck{name: "test", key: "key"}
 	var book TestBook
 	book.add(ran(bookStart, "key", "-a", "b"))
-	recovered := ran(bookStart, "key", "a", "b")
-	recovered.doubted = book.Checks[0].results("a")
-	book.add(recovered)
+	book.add(ran(bookStart, "key", "a", "b"))
 	var n tries
 	n.add(false, ran(bookStart, "key", "-a").tests)
 	if !n.inconclusive(c, book) {

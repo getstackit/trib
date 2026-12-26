@@ -74,7 +74,8 @@ type Result struct {
 	Setup  time.Duration // preparing the files
 	Tests  *Tests        `json:",omitempty"` // what its test reports say, if it has any
 	// Before is what they said when it failed, if it then ran again from nothing.
-	Before *Tests `json:",omitempty"`
+	Before   *Tests        `json:",omitempty"`
+	FirstRun time.Duration `json:",omitempty"` // the first attempt's share of Run
 	// Muted has the IDs of tests that failed, if it only passed because those are muted. The
 	// machine that ran the job never says so.
 	Muted []string      `json:"-"`
@@ -218,7 +219,7 @@ func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (res Result, er
 		fmt.Fprintf(&first, "stopped after %s\n", round(res.Late))
 		res.Late = 0
 	}
-	res.Before = res.Tests
+	res.Before, res.FirstRun = res.Tests, res.Run
 	if job.Doubt != nil {
 		job.Doubt(first.Bytes(), res.Run)
 	}
@@ -274,7 +275,7 @@ func (l *Local) runKept(ctx context.Context, job Job, k *kept, out io.Writer, re
 		_, err := out.Write(output.Bytes())
 		return err
 	}
-	res.Before = res.Tests
+	res.Before, res.FirstRun = res.Tests, res.Run
 	if job.Doubt != nil {
 		job.Doubt(output.Bytes(), res.Run)
 	}

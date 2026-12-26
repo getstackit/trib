@@ -40,9 +40,7 @@ stages:
 	r := &testRecorder{repo: b.repo, branch: "main", shared: true, tell: func() {}, wake: make(chan struct{}, 1)}
 	flaky := func(at time.Time, passed bool) testRun {
 		run := testRun{check: "good", key: "k", at: at, tests: &Tests{Results: []TestResult{{Group: "s", Name: "always", State: TestPassed}, {Group: "s", Name: "shaky", State: TestPassed}}}, passed: passed}
-		if passed {
-			run.doubted, run.wasted = []TestResult{{Group: "s", Name: "shaky"}}, time.Second
-		} else {
+		if !passed {
 			run.tests.Results[1].State = TestFailed
 		}
 		return run

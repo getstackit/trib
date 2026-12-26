@@ -127,7 +127,7 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first
 	n.add(false, first.Tests)
 	// Neither what earlier runs left nor a second opinion within the run.
 	job.Keep, job.Sure, job.Forget, job.Doubt = false, false, false, nil
-	last, failed := first, []Result{{Tests: first.Before, Run: first.Run / 2}, {Tests: first.Tests, Run: first.Run / 2}}
+	last, failed := first, []Result{{Tests: first.Before, Run: first.FirstRun}, {Tests: first.Tests, Run: first.Run - first.FirstRun}}
 	for n.again(last) {
 		res, err := t.runForgiving(ctx, t.backend, c, job, io.Discard)
 		if err != nil {
