@@ -68,3 +68,11 @@ func TestMutingNeedsTheTestFirst(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestWriteRetries(t *testing.T) {
+	var out strings.Builder
+	r := engine.RetryReport{Commit: []engine.RetryRate{{Attempt: 2, Tried: 4, Recovered: 3, Seconds: 12}}, Local: []engine.LocalRetries{{Check: "test", Attempts: []engine.LocalAttempt{{Output: "\x1b[31mfailed\x1b[0m"}}}}}
+	if err := writeRetries(&out, r); err != nil || !strings.Contains(out.String(), "3 of 4 recovered (75.0%), 12s extra") || strings.Contains(out.String(), "\x1b") {
+		t.Fatal(out.String(), err)
+	}
+}

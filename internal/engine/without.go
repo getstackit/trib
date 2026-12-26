@@ -15,7 +15,7 @@ import (
 // was broken before would otherwise hide what the change breaks.
 //
 // blamed says that it did run there and points to the change.
-func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests) (same, blamed bool, verdict string) {
+func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests, attempts *LocalRetries) (same, blamed bool, verdict string) {
 	b, err := t.onBase(c)
 	if err != nil {
 		return false, false, fmt.Sprintf("couldn't run %s without your change: %v", c.name, err)
@@ -26,6 +26,7 @@ func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests
 	same = b.key == c.key // the change has nothing that the check sees
 	if !same {
 		job, err := t.job(ctx, *b, t.base)
+		job.attempts = attempts
 		var res Result
 		if err == nil {
 			res, err = t.backend.Run(ctx, job, io.Discard)
