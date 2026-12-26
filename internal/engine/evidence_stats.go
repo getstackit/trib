@@ -173,6 +173,9 @@ type tipEvidence struct {
 // evidence added by the landing itself. These are observations, not passes
 // to trust for a new landing.
 func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []evidenceMerge, without []string) error {
+	// Scope index files to this batch even when the Reader serves other queries.
+	t = &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}}
+	defer t.indexes.close()
 	last := batch[0]
 	config, err := t.repo.config(last.Commit)
 	if err != nil {

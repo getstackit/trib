@@ -54,7 +54,7 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 	id := fmt.Sprintf("%s %q %q", tree, c.Files, c.Always())
 	in, ok := t.inputs.known[id]
 	if !ok {
-		subset, unmatched, err := t.repo.only(tree, c.Files, c.Always(), t.inputs.subsets)
+		subset, unmatched, err := t.repo.only(tree, c.Files, c.Always(), t.inputs.subsets, t.indexes)
 		if err != nil {
 			return input{}, err
 		}
@@ -119,29 +119,67 @@ func pathspecs(patterns []string) (specs []string) {
 // says what is wrong with the patterns. What git needs to treat the files the same way
 // comes along: the .gitignore and .gitattributes in the directories that lead to them. So
 // do the files that match always, which may be none.
-func (r Repo) only(tree string, patterns, always []string, cache subsetCache) (subset, unmatched string, err error) {
-	return r.selectFiles(tree, patterns, always, len(always) == 0 && literalPaths(patterns), cache)
+func (r Repo) only(tree string, patterns, always []string, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
+	return r.selectFiles(tree, patterns, always, len(always) == 0 && literalPaths(patterns), cache, indexes)
 }
 
-func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, cache subsetCache) (subset, unmatched string, err error) {
-	tmp, err := os.MkdirTemp("", "trib-index-")
-	if err != nil {
-		return "", "", err
+// Keep a source index read-only while several checks select different
+// paths from it. Each subset is written to a separate, empty index.
+type fileIndex struct {
+	dir    string
+	all    string
+	always []string
+	more   string
+}
+
+type fileIndexes map[string]*fileIndex
+
+func (indexes fileIndexes) close() {
+	for _, index := range indexes {
+		os.RemoveAll(index.dir)
 	}
-	defer os.RemoveAll(tmp)
-	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
-	git := func(input string, args ...string) (string, error) {
-		return r.commands().RunEnv(context.Background(), env, input, args...)
+}
+
+func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
+	index := indexes[tree]
+	if index == nil {
+		tmp, err := os.MkdirTemp("", "trib-index-")
+		if err != nil {
+			return "", "", err
+		}
+		index = &fileIndex{dir: tmp}
+		// Bound the number of complete listings retained for a large batch.
+		if literal || indexes == nil || len(indexes) >= 4 {
+			defer os.RemoveAll(tmp)
+		} else {
+			indexes[tree] = index
+		}
+	}
+	run := func(name string) func(string, ...string) (string, error) {
+		env := []string{"GIT_INDEX_FILE=" + filepath.Join(index.dir, name)}
+		return func(input string, args ...string) (string, error) {
+			return r.commands().RunEnv(context.Background(), env, input, args...)
+		}
+	}
+	write := func(entries string) (string, string, error) {
+		// update-index adds to an existing index. Never inherit a previous subset.
+		if err := os.Remove(filepath.Join(index.dir, "subset")); err != nil && !os.IsNotExist(err) {
+			return "", "", err
+		}
+		return cache.writeSubset(run("subset"), entries)
 	}
 	if literal {
 		entries, why, err := r.literalEntries(tree, patterns)
 		if err != nil || why != "" {
 			return "", why, err
 		}
-		return cache.writeSubset(git, entries)
+		return write(entries)
 	}
-	if _, err := git("", "read-tree", tree); err != nil {
-		return "", "", err
+	git := run("source")
+	if index.all == "" {
+		if _, err := git("", "read-tree", tree); err != nil {
+			return "", "", err
+		}
 	}
 	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
 	matched, err := git("", append(slices.Clone(list), pathspecs(patterns)...)...)
@@ -161,11 +199,14 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		return "", "", err
 	}
 	if len(always) > 0 {
-		more, err := git("", append([]string{"ls-files", "-z", "--"}, pathspecs(always)...)...)
-		if err != nil {
-			return "", "", err
+		if !slices.Equal(always, index.always) {
+			more, err := git("", append([]string{"ls-files", "-z", "--"}, pathspecs(always)...)...)
+			if err != nil {
+				return "", "", err
+			}
+			index.always, index.more = slices.Clone(always), more
 		}
-		matched += more
+		matched += index.more
 	}
 	files, dirs := map[string]bool{}, map[string]bool{}
 	for file := range strings.SplitSeq(strings.TrimSuffix(matched, "\x00"), "\x00") {
@@ -174,22 +215,22 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 			dirs[dir] = true
 		}
 	}
-	all, err := git("", "ls-files", "-z", "--stage")
-	if err != nil {
-		return "", "", err
+	if index.all == "" {
+		all, err := git("", "ls-files", "-z", "--stage")
+		if err != nil {
+			return "", "", err
+		}
+		index.all = all
 	}
 	var entries strings.Builder
-	for entry := range strings.SplitSeq(strings.TrimSuffix(all, "\x00"), "\x00") {
+	for entry := range strings.SplitSeq(strings.TrimSuffix(index.all, "\x00"), "\x00") {
 		_, file, _ := strings.Cut(entry, "\t")
 		name := path.Base(file)
 		if files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes") {
 			entries.WriteString(entry + "\x00")
 		}
 	}
-	if err := os.Remove(filepath.Join(tmp, "index")); err != nil {
-		return "", "", err
-	}
-	return cache.writeSubset(git, entries.String())
+	return write(entries.String())
 }
 
 // Different source trees can select identical files. Hash the exact index
