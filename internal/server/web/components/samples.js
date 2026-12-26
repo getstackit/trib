@@ -56,7 +56,8 @@ export function landedBefore() {
   // Soak gets faster, and production hasn’t been checked lately.
   const passed = (n, seconds) => Array.from({ length: n }, (_, i) => ({ commit: String(i).padStart(40, "0"), time: minutes((n - i) * 24), seconds: seconds(i) }));
   const later = [{ stage: "soak", name: "soak", runs: passed(40, i => (i < 30 ? 134 : 81) + (i * 7) % 11 + (i === 17 ? 240 : 0)) }, { stage: "staging", name: "opens", runs: passed(28, i => 1.4 + (i * 7) % 11 / 10) }, { stage: "production", name: "opens", runs: [] }];
-  return { landings: landings.reverse(), checks, later, failed: [
+  const last = { fast: { format: { time: minutes(2) }, vet: { time: minutes(43) }, test: { time: minutes(14), failed: true } }, soak: { soak: { time: minutes(24) } }, staging: { opens: { time: minutes(24) } }, production: {} };
+  return { landings: landings.reverse(), checks, later, last, failed: [
     { run: "r3", time: minutes(14), title: "Cache the price list", among: 3, checks: ["test"] }, { run: "r2", time: minutes(70), title: "Say which card was declined", among: 1, checks: ["vet", "test"] }] };
 }
 
