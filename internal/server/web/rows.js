@@ -128,8 +128,8 @@ export function headline(data) {
   const pending = gate?.behind && gate.state !== "passed" ? `${plural(gate.behind)} ${gate.behind > 1 ? "aren’t" : "isn’t"} checked yet.` : "";
   // Main is fine, so what matters is whether work goes through. Nobody has to look at main for that.
   const flows = verdict(data);
-  if (flows?.off) return { ...say(flows.title, flows.bad, flows.text, ...todo), next: flows.next, dial: flows.off };
-  return say(flows?.title ?? `${name} is healthy`, false, pending, landing(data), ...todo);
+  if (flows) return { ...say(flows.title, flows.bad, flows.text, ...todo), next: flows.next, dial: flows.off };
+  return say("", false, pending, landing(data), ...todo);
 }
 
 const lacks = check => `${check} needs files that it doesn’t declare, so it gets all of them until its files or what to ignore in trib.yaml change.`;
