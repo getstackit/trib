@@ -79,7 +79,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				}
 			}
 			before := past.failed[c.key]
-			if err == nil && n.failed > 0 && res.Passed {
+			if err == nil && n.failed > 0 && res.Passed && len(res.Muted) == 0 {
 				flake := t.flake(c, p.target, before)
 				flake.By = "clean"
 				t.live.flaked(flake)

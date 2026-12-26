@@ -402,12 +402,13 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				first.tests = res.Before
 				t.history.recordFailure(first, failureOf(res.Before, res.First))
 			}
-			if distrusted {
+			// A mute lets this run through. It cannot rehabilitate older proof.
+			if distrusted && len(res.Muted) == 0 {
 				t.live.trust(c)
 			}
 			before := t.history.failed[c.key]
 			t.saw(c, commit, res, before, false)
-			if before.count > 0 {
+			if before.count > 0 && len(res.Muted) == 0 {
 				t.live.flaked(t.flake(c, commit, before))
 			}
 			if c.second && c.keep && !t.clean {

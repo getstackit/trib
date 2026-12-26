@@ -126,7 +126,7 @@ func (t *Trib) flakes(head string, stage Stage, reported []Flake) ([]Flake, erro
 	}
 	for _, c := range past {
 		for _, e := range c.proofs {
-			if e.failed == 0 {
+			if e.failed == 0 || len(e.muted) > 0 {
 				continue
 			}
 			f := Flake{Check: e.check, Key: e.key, Commit: c.sha, By: "commit", Failed: e.failed}
