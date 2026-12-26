@@ -13,7 +13,7 @@ import * as groups from "./groups.js";
 import { dialsOf } from "./dials.js";
 import { dials as drawDials, explain } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
-import { askedShort, asks, offered, offeredShort, put, releasesLine, row, times } from "./parts.js";
+import { askedShort, asks, offered, offeredShort, put, row, times } from "./parts.js";
 import { drawStream, tipOf, upperOf } from "./stream.js";
 import { explain as explainPlace, workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
@@ -132,7 +132,7 @@ function drawWork(bad, measured) {
   const showingEnvironments = looked.key === "environments";
   // On a phone both are lines to leave room for the river.
   put($("offers"), showingEnvironments ? [] : offers(data).map(mobile.matches ? offeredShort : offered));
-  put($("released"), mobile.matches ? data.stages.filter(s => s.environment?.deploys).map(s => releasesLine(s.name)) : []);
+  $("find").placeholder = mobile.matches ? "Find work and events" : "Find work and events  /";
   put($("asks"), mobile.matches ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 
@@ -199,7 +199,7 @@ $("project").addEventListener("change", e => { location.href = below(`../${encod
 
 function draw() {
   $("fresh").textContent = !reached ? "Loading"
-    : since(reached) > 40 ? `Lost touch with trib serve ${age(since(reached))} ago` : "Live";
+    : since(reached) > 40 ? `Lost touch with trib serve ${age(since(reached))} ago` : "";
   if (!data) return;
   // The view is in the address, so a reload keeps it. People choose when, because they may
   // be in the middle of something.

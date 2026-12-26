@@ -1602,8 +1602,8 @@ the particular commit you would deploy.
 
 The page has this at the top, under "Promote to production": what is ready from main and what is
 ready as a hotfix, each with its own button, and what newer commits still wait for. A button shows
-the same as above first, with every changed line. **Other versions** is for going back, and
-**Releases** has what [went out](#what-went-out) before. To let people promote from it too, give
+the same as above first, with every changed line. **Other versions** is for going back.
+**Environments** has what [went out](#what-went-out) before, under **Releases**. To let people promote from it too, give
 `trib watch` its address with `-page https://…` and its password in `TRIB_PASSWORD`. Then
 everybody with that password can promote, and trib notes the user name they gave. If people
 [sign in with GitHub](#signing-in-with-github), only those who can push can promote, and trib notes
@@ -1635,7 +1635,7 @@ $ trib releases production
 - trib keeps up to 1,000 promotions of each stage, in `refs/trib/promote/done/`. It only knows of
   those that it carried out itself.
 
-The page has the same under **Releases**, next to what can be promoted, and shows the diff of each.
+The page has the same in **Environments**, under **Releases**, and shows the diff of each.
 Its address stays about that list, so you can send it to somebody.
 
 [![Releases to production by day, with a failed one, a hotfix and one that went back](doc/src/assets/demos/releases.png)](doc/src/assets/demos/releases.png)

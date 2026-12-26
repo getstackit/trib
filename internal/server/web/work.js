@@ -214,14 +214,14 @@ export function runsOf(data, pieces) {
   return { runs, left: checking.length && !broke.length && took && !blocked ? left : null, checking: broke.length ? 0 : checking.length, broke, took };
 }
 
-// landing says when all that is in line will have landed.
+// landing says when all that is in line will have landed, if that is known and the river doesn’t say
+// so already. That says when the next run lands, or how much is held.
 export function landing(data) {
-  const pieces = piecesOf(data), { runs, left, checking, took } = runsOf(data, pieces);
+  const pieces = piecesOf(data), { runs, checking, took } = runsOf(data, pieces);
   if (tried(pieces).some(beside)) return "";
-  const n = checking + runs.reduce((sum, r) => sum + r.pieces.length, 0);
-  if (!n || data.queue?.worker?.only_checks) return "";
-  const times = runs.length + (checking ? 1 : 0), on = `on ${plural(times, "run")} of the checks`;
-  return `${plural(n, "piece")} of work ${took ? `will land in ${about(runs.at(-1)?.wait ?? left)}, ${on}` : `will land ${on}`}, if nothing fails.`;
+  const n = checking + runs.reduce((sum, r) => sum + r.pieces.length, 0), said = runs.length < 2 && !(runs.length && pieces.some(p => p.state === "held"));
+  if (!took || said || data.queue?.worker?.only_checks) return "";
+  return `${plural(n, "piece")} of work ${n > 1 ? "land" : "lands"} in ${about(runs.at(-1).wait)}.`;
 }
 
 // ledBy puts what people put first at the left end of its block.
@@ -270,19 +270,19 @@ function batchBand(key, name, pieces) {
 export function stretches(data, pieces) {
   const of = state => pieces.filter(p => p.state === state), q = data.queue;
   const drafts = [...stacksOf(of("draft").filter(p => !p.dormant)).flat(), ...of("draft").filter(p => p.dormant)];
-  const asleep = drafts.filter(p => p.dormant).length, back = stacksOf(of("back")).flat(), forgotten = back.filter(p => p.forgotten).length;
+  const asleep = drafts.filter(p => p.dormant).length, back = stacksOf(of("back")).flat();
   // Group before filtering so an approved middle PR keeps its place in the chain.
   const stacks = stacksOf(pieces).map(group => group.filter(p => p.state === "review")).filter(group => group.length > 1);
   const members = new Set(stacks.flat()), singles = of("review").filter(p => !members.has(p));
-  const review = [...members, ...singles], over = new Set(review.flatMap(p => p.above)).size;
+  const review = [...members, ...singles];
   const held = stacksOf(of("held")).flat(), aside = of("aside"), stuck = q?.stopped || q?.error, paused = q?.pause?.landing;
   const { runs, left, broke } = runsOf(data, pieces), active = tried(pieces), checking = active.filter(p => !beside(p));
   return [
-    { key: "drafts", name: "In progress", pieces: drafts, blocks: [drafts], note: q?.pause?.new ? "new work is paused" : asleep ? `${asleep} quiet for a day` : "not handed over" },
-    { key: "back", name: "Handed back", pieces: back, blocks: [back], side: true, bad: back.some(p => p.trouble), note: forgotten ? `${forgotten} not picked up` : "to whoever made it" },
-    { key: "review", name: "To approve", pieces: review, stacks, singles, blocks: singles.length ? [...stacks, singles] : stacks, side: true, note: q?.forge?.error ? `can’t ask ${q.forge.from}` : over ? `${over > 1 ? "hold" : "holds"} up ${over} more` : "by a person" },
+    { key: "drafts", name: "In progress", pieces: drafts, blocks: [drafts], note: q?.pause?.new ? "new work is paused" : asleep ? `${asleep} quiet for a day` : "" },
+    { key: "back", name: "Handed back", pieces: back, blocks: [back], side: true, bad: back.some(p => p.trouble), note: "" },
+    { key: "review", name: "To approve", pieces: review, stacks, singles, blocks: singles.length ? [...stacks, singles] : stacks, side: true, note: q?.forge?.error ? `can’t ask ${q.forge.from}` : "" },
     { key: "line", name: "Queued", pieces: [...runs.flatMap(r => r.pieces), ...held], blocks: [held, ...runs.map(r => ledBy(r.pieces)).reverse()].filter(b => b.length),
-      note: stuck ? "nothing can land" : paused ? "until the pause ends" : held.length ? `${held.length} held` : runs[0]?.note || "next to be checked" },
+      note: stuck ? "nothing can land" : paused ? "until the pause ends" : held.length ? `${held.length} held` : runs[0]?.note ?? "" },
     { key: "aside", name: "Set aside", pieces: aside, blocks: [ledBy(aside)], side: true, bad: true, note: aside.length && aside.every(p => p.tries) ? "others go first" : "finding the cause" },
     batchBand("ahead", "Checking ahead", active.filter(p => p.ahead > 0)),
     batchBand("recovery", "Finding the cause", active.filter(p => beside(p) && !p.ahead)),

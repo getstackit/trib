@@ -49,9 +49,9 @@ export function offered(o) {
   if (o.current && view.show === "promote" && view.stage === o.stage && !view.find.trim()) return null;
   const other = promotes(el("button", "fold", "Other versions"), o, o.runs, "other");
   const title = o.current ? el("h2", "current", o.stage, el("span", "detail", ` ${short(o.runs)} · Up to date`))
-    : el("h2", "", `Promote to ${o.stage}`, el("span", "detail", o.runs ? ` now ${short(o.runs)}` : ""));
+    : el("h2", "", `Promote to ${o.stage}`);
   return el("section", "offer",
-    el("div", "top", title, el("div", "acts", releasesButton(o.stage), other)),
+    el("div", "top", title, el("div", "acts", other)),
     o.caution ? el("p", "caution", o.caution) : null,
     o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
     o.from.length ? el("ul", "", ...o.from.map(f => {
@@ -59,15 +59,6 @@ export function offered(o) {
       return el("li", "", el("div", "", el("div", "from", label, el("span", "title", f.title)), el("p", "detail", f.note)), go);
     })) : null,
     o.rest && !o.current ? el("p", "detail", o.rest) : null);
-}
-
-// releasesLine leads to what went out before. A phone has it below the river, where that ends in
-// what people use, because what is above has to leave room for the river.
-export function releasesLine(stage) {
-  const b = line("button", { sign: dot("landed"), title: `Releases to ${stage}`, end: chevron() });
-  b.type = "button";
-  b.dataset.show = b.dataset.key = `releases ${stage}`;
-  return b;
 }
 
 // shortOf says how much would go out, since that takes less room than what the newest of it is.

@@ -88,22 +88,16 @@ function trendOf(c) {
     more: t.shared == null ? more : t.shared ? `${more} Most other checks got ${t.way} too, so it is probably the workers.` : `${more} Most other checks didn’t get ${t.way}, so it is probably the check itself.` };
 }
 
-// trends sums that up.
-function trends(all) {
-  const of = way => all.filter(c => c.trend?.way === way).map(c => c.name), said = ["slower", "faster"].filter(way => of(way).length).map(way => `${list(of(way))} got ${way}.`);
-  return said.length ? said.join(" ") : all.some(c => c.trend) ? "None got slower or faster." : "";
-}
-
 function beforeLanding(past) {
   const all = runs(past.landings, past.checks);
   if (!all.length) return part("Before landing", "Landing ran no checks in the last three days.");
-  return everyRun("Before landing", `Work waits for these. ${trends(all)}${trends(all) && " "}Each dot is a time that landing ran it, oldest first. The number is the usual time of the last ten, and each has its own scale.`, all);
+  return everyRun("Before landing", "Work waits for these. The number is the usual time of the last ten runs, and each chart has its own scale.", all);
 }
 
 function afterLanding(past) {
   if (!past.later.length) return null;
   const all = laterRuns(past.later), not = past.later.filter(c => !c.runs.length).map(laterName);
-  return everyRun("After landing", ["A version goes through these once its work has landed, so landing never waits for them and the dial leaves them out.", trends(all), not.length ? `${list(not)} didn’t run lately.` : ""].filter(Boolean).join(" "), all);
+  return everyRun("After landing", ["Landing doesn’t wait for these, so the dial leaves them out.", not.length ? `${list(not)} didn’t run lately.` : ""].filter(Boolean).join(" "), all);
 }
 
 function everyRun(title, text, all) {
@@ -156,7 +150,7 @@ function whatFailed(past) {
 function guidance(d) {
   if (d.causes.length) return part(d.off ? "Why, and what to do" : "What it comes from", "", causes(d.causes, d.level));
   if (d.off) return part("Why, and what to do", "trib found nothing that explains it. See below when it began, and what else changed then.");
-  return d.none || !d.normal ? null : el("p", "none", "Nothing to do: this is as it should be.");
+  return null;
 }
 
 // onTheWay has what a version goes through before people can promote it. How long that takes is

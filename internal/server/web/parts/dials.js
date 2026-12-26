@@ -33,11 +33,11 @@ function causes(all, said) {
 
 // dials takes measures with a name, a value in words, where that is in its range, and why if
 // it is off. On a phone they are called by their short name and value, so that all fit beside
-// each other. Each leads to what is behind it, picked is the one that
+// each other. What is normal is only said of what is off, since the gauge shows it. Each leads to what is behind it, picked is the one that
 // is open, and said the one that the headline is about.
 export const dials = (all, picked = "", said = "") => all.length ? [el("ul", "dials", ...all.map(d => {
   const item = el("button", d.off ? `dial ${d.level}` : d.none ? "dial unmeasured" : "dial",
-    el("span", "name full", d.name), el("span", "name brief", d.short), chevron(), el("span", "value full", d.value), el("span", "value brief", d.brief), gauge(d), d.normal ? el("span", "normal", d.normal) : null);
+    el("span", "name full", d.name), el("span", "name brief", d.short), chevron(), el("span", "value full", d.value), el("span", "value brief", d.brief), gauge(d), d.off && d.normal ? el("span", "normal", d.normal) : null);
   item.type = "button";
   item.dataset.show = item.dataset.key = `dial ${d.key}`;
   item.setAttribute("aria-label", `${d.name}: ${d.value}${d.normal ? `, normal is ${d.normal}` : ""}`);
