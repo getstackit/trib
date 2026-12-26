@@ -8,6 +8,7 @@ import { until } from "./drawn.js";
 import * as account from "./taps/account.js";
 import * as away from "./taps/away.js";
 import * as dials from "./taps/dials.js";
+import * as dropdowns from "./taps/dropdowns.js";
 import * as environments from "./taps/environments.js";
 import * as events from "./taps/events.js";
 import * as groups from "./taps/groups.js";
@@ -32,7 +33,7 @@ function stepsFor() {
     case "fourWorkers": return workers.wide;
   }
   const size = matchMedia("(max-width: 899px)").matches ? "phone" : "wide";
-  const all = [sections, environments, search, needs, promote, dials, stretches, groups, events, tests, history];
+  const all = [dropdowns, sections, environments, search, needs, promote, dials, stretches, groups, events, tests, history];
   return all.flatMap(view => [...view.everywhere ?? [], ...view[size] ?? []]);
 }
 

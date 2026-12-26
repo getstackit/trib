@@ -224,6 +224,7 @@ export function view(data) {
   choice.id = "choice";
   choice.dataset.key = "choice";
   choice.setAttribute("aria-label", "Commit to promote");
+  const field = el("span", "pick field", choice, icon("down"));
   const relied = m.changes.filter(c => !c.gone && c.proof.length && c.proof.every(p => p.by === "commit")).length;
   const relies = relied ? ` · ${relied} ${relied === 1 ? "relies" : "rely"} on checks that whoever made them ran` : "";
   // The answers have a place of their own, so they aren't said again in a line.
@@ -243,7 +244,7 @@ export function view(data) {
   return [title,
     m.from === m.to.sha ? null : el("p", "release", el("span", "sha", m.from ? short(m.from) : "Unknown"),
       ` → ${short(m.to.sha)}${m.back ? " · Rollback" : ""}`),
-    choice,
+    field,
     el("div", "version-info", deployed ? el("span", "detail", deployed) : null,
       passed ? more(`proof ${m.stage} ${m.to.sha}`, `${plural(m.proof.length, "check")} passed`, proof) : null, releasesButton(m.stage, "All releases")),
     m.changes.length ? el("p", "detail", `${plural(m.changes.length, "change")} · `, stats(m), relies) : null,

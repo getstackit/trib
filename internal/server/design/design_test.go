@@ -63,6 +63,7 @@ func TestPageDesign(t *testing.T) {
 		{"healthy, phone", "components/whole.html?check&state=healthy", phone},
 		{"one piece is queued, phone", "components/whole.html?check&state=one", phone},
 		{"somebody signed in", "components/whole.html?check&press&state=busy&person=ann", wide},
+		{"somebody signed in, narrow window", "components/whole.html?check&state=busy&person=ann", size{900, 800}},
 		{"somebody signed in, dark phone", "components/whole.html?check&press&state=busy&person=ann&theme=dark", phone},
 		{"busy", "components/whole.html?check&state=busy", wide},
 		{"paused", "components/whole.html?check&state=paused", wide},
