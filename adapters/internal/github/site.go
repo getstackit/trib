@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 const (

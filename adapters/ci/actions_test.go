@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/setup"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/setup"
 )
 
 func TestDraftsWhatGitHubRuns(t *testing.T) {

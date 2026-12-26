@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/jonnii/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/engine/scheduler"
 )
 
 // runningChecks shares jobs only while ordinary groups are waiting for them.

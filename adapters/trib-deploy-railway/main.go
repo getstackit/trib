@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	api "github.com/jonnii/trib/adapters/internal/railway"
+	"github.com/getstackit/trib/adapter"
+	api "github.com/getstackit/trib/adapters/internal/railway"
 )
 
 // pinLimit keeps what comes after a deployment from holding up the news that it is done.

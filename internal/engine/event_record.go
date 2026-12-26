@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // maxPending is how many can wait while the remote can't be reached.

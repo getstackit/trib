@@ -11,15 +11,15 @@ linters:
         engine:
           files: ["**/internal/engine/**.go", "!$test"]
           deny:
-            - pkg: github.com/jonnii/trib/internal/cli
+            - pkg: github.com/getstackit/trib/internal/cli
               desc: return a structured result for the CLI to render
-            - pkg: github.com/jonnii/trib/internal/server
+            - pkg: github.com/getstackit/trib/internal/server
               desc: keep the dashboard outside the engine
-            - pkg: github.com/jonnii/trib/internal/host
+            - pkg: github.com/getstackit/trib/internal/host
               desc: let the host configure and start the engine
-            - pkg: github.com/jonnii/trib/internal/setup
+            - pkg: github.com/getstackit/trib/internal/setup
               desc: use internal/config to read settings
-            - pkg: github.com/jonnii/trib/adapters/
+            - pkg: github.com/getstackit/trib/adapters/
               desc: use the adapter contract, leaving implementations to the caller
         libraries:
           files:
@@ -29,5 +29,5 @@ linters:
             - "**/internal/engine/scheduler/**.go"
             - "!$test"
           deny:
-            - pkg: github.com/jonnii/trib/internal/
+            - pkg: github.com/getstackit/trib/internal/
               desc: keep these libraries independent of application packages

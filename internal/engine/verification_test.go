@@ -3,8 +3,8 @@ package engine
 import (
 	"testing"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestVerificationHistory(t *testing.T) {

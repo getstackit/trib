@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // An older version checks and lands changes to trib.yaml here, and goes without what is

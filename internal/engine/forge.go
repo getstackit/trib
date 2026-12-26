@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	cfg "github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // ForgeSource says where trib learned about pull requests, if a project uses them.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Work is announced, and given up, by putting an empty commit with one of these

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // A shallow clone lacks the commits that say that old work has landed.

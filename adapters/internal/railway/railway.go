@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // TokenVariable has a project token, which works for one environment.

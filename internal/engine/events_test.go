@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // happened lists the events that everybody can see, in short.

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/config"
 )
 
 const (

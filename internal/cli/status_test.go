@@ -6,7 +6,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func TestSnapshotRendering(t *testing.T) {

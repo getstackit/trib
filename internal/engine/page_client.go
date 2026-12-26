@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/httpx"
 )
 
 // StageAsk is an Ask for one of several stages.

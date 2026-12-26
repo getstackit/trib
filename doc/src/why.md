@@ -87,7 +87,7 @@ when you need more capacity.
 
 TRIB fits teams that trust everyone with push access. Evidence is unsigned,
 and checks run code from the submitted branch. Review the
-[trust model](https://github.com/jonnii/trib/blob/main/SECURITY.md) before
+[trust model](https://github.com/getstackit/trib/blob/main/SECURITY.md) before
 giving people or agents access. If you need independent verification of
 every contributor's claims, a commit trailer alone can't provide it.
 

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func writeEvidenceStats(out io.Writer, s *engine.EvidenceStats, branch string, without []string) error {

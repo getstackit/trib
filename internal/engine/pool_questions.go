@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // AnswerPath and a question's id is where a worker answers it.

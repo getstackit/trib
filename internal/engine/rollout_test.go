@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // testSecrets are what every machine in the tests has for steps.

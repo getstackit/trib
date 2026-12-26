@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jonnii/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/engine/scheduler"
 )
 
 // pinpoints says whether a check can find the work to blame for a failed batch much sooner

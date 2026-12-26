@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // hotfixer lands hotfixes and looks after them, apart from the rest of Watch. They can't

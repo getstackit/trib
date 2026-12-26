@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestWorkers(t *testing.T) {

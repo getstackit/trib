@@ -65,7 +65,7 @@ depends = ["test:engine:1", "test:engine:2", "test:engine:3", "test:engine:4"]
 description = "Test every Go package outside the engine shards"
 run = '''
 all=$(go list ./...) || exit 1
-packages=$(printf '%s\n' "$all" | grep -Fxv github.com/jonnii/trib/internal/engine)
+packages=$(printf '%s\n' "$all" | grep -Fxv github.com/getstackit/trib/internal/engine)
 test -n "$packages" && go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off $packages
 '''
 

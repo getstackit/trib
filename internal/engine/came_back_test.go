@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // saying returns what a command printed.

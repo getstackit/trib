@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/jonnii/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/httpx"
 )
 
 // browserVariable names the browser that TestPageDesign opens the page in, or is "find" to

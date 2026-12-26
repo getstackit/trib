@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 // When a commit is pushed to the base of a stack, GitHub only marks the lowest pull request as

@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	cfg "github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // notYetWait is how long trib leaves such a step alone, and later up to notYetMost. Tests set it.

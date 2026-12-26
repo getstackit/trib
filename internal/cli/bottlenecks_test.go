@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func TestBottlenecks(t *testing.T) {

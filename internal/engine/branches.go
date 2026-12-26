@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Branch is work that nobody has handed over yet.

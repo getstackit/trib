@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Nobody has to wait for an answer after handing work over, so whoever went on hears that

@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/protocol"
+	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // keepAnswers is how many a step has. Going back further than that makes a package again.

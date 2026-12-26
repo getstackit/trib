@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // observer writes down what others do: it looks at the repository, and at how that differs

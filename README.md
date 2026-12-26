@@ -7,7 +7,7 @@
 
 **Agent-first CI and merge queue for Git. You host it yourself.**
 
-[Why TRIB?](https://jonnii.github.io/trib/why/) · [Quickstart](https://jonnii.github.io/trib/quickstart/) · [Documentation](https://jonnii.github.io/trib/) · [CLI reference](https://jonnii.github.io/trib/cli/)
+[Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/src/assets/demos/dashboard-dark.png">
@@ -53,7 +53,7 @@ trib help
 ```
 
 These docs follow `main`. The latest tagged release can have fewer commands.
-To use the version documented here, run `go install github.com/jonnii/trib@main`.
+To use the version documented here, run `go install github.com/getstackit/trib@main`.
 Check `trib help` on the machines running the CLI and the watcher before
 enabling new features.
 
@@ -1428,7 +1428,7 @@ that wants to land. After giving way for 10 minutes, a check runs next to it.
 
 A stage can check a commit where it runs, instead of its files. Give it an
 `environment`: a URL that answers with the full hash of the commit running there, or
-[a step](https://jonnii.github.io/trib/release-script/#say-what-runs-there) that finds out.
+[a step](https://getstackit.github.io/trib/release-script/#say-what-runs-there) that finds out.
 
 ```yaml
 stages:
@@ -2038,7 +2038,7 @@ checks, `-since 2h` leaves out what ran before. `-json` has the same for tools.
 
 The page changes by itself when there is something new, usually within a second or two of
 trib saying so. For that, `trib watch` needs to know the page (`-page`, as for
-[promoting](https://jonnii.github.io/trib/stages/#promoting)): it then tells the page whenever it did something. Otherwise, or if
+[promoting](https://getstackit.github.io/trib/stages/#promoting)): it then tells the page whenever it did something. Otherwise, or if
 that doesn't get through, the page looks every few seconds while someone has it open.
 
 While `trib watch` listens to it, the page keeps up even if nobody looks, so it opens without
@@ -2670,7 +2670,7 @@ left out, so a program shouldn't count on any but `kind` and `why`:
 
 ### A step instead
 
-A hook can also be [a step](https://jonnii.github.io/trib/release-script/) from `trib.yaml`. That can
+A hook can also be [a step](https://getstackit.github.io/trib/release-script/) from `trib.yaml`. That can
 be a script in your repository, which runs on a worker with only the secrets that it names:
 
 ```yaml

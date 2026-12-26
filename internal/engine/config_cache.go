@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sync"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // parsedConfigs remembers what the last trib.yaml files say. A watcher reads the same one

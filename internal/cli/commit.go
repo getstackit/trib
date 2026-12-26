@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 type messages []string

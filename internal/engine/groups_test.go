@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // grouping hands over a file on a branch each, and returns who puts them into groups.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 // Headers have no id. The others use stable identities, independent of position.

@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/host"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/host"
 )
 
 // projectsVariable has projects to begin with, as name=address, with spaces between them.

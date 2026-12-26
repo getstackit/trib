@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestAnnouncementBesideBranch(t *testing.T) {

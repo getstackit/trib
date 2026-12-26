@@ -23,7 +23,7 @@ and the sections for `llms.txt` together in `mkdocs.yml`.
 
 ## Publishing
 
-The site assumes the GitHub Pages path `https://jonnii.github.io/trib/`.
+The site assumes the GitHub Pages path `https://getstackit.github.io/trib/`.
 For another host, change `site_url` before building. To publish on GitHub,
 select GitHub Actions as the Pages source. The **Publish documentation**
 workflow then runs on every push to `main`, and you can also run it by hand.

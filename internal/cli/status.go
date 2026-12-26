@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func writeJSON(out io.Writer, value any) error {

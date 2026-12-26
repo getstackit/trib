@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func hotfix(ctx context.Context, w io.Writer, t *engine.Trib, main, name, branch string) error {

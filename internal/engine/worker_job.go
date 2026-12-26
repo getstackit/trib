@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/jonnii/trib/internal/protocol"
+import "github.com/getstackit/trib/internal/protocol"
 
 // SentJob is a job on its way to a worker.
 type SentJob struct {

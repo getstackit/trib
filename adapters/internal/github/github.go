@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // perPage is the most that GitHub gives at once.

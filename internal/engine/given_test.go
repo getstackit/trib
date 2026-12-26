@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // making is rolling for a package that depends only on what is in src. Making it twice gives

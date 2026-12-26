@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // The test book of a branch has what trib watch saw of each test. It is a report of its own,

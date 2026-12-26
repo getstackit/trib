@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 // answers has the fields of GitHub's own answers that matter.

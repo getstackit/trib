@@ -14,7 +14,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 const commandVariable = adapter.PrivatePrefix + "LOCAL_WORKER"

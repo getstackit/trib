@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/skills"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/skills"
 	"go.yaml.in/yaml/v3"
 )
 

@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/httpx"
 )
 
 //go:embed web

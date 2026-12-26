@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // Ask encodes a question and checks the adapter's answer.

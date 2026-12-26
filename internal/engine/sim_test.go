@@ -19,8 +19,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/protocol"
+	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 var (

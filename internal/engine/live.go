@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // protocol.Live holds one ref for each stage, saying what is being checked now. It

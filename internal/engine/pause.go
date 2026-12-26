@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // A person can pause a branch's queue in two ways, each by itself. While landing is paused,

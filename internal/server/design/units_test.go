@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/httpx"
 )
 
 // The page's own tests are written for `node --test`, but where checks run there is a browser

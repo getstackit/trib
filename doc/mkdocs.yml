@@ -1,8 +1,8 @@
 site_name: TRIB
 site_description: Agent-first CI and merge queue for Git, on your own machines. Reuse passing checks, test changes together and see what is ready to release.
-site_url: https://jonnii.github.io/trib/
-repo_url: https://github.com/jonnii/trib
-repo_name: jonnii/trib
+site_url: https://getstackit.github.io/trib/
+repo_url: https://github.com/getstackit/trib
+repo_name: getstackit/trib
 docs_dir: src
 site_dir: _site
 strict: true

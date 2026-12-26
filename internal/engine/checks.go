@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/engine/scheduler"
 )
 
 // A queued backend closes queued as soon as it has accepted a job. That

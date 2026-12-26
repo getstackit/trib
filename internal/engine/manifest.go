@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // Manifest is what putting a commit in an environment would change there, and how far

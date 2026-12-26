@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // checkCombined makes sure that a pull request with a whole stack in it is only that: a clean

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // later deletes landed branches as if some time had passed, and returns what is left.

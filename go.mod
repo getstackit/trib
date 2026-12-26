@@ -1,4 +1,4 @@
-module github.com/jonnii/trib
+module github.com/getstackit/trib
 
 go 1.27.5
 

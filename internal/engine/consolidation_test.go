@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // preparedStack makes a stack of two and a pull request that combines them. Neither member

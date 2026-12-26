@@ -3,7 +3,7 @@ package engine
 import (
 	"slices"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // batchInputs describes the original merges even if the queue has moved

@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/adapterexec"
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/httpx"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/adapterexec"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/httpx"
 )
 
 // Connection is an account whose repositories the host can reach. An adapter set it up.

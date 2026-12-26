@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 // atOnce is how many requests to GitHub run at the same time.

@@ -19,9 +19,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/engine/scheduler"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 type CheckName = protocol.CheckName

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // askAgain is how long an answer from an adapter lasts if no more work is handed over.

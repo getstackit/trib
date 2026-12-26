@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestDeploymentObservation(t *testing.T) {

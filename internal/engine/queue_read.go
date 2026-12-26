@@ -3,7 +3,7 @@ package engine
 import (
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // queueRead keeps the watcher report alongside the requests it describes.

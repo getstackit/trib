@@ -9,7 +9,7 @@ go install github.com/jonnii/trib@latest
 trib help
 ```
 
-This installs the latest tagged release. The [CLI reference](cli.md) follows `main`, which may have newer commands. Use `go install github.com/jonnii/trib@main` to follow that version.
+This installs the latest tagged release. The [CLI reference](cli.md) follows `main`, which may have newer commands. Use `go install github.com/getstackit/trib@main` to follow that version.
 
 If your shell can't find `trib`, add Go's install directory to your PATH. By default that's `$(go env GOPATH)/bin`.
 

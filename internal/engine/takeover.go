@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // While trib watch is replaced by a newer one, both run side by side for a while, and the

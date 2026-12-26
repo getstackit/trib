@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/setup"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/setup"
 )
 
 func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
