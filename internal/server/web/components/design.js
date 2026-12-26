@@ -70,13 +70,13 @@ const controls = root => [...root.querySelectorAll(".go, input, select")].filter
 
 function repetition(root) {
   const style = getComputedStyle(root), of = name => parseFloat(style.getPropertyValue(name)) * (style.getPropertyValue(name).trim().endsWith("rem") ? 16 : 1);
-  const sizes = ["--title", "--head", "--body", "--text", "--small", "--label"].map(of), high = of("--press-height"), odd = new Map();
+  const sizes = ["--title", "--head", "--body", "--text", "--small", "--label"].map(of), odd = new Map();
   for (const node of texts(root)) {
     const size = parseFloat(getComputedStyle(node).fontSize);
     if (!sizes.some(s => Math.abs(s - size) < .1)) odd.set(size, node);
   }
   return [...[...odd].map(([size, node]) => `Repetition: ${called(node)} is ${px(size)} high, and text is one of ${sizes.map(px).join(", ")}`),
-    ...controls(root).filter(n => Math.abs(n.offsetHeight - high) > near).map(n => `Repetition: ${called(n)} is ${px(n.offsetHeight)} high, and buttons and fields are ${px(high)}`)];
+    ...controls(root).map(n => [n, parseFloat(getComputedStyle(n).getPropertyValue("--press-height"))]).filter(([n, high]) => Math.abs(n.offsetHeight - high) > near).map(([n, high]) => `Repetition: ${called(n)} is ${px(n.offsetHeight)} high, and buttons and fields there are ${px(high)}`)];
 }
 
 // What stands at the same place in every list, and where that is taken from.
@@ -156,6 +156,12 @@ export function pageFaults() {
   // The river is the main view, so a phone shows its start at once, whatever is above it. The font of this check is wide.
   const river = $("flow"), lowest = .8;
   if (!wide && shown(river) && box(river).top + scrollY > lowest * innerHeight) found.push(`Positioning: the river starts ${px(box(river).top + scrollY)} down, and has to within ${px(lowest * innerHeight)}`);
+  // What is in the header, and doesn't fit beside the sections.
+  const bar = [...document.querySelectorAll("header > :not(#sections, .pop), #sections > *")].filter(shown);
+  for (const [i, node] of bar.entries()) {
+    const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
+    if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
+  }
   const first = $("lanes").hidden ? $("bands").firstElementChild : $("by"), beside = sections[0]?.querySelector("h2");
   if (wide && first && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };

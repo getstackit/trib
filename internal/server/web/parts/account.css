@@ -1,32 +1,22 @@
-/* Something to choose in the header, such as whose work stands out. Browsers draw the arrow of a
-   choice each in their own way. */
-.choice { display: inline-flex; align-items: center; }
-.choice[hidden] { display: none; }
-.choice .icon { margin: 0 var(--beside) 0 -1.5rem; color: var(--quiet); pointer-events: none; }
-:is(#me, #project) { appearance: none; max-width: 12rem; min-height: var(--press-height); padding: 0 1.875rem 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); text-overflow: ellipsis; cursor: pointer; }
-:is(#me, #project):hover { background: var(--picked); }
-
-/* Who signed in, or how to. It is as high as what is beside it, so that the header has one line. */
-#person, .enter { flex: none; display: inline-flex; align-items: center; min-height: var(--press-height); border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); font: inherit; font-size: var(--small); text-decoration: none; cursor: pointer; }
-:is(#person, .enter, #sign-out):hover { background: var(--picked); }
-.enter { padding: 0 .75rem; color: var(--link); font-weight: 600; }
-#person { gap: var(--beside); padding: 0 .5rem; color: var(--ink); font-weight: 600; }
+/* Who signed in, or how to. Nothing in the header has an edge, so that it is a quiet line. */
+#me { max-width: 12rem; }
+#person, .enter { flex: none; display: inline-flex; align-items: center; min-height: var(--press-height); padding: 0 .5rem; border: 0; border-radius: var(--round); background: none; font: inherit; font-size: var(--small); text-decoration: none; cursor: pointer; }
+:is(#person, .enter):hover, #person:has(+ :popover-open) { background: var(--picked); }
+#person:hover, #person:has(+ :popover-open) { box-shadow: var(--bleed); }
+.enter { color: var(--link); font-weight: 600; }
+#person { gap: var(--beside); margin-left: var(--beside); padding: 0; color: var(--ink); font-weight: 500; }
 #person .name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#person .icon { color: var(--quiet); }
-.face { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--ground); font-size: var(--small); font-weight: 600; line-height: 1; }
-#account { position: fixed; inset: auto; margin: 0; min-width: 10rem; max-width: calc(100vw - 2rem); padding: var(--near); border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); color: var(--ink); box-shadow: 0 4px 16px rgb(0 0 0 / .16); }
-#account .name { display: none; padding: var(--beside) .5rem; font-size: var(--small); overflow-wrap: anywhere; }
-#sign-out { display: block; width: 100%; min-height: var(--press-height); padding: 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; font-size: var(--small); text-align: left; cursor: pointer; }
-/* On a phone the name is in the menu. */
-@media (max-width: 899px) {
-  #person { justify-content: flex-end; min-width: var(--press-height); padding: 0; }
-  #person, #person:hover, :is(#me, #project), :is(#me, #project):hover { border: 0; background: none; }
-  :is(#me, #project) { padding: 0 1.25rem 0 0; color: var(--link); text-align: right; }
-  /* The name of a project makes room for the rest, so that this stays one row. */
-  #hosted { flex: 1 1 0; min-width: 0; }
-  #project { max-width: 100%; text-align: left; }
-  #hosted:not([hidden]) ~ #whose #me { max-width: 9.5rem; }
-  .choice .icon { margin: 0 0 0 -1rem; color: var(--link); }
-  #person :is(.name, .icon) { display: none; }
+.face { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ground); font-size: var(--label); font-weight: 600; line-height: 1; }
+#account .name { display: none; }
+/* With less room the name is in the menu. */
+@media (max-width: 1199px) {
+  #person { justify-content: flex-end; }
+  #person .name { display: none; }
   #account .name { display: block; }
+}
+/* The name of a project makes room for the rest, so that this stays one row. */
+@media (max-width: 899px) {
+  #hosted { flex: 1 1 0; }
+  #project { max-width: 100%; }
+  #hosted:not([hidden]) ~ #whose #me { max-width: 9.5rem; }
 }

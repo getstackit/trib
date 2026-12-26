@@ -74,6 +74,17 @@ const own = (selector, change = () => {}) => {
   change(node);
   return node;
 };
+// What is above the page shows here in its place.
+const above = node => {
+  node.removeAttribute("popover");
+  Object.assign(node.style, { position: "static", width: "fit-content" });
+  return node;
+};
+const dropped = (label, names, chosen) => el("div", "pop options", el("b", "", label), ...names.map(name => {
+  const row = el("button", "", el("span", "", name), name === chosen ? icon("passed") : null);
+  row.setAttribute("aria-selected", name === chosen);
+  return row;
+}));
 const output = (check, text, state = "") => () => own("#output", n => fill(n, check && { name: "test", for: "fast", on: "worker-7f9c", started: ago(40), ...check }, text, state));
 const listed = nodes => place("section", "pane", place("div", "list", ...nodes.filter(Boolean)));
 
@@ -181,7 +192,7 @@ const components = [
     { name: "Colors", about: "The variables at the top of page.css, light on the left and dark on the right. A stage is gray, and the last one with an environment is black.", draw: colors },
     { name: "Text", about: "Five sizes, and one for code. Who made something, how many and how long are gray, so that names stand out.", examples: [["", sizes]] },
     { name: "Gaps", about: "The closer two things are, the more they belong together.", examples: [["", gaps]] },
-    { name: "Corners", about: "Boxes, buttons, fields and labels share one.", code: "--round", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
+    { name: "Corners", about: "Boxes, buttons, fields and labels share one. What is above the page is a little rounder.", code: "--round, --soft", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
     { name: "Buttons", about: "Only a promotion is a filled button, so that it stands out. Everything else is a quiet one or a link.", code: ".go .fold", examples: [
       ["Promotion", () => button("go", "Promote 00010001")],
       ["Quiet", () => place("section", "asks", button("go", "See why"))],
@@ -190,8 +201,8 @@ const components = [
     { name: "Fields", code: "#find #me #by #choice", examples: [
       ["Search", () => own("#browse")],
       ["Search, filled in", () => own("#browse", n => { n.querySelector("input").setAttribute("value", "basket"); })],
-      ["Whose work stands out", () => own("#me", n => n.append(new Option("Highlight my work"), new Option("Highlight ann")))],
-      ["Order of a list", () => own("#by")]] },
+      ["Whose work stands out", () => own(".pick:has(#me)", n => n.firstElementChild.append(new Option("Highlight my work"), new Option("Highlight ann")))],
+      ["Order of a list", () => own("#lanes .pick")]] },
     { name: "Line", about: "One thing in a list. It takes one row where there is room, and two if somebody should read what it says.", code: "parts/line.js", examples: [
       ["Quiet", lined({ sign: sign("ready"), title: "Send mail from a queue", by: "kim · 2 commits", time: "6m" })],
       ["Loud", lined({ sign: sign("back trouble"), title: "Read stock from the new API", by: "lee · test failed", time: "12m", loud: true })],
@@ -303,6 +314,11 @@ const components = [
     { name: "Size of a change", about: "Its files, and the lines that it adds and cuts, in the colors of a diff. What is zero is left out.", code: "parts/stats.js", examples: [
       ["In a list", () => listed([[8, 178, 28], [1, 6, 6], [1, 2, 0], [3, 0, 41], [2, 0, 0], [127, 12345, 9876]].map(([files, added, cut]) => line("div", { title: "Share deployment comparisons between promotion previews", by: [stats({ files, added, cut })], time: "7m" })))],
       ["In a sentence", () => el("p", "detail", "5 changes · ", stats({ files: 32, added: 371, cut: 184 }))]] },
+    { name: "Dropdown", about: "A choice, which opens a list above the page. A finger gets the list of the phone.", code: "parts/pop.js dropdowns, parts/pop.css", examples: [
+      ["Its list", () => above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person"))],
+      ["In a form", () => { const node = own("#lanes .pick"); node.className = "pick field"; node.firstElementChild.id = "choice"; return node; }]] },
+    { name: "Account", about: "Who signed in, with a menu for signing out. With less room the name is in the menu.", code: "parts/account.js, parts/pop.css", examples: [
+      ["Its menu", () => above(own("#account"))]] },
     { name: "Promotion review", about: "What a promotion would change, and the last question before it happens.", code: "promote.js view", examples: [
       ["Current version", review(states.current)], ["To decide", review(quiet)], ["Asking once more", review(quiet, {}, "sure")], ["With the diff", review(quiet, {}, "diff")], ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
       ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],
@@ -339,7 +355,7 @@ function worker(data) {
 }
 
 // What each variable is for. One that is missing here still shows up, without a text.
-const uses = { ground: "Behind everything", ink: "Text", quiet: "Text that says more about something", line: "Lines between things", edge: "Around what people can press or type in", bed: "The line of events, empty bars and places", shoal: "The river, and notices", hollow: "Work that isn’t handed over",
+const uses = { ground: "Behind everything", ink: "Text", quiet: "Text that says more about something", line: "Lines between things", edge: "Around what people can press or type in", bed: "The line of events, empty bars and places", shoal: "The river, and notices", raised: "Menus, lists and what explains something, above the page", "raised-edge": "Around what is above the page", "raised-picked": "What somebody points at in a menu", shade: "The shadow of what is above the page", hollow: "Work that isn’t handed over",
   picked: "Behind what is picked or pointed at", new: "Commits that no stage has passed", water: "What is running or queued", done: "What has landed or passed", tag: "Behind the name of a stage", link: "Links", good: "Added lines, in a diff or as a number, and only those",
   first: "Work that was put first", hotfix: "Hotfixes", bad: "Failed", "bad-ground": "Behind what failed", press: "The filled button", "on-press": "The words on it",
   "hotfix-fill": "Behind the name of a hotfix", "bad-fill": "Behind the name of a stage that failed", rim: "The ring of a dot, where checks haven’t passed yet", "lane-1": "Whose work it is, first of four", "lane-2": "Whose work it is, second of four", "lane-3": "Whose work it is, third of four", "lane-4": "Whose work it is, last of four", used: "What people use now, in the history",

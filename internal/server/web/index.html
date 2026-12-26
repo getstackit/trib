@@ -14,17 +14,16 @@
 <header>
   <img src="./favicon.svg" alt="" width="24" height="24">
   <h1 id="repo">trib</h1>
-  <span id="hosted" class="choice" hidden><select id="project" aria-label="Project" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
+  <span id="hosted" class="pick plain" hidden><select id="project" aria-label="Project" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
   <nav id="sections" aria-label="Sections"></nav>
-  <span id="whose" class="choice"><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
+  <span id="whose" class="pick plain"><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
   <p id="fresh" role="status">Loading</p>
   <button id="enter" class="enter" type="button" hidden>Sign in</button>
   <button id="person" type="button" popovertarget="account" aria-label="Your account" hidden>
     <span class="face" aria-hidden="true"></span>
     <span class="name"></span>
-    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg>
   </button>
-  <div id="account" popover>
+  <div id="account" class="pop" popover>
     <b class="name"></b>
     <button id="sign-out" type="button">Sign out</button>
   </div>
@@ -59,12 +58,12 @@
     </section>
     <div id="flow">
       <div id="lanes">
-        <select id="by" aria-label="Group work by" autocomplete="off">
-          <option value="">Not grouped</option>
-          <option value="author">By person</option>
-          <option value="session">By session</option>
-          <option value="folder">By folder</option>
-        </select>
+        <span class="pick plain"><select id="by" aria-label="Group work by" autocomplete="off">
+          <option value="" data-name="Nothing">Not grouped</option>
+          <option value="author" data-name="Person">By person</option>
+          <option value="session" data-name="Session">By session</option>
+          <option value="folder" data-name="Folder">By folder</option>
+        </select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
         <div id="heads" role="group" aria-label="Lanes"></div>
       </div>
       <svg id="dots" aria-hidden="true"></svg>
