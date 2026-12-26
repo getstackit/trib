@@ -69,9 +69,9 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				n.add(res.Passed, res.Tests)
 			}
 			for err == nil && n.again(res) {
-				t.saw(c, p.target, res, past.failed[c.key])
+				t.saw(c, p.target, res, past.failed[c.key], true)
 				was := c
-				was.tests, was.took = res.Tests, res.Run
+				was.tests = res.Tests
 				past.recordFailure(was, failureOf(res.Tests, output.String()))
 				output.Reset()
 				if res, err = t.runForgiving(ctx, backend, c, job, &output); err == nil {
@@ -104,7 +104,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				fmt.Fprintf(t.out, "couldn't check %s from nothing: %s: %v\n", short(p.target), c.name, err)
 				return
 			}
-			t.saw(c, p.target, res, before)
+			t.saw(c, p.target, res, before, true)
 			state := CheckStatePassed
 			if !res.Passed {
 				state = "failed"

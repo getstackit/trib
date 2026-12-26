@@ -335,7 +335,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			state := CheckStatePassed
 			if !res.Passed {
-				c.tests, c.took = res.Tests, res.Run
+				c.tests = res.Tests
 				state, failed = CheckStateFailed, append(failed, c)
 				twice = twice && res.Twice
 				hurry()
@@ -369,7 +369,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				t.onFailure(c.name, true)
 			}
 			if !res.Passed {
-				t.saw(c, commit, res, failures{})
+				t.saw(c, commit, res, failures{}, false)
 				said := failureOf(c.tests, output.String())
 				fmt.Fprintf(&printed, "%s:\n%s\n", c.name, said)
 				t.history.recordFailure(c, said)
@@ -383,19 +383,19 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			// Only the result collector holds the lock on the shared history.
 			for _, attempt := range retries {
 				was := c
-				was.tests, was.took = attempt.Tests, attempt.Run
+				was.tests = attempt.Tests
 				t.history.recordFailure(was, "")
 			}
 			if res.First != "" {
 				first := c
-				first.tests, first.took = res.Before, res.Run/2 // which is both runs together
+				first.tests = res.Before
 				t.history.recordFailure(first, failureOf(res.Before, res.First))
 			}
 			if distrusted {
 				t.live.trust(c)
 			}
 			before := t.history.failed[c.key]
-			t.saw(c, commit, res, before)
+			t.saw(c, commit, res, before, false)
 			if before.count > 0 {
 				t.live.flaked(t.flake(c, commit, before))
 			}
