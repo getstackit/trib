@@ -6,6 +6,7 @@
 </h1>
 
 **Agent-first CI and merge queue for Git. You host it yourself.**
+Open source, under the [MIT license](LICENSE).
 
 [Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
 
