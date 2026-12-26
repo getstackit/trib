@@ -69,11 +69,10 @@ const shortOf = (f, stage) => f.newer ? { title: `${plural(f.newer, "commit")} t
 export function offeredShort(o) {
   if (o.current) return el("section", "offer", promotes(line("button", { sign: dot("runs"), title: o.stage,
     by: `${short(o.runs)} · Up to date`, end: chevron(), loud: true }), o, o.runs, "other"));
-  const why = o.news || o.rest, cut = why.search(/: /), title = cut < 0 ? why.replace(/\.$/, "") : why.slice(0, cut), more = cut < 0 ? "" : why.slice(cut + 2).replace(/\.$/, "");
   return el("section", "offer",
     o.caution ? el("p", "caution", o.caution) : null,
     ...o.from.map(f => line("div", { sign: dot(f.hotfix ? "hotfix" : "landed"), ...shortOf(f, o.stage), end: promotion(o, f), loud: true })),
-    o.from.length ? null : promotes(line("button", { sign: dot(o.moving ? "ready" : o.bad ? "trouble" : "closed"), title, by: [`to ${o.stage}`, more].filter(Boolean).join(" · "), end: chevron(), loud: true }), o, o.runs, "other"),
+    o.from.length ? null : promotes(line("button", { sign: dot(o.moving ? "ready" : o.bad ? "trouble" : "closed"), title: o.stage, by: o.news || o.rest || "Other versions", end: chevron(), loud: true }), o, o.runs, "other"),
     o.from.length && o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
     o.from.length && o.rest ? el("p", "detail newer", o.rest) : null);
 }
@@ -247,7 +246,7 @@ const ask = n => el("li", "", leads(n, line(away(n) ? "a" : "button", { sign: do
 export function askedShort(all) {
   if (all.length < 2) return all.length ? [el("ul", "", ask(all[0]))] : [];
   const [n] = all, above = n.piece?.above.length;
-  const b = line("button", { sign: dot(n.pull ? "review" : "trouble"), title: n.title, by: `first of ${all.length} that need you · ${above ? `holds up ${above} more` : n.note}`, end: chevron(), loud: true });
+  const b = line("button", { sign: dot(n.pull ? "review" : "trouble"), title: n.title, by: `first of ${all.length} that need you · ${above ? `blocks ${plural(above, "other")}` : n.note}`, end: chevron(), loud: true });
   b.type = "button";
   b.dataset.show = b.dataset.key = "needs";
   return [b];

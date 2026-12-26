@@ -154,7 +154,7 @@ function stack(key, group, here) {
   const bar = el("span", "progress", ...parts.map(p => el("i", `${p.state}${p === held ? " holds" : ""}${p.trouble ? " trouble" : ""}`)));
   bar.setAttribute("aria-hidden", "true");
   const draw = p => [...others(p).map(m => member(p, m)), work(p, { step: stepOf(p) + others(p).length, end: whereIs(p, p === held), elsewhere: !here.includes(p), holds: p === held })];
-  return el("section", "stack", line("div", { sign: dot(first.state), title: `Stack of ${n}`, by: [...new Set(group.map(p => p.author)), apart(group) ? "not handed over" : countsOf(group)].join(" · "), loud: true }), bar,
+  return el("section", "stack", line("div", { sign: dot(first.state), title: `Stack of ${n}`, by: [...new Set(group.map(p => p.author)), apart(group) ? "not handed over" : ""].filter(Boolean).join(" · "), loud: true }), bar,
     ...group.filter(p => !folds || here.includes(p)).flatMap(draw), folds ? more(`stack ${key} ${group[0].name}`, elsewhere(rest), ...rest.flatMap(draw)) : null);
 }
 
@@ -226,7 +226,7 @@ const closed = pieces => {
 export function listStretch(data, stretch, pieces, by) {
   const title = el("h2", "", stretch.name, el("span", "detail", ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
   const left = stretch.key === "drafts" ? closed(pieces) : [];
-  if (!of.length) return [title, none("Nothing here right now."), ...left];
+  if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
   if (by) return [title, ...grouped(of, by)];
   if (stretch.batches) {
     const ahead = of[0].ahead;
@@ -269,14 +269,13 @@ export function overview(upper, pieces, asked) {
   const of = closedOf(pieces);
   const rest = upper.toReversed().map(s => [s, lines(s.key, s.pieces.filter(p => p.group ? s.pieces.includes(furthest(p.group)) : !asked.has(p)), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
   if (!of.length && !rest.length) return [];
-  return [el("h2", "", "Work"),
-    ...rest.flatMap(([s, listed]) => [heading(s.name), ...listed]),
+  return [...rest.flatMap(([s, listed]) => [heading(s.name), ...listed]),
     of.length ? more("closed", plural(of.length, "closed pull request"), ...lines("closed", of)) : null];
 }
 
 export function listMatches(stretches, matches, by) {
   const found = stretches.flatMap(s => s.pieces).filter(matches);
-  const title = el("h2", "", found.length === 1 ? "1 match" : `${found.length} matches`, found.length ? el("span", "detail", " lit up in the river") : null);
+  const title = el("h2", "", found.length === 1 ? "1 match" : `${found.length} matches`);
   if (!found.length) return [title, none("Nothing that is on its way matches. Try part of a title, a name, an agent session or a folder.")];
   if (by) return [title, ...grouped(found, by)];
   return [title, ...stretches.flatMap(s => {

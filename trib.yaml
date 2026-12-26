@@ -54,9 +54,10 @@ checks:
     files: [go.mod, go.sum, mise.toml, internal/host/web, internal/httpx, internal/server/design, "internal/server/*.test.mjs", internal/server/web]
   # Run two simulations at a time with new seeds each hour, giving way to landing checks.
   # Stop at the budget once at least one simulation has finished. A hotfix runs one at
-  # a time at full priority.
+  # a time at full priority. The simulator is in the engine's tests, so it has their inputs.
   soak:
     mise: soak
+    files: *engine
     with: {budget: 75s, nice: 10, parallel: 2}
   # The page is up, can read the repository, and keeps strangers out.
   staging-page: |

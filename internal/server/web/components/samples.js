@@ -209,6 +209,10 @@ export const states = {
     production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
   }),
   healthy: () => snapshot(),
+  emptyWithWorkers: () => pooled(),
+  closedOnly: () => snapshot((d, { queue }) => {
+    queue.branches = [branch("cart/total", "Round totals in the cart", "sam", { pull: { ...pull(42, "Round totals in the cart", "closed"), ended: minutes(5) } })];
+  }),
   current: () => snapshot((d, { fast, production, at }) => {
     Object.assign(production, { state: "waiting", waiting: "the new version hasn’t landed work yet", target: at(0), checks: [] });
     Object.assign(production.environment, { running: at(0), behind: 0, ready: "", newer: 0 });

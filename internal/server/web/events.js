@@ -257,5 +257,5 @@ export function draw(spot) {
     : new Date(day).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   return [about.run ? link("Back to all events", "events", "all events") : null, ...days.flatMap(d => [el("h3", "part", name(d.day)), el("ul", "events", ...d.lines)]),
     problem ? el("p", "none", `Can’t get more: ${problem}`) : null,
-    more ? button("Show older ones", "older") : null];
+    more ? button("Show older", "older") : null];
 }

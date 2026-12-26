@@ -245,7 +245,7 @@ const components = [
       ["Something went wrong", () => own("#problem", n => { n.textContent = "git fetch: could not read from the remote repository"; })],
       ["Following a branch", () => place("div", "tracking", button("fold", "Following pay/wallet · In progress"), button("fold", "Stop following"))]] },
     { name: "Headline", about: "How things are, in a few words. It is red if work can’t go on by itself, and not if it is only slow.", code: "parts/headline.js, rows.js headline", examples: [
-      ["Healthy", state(states.healthy)], ["Work on its way", state(states.busy)], ["Broken", state(states.broken)], ["Broken, and the cause is known", state(states.found)], ["A later stage failed", state(states.stageFailed)],
+      ["Broken", state(states.broken)], ["Broken, and the cause is known", state(states.found)], ["A later stage failed", state(states.stageFailed)],
       ["Work waits long", state(states.slow)], ["Nothing lands", state(states.outage)], ["Trib watch is away", state(states.silent)], ["In quarantine", state(states.quarantine)], ["The line is stopped", state(states.stopped)], ["A person paused landing", state(states.paused)], ["New work is paused", state(states.pausedNew)], ["Both are paused", state(states.pausedAll)], ["Nothing verified yet", state(states.unverified)]] },
     { name: "While you were away", about: "For somebody who didn’t look for half an hour: what landed, and what went wrong and was fixed. What needs them is right below. It goes once they have seen it.", code: "away.js, parts/away.css", examples: [
       ["Something went wrong", absent(states.busy)], ["All went well", absent(states.nothingReady, () => missed(true))], ["All that happened", () => listed(away.listOf(missed(), states.busy()))],
@@ -276,7 +276,7 @@ const components = [
   ["River", [
     { name: "Dots", about: "A dot is a piece of work. It is hollow until it is handed over, and larger if it changes more. The ring fills up with the checks that passed.", code: "flow.js dot", examples: [["", dots]] },
     { name: "River", about: "All work on its way, over the branch and its stages.", code: "stream.js drawStream", narrow: true, examples: [
-      ["Busy", stream(states.busy)], ["One batch ahead", stream(states.batches)], ["Finding the cause", stream(states.recovery)], ["A hotfix goes first, and a check failed", stream(states.urgent)], ["Nothing is on its way", stream(states.healthy)], ["One piece is queued", stream(states.one)], ["Nothing can land", stream(states.stopped)], ["One stretch is picked", stream(states.busy, { view: { show: "line" } })],
+      ["Busy", stream(states.busy)], ["One batch ahead", stream(states.batches)], ["Finding the cause", stream(states.recovery)], ["A hotfix goes first, and a check failed", stream(states.urgent)], ["Queue empty", stream(states.healthy)], ["Queue empty with workers", stream(states.emptyWithWorkers)], ["Queue empty with a closed pull request", stream(states.closedOnly)], ["One piece is queued", stream(states.one)], ["Nothing can land", stream(states.stopped)], ["One stretch is picked", stream(states.busy, { view: { show: "line" } })],
       ["What a search finds stands out", stream(states.busy, { lit: matcher("search") })], ["One person’s work stands out", stream(states.busy, { view: { me: "ann" } })],
       ["A lane for each session", stream(states.fewSessions, { by: "session" })], ["100 sessions, of which 4 have a lane", stream(states.manySessions, { by: "session" })], ["Lanes with failed, prioritized and hotfix work", stream(states.busy, { by: "session" })], ["A lane for each person", stream(states.batches, { by: "author" })], ["A lane for each folder", stream(states.urgent, { by: "folder" })],
       ["Pointing at a dot", stream(states.busy, { tip: "search/box" })], ["Landing is paused", stream(states.paused)]] },
@@ -330,7 +330,7 @@ const components = [
       ["All", all()], ["One opened", all({}, "[data-key^='test test TestWork']")], ["A muted one opened", all({}, "[data-key^='test test TestCart']")],
       ["Asking why", asking("why")], ["It was refused", asking("mute", null)], ["Waiting for trib watch", all({ muted: [] }, "[data-key^='test test TestWork']", { mutes: true, muting: [tested().random[0]] })], ["No trib watch asks", all({}, "[data-key^='test test TestWork'], [data-key^='test test TestCart']", {})],
       ["Nothing to do", all({ flaky: 0, wasted: 0, muted: [], random: [], slower: [], skipped: [] })]] },
-    { name: "How long things took", about: "Bars, with the longest at full width.", code: "parts.js times", examples: [["", () => place("div", "times", ...times(states.times()).filter(Boolean))]] },
+    { name: "Timings", about: "Bars, with the longest at full width.", code: "parts.js times", examples: [["", () => place("div", "times", ...times(states.times()).filter(Boolean))]] },
   ]],
 ];
 
@@ -383,7 +383,7 @@ function gaps(box) {
 }
 
 function sizes(box) {
-  const lines = [["#state h2", place("div", "state", el("h2", "", "main is healthy"))], ["h2", el("h2", "", "Needs attention")], ["--text", el("h3", "", "Show delivery dates in the basket")],
+  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["h2", el("h2", "", "Needs attention")], ["--text", el("h3", "", "Show delivery dates in the basket")],
     ["--small", el("span", "detail", "waited 2m 30s to land")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
     const li = el("li", "", el("code", "", name), node);
     Object.assign(li.style, { display: "flex", alignItems: "baseline", gap: "1.5rem", padding: ".5rem 0" });

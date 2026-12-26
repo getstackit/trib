@@ -39,8 +39,8 @@ export function dialsOf(data) {
     return {
       key: d.name, name: k.name, short: k.short, about: k.about, value: v == null ? "nothing lately" : paused(d) ? "paused" : k.says(v, d.of), brief: v == null ? "–" : paused(d) ? "paused" : (k.brief ?? k.says)(v, d.of), none: v == null, off: Boolean(d.off), level: levelOf(d), normal, because: !normal ? "" : d.set ? "as trib.yaml says" : k.because ?? "",
       at: v == null || !most ? null : Math.min(1, v / most), from: d.of ? d.limit / d.of : 0, to: !d.limit ? 0 : d.of ? 1 : 1 / 2.5,
-      known: Boolean(d.off && d.why), causes: d.causes ?? [],
-      why: d.off ? [`Normal is ${normal}.`, d.why ? `Likely why: ${d.why}` : ""].filter(Boolean).join(" ") : "",
+      causes: d.causes ?? [],
+      why: d.off && d.why ? `Likely why: ${d.why}` : "",
       last: Boolean(k.last),
     };
   });
@@ -48,13 +48,12 @@ export function dialsOf(data) {
 }
 
 // verdict sums them up in a title, and if something is off since when, why and what to do. It is
-// bad if work can't go on, and not just because it is slow. It is null if nothing was measured.
+// bad if work can't go on, and not just because it is slow. It is null when nothing is off.
 export function verdict(data) {
   const dials = (data.dials ?? []).filter(d => known[d.name]);
-  if (!dials.length) return null;
   const off = dials.filter(d => d.off)
     .sort((a, b) => (levelOf(b) === "bad") - (levelOf(a) === "bad") || order.indexOf(a.name) - order.indexOf(b.name))[0];
-  if (!off) return { title: "Everything is running as it should", off: "", bad: false, text: "", next: "" };
+  if (!off) return null;
   const bad = isBroken(off), k = known[off.name], cause = off.causes?.[0];
   return { title: bad && k.wrong ? k.wrong : k.late(off.value), off: off.name, bad,
     text: [off.since ? `Since ${clock(off.since)}.` : "", cause?.what ?? off.why ?? ""].filter(Boolean).join(" "), next: cause?.do ?? "" };

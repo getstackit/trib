@@ -22,7 +22,7 @@ test("the branch and a hotfix can both be promoted, each by its own commit", () 
   assert.deepEqual(o.from.map(f => [f.name, f.commit]), [["hotfix", "f".repeat(40)], ["main", at(1)]]);
   assert.match(o.from[0].note, /skipped soak$/);
   assert.match(o.from[1].note, /and 1 earlier commit · passed staging$/);
-  assert.match(o.rest, /1 commit waits for staging/);
+  assert.match(o.rest, /1 commit waiting for staging/);
 });
 
 test("the branch says that it has the hotfix, if that landed there before", () => {
@@ -36,6 +36,7 @@ test("a version at the tip can be up to date while it waits to land work", () =>
   const atTip = { ready: "", newer: 0, running: at(0), behind: 0 };
   const data = report(atTip);
   assert.equal(offers(data)[0].current, true);
+  assert.equal(offers(data)[0].rest, "");
   data.stages.at(-1).state = "waiting";
   assert.equal(offers(data)[0].current, true);
   data.stages.at(-1).state = "failed";
@@ -52,14 +53,14 @@ test("nothing can be promoted during a deployment, or if nothing is ready, and i
   assert.match(busy.news, /Deploying bbbbbbbb/);
   const [none] = offers(report({ ready: "", newer: 0 }));
   assert.deepEqual(none.from, []);
-  assert.match(none.rest, /^Nothing to promote yet: /);
+  assert.equal(none.rest, "1 commit waiting for staging");
 });
 
 test("the branch isn't offered while it lacks a hotfix that is live, and it says what to wait for", () => {
   const live = { running: "f".repeat(40), hotfix: { base: at(3), fixes: [fix({ live: true, in: at(0) })] } };
   const [lacks] = offers(report(live));
   assert.deepEqual(lacks.from, []);
-  assert.match(lacks.rest, /^Nothing to promote yet: b{8} passed staging, but it doesn’t have the hotfix “Stop login from looping” that production runs\. .* Wait for a{8}, which has it and still has to pass staging\.$/);
+  assert.match(lacks.rest, /^b{8} passed staging, but it doesn’t have the hotfix “Stop login from looping” that production runs\. .* Wait for a{8}, which has it and still has to pass staging\.$/);
   live.hotfix.fixes[0].in = undefined;
   assert.match(offers(report(live))[0].rest, /Wait until the hotfix is in main and has passed staging/);
   for (const place of [1, 2]) {
@@ -68,7 +69,7 @@ test("the branch isn't offered while it lacks a hotfix that is live, and it says
   }
   const [refused] = offers(report({ refused: "it isn’t proven" }));
   assert.deepEqual(refused.from, []);
-  assert.match(refused.rest, /^Nothing to promote yet: b{8} passed staging, but it isn’t proven\.$/);
+  assert.match(refused.rest, /^b{8} passed staging, but it isn’t proven\.$/);
   live.hotfix.fixes[0].in = "9".repeat(40); // too long ago to be in the report
   assert.deepEqual(offers(report(live))[0].from.map(f => f.name), ["main"]);
 });

@@ -162,7 +162,7 @@ export function pageFaults() {
     const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
     if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
   }
-  const first = $("by"), beside = sections[0]?.querySelector("h2");
+  const first = $("lanes").hidden ? $("bands").firstElementChild : $("by"), beside = sections[0]?.querySelector("h2");
   if (wide && first && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };
     const middleOf = b => (b.top + b.bottom) / 2, middle = node => middleOf(node === first ? box(node) : firstLine(node)), heads = [first, beside, ...third ? [$("happened-title")] : []].map(middle);

@@ -54,7 +54,7 @@ function everyLanding(past, now) {
   // A day's name needs room, so one that just began or is almost over has none.
   const marks = c.days.map(d => ({ x: Math.max(0, x(d.day)), text: dayName(d.day, now) })).filter((m, i, all) => (all[i + 1]?.x ?? 1.05) - m.x > .16);
   const text = `Half of the work landed within ${said(today)}${before.length ? `. Before that it was ${list(before.map(said))}` : ""}.`;
-  return part("Every landing", text,
+  return part("Every landing", "",
     scatter({ says: text, levels, marks, dots: c.dots.map(d => ({ x: x(d.at), y: y(d.seconds), title: `${d.title}: ${took(d.seconds)}, ${clock(d.at)}` })),
       lines: c.lines.map(l => l.map(u => ({ x: x(u.at), y: y(u.seconds) }))), note: { x: x(c.slowest.at), y: y(c.slowest.seconds), text: `slowest, ${took(c.slowest.seconds)}` } }),
     key([["", "one piece of work"], ["usual", "usual"]]));
@@ -64,8 +64,9 @@ function whereItGoes(past) {
   const c = hours(past.landings);
   if (!c) return null;
   const { top, levels } = levelsOf(Math.max(1, ...c.hours.map(h => h.total)) * 1.12), there = kinds.filter(([k]) => c.whole[k] >= 1), whole = Math.max(.001, c.whole.total);
-  const text = `${Math.round(100 * c.whole.queue / whole)}% is waiting in line. Work took ${took(c.whole.total)} on average in these hours, and the checks were ${took(c.whole.checks)} of that.`;
-  return part("Where that time goes", text,
+  const waiting = `${Math.round(100 * c.whole.queue / whole)}% of the time was spent waiting in line.`;
+  const text = `${waiting} Work took ${took(c.whole.total)} on average in these hours, and the checks were ${took(c.whole.checks)} of that.`;
+  return part("Where that time goes", waiting,
     columns({ says: text, levels, all: c.hours.map(h => ({ at: hourName(h.at), apart: h.apart, text: h.total < 60 ? took(h.total) : `${Math.round(h.total / 60)}m`, title: there.map(([k, name]) => `${took(h[k])} ${name}`).join(", "),
       parts: kinds.map(([k]) => ({ kind: k, size: h[k] / top })) })) }),
     key(there.toReversed().map(([k, name]) => [k, name])));
@@ -91,13 +92,13 @@ function trendOf(c) {
 function beforeLanding(past) {
   const all = runs(past.landings, past.checks);
   if (!all.length) return part("Before landing", "Landing ran no checks in the last three days.");
-  return everyRun("Before landing", "Work waits for these. The number is the usual time of the last ten runs, and each chart has its own scale.", all);
+  return everyRun("Before landing", "Usual times for the last ten runs. Each chart has its own scale.", all);
 }
 
 function afterLanding(past) {
   if (!past.later.length) return null;
   const all = laterRuns(past.later), not = past.later.filter(c => !c.runs.length).map(laterName);
-  return everyRun("After landing", ["Landing doesn’t wait for these, so the dial leaves them out.", not.length ? `${list(not)} didn’t run lately.` : ""].filter(Boolean).join(" "), all);
+  return everyRun("After landing", ["Excluded from check duration.", not.length ? `${list(not)} didn’t run lately.` : ""].filter(Boolean).join(" "), all);
 }
 
 function everyRun(title, text, all) {
@@ -114,7 +115,7 @@ function everyRun(title, text, all) {
 function whatEvidenceSaved(past) {
   const c = saved(past.landings, past.checks), all = c.ran + c.kept, most = Math.max(1, ...c.each.map(o => o.ran + o.kept));
   if (!c.runs || !all) return null;
-  return part("What evidence saved", `Landing didn’t have to run ${took(c.kept)} of checks, ${Math.round(100 * c.kept / all)}% of them, because they had passed on the same files already. ${c.none} of ${plural(c.runs, "run")} had nothing left to check.`,
+  return part("What evidence saved", `Estimated savings of ${took(c.kept)} (${Math.round(100 * c.kept / all)}% of check time). ${c.none} of ${plural(c.runs, "run")} needed no further checks.`,
     el("ul", "measures", ...c.each.map(o => measure(o.name, took(o.kept), `of ${took(o.ran + o.kept)}`, strip(`${took(o.kept)} not run again, ${took(o.ran)} run`, [{ kind: "kept", size: o.kept / most }, { kind: "ran", size: o.ran / most }])))),
     key([["kept", "not run again"], ["ran", "had to run"]]));
 }
@@ -131,8 +132,8 @@ function withoutEvidence(past, commits, now) {
   if (!c) return [];
   const most = 1.15 * Math.max(...c.days.map(d => d.of)), count = d => `${d.without} of ${d.of}`;
   const [last, ...before] = c.days.toReversed(), said = d => `${count(d)} ${{ Today: "today", Yesterday: "yesterday" }[dayName(d.day, now)] ?? `on ${new Date(d.day).toLocaleDateString([], { weekday: "long" })}`}`;
-  const text = `${said(last)} came without evidence${before.length ? `. Before that it was ${list(before.map(said))}` : ""}. The checks it needed ran while landing. Work committed with trib commit has evidence. Changes that no check needs don’t count.`;
-  return [part(name, text,
+  const text = `${said(last)} came without evidence${before.length ? `. Before that it was ${list(before.map(said))}` : ""}.`;
+  return [part(name, "Use trib commit to run checks before landing. Changes that need no checks are excluded.",
     columns({ says: text, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: count(d), title: `${count(d)} came without evidence`, parts: [{ kind: "without", size: d.without / most }, { kind: "", size: (d.of - d.without) / most }] })) }),
     key([["without", "without evidence"], ["", "with evidence"]])), c.work.length ? part("The latest without evidence", "", el("ul", "", ...c.work.slice(0, latest).map(l => el("li", "", leading(commits, l.commit, { sign: dot("landed"), title: l.title, by: madeBy(l), time: dayTime(l.time), loud: true }))))) : null];
 }

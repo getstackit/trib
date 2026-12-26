@@ -28,7 +28,7 @@ function held(data, s) {
     counted += n;
     return [[n, `${o.name}${trouble[o.state] ?? ""}`]];
   }).reverse();
-  return parts.map(([n, what], i) => i ? `${n} for ${what}` : `${plural(n)} ${n > 1 ? "wait" : "waits"} for ${what}`).join(", ");
+  return parts.map(([n, what], i) => i ? `${n} for ${what}` : `${plural(n)} waiting for ${what}`).join(", ");
 }
 
 // lacking says why the newest commit that passed can't replace what a stage runs, because that
@@ -60,14 +60,15 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
       from.push({ name: main, commit: e.ready, newer: e.newer, passed: `passed ${e.after}`, title: data.commits[ready]?.title ?? short(e.ready),
         note: [e.newer > 1 ? `and ${plural(e.newer - 1, "earlier commit")}` : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
     }
-    const waits = held(data, s), news = going(data, s), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
+    const news = going(data, s), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
     // It goes on top of what runs there, so that had better not change now.
     const caution = checked.length ? `The hotfix “${checked[0].title}” is being checked on top of what ${s.name} runs now. If you promote something else first, it has to start over.` : "";
     // The latest version can still be waiting for work to land through it.
     const current = Boolean(e.running) && e.running === data.commits[0]?.sha && ["passed", "waiting"].includes(s.state)
       && !e.strays?.length && !e.ready && !fixes.length && !news && !busy;
+    const rest = lacks ? `${lacks.why} ${lacks.wait}`.trim() : held(data, s) || (!from.length && e.same ? "No deployment needed." : "");
     return { stage: s.name, runs: e.running, current, moving: Boolean(busy), from, news, caution, bad: last(e)?.state === "failed" || last(e)?.state === "refused",
-      rest: busy ? "" : lacks ? `${from.length ? `Nothing from ${main} yet` : "Nothing to promote yet"}: ${lacks.why} ${lacks.wait}`.trim() : waits ? `${from.length ? "Newer: " : "Nothing to promote yet: "}${waits}.` : from.length ? "" : e.same ? "Nothing newer needs to go there." : "Nothing newer to promote." };
+      rest: busy || current ? "" : rest };
   });
 }
 

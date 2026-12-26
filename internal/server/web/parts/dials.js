@@ -21,15 +21,7 @@ export const rangeOf = d => d.normal ? `Normal is ${d.normal}${d.because ? `, ${
 // explain is what somebody reads who points at a dial: what it measures, how that is now, and
 // what matters most about it.
 export const explain = d => [el("p", "", d.about), el("p", "", el("b", d.level, `Now: ${d.value}.`), ` ${rangeOf(d)}`),
-  ...d.causes.slice(0, 1).flatMap(c => [el("p", "", c.what), c.do ? el("p", "detail", ...say(c.do)) : null]),
-  el("p", "detail", d.causes.length > 1 ? "Click for the other causes, and how it was before." : "Click to see how it was before.")].filter(Boolean);
-
-// causes leaves out what is off without a known reason if another has one, since that is more of the same.
-// The one that the headline is about is said there.
-function causes(all, said) {
-  const off = all.filter(d => d.why && d.key !== said), known = off.filter(d => d.known);
-  return known.length ? known : off;
-}
+  ...d.causes.slice(0, 1).flatMap(c => [el("p", "", c.what), c.do ? el("p", "detail", ...say(c.do)) : null])].filter(Boolean);
 
 // dials takes measures with a name, a value in words, where that is in its range, and why if
 // it is off. On a phone they are called by their short name and value, so that all fit beside
@@ -44,4 +36,4 @@ export const dials = (all, picked = "", said = "") => all.length ? [el("ul", "di
   item.setAttribute("aria-describedby", "explain");
   item.setAttribute("aria-pressed", String(d.key === picked));
   return el("li", "", item);
-})), ...causes(all, said).map(d => el("p", "cause", el("b", "", `${d.name}.`), ` ${d.why}`))] : [];
+})), ...all.filter(d => d.why && d.key !== said).map(d => el("p", "cause", el("b", "", `${d.name}.`), ` ${d.why}`))] : [];
