@@ -241,6 +241,17 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			doubted := false
 			job.Sure = t.persist // so that nobody looks into a fluke
+			if t.persist && !c.outside && !job.Step {
+				attempts := &LocalRetries{Time: started.UTC(), Check: c.name, Key: c.key, Candidate: job.Commit, Base: t.base, On: thisPlatform, Target: t.mutes.target()}
+				job.attempts = attempts
+				defer func() {
+					if err := t.repo.saveRetries(attempts); err != nil {
+						mu.Lock()
+						fmt.Fprintf(t.out, "        couldn't save local retries for %s: %v\n", c.name, err)
+						mu.Unlock()
+					}
+				}()
+			}
 			if t.persist {
 				job.Doubt = func(output []byte, took time.Duration) {
 					mu.Lock()
@@ -290,7 +301,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				fmt.Fprintf(t.out, "        %s failed again, so it runs without your change too, on %s\n", c.name, short(t.base))
 				mu.Unlock()
 				var same, blamed bool
-				same, blamed, verdict = t.failsWithout(ctx, c, res.Tests)
+				same, blamed, verdict = t.failsWithout(ctx, c, res.Tests, job.attempts)
 				if err = ctx.Err(); err == nil && blamed && res.Late == 0 {
 					mu.Lock()
 					fmt.Fprintf(t.out, "        %s\n        in case it fails at random, %s runs up to %d more times with your change\n", verdict, c.name, mostTries-2)

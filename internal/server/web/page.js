@@ -7,6 +7,7 @@ import { act, offers, open as openPromotion, shownCommit } from "./promote.js";
 import { strandedFixes } from "./hotfixes.js";
 import { logOf, shows } from "./log.js";
 import { showAccount } from "./parts/account.js";
+import { dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import { dialOf } from "./behind.js";
 import * as releases from "./releases.js";
@@ -102,7 +103,11 @@ function drawNames(pieces) {
   if (view.me && !names.includes(view.me)) names.unshift(view.me);
   const all = ["", ...names], select = $("me");
   if (document.activeElement !== select && all.join("\n") !== [...select.options].map(o => o.value).join("\n"))
-    select.replaceChildren(new Option("Highlight my work", ""), ...names.map(n => new Option(`Highlight ${n}`, n)));
+    select.replaceChildren(...all.map(n => {
+      const option = new Option(n ? `Highlight ${n}` : "Highlight my work", n);
+      option.dataset.name = n || "Nobody";
+      return option;
+    }));
   select.value = view.me;
 }
 
@@ -318,7 +323,7 @@ function explained(key = explaining) {
   const beside = d ? null : node.parentElement.getBoundingClientRect();
   const box = node.getBoundingClientRect(), end = $("dials").getBoundingClientRect().right;
   tip.style.left = `${scrollX + Math.max(16, Math.min(beside ? beside.right + 12 : box.left, end - tip.offsetWidth))}px`;
-  tip.style.top = `${scrollY + (beside ? box.top - 8 : box.bottom + 8)}px`;
+  tip.style.top = `${scrollY + Math.min(beside ? box.top - 8 : box.bottom + 8, innerHeight - tip.offsetHeight - 8)}px`;
 }
 const placeAt = e => e.target.closest("[data-tip]")?.dataset.tip ?? "";
 $("bands").addEventListener("pointerover", e => { if (e.pointerType === "mouse") explained(placeAt(e)); });
@@ -512,6 +517,7 @@ $("enter").addEventListener("click", () => location.reload()); // which asks the
 // Whoever signed in is on the page itself, since the status is the same for everybody.
 const { person } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
+dropdowns();
 $("sign-out").addEventListener("click", async () => {
   try {
     const reply = await fetch(below("sign-out"), { method: "POST" });

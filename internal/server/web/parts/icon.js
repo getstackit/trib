@@ -38,6 +38,7 @@ const shapes = {
   search: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0 -9zM10.3 10.3l3.4 3.4",
   // What a press does
   more: "M6 3.5L10.5 8L6 12.5",
+  down: "M3.5 6L8 10.5L12.5 6",
   leaves: "M9.5 2.5h4v4M13.5 2.5l-6 6M6.5 3.5h-3a1 1 0 0 0 -1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1 -1v-3",
 };
 

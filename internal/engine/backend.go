@@ -54,9 +54,10 @@ type Job struct {
 	// Tape, if there is one, gets what the command prints while it runs.
 	Tape *Tape
 
-	spare   bool // only take an idle slot, never queue behind required checks
-	scratch string
-	slot    string // which of the jobs at once it is, on a worker
+	spare    bool          // only take an idle slot, never queue behind required checks
+	attempts *LocalRetries // private to this commit check
+	scratch  string
+	slot     string // which of the jobs at once it is, on a worker
 }
 
 // Result is the answer to a job, and where the time went.
@@ -417,6 +418,12 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	res.Run += took
 	if job.Tests != "" && ctx.Err() == nil {
 		res.Tests = readReports(dir, job.Tests)
+	}
+	if job.attempts != nil && ctx.Err() == nil && !job.Step {
+		var status *exec.ExitError
+		if err == nil || (errors.As(err, &status) && status.ExitCode() != untoldStatus) {
+			job.attempts.record(job.Commit, res.Tests, took, err == nil && !late, late, said)
+		}
 	}
 	if late && ctx.Err() == nil {
 		res.Late = max(took, job.Limit) // whatever it says after that

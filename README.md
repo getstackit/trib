@@ -295,6 +295,28 @@ never run
 - This is in the repository, at `refs/trib/tests/<branch>`. It can lag by up to 20 minutes, or by a
   minute after a test failed.
 
+### What retries cost
+
+Run `trib tests -retries` to see how often each retry recovered and how much command time
+it added. The denominator is the checks that reached that attempt. Running without the staged
+change costs time too and is reported separately.
+
+- Local attempts come from this clone's `trib commit` runs that started with a failure.
+  The log records the temporary staged commit, evidence key, platform, time, duration, tests
+  and bounded error output for each attempt, including the comparison with the base.
+  Output may contain private data. The log stays in the common Git directory under
+  `trib/retries`, shared by worktrees, with a 4 MiB limit. It can be removed between runs.
+- Landing retries are the timed reruns seen in the same landing run for the same tip,
+  stage and check after a failure. A worker may retry internally without a separate event.
+- Two or more failing checks in one local invocation, landing run or commit's evidence
+  appear together. The sources can overlap. Treat hints about a shared cause as leads.
+- A tip returned by checks that later landed unchanged is a possible false handback.
+  The base or environment might have changed. The report also lists checks that failed
+  on landed commits, including evidence disproved by fresh verification.
+- The report covers at most 14 days, limited by retained events, the last 1,000 commits
+  and local history. Use `trib tests -retries -json` for the retained details, including
+  local output. Use `-local` to read without fetching.
+
 ### Muting a test that fails at random
 
 Until somebody mends it, such a test keeps handing back good work. You can have its failures not

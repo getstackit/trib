@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -21,7 +22,8 @@ func testsCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 	if len(args) > 0 && (args[0] == "mute" || args[0] == "unmute") {
 		return muteCommand(ctx, flags, args[0], args[1:])
 	}
-	var asJSON bool
+	var asJSON, retries bool
+	flags.BoolVar(&retries, "retries", false, "")
 	repo := repositoryFlags(flags)
 	flags.BoolVar(&asJSON, "json", false, "")
 	if err := parse(flags, args); err != nil {
@@ -30,6 +32,16 @@ func testsCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 	t, err := repo.reader()
 	if err != nil {
 		return err
+	}
+	if retries {
+		report, err := t.Retries(ctx, repo.ref)
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			return writeJSON(os.Stdout, report)
+		}
+		return writeRetries(os.Stdout, report)
 	}
 	s, err := t.FreshTests(ctx, repo.ref)
 	if err != nil {
@@ -167,4 +179,63 @@ func failureLines(said string) []string {
 		lines = slices.Replace(lines, half, half+cut, fmt.Sprintf("[%s left out, see trib tests -json]", plural(cut, "line")))
 	}
 	return lines
+}
+
+func writeRetries(w io.Writer, r engine.RetryReport) error {
+	out := bufio.NewWriter(w)
+	fmt.Fprintf(out, "Retained retries since %s\n", r.Since.Local().Format(time.DateOnly))
+	rates := func(name string, all []engine.RetryRate) {
+		if len(all) == 0 {
+			fmt.Fprintf(out, "%s: no recorded retries\n", name)
+			return
+		}
+		for _, a := range all {
+			fmt.Fprintf(out, "%s attempt %d: %d of %d recovered (%.1f%%), %s extra\n", name, a.Attempt, a.Recovered, a.Tried, 100*float64(a.Recovered)/float64(a.Tried), seconds(a.Seconds))
+		}
+	}
+	rates("Local commit", r.Commit)
+	if r.BaseSeconds > 0 {
+		fmt.Fprintf(out, "Comparisons without the change took %s\n", seconds(r.BaseSeconds))
+	}
+	rates("Landing", r.Landing)
+	for _, n := range slices.Sorted(maps.Keys(r.Recovered)) {
+		fmt.Fprintf(out, "Commit evidence: %s recovered after %s\n", plural(r.Recovered[n], "check"), plural(n, "failure"))
+	}
+	fmt.Fprintf(out, "%d of %d tips returned by checks later landed unchanged (possible false handbacks)\n", len(r.Unchanged), r.Returned)
+	for _, tip := range r.Unchanged {
+		fmt.Fprintf(out, "  %s\n", short(tip))
+	}
+	groups := func(title string, all []engine.FailureGroup) {
+		fmt.Fprintf(out, "\n%s (%d)\n", title, len(all))
+		for _, g := range all[:min(len(all), 10)] {
+			fmt.Fprintf(out, "  %s  %s  %s  %s\n", g.Time.Local().Format("Jan 02 15:04"), short(g.Commit), g.Source, strings.Join(g.Checks, ", "))
+			if g.Hint != "" {
+				fmt.Fprintf(out, "    %s\n", g.Hint)
+			}
+		}
+	}
+	groups("Checks that failed together", r.Groups)
+	groups("Failures on landed commits", r.After)
+	if len(r.Local) > 0 {
+		fmt.Fprintln(out, "\nRecent local failures (full retained attempts in -retries -json)")
+	}
+	for _, h := range slices.Backward(r.Local[max(0, len(r.Local)-5):]) {
+		fmt.Fprintf(out, "  %s  %s  %s on %s\n", h.Time.Local().Format("Jan 02 15:04"), short(h.Candidate), h.Check, h.On)
+		for _, a := range h.Attempts {
+			where, state := "staged", "failed"
+			if a.Base {
+				where = "base"
+			}
+			if a.Passed {
+				state = "passed"
+			} else if a.Timeout {
+				state = "timed out"
+			}
+			fmt.Fprintf(out, "    %s %s in %s %s\n", where, state, seconds(a.Seconds), strings.Join(a.Tests, ", "))
+			for _, line := range failureLines(a.Output) {
+				fmt.Fprintf(out, "      %s\n", line)
+			}
+		}
+	}
+	return out.Flush()
 }

@@ -120,6 +120,9 @@ What people can look at, such as what is behind a dial, is a view with a file of
 What several views draw goes in `internal/server/web/parts/`, a file for each part with its
 styles beside it. A part draws what it is given and knows nothing about queues or promotions.
 
+What opens above the page has the class `pop`, from `parts/pop.css`. For a choice write a plain
+`<select>` in a `pick`, and `parts/pop.js` gives it our own list.
+
 The design rests on four things. Sizes, gaps and colors are variables at the top of `page.css`;
 use those instead of new numbers.
 
