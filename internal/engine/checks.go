@@ -241,7 +241,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			doubted := false
 			job.Sure = t.persist // so that nobody looks into a fluke
 			if t.persist && !c.outside && !job.Step {
-				attempts := &LocalRetries{Time: started.UTC(), Check: c.name, Key: c.key, Candidate: job.Commit, Base: t.base, On: thisPlatform, Target: t.mutes.target()}
+				attempts := &LocalRetries{Time: started.UTC(), Check: c.name, Key: c.key, Candidate: commit, Base: t.base, On: thisPlatform, Target: t.mutes.target()}
 				job.attempts = attempts
 				defer func() {
 					if err := t.repo.saveRetries(attempts); err != nil {
