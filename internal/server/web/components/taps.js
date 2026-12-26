@@ -5,6 +5,7 @@
 // do, and what should be true afterwards. Those of a view leave the page as they found it, as
 // far as they can, because the ones of the next view follow them.
 import { until } from "./drawn.js";
+import * as account from "./taps/account.js";
 import * as away from "./taps/away.js";
 import * as dials from "./taps/dials.js";
 import * as environments from "./taps/environments.js";
@@ -23,6 +24,7 @@ import * as workers from "./taps/workers.js";
 function stepsFor() {
   // Choose by request so a missing control fails its own step.
   const asked = new URLSearchParams(location.search);
+  if (asked.has("person")) return account.everywhere;
   if (asked.has("away")) return away.everywhere;
   switch (asked.get("state")) {
     case "environments": return environments.candidate;

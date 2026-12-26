@@ -3,6 +3,7 @@
 //
 // To add something, give it an entry in components. An example has a name and a function that
 // draws it: it returns nodes, or puts them in the box that it is given if it has to measure them.
+import { showAccount } from "../parts/account.js";
 import * as environments from "../environments.js";
 import * as events from "../events.js";
 import { dot } from "../flow.js";
@@ -216,8 +217,12 @@ const components = [
       n.querySelector("#repo").textContent = "shop";
       n.querySelector("#fresh").textContent = "";
       n.querySelector("#me").append(new Option("Highlight my work"));
-      n.querySelector("#person").hidden = false;
-      n.querySelector("#person span").textContent = "ann";
+      showAccount(n, "ann");
+    })], ["The sign-in ended", () => own("header", n => {
+      n.querySelector("#repo").textContent = "shop";
+      n.querySelector("#fresh").textContent = "";
+      n.querySelector("#me").append(new Option("Highlight my work"));
+      n.querySelector("#enter").hidden = false;
     })]] },
     { name: "Sections", about: "Where people can go. Each opens beside the river, or over it on a phone, and only shows if there is something in it.", code: "sections.js", examples: [
       ["In the river", () => place("nav", "sections", ...links({ data: states.busy(), measured: dialsOf(states.busy()) }, "events"))],

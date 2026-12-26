@@ -102,13 +102,9 @@ func signingIn(t *testing.T) (*tool, *people, *browser) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	p.add(mux, peoplePassword)
+	p.add(mux)
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		v := visitorOf(r)
-		io.WriteString(w, v.name)
-		if v.verified {
-			io.WriteString(w, " verified")
-		}
+		io.WriteString(w, visitorOf(r).name)
 	})
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pattern := mux.Handler(r); pattern != "" {
@@ -125,13 +121,16 @@ func TestSigningIn(t *testing.T) {
 	if w := b.do("GET", "/promote/a?me=ann"); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "" || !strings.Contains(w.Body.String(), `href="/sign-in?to=%2fpromote%2fa%3fme%3dann"`) || !strings.Contains(w.Body.String(), "Sign in with Forge") {
 		t.Errorf("a stranger got %d %s", w.Code, w.Body)
 	}
+	if w := b.do("GET", "/parts/account.css"); w.Code != 200 {
+		t.Errorf("the page for signing in can't have its styles: %d", w.Code)
+	}
 	if w := b.do("GET", "/status.json"); w.Code != 401 || w.Body.String() != "sign in first\n" {
 		t.Errorf("a stranger got %d %s", w.Code, w.Body)
 	}
 	if w := b.signIn(t, "?to=/promote/a%3Fme=ann", "right"); w.Code != 303 || w.Header().Get("Location") != "/promote/a?me=ann" {
 		t.Fatalf("got %d %s %s", w.Code, w.Header(), w.Body)
 	}
-	if w := b.do("GET", "/status.json"); w.Code != 200 || w.Body.String() != "ann verified" {
+	if w := b.do("GET", "/status.json"); w.Code != 200 || w.Body.String() != "ann" {
 		t.Errorf("got %d %s", w.Code, w.Body)
 	}
 
@@ -257,16 +256,23 @@ func TestLosingAccess(t *testing.T) {
 	want("lost access", 401, 401)
 }
 
-func TestThePasswordStillWorks(t *testing.T) {
+func TestThePasswordIsForPrograms(t *testing.T) {
 	_, _, b := signingIn(t)
-	if w := b.do("GET", "/with-password"); w.Code != 401 || w.Header().Get("WWW-Authenticate") == "" {
-		t.Errorf("the browser isn't asked for it: %d", w.Code)
+	for path, method := range map[string]string{"/": "GET", "/status.json": "GET", "/live": "GET", engine.OutputPath: "GET", "/promote": "POST", mutePath: "POST"} {
+		if w := b.do(method, path, withPassword); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "" {
+			t.Errorf("the password gives %d at %s", w.Code, path)
+		}
 	}
-	if w := b.do("GET", "/with-password", withPassword); w.Code != 303 || w.Header().Get("Location") != "/" {
-		t.Errorf("got %d", w.Code)
+	if w := b.do("GET", "/with-password", withPassword); w.Code != 401 {
+		t.Errorf("the old way in answers %d", w.Code)
 	}
-	if w := b.do("GET", engine.AskedPath, withPassword); w.Code != 200 || w.Body.String() != "bob" {
-		t.Errorf("trib watch gets %d %s", w.Code, w.Body)
+	for path, method := range map[string]string{engine.AskedPath: "GET", engine.AskedMutesPath: "GET", engine.WatchPath: "GET", engine.NewsPath: "POST", engine.OutputPath: "POST", "/metrics": "GET"} {
+		if w := b.do(method, path, withPassword); w.Code != 200 || w.Body.String() != "" {
+			t.Errorf("trib watch gets %d %q at %s", w.Code, w.Body, path)
+		}
+		if w := b.do(method, path); w.Code != 401 {
+			t.Errorf("a stranger gets %d at %s", w.Code, path)
+		}
 	}
 	b.signIn(t, "", "right")
 	for path, method := range map[string]string{engine.AskedPath: "GET", engine.WatchPath: "GET", engine.NewsPath: "POST", engine.OutputPath: "POST", "/added-later": "POST"} {
@@ -274,17 +280,17 @@ func TestThePasswordStillWorks(t *testing.T) {
 			t.Errorf("a person can pass for trib watch at %s", path)
 		}
 	}
-	if w := b.do("GET", "/status.json", withPassword); w.Body.String() != "ann verified" {
-		t.Errorf("who signed in counts, not %s", w.Body)
+	if w := b.do("GET", "/status.json", withPassword); w.Body.String() != "ann" {
+		t.Errorf("a browser that still sends the password is %s", w.Body)
 	}
 }
 
 func TestThePageSaysWhoLooks(t *testing.T) {
 	index := []byte(`<html ` + personMark + `>`)
 	for want, v := range map[string]visitor{
-		`<html data-person="">`:                   {name: "ann", can: mayPromote},
-		`<html data-person="ann">`:                {name: "ann", can: mayPromote, verified: true},
-		`<html data-person="a&#34;b" data-looks>`: {name: `a"b`, can: mayLook, verified: true},
+		`<html data-person="">`:                   {},
+		`<html data-person="ann">`:                {name: "ann", can: mayPromote},
+		`<html data-person="a&#34;b" data-looks>`: {name: `a"b`, can: mayLook},
 	} {
 		if got := string(signedInAs(index, v)); got != want {
 			t.Errorf("got %s, want %s", got, want)
@@ -301,9 +307,8 @@ func TestThePageSaysWhoLooks(t *testing.T) {
 
 func TestWhoAskedForIt(t *testing.T) {
 	for want, v := range map[string]*visitor{
-		"bob on the page":                    nil, // nobody can sign in here
-		"bob on the page, with the password": {name: "bob", can: mayPromote},
-		"ann on the page":                    {name: "ann", can: mayPromote, verified: true},
+		"bob on the page": nil, // nobody can sign in here
+		"ann on the page": {name: "ann", can: mayPromote},
 	} {
 		r := httptest.NewRequest("POST", "/promote", nil)
 		withPassword(r)
