@@ -2445,6 +2445,13 @@ folder: the workers' passwords are made from a secret in it. `TRIB_PROJECTS`, su
 
 Everybody with the page's password can see and change all projects.
 
+**If each project has a `trib watch` of its own already,** `trib host -pages` only shows their pages in
+one place. It runs no `trib watch`, needs no key that can push, and keeps nothing, so the projects are
+those in `TRIB_PROJECTS` and nobody can change them on the page. In the image, that is `tini --
+trib-start pages`. Tell each `trib watch` where its page is, such as `-page
+https://trib.example.com/p/one`. You can put it where the page of one project was: name that one first,
+and links to it, its webhook and its `trib watch` still get there.
+
 **Repositories on GitHub.** "Connect an account" on the page makes a GitHub App that belongs to you
 or your organization, and you choose which repositories it can see. Then you pick one from a list.
 trib gets a login for each project that works for an hour and for that repository only, and GitHub

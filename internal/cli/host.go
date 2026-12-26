@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -19,11 +20,16 @@ const projectsVariable = "TRIB_PROJECTS"
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var dir, addr, connect string
+	var pages bool
+	flags.BoolVar(&pages, "pages", false, "")
 	flags.StringVar(&dir, "dir", "trib-host", "")
 	flags.StringVar(&connect, "connect", "", "")
 	flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	if pages && connect != "" {
+		return errors.New("-connect doesn't go with -pages, which changes nothing about the projects")
 	}
 	program, err := os.Executable()
 	if err != nil {
@@ -41,7 +47,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 			return err
 		}
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program})
+	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages})
 	if err != nil {
 		return err
 	}
@@ -60,6 +66,9 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		if err := h.Put(host.Project{Name: name, URL: url}); err != nil {
 			return fmt.Errorf("%s: %w", projectsVariable, err)
 		}
+	}
+	if pages && len(h.Projects()) == 0 {
+		return fmt.Errorf("-pages needs the projects in %s", projectsVariable)
 	}
 	return h.Serve(ctx, addr)
 }

@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 const image = "ghcr.io/getstackit/trib-worker:latest";
 let projects = null;
 const states = new Map(); // what each project's page last said, by name
+let connected = false;    // whether the connected accounts were asked for
 const asked = new Set();  // projects that someone is about to remove
 
 function say(problem) {
@@ -76,16 +77,21 @@ function draw() {
   const open = new Set([...document.querySelectorAll("details[open]")].map(d => d.dataset.name));
   const at = document.activeElement?.dataset?.focus;
   $("fresh").textContent = plural(projects.length, "project");
+  $("add").hidden = projects.some(p => !p.work);
+  if (!$("add").hidden && !connected) connections();
   $("projects").replaceChildren(...projects.map(p => {
     const link = el("a", "", p.name), h = about(p), workers = states.get(p.name)?.queue?.worker?.pool?.workers;
     link.href = `p/${encodeURIComponent(p.name)}/`;
     link.dataset.focus = `link ${p.name}`;
-    const summary = el("summary", "", "Set up"), more = el("details", "", summary, setup(p));
-    summary.dataset.focus = `setup ${p.name}`;
-    more.dataset.name = p.name;
-    more.open = open.has(p.name);
+    // If its trib watch runs elsewhere, there is nothing to set up here.
+    const summary = el("summary", "", "Set up"), more = p.work ? el("details", "", summary, setup(p)) : null;
+    if (more) {
+      summary.dataset.focus = `setup ${p.name}`;
+      more.dataset.name = p.name;
+      more.open = open.has(p.name);
+    }
     return el("li", "", el("h2", "", link), el("p", h.bad ? "bad" : "", h.title), told(h) ? el("p", "detail", told(h)) : null,
-      el("p", "detail", [p.url, p.landing ? "lands work" : "only checks main", workers ? workers.length ? plural(workers.length, "worker") : "no workers yet" : ""].filter(Boolean).join(" · ")), more);
+      el("p", "detail", [p.url, !p.work ? "" : p.landing ? "lands work" : "only checks main", workers ? workers.length ? plural(workers.length, "worker") : "no workers yet" : ""].filter(Boolean).join(" · ")), more);
   }));
   if (at) document.querySelector(`[data-focus="${CSS.escape(at)}"]`)?.focus();
 }
@@ -121,6 +127,7 @@ $("add").addEventListener("submit", async e => {
 // connections lists what the connected accounts have. Finding out takes a while, so it only
 // happens when the page opens and when someone comes back to it.
 async function connections() {
+  connected = true;
   let all;
   try {
     const reply = await fetch("connections.json");
@@ -154,8 +161,7 @@ async function connections() {
       el("p", "detail", c.problem || (c.repositories.length ? "" : "It can't see any repositories yet. "), manage));
   }));
 }
-connections();
-addEventListener("focus", connections);
+addEventListener("focus", () => { if (connected) connections(); });
 
 async function keepLooking() {
   // Not while someone selects the command.

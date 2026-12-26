@@ -84,7 +84,7 @@ func (h *Host) run(ctx context.Context, p Project, before *runner) *runner {
 	return r
 }
 
-// once runs the programs until one of them stops, and then stops the other.
+// once runs the programs until one of them stops, and then stops the others.
 func (h *Host) once(ctx context.Context, r *runner) error {
 	p := r.project
 	l, err := h.logIn(ctx, p)
@@ -98,21 +98,24 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 	if err != nil {
 		return err
 	}
-	work, err := freeAddress()
-	if err != nil {
-		return err
+	programs, work := [][]string{{"serve", "-hosted", "-addr", page}}, ""
+	if !h.OnlyPages {
+		if work, err = freeAddress(); err != nil {
+			return err
+		}
+		watch := []string{"watch", "-workers", work, "-page", "http://" + page}
+		if p.Landing {
+			watch = append(watch, "-land", "-drain", "20s")
+		}
+		programs = append(programs, watch)
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	watch := []string{"watch", "-workers", work, "-page", "http://" + page}
-	if p.Landing {
-		watch = append(watch, "-land", "-drain", "20s")
-	}
 	var wg sync.WaitGroup
 	if l != nil {
 		go h.renew(ctx, p, l)
 	}
-	for _, args := range [][]string{{"serve", "-hosted", "-addr", page}, watch} {
+	for _, args := range programs {
 		cmd := exec.CommandContext(ctx, h.Program, args...)
 		cmd.Dir, cmd.Env = h.clone(p.Name), h.environment(p, l)
 		out := h.out.of(p.Name)

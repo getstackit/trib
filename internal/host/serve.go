@@ -53,10 +53,13 @@ func (h *Host) Serve(ctx context.Context, addr string) error {
 type Status struct {
 	Project
 	Problem string `json:"problem,omitempty"` // why it doesn't run
-	Work    struct {
-		Path     string `json:"path"`
-		Password string `json:"password"`
-	} `json:"work"` // what a worker needs
+	Work    *Work  `json:"work,omitempty"`    // nothing if its trib watch runs elsewhere
+}
+
+// Work is what a worker needs.
+type Work struct {
+	Path     string `json:"path"`
+	Password string `json:"password"`
 }
 
 // Handler answers for the page, for each project's page under /p/, and for their workers.
@@ -66,7 +69,7 @@ func (h *Host) Handler() http.Handler {
 		panic(err) // the files are built in
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServerFS(files))
+	mux.Handle("/", h.first(files))
 	mux.Handle("/page/", http.StripPrefix("/page/", http.FileServerFS(server.Files())))
 	mux.HandleFunc("GET /projects.json", func(w http.ResponseWriter, _ *http.Request) {
 		all := []Status{}
@@ -75,12 +78,65 @@ func (h *Host) Handler() http.Handler {
 			if r := h.runner(p.Name); r != nil {
 				_, _, s.Problem = r.at()
 			}
-			s.Work.Path, s.Work.Password = "p/"+p.Name, h.WorkPassword(p.Name)
+			if !h.OnlyPages {
+				s.Work = &Work{"p/" + p.Name, h.WorkPassword(p.Name)}
+			}
 			all = append(all, s)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(all)
 	})
+	if !h.OnlyPages {
+		h.addChanges(mux)
+	}
+	mux.HandleFunc("/p/{name}/", h.toPage)
+	mux.HandleFunc("GET /p/{name}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/p/"+url.PathEscape(r.PathValue("name"))+"/", http.StatusSeeOther)
+	})
+
+	// These have checks of their own: workers have a password for their project, and what the
+	// forge sends is signed.
+	open := http.NewServeMux()
+	open.HandleFunc("POST /p/{name}/hooks/forge", h.fromForge)
+	if h.OnlyPages {
+		open.HandleFunc("POST /hooks/forge", h.toFirst(h.fromForge))
+	} else {
+		open.HandleFunc("/p/{name}/work/", h.toWork)
+		open.HandleFunc("POST /hooks/{id}", h.hook)
+	}
+	open.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
+	open.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
+		if engine.Version() == "" {
+			http.Error(w, "unknown", http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintln(w, engine.Version())
+	})
+	// The browser adds the password by itself, so another site could send something along.
+	sameSite := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.Password == "" && !httpx.LoopbackHost(r.Host) {
+			// Another site can point its own name at this machine.
+			http.Error(w, "unknown host", http.StatusForbidden)
+			return
+		}
+		if _, pattern := open.Handler(r); pattern != "" {
+			open.ServeHTTP(w, r)
+			return
+		}
+		if _, given, _ := r.BasicAuth(); h.Password != "" && !httpx.SameSecret(given, h.Password) {
+			httpx.RequirePassword(w)
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/p/") { // those say it themselves
+			httpx.PageHeaders(w.Header(), "'self'")
+		}
+		sameSite.ServeHTTP(w, r)
+	})
+}
+
+// addChanges adds what people can change on the page.
+func (h *Host) addChanges(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /projects/{name}", func(w http.ResponseWriter, r *http.Request) {
 		var p Project
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&p); err != nil {
@@ -115,46 +171,43 @@ func (h *Host) Handler() http.Handler {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	mux.HandleFunc("/p/{name}/", h.toPage)
-	mux.HandleFunc("GET /p/{name}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/p/"+url.PathEscape(r.PathValue("name"))+"/", http.StatusSeeOther)
-	})
+}
 
-	// These have checks of their own: workers have a password for their project, and what the
-	// forge sends is signed.
-	open := http.NewServeMux()
-	open.HandleFunc("/p/{name}/work/", h.toWork)
-	open.HandleFunc("POST /p/{name}/hooks/forge", h.fromForge)
-	open.HandleFunc("POST /hooks/{id}", h.hook)
-	open.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
-	open.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		if engine.Version() == "" {
-			http.Error(w, "unknown", http.StatusServiceUnavailable)
-			return
-		}
-		fmt.Fprintln(w, engine.Version())
-	})
-	// The browser adds the password by itself, so another site could send something along.
-	sameSite := http.NewCrossOriginProtection().Handler(mux)
+// first answers with the host's own files. A page that began with one project had that at the
+// top, so links to it from then and its trib watch still get there.
+func (h *Host) first(files fs.FS) http.Handler {
+	own := http.FileServerFS(files)
+	if !h.OnlyPages {
+		return own
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.Password == "" && !httpx.LoopbackHost(r.Host) {
-			// Another site can point its own name at this machine.
-			http.Error(w, "unknown host", http.StatusForbidden)
+		if _, err := fs.Stat(files, strings.TrimPrefix(r.URL.Path, "/")); r.URL.Path == "/" || err == nil {
+			own.ServeHTTP(w, r)
 			return
 		}
-		if _, pattern := open.Handler(r); pattern != "" {
-			open.ServeHTTP(w, r)
-			return
-		}
-		if _, given, _ := r.BasicAuth(); h.Password != "" && !httpx.SameSecret(given, h.Password) {
-			httpx.RequirePassword(w)
-			return
-		}
-		if !strings.HasPrefix(r.URL.Path, "/p/") { // those say it themselves
-			httpx.PageHeaders(w.Header(), "'self'")
-		}
-		sameSite.ServeHTTP(w, r)
+		h.toFirst(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet && server.IsView(strings.TrimPrefix(r.URL.Path, "/p/"+r.PathValue("name"))) {
+				http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
+				return
+			}
+			h.toPage(w, r)
+		})(w, r)
 	})
+}
+
+// toFirst has next answer for the first project, as if its name was in the path.
+func (h *Host) toFirst(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		all := h.Projects()
+		if len(all) == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		r = r.Clone(r.Context())
+		r.URL.Path, r.URL.RawPath = "/p/"+all[0].Name+r.URL.Path, ""
+		r.SetPathValue("name", all[0].Name)
+		next(w, r)
+	}
 }
 
 func (h *Host) runner(name string) *runner {

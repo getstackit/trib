@@ -26,8 +26,8 @@ func addViews(mux *http.ServeMux, page http.HandlerFunc) {
 	}
 }
 
-// isView says whether the page is at a path.
-func isView(path string) bool {
+// IsView says whether the page is at a path.
+func IsView(path string) bool {
 	path, ok := strings.CutPrefix(path, "/")
 	kind, _, named := strings.Cut(path, "/")
 	return ok && (path == "" || slices.Contains(places, path) || named && slices.Contains(kinds, kind))
@@ -37,7 +37,7 @@ func isView(path string) bool {
 // sent to another site with it.
 func viewOf(address string) string {
 	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || !isView(u.Path) {
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || !IsView(u.Path) {
 		return ""
 	}
 	return (&url.URL{Path: u.Path, RawQuery: u.RawQuery}).String()

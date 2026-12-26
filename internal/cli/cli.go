@@ -280,6 +280,8 @@ var commands = []command{
       -dir trib-host                     where to keep its settings and clones
       -connect name                      let people connect accounts on the page, with the
                                          adapter trib-connect-<name>
+      -pages                             only show the projects in TRIB_PROJECTS, each
+                                         with a trib watch that runs elsewhere
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]
                                          look into the trib watch that runs in this clone, or
