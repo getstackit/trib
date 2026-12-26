@@ -27,7 +27,7 @@ type tool struct {
 	challenge string
 }
 
-func (f *tool) ask(_ context.Context, question any, answer adapter.Answer) error {
+func (f *tool) ask(_ context.Context, _ string, question any, answer adapter.Answer) error {
 	switch q := question.(type) {
 	case adapter.SignInRequest:
 		f.challenge = q.Challenge
@@ -97,7 +97,7 @@ func withPassword(r *http.Request) { r.SetBasicAuth("bob", peoplePassword) }
 // signingIn has a page that people sign in to. What gets through is answered with who it was.
 func signingIn(t *testing.T) (*tool, *people, *browser) {
 	f := &tool{t: t, can: adapter.CanPush, public: true}
-	p, err := newPeople(context.Background(), "origin", []byte("a secret"), f.ask)
+	p, err := newPeople(context.Background(), []byte("a secret"), f.ask, theOne)
 	if err != nil {
 		t.Fatal(err)
 	}

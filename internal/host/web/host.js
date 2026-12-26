@@ -1,5 +1,6 @@
 // Lists the projects. Their names and addresses, and all that their pages say, only ever go on
 // the page as text.
+import { showAccount } from "./page/parts/account.js";
 import { headline } from "./page/rows.js";
 import { el, plural } from "./page/words.js";
 
@@ -96,9 +97,30 @@ function draw() {
   if (at) document.querySelector(`[data-focus="${CSS.escape(at)}"]`)?.focus();
 }
 
+// Whoever signed in is on the page itself.
+const { person } = document.documentElement.dataset;
+showAccount(document.querySelector("header"), person);
+$("enter").addEventListener("click", () => location.reload()); // which asks them to sign in
+$("sign-out").addEventListener("click", async () => {
+  try {
+    const reply = await fetch("sign-out", { method: "POST" });
+    if (!reply.ok) throw new Error(reply.status);
+    location.reload();
+  } catch (err) {
+    say(`You’re still signed in: ${err.message}`);
+  }
+});
+
 async function look() {
   try {
     const reply = await fetch("projects.json", { signal: AbortSignal.timeout(20_000) });
+    const ended = Boolean(person) && reply.status === 401;
+    $("enter").hidden = !ended;
+    $("person").hidden = !person || ended;
+    if (ended) {
+      $("fresh").textContent = "You’re signed out, so nothing here changes any more";
+      return;
+    }
     if (!reply.ok) throw new Error(await reply.text());
     projects = await reply.json();
     await Promise.all(projects.filter(p => !p.problem).map(async p => {

@@ -379,6 +379,9 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 				httpx.RequirePassword(w)
 				return
 			}
+			if hosted {
+				r = passedOn(r)
+			}
 		} else if !httpx.LoopbackHost(r.Host) {
 			// Another site can point its own name at this machine to read the page
 			// through a visitor's browser, but the browser still says which name it used.

@@ -26,6 +26,7 @@ import (
 	"sync"
 
 	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/server"
 )
 
 // Project is a repository that a host looks after.
@@ -72,6 +73,9 @@ type Options struct {
 	// OnlyPages is for projects whose trib watch runs elsewhere. Then the projects are always
 	// those that it starts with, and nothing about them can be changed on the page.
 	OnlyPages bool
+	// People is the adapter that people sign in with, or empty if they all use the password. It
+	// is only for OnlyPages, since anybody who can look at one project could change the others.
+	People string
 }
 
 // settings is what a host remembers, in host.json.
@@ -95,6 +99,8 @@ type Host struct {
 	running  map[string]*runner
 	ctx      context.Context  // set once Run has started
 	starting map[string]start // people who are connecting an account, by state
+
+	people *server.People // nil if nobody signs in
 
 	hooks chan struct{} // has a place for each one that is looked at
 }

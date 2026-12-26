@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-person="">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Projects · trib</title>
@@ -12,6 +12,16 @@
   <img src="page/favicon.svg" alt="" width="24" height="24">
   <h1>Projects</h1>
   <p id="fresh" role="status">Loading</p>
+  <button id="enter" class="enter" type="button" hidden>Sign in</button>
+  <button id="person" type="button" popovertarget="account" aria-label="Your account" hidden>
+    <span class="face" aria-hidden="true"></span>
+    <span class="name"></span>
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg>
+  </button>
+  <div id="account" popover>
+    <b class="name"></b>
+    <button id="sign-out" type="button">Sign out</button>
+  </div>
 </header>
 <p id="problem" role="alert" hidden></p>
 <main>
