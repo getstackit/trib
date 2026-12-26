@@ -44,8 +44,15 @@ checks:
     tests: junit.xml
     anywhere: true
     files: *engine
+  # The CLI imports adapters/ci. The adapter contract tests inspect the whole core.
+  test-adapters:
+    mise: test:adapters
+    tests: junit-adapters.xml
+    anywhere: true
+    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/setup, skills]
   test-packages:
-    mise: test:packages
+    mise: test:core
+    files: ["!internal/engine/*_test.go", "!script/test-engine", "!adapters/trib-*/**", "!adapters/internal"]
     tests: junit.xml
     anywhere: true
   page:
@@ -71,7 +78,7 @@ checks:
 
 stages:
   - name: fast
-    checks: [format, static-analysis, test, test-2, test-3, test-4, test-packages, page]
+    checks: [format, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, page]
   - name: soak
     checks: [soak]
   - name: staging
