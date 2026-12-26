@@ -89,7 +89,7 @@ test("work that failed says so instead of when it lands", () => {
   assert.deepEqual(seen(data([{ branch: "a", state: "checking" }, { branch: "b", state: "checking" }], run)), ["vet failed", true, "", ""]);
   const aside = data([{ branch: "a", state: "held", checks: ["vet"], why: "vet failed; making sure" }, { branch: "b", state: "checking" }], [{ name: "vet", state: "running" }]);
   assert.deepEqual(seen(aside), ["lands in about 3m", false, ""]);
-  assert.deepEqual(seen(aside, "aside"), ["finding the cause", true, "vet failed"]);
+  assert.deepEqual(seen(aside, "aside"), ["triaging", true, "vet failed"]);
 });
 
 test("a check that is often flaky asks for a person until a day after the last time", () => {

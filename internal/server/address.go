@@ -11,14 +11,15 @@ import (
 // each of the kinds. web/address.js says what they stand for.
 var (
 	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine",
-		"in-progress", "handed-back", "to-approve", "queued", "set-aside", "checking-ahead", "finding-the-cause", "landing"}
-	kinds = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases"}
+		"in-progress", "handed-back", "to-approve", "queued", "set-aside", "checking-ahead", "triaging", "landing"}
+	former = []string{"finding-the-cause"} // what places were called before, for links to them
+	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases"}
 )
 
 // addViews has the page answer for all of these.
 func addViews(mux *http.ServeMux, page http.HandlerFunc) {
 	mux.HandleFunc("GET /{$}", page)
-	for _, place := range places {
+	for _, place := range slices.Concat(places, former) {
 		mux.HandleFunc("GET /"+place, page)
 	}
 	for _, kind := range kinds {
@@ -30,7 +31,7 @@ func addViews(mux *http.ServeMux, page http.HandlerFunc) {
 func IsView(path string) bool {
 	path, ok := strings.CutPrefix(path, "/")
 	kind, _, named := strings.Cut(path, "/")
-	return ok && (path == "" || slices.Contains(places, path) || named && slices.Contains(kinds, kind))
+	return ok && (path == "" || slices.Contains(places, path) || slices.Contains(former, path) || named && slices.Contains(kinds, kind))
 }
 
 // viewOf returns an address within the page, or nothing if that isn't one. So nobody can be
