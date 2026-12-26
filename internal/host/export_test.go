@@ -1,8 +1,12 @@
 package host
 
+import "context"
+
 const SettingsFile = settingsFile
 
 func (h *Host) Within() string { return h.within }
+
+func (h *Host) OpenPeople(ctx context.Context) error { return h.openPeople(ctx) }
 
 func (h *Host) Clone(name string) string { return h.clone(name) }
 

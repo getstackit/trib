@@ -40,7 +40,7 @@ func TestPeopleOnlyComeBackToThePage(t *testing.T) {
 		"":                 "", "/promote": "", "/landing/x": "", "/status.json": "", "landing": "", "//evil.example/landing": "", "//landing": "",
 		"https://evil.example/landing": "", `/\evil.example`: "", "/sign-in": "", "javascript:alert(1)": "",
 	} {
-		if got := viewOf(address); got != want {
+		if got := viewOf(address, IsView); got != want {
 			t.Errorf("%q leads to %q, want %q", address, got, want)
 		}
 	}

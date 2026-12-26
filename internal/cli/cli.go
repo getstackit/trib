@@ -282,6 +282,8 @@ var commands = []command{
                                          adapter trib-connect-<name>
       -pages                             only show the projects in TRIB_PROJECTS, each
                                          with a trib watch that runs elsewhere
+      -people name                       with -pages, let people sign in and see the
+                                         projects that they have access to
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]
                                          look into the trib watch that runs in this clone, or

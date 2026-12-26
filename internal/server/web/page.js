@@ -184,19 +184,17 @@ let listed = false;
 async function showProjects() {
   if (listed) return;
   listed = true;
-  $("hosted").firstElementChild.href = below("../../");
-  $("hosted").hidden = false;
   try {
     const reply = await fetch(below("../../projects.json"));
     if (!reply.ok) throw new Error(reply.status);
     const here = decodeURIComponent(root.pathname.split("/").at(-2));
-    $("project").replaceChildren(...(await reply.json()).map(p => new Option(p.name, p.name, false, p.name === here)));
+    $("project").replaceChildren(...(await reply.json()).map(p => new Option(p.name, p.name, false, p.name === here)), new Option("All projects", ""));
+    $("hosted").hidden = false;
   } catch (err) {
-    $("project").hidden = true;
     console.warn("trib: no list of projects:", err);
   }
 }
-$("project").addEventListener("change", e => { location.href = below(`../${encodeURIComponent(e.target.value)}/`); });
+$("project").addEventListener("change", e => { location.href = below(e.target.value ? `../${encodeURIComponent(e.target.value)}/` : "../../"); });
 
 function draw() {
   $("fresh").textContent = !reached ? "Loading"

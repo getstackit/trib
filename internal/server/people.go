@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -43,15 +44,36 @@ const (
 // people lets those who have access to the repository use the page, with their own account at
 // the team's tool. Nothing here is kept on disk: who somebody is stays in their browser, signed.
 type people struct {
-	ask    func(ctx context.Context, question any, answer adapter.Answer) error
-	remote string
-	secret []byte
-	tool   string // its name, for people
-	now    func() time.Time
-	slots  chan struct{}
+	ask      Asker
+	projects Projects
+	secret   []byte
+	tool     string // its name, for people
+	now      func() time.Time
+	slots    chan struct{}
 
 	mu    sync.Mutex
-	known map[person]*access
+	known map[inProject]*access
+}
+
+// Asker has the adapter answer a question, about a project if it has a name.
+type Asker func(ctx context.Context, project string, question any, answer adapter.Answer) error
+
+// Projects are those that somebody can sign in for at one address.
+type Projects struct {
+	// Names returns all of them.
+	Names func() []string
+	// At says which one a path is about, and the path within its page. Without a name it is
+	// for whoever can look at any of them.
+	At func(path string) (name, within string)
+}
+
+// theOne is for a page of one project, which needs no name.
+var theOne = Projects{Names: func() []string { return []string{""} }, At: func(path string) (string, string) { return "", path }}
+
+// inProject is an account together with a project it may do something in.
+type inProject struct {
+	person
+	project string
 }
 
 // person is an account at the tool.
@@ -87,19 +109,42 @@ func mayDo(a adapter.PersonAnswer) may {
 	return mayNothing
 }
 
-func newPeople(ctx context.Context, remote string, secret []byte, ask func(context.Context, any, adapter.Answer) error) (*people, error) {
-	p := &people{ask: ask, remote: remote, secret: secret, now: time.Now, slots: make(chan struct{}, signInsAtOnce), known: map[person]*access{}}
+func newPeople(ctx context.Context, secret []byte, ask Asker, projects Projects) (*people, error) {
+	p := &people{ask: ask, projects: projects, secret: secret, now: time.Now, slots: make(chan struct{}, signInsAtOnce), known: map[inProject]*access{}}
 	// Better not to start than to find out when somebody signs in.
 	var a adapter.SignInAnswer
-	err := ask(ctx, adapter.SignInRequest{Version: adapter.Version, Ask: "sign-in", Back: "https://trib.invalid/signed-in", State: "state", Challenge: challenge("")}, &a)
+	err := ask(ctx, "", adapter.SignInRequest{Version: adapter.Version, Ask: "sign-in", Back: "https://trib.invalid/signed-in", State: "state", Challenge: challenge("")}, &a)
 	p.tool = a.Tool
 	return p, err
 }
 
-// may says what somebody can do. now asks the tool for it, whatever it said a moment ago.
-func (p *people) may(ctx context.Context, who person, now bool) (may, error) {
+// may says what somebody can do in a project, or the most that they can do in any of them.
+// now asks the tool for it, whatever it said a moment ago.
+func (p *people) may(ctx context.Context, project string, who person, now bool) (can may, problem error) {
+	all := p.projects.Names()
+	if slices.Contains(all, project) {
+		return p.mayIn(ctx, project, who, now)
+	}
+	if project != "" {
+		return mayNothing, nil // the same as for one that they can't look at
+	}
+	for _, project := range all {
+		if here, err := p.mayIn(ctx, project, who, now); err != nil {
+			problem = err
+		} else {
+			can = max(can, here)
+		}
+	}
+	if can > mayNothing {
+		problem = nil
+	}
+	return can, problem
+}
+
+func (p *people) mayIn(ctx context.Context, project string, who person, now bool) (may, error) {
+	key := inProject{who, project}
 	p.mu.Lock()
-	a := p.known[who]
+	a := p.known[key]
 	if a == nil {
 		for other, old := range p.known { // forget those who left
 			if old.mu.TryLock() {
@@ -110,7 +155,7 @@ func (p *people) may(ctx context.Context, who person, now bool) (may, error) {
 			}
 		}
 		a = &access{}
-		p.known[who] = a
+		p.known[key] = a
 	}
 	p.mu.Unlock()
 	a.mu.Lock()
@@ -121,18 +166,33 @@ func (p *people) may(ctx context.Context, who person, now bool) (may, error) {
 	if now || p.now().Sub(a.tried) >= askAgain {
 		var answer adapter.PersonAnswer
 		// Others may be waiting for this too, so it goes on if this one leaves.
-		err := p.ask(context.WithoutCancel(ctx), adapter.PersonRequest{Version: adapter.Version, Ask: "person", Remote: p.remote, ID: who.ID, Name: who.Name}, &answer)
+		err := p.ask(context.WithoutCancel(ctx), project, adapter.PersonRequest{Version: adapter.Version, Ask: "person", Remote: "origin", ID: who.ID, Name: who.Name}, &answer)
 		if err == nil {
 			a.can, a.at, a.tried, a.problem = mayDo(answer), p.now(), time.Time{}, nil
 			return a.can, nil
 		}
 		a.tried, a.problem = p.now(), err
-		log.Printf("can't ask %s what %s can do: %v", p.tool, who.Name, err)
+		log.Printf("can't ask %s what %s can do%s: %v", p.tool, who.Name, in(project), err)
 	}
 	if !now && p.now().Sub(a.at) < lookFor {
 		return min(a.can, mayLook), nil
 	}
 	return mayNothing, a.problem
+}
+
+func in(project string) string {
+	if project == "" {
+		return ""
+	}
+	return " in " + project
+}
+
+// viewOf returns an address of a page here, or nothing if that isn't one.
+func (p *people) viewOf(address string) string {
+	return viewOf(address, func(path string) bool {
+		_, within := p.projects.At(path)
+		return IsView(within)
+	})
 }
 
 // sealed is what a browser keeps. Kind keeps one cookie from being taken for another.
@@ -226,12 +286,12 @@ func (p *people) limited(h http.HandlerFunc) http.HandlerFunc {
 
 // start sends someone to the tool.
 func (p *people) start(w http.ResponseWriter, r *http.Request) {
-	s := sealed{Kind: startCookie, Ends: p.now().Add(signInWithin), State: rand.Text(), Verifier: rand.Text() + rand.Text(), View: viewOf(r.URL.Query().Get("to"))}
+	s := sealed{Kind: startCookie, Ends: p.now().Add(signInWithin), State: rand.Text(), Verifier: rand.Text() + rand.Text(), View: p.viewOf(r.URL.Query().Get("to"))}
 	if len(s.View) > 1000 { // a browser wouldn't keep it
 		s.View = ""
 	}
 	var a adapter.SignInAnswer
-	err := p.ask(r.Context(), adapter.SignInRequest{Version: adapter.Version, Ask: "sign-in", Back: httpx.Home(r) + "/signed-in", State: s.State, Challenge: challenge(s.Verifier)}, &a)
+	err := p.ask(r.Context(), "", adapter.SignInRequest{Version: adapter.Version, Ask: "sign-in", Back: httpx.Home(r) + "/signed-in", State: s.State, Challenge: challenge(s.Verifier)}, &a)
 	if err == nil {
 		err = p.put(w, r, s)
 	}
@@ -256,13 +316,13 @@ func (p *people) back(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a adapter.SignedInAnswer
-	if err := p.ask(r.Context(), adapter.SignedInRequest{Version: adapter.Version, Ask: "signed-in", Query: query, Back: httpx.Home(r) + "/signed-in", Verifier: s.Verifier}, &a); err != nil {
+	if err := p.ask(r.Context(), "", adapter.SignedInRequest{Version: adapter.Version, Ask: "signed-in", Query: query, Back: httpx.Home(r) + "/signed-in", Verifier: s.Verifier}, &a); err != nil {
 		log.Printf("couldn't sign someone in with %s: %v", p.tool, err)
 		p.page(w, http.StatusBadGateway, s.View, "You’re not signed in: "+err.Error())
 		return
 	}
 	who := person{a.ID, a.Name}
-	switch can, err := p.may(r.Context(), who, true); {
+	switch can, err := p.may(r.Context(), "", who, true); {
 	case err != nil:
 		p.page(w, http.StatusBadGateway, s.View, fmt.Sprintf("%s didn’t say what %s can do here. The log of trib serve says why.", p.tool, who.Name))
 	case can == mayNothing:
@@ -311,6 +371,8 @@ func (p *people) page(w http.ResponseWriter, status int, view, problem string) {
 type visitor struct {
 	name string
 	can  may
+	// project is the one that they were let in for.
+	project string
 }
 
 type visitorKey struct{}
@@ -323,23 +385,24 @@ func visitorOf(r *http.Request) visitor {
 // forTribWatch says whether only trib watch, which has the password, may do something. Asking
 // for what people decided makes the page think that somebody will do it. All that people can
 // change here is what runs in an environment, and which tests are muted.
-func forTribWatch(r *http.Request) bool {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		return r.URL.Path == engine.AskedPath || r.URL.Path == engine.AskedMutesPath || r.URL.Path == engine.WatchPath
+func forTribWatch(method, path string) bool {
+	if method == http.MethodGet || method == http.MethodHead {
+		return path == engine.AskedPath || path == engine.AskedMutesPath || path == engine.WatchPath
 	}
-	return r.URL.Path != "/promote" && r.URL.Path != mutePath
+	return path != "/promote" && path != mutePath
 }
 
 // forPrograms says whether the password opens something. People sign in instead, or a password
 // that several know would let in somebody who lost access, and nobody could tell who promoted.
-func forPrograms(r *http.Request) bool { return forTribWatch(r) || r.URL.Path == "/metrics" }
+func forPrograms(method, path string) bool { return forTribWatch(method, path) || path == "/metrics" }
 
 // let passes a request on to next if whoever sent it may do that. The password is for programs.
 func (p *people) let(w http.ResponseWriter, r *http.Request, password string, next http.Handler) {
 	refused := ""
-	if s, ok := p.get(r, sessionCookie); ok && !forTribWatch(r) {
+	project, path := p.projects.At(r.URL.Path)
+	if s, ok := p.get(r, sessionCookie); ok && !forTribWatch(r.Method, path) {
 		promoting := r.Method != http.MethodGet && r.Method != http.MethodHead
-		switch can, err := p.may(r.Context(), s.Who, promoting); {
+		switch can, err := p.may(r.Context(), project, s.Who, promoting); {
 		case err != nil && promoting:
 			http.Error(w, fmt.Sprintf("%s doesn't say what %s can do right now, so try again in a moment", p.tool, s.Who.Name), http.StatusServiceUnavailable)
 			return
@@ -351,19 +414,19 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 			http.Error(w, s.Who.Name+" can look at this, but only people who can push to the repository can change anything", http.StatusForbidden)
 			return
 		default:
-			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can}), s.Ends)
+			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can, project}), s.Ends)
 			defer stop()
-			go p.watch(ctx, stop, s.Who)
+			go p.watch(ctx, stop, project, s.Who)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 	}
-	if _, given, _ := r.BasicAuth(); forPrograms(r) && httpx.SameSecret(given, password) {
-		next.ServeHTTP(w, r)
+	if _, given, _ := r.BasicAuth(); forPrograms(r.Method, path) && httpx.SameSecret(given, password) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{project: project})))
 		return
 	}
-	if r.Method == http.MethodGet && IsView(r.URL.Path) {
-		view := viewOf(r.URL.RequestURI())
+	if r.Method == http.MethodGet && IsView(path) {
+		view := p.viewOf(r.URL.RequestURI())
 		if view == "/" {
 			view = ""
 		}
@@ -375,14 +438,14 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 
 // watch ends what someone is looking at once they may not any more. News goes on for as long
 // as the page is open.
-func (p *people) watch(ctx context.Context, stop func(), who person) {
+func (p *people) watch(ctx context.Context, stop func(), project string, who person) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(accessFor):
 		}
-		if can, err := p.may(ctx, who, false); err != nil || can == mayNothing {
+		if can, err := p.may(ctx, project, who, false); err != nil || can == mayNothing {
 			stop()
 			return
 		}
@@ -393,13 +456,13 @@ func (p *people) watch(ctx context.Context, stop func(), who person) {
 func openPeople(ctx context.Context, t *engine.Trib, name, password string, hosted bool) (*people, error) {
 	switch {
 	case hosted:
-		return nil, errors.New("-people doesn't work for the pages of trib host yet")
+		return nil, errors.New("people sign in to trib host itself, not to the pages that it has")
 	case password == "":
 		return nil, fmt.Errorf("-people needs %s too, which trib watch uses", engine.PasswordVariable)
 	}
-	p, err := newPeople(ctx, "origin", engine.PeopleSecret(password), func(ctx context.Context, question any, answer adapter.Answer) error {
+	p, err := newPeople(ctx, engine.PeopleSecret(password), func(ctx context.Context, _ string, question any, answer adapter.Answer) error {
 		return t.AskPeople(ctx, name, question, answer)
-	})
+	}, theOne)
 	if err != nil {
 		return nil, fmt.Errorf("-people %s: %w", name, err)
 	}

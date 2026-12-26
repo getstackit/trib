@@ -26,6 +26,9 @@ func (h *Host) Serve(ctx context.Context, addr string) error {
 	if err := httpx.CheckPassword(h.Password, engine.PasswordVariable); err != nil {
 		return err
 	}
+	if err := h.openPeople(ctx); err != nil {
+		return err
+	}
 	listener, err := httpx.Listen(addr, h.Password, engine.PasswordVariable)
 	if err != nil {
 		return err
@@ -71,9 +74,12 @@ func (h *Host) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", h.first(files))
 	mux.Handle("/page/", http.StripPrefix("/page/", http.FileServerFS(server.Files())))
-	mux.HandleFunc("GET /projects.json", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /projects.json", func(w http.ResponseWriter, r *http.Request) {
 		all := []Status{}
 		for _, p := range h.Projects() {
+			if h.people != nil && !h.people.Sees(r, p.Name) {
+				continue
+			}
 			s := Status{Project: p}
 			if r := h.runner(p.Name); r != nil {
 				_, _, s.Problem = r.at()
@@ -89,6 +95,14 @@ func (h *Host) Handler() http.Handler {
 	if !h.OnlyPages {
 		h.addChanges(mux)
 	}
+	index, err := fs.ReadFile(files, "index.html")
+	if err != nil {
+		panic(err)
+	}
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(server.SignedInAs(index, r))
+	})
 	mux.HandleFunc("/p/{name}/", h.toPage)
 	mux.HandleFunc("GET /p/{name}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/p/"+url.PathEscape(r.PathValue("name"))+"/", http.StatusSeeOther)
@@ -112,6 +126,18 @@ func (h *Host) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, engine.Version())
 	})
+	if h.people != nil {
+		signs := http.NewServeMux()
+		h.people.Add(signs)
+		for _, path := range []string{"/sign-in", "/signed-in", "/sign-out", "/page.css", "/parts/account.css", "/favicon.svg", "/icon.png"} {
+			open.Handle(path, signs)
+		}
+		// A project's page asks for this below its own address.
+		open.HandleFunc("POST /p/{name}/sign-out", func(w http.ResponseWriter, r *http.Request) {
+			r.URL.Path = "/sign-out"
+			signs.ServeHTTP(w, r)
+		})
+	}
 	// The browser adds the password by itself, so another site could send something along.
 	sameSite := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +147,17 @@ func (h *Host) Handler() http.Handler {
 			return
 		}
 		if _, pattern := open.Handler(r); pattern != "" {
+			if h.people != nil {
+				httpx.PageHeaders(w.Header(), "'none'")
+			}
 			open.ServeHTTP(w, r)
+			return
+		}
+		if h.people != nil {
+			if !strings.HasPrefix(r.URL.Path, "/p/") {
+				httpx.PageHeaders(w.Header(), "'none'")
+			}
+			h.people.Let(w, r, sameSite)
 			return
 		}
 		if _, given, _ := r.BasicAuth(); h.Password != "" && !httpx.SameSecret(given, h.Password) {
@@ -219,13 +255,16 @@ func (h *Host) runner(name string) *runner {
 // toPage passes a request on to a project's page, as whoever sent it.
 func (h *Host) toPage(w http.ResponseWriter, r *http.Request) {
 	run := h.runner(r.PathValue("name"))
-	if run == nil {
+	if run == nil || h.people != nil && !server.LetInFor(r, r.PathValue("name")) {
 		http.Error(w, "there is no such project", http.StatusNotFound)
 		return
 	}
 	page, _, problem := run.at()
 	who, _, _ := r.BasicAuth()
-	h.pass(w, r, page, problem, func(out *http.Request) { out.SetBasicAuth(who, h.within) })
+	h.pass(w, r, page, problem, func(out *http.Request) {
+		out.SetBasicAuth(who, h.within)
+		server.PassOn(out, r)
+	})
 }
 
 // fromForge passes on what a forge sends to a project's page, which looks at the signature.
