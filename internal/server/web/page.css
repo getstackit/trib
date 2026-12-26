@@ -1,3 +1,4 @@
+@import "parts/account.css";
 @import "parts/away.css";
 @import "parts/causes.css";
 @import "parts/chart.css";
@@ -133,8 +134,8 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--round); background: var(--press); color: var(--on-press); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
 
 /* Only a promotion is a filled button, so that it stands out. */
-#asks .go, .next .go, #outdated .go, #signed-out .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
-#asks .go:hover, .next .go:hover, #outdated .go:hover, #signed-out .go:hover { background: var(--picked); }
+#asks .go, .next .go, #outdated .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
+#asks .go:hover, .next .go:hover, #outdated .go:hover { background: var(--picked); }
 /* What is next, with its button below it, or beside it where there is room. */
 #asks { container-type: inline-size; }
 .next { display: grid; background: var(--shoal); gap: var(--between); margin: var(--beside) 0; padding: .875rem 1rem 1rem; border-radius: var(--round); overflow-wrap: anywhere; }
@@ -198,7 +199,6 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .commit .detail.hotfix { flex: none; }
 #key { margin-top: var(--apart); }
 #key li { padding: .1875rem 0; color: var(--quiet); font-size: var(--small); }
-#me { max-width: 11rem; min-height: var(--press-height); padding: 0 .5rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
 .commit:not(.at) .title { color: var(--quiet); }
 .commit .note.bad { color: var(--bad); }
 .labels { display: flex; flex-wrap: wrap; max-width: 100%; }
@@ -505,7 +505,6 @@ body { font-variant-numeric: tabular-nums; }
   #sections a { flex-direction: column; justify-content: center; gap: 0; font-size: var(--small); line-height: 1rem; }
   #dials { margin-top: var(--beside); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
-  #me { width: auto; border: 0; padding: 0; background: none; color: var(--link); text-align: right; }
   #state { padding-top: .5rem; }
   #state p { font-size: var(--text); }
   #state.bad { margin-top: var(--beside); }
@@ -524,11 +523,10 @@ body { font-variant-numeric: tabular-nums; }
   #bands.compact:not(:empty) + #log { margin-top: var(--beside); }
 }
 @media (pointer: coarse) { :root { --press-height: 44px; } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
-#person { display: flex; align-items: center; gap: var(--beside); }
-#sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 18vh; text-align: center; }
+#sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
+header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }
 #sign-in .why { color: var(--bad); }
-@media (max-width: 480px) { header:has(#person:not([hidden])) { flex-wrap: wrap; row-gap: 0; } #person { flex-basis: 100%; justify-content: flex-end; } }
 
 /* Deployment targets, last one first. */
 .environment { overflow-wrap: anywhere; font-size: var(--text); }

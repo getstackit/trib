@@ -198,23 +198,16 @@ func challenge(verifier string) string {
 }
 
 // add adds the pages for signing in and out.
-func (p *people) add(mux *http.ServeMux, password string) {
+func (p *people) add(mux *http.ServeMux) {
 	mux.HandleFunc("GET /sign-in", p.limited(p.start))
 	mux.HandleFunc("GET /signed-in", p.limited(p.back))
-	mux.HandleFunc("GET /with-password", func(w http.ResponseWriter, r *http.Request) {
-		if _, given, _ := r.BasicAuth(); !httpx.SameSecret(given, password) {
-			httpx.RequirePassword(w)
-			return
-		}
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-	})
 	sameSite := http.NewCrossOriginProtection()
 	mux.Handle("POST /sign-out", sameSite.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, cookie(r, sessionCookie, "", -1))
 		w.WriteHeader(http.StatusNoContent)
 	})))
 	// The page for signing in needs these.
-	for _, name := range []string{"/page.css", "/favicon.svg", "/icon.png"} {
+	for _, name := range []string{"/page.css", "/parts/account.css", "/favicon.svg", "/icon.png"} {
 		mux.Handle("GET "+name, http.FileServerFS(Files()))
 	}
 }
@@ -294,12 +287,15 @@ var signInPage = template.Must(template.New("").Parse(`<!DOCTYPE html>
 <title>Sign in · trib</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/page.css">
+<header>
+  <img src="/favicon.svg" alt="" width="24" height="24">
+  <b>trib</b>
+  <a class="enter" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in</a>
+</header>
 <main id="sign-in">
-  <img src="/favicon.svg" alt="" width="40" height="40">
   <h1>Sign in to trib</h1>
   {{with .Problem}}<p class="why" role="alert">{{.}}</p>{{end}}
   <a class="go" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in with {{.Tool}}</a>
-  <a class="detail" href="/with-password">Use the password instead</a>
 </main>
 </html>
 `))
@@ -311,11 +307,10 @@ func (p *people) page(w http.ResponseWriter, status int, view, problem string) {
 	signInPage.Execute(w, struct{ Tool, Problem, View string }{p.tool, problem, view})
 }
 
-// visitor is whoever sent a request.
+// visitor is somebody who signed in. Without a name nobody did.
 type visitor struct {
-	name     string // what they are called, or say they are
-	can      may
-	verified bool // the tool says who they are
+	name string
+	can  may
 }
 
 type visitorKey struct{}
@@ -335,7 +330,11 @@ func forTribWatch(r *http.Request) bool {
 	return r.URL.Path != "/promote" && r.URL.Path != mutePath
 }
 
-// let passes a request on to next if whoever sent it may do that.
+// forPrograms says whether the password opens something. People sign in instead, or a password
+// that several know would let in somebody who lost access, and nobody could tell who promoted.
+func forPrograms(r *http.Request) bool { return forTribWatch(r) || r.URL.Path == "/metrics" }
+
+// let passes a request on to next if whoever sent it may do that. The password is for programs.
 func (p *people) let(w http.ResponseWriter, r *http.Request, password string, next http.Handler) {
 	refused := ""
 	if s, ok := p.get(r, sessionCookie); ok && !forTribWatch(r) {
@@ -352,15 +351,15 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 			http.Error(w, s.Who.Name+" can look at this, but only people who can push to the repository can change anything", http.StatusForbidden)
 			return
 		default:
-			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can, true}), s.Ends)
+			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can}), s.Ends)
 			defer stop()
 			go p.watch(ctx, stop, s.Who)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 	}
-	if name, given, _ := r.BasicAuth(); httpx.SameSecret(given, password) {
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{name: name, can: mayPromote})))
+	if _, given, _ := r.BasicAuth(); forPrograms(r) && httpx.SameSecret(given, password) {
+		next.ServeHTTP(w, r)
 		return
 	}
 	if r.Method == http.MethodGet && isView(r.URL.Path) {

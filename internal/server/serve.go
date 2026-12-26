@@ -40,7 +40,7 @@ const versionMark = `data-version=""`
 const personMark = `data-person=""`
 
 func signedInAs(index []byte, v visitor) []byte {
-	if !v.verified {
+	if v.name == "" {
 		return index
 	}
 	mark := `data-person="` + html.EscapeString(v.name) + `"`
@@ -358,7 +358,7 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		return t.ForgeNews(ctx, branch, headers, body)
 	}))
 	if who != nil {
-		who.add(open, password)
+		who.add(open)
 	}
 	page := answered.measure(compressed(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -396,12 +396,9 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 
 // askedBy says who decided something on the page, for people who read it later.
 func askedBy(r *http.Request) string {
-	v, how := visitorOf(r), " on the page"
-	who, _, _ := r.BasicAuth()
-	if v.verified {
-		who = v.name
-	} else if v.can != mayNothing { // others are signed in, and this is only what somebody typed
-		how += ", with the password"
+	who := visitorOf(r).name
+	if who == "" { // nobody can sign in here, and this is only what somebody typed
+		who, _, _ = r.BasicAuth()
 	}
 	if who = strings.Join(strings.Fields(who), " "); who == "" {
 		who = "somebody"
@@ -409,7 +406,7 @@ func askedBy(r *http.Request) string {
 	if len(who) > 60 {
 		who = who[:60]
 	}
-	return strings.ToValidUTF8(who, "") + how
+	return strings.ToValidUTF8(who, "") + " on the page"
 }
 
 // collectedWithin is how recently trib watch has to have asked the page for the page to

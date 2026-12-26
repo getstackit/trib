@@ -1,0 +1,26 @@
+/* Whose work stands out. Browsers draw the arrow of a choice each in their own way. */
+#whose { display: inline-flex; align-items: center; }
+#whose .icon { margin: 0 var(--beside) 0 -1.5rem; color: var(--quiet); pointer-events: none; }
+#me { appearance: none; max-width: 12rem; min-height: var(--press-height); padding: 0 1.875rem 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); text-overflow: ellipsis; cursor: pointer; }
+#me:hover { background: var(--picked); }
+
+/* Who signed in, or how to. It is as high as what is beside it, so that the header has one line. */
+#person, .enter { flex: none; display: inline-flex; align-items: center; min-height: var(--press-height); border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); font: inherit; font-size: var(--small); text-decoration: none; cursor: pointer; }
+:is(#person, .enter, #sign-out):hover { background: var(--picked); }
+.enter { padding: 0 .75rem; color: var(--link); font-weight: 600; }
+#person { gap: var(--beside); padding: 0 .5rem; color: var(--ink); font-weight: 600; }
+#person .name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#person .icon { color: var(--quiet); }
+.face { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--ground); font-size: var(--small); font-weight: 600; line-height: 1; }
+#account { position: fixed; inset: auto; margin: 0; min-width: 10rem; max-width: calc(100vw - 2rem); padding: var(--near); border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); color: var(--ink); box-shadow: 0 4px 16px rgb(0 0 0 / .16); }
+#account .name { display: none; padding: var(--beside) .5rem; font-size: var(--small); overflow-wrap: anywhere; }
+#sign-out { display: block; width: 100%; min-height: var(--press-height); padding: 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; font-size: var(--small); text-align: left; cursor: pointer; }
+/* On a phone the name is in the menu. */
+@media (max-width: 899px) {
+  #person { justify-content: flex-end; min-width: var(--press-height); padding: 0; }
+  #person, #person:hover, #me, #me:hover { border: 0; background: none; }
+  #me { padding: 0 1.25rem 0 0; color: var(--link); text-align: right; }
+  #whose .icon { margin: 0 0 0 -1rem; color: var(--link); }
+  #person :is(.name, .icon) { display: none; }
+  #account .name { display: block; }
+}
