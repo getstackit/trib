@@ -1,6 +1,7 @@
 package git
 
 import (
+	"context"
 	"errors"
 	"io"
 	"maps"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestRepositoryFromSubdirectory(t *testing.T) {
@@ -119,4 +121,60 @@ func TestTreeFilesPackedAndMissing(t *testing.T) {
 	if err != nil || !maps.Equal(got, want) || runs != 1 {
 		t.Fatalf("files = %q, err = %v, Git calls = %d", got, err, runs)
 	}
+}
+
+// A fetch that is stopped while it holds the locks on refs has to give them back, or no
+// later fetch can change those refs.
+func TestAStoppedFetchLeavesNoLocks(t *testing.T) {
+	ctx := t.Context()
+	remote, local := Repository{Dir: t.TempDir()}, Repository{Dir: t.TempDir()}
+	run := func(r Repository, args ...string) {
+		t.Helper()
+		if _, err := r.Run(ctx, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(remote, "init", "-q", "-b", "main")
+	run(remote, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false", "commit", "-q", "--allow-empty", "-m", "one")
+	run(local, "init", "-q", "-b", "main")
+	// Git runs this hook while it holds the locks.
+	hook := filepath.Join(local.Dir, ".git", "hooks", "reference-transaction")
+	if err := os.MkdirAll(filepath.Dir(hook), 0755); err != nil {
+		t.Fatal(err)
+	}
+	locked := filepath.Join(t.TempDir(), "locked")
+	script := "#!/bin/sh\ntest \"$1\" = prepared || exit 0\ntouch '" + locked + "'\nexec sleep 5\n"
+	if err := os.WriteFile(hook, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	fetch := []string{"fetch", "-q", remote.Dir, "+refs/heads/main:refs/copy/main"}
+	stopped, stop := context.WithCancel(ctx)
+	defer stop()
+	done := make(chan error, 1)
+	go func() {
+		_, err := local.Run(stopped, fetch...)
+		done <- err
+	}()
+	lock := filepath.Join(local.Dir, ".git", "refs", "copy", "main.lock")
+	for {
+		if _, err := os.Stat(locked); err == nil {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("the fetch ended before it was stopped: %v", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if _, err := os.Stat(lock); err != nil {
+		t.Fatalf("the fetch holds no lock: %v", err)
+	}
+	stop()
+	if err := <-done; err == nil {
+		t.Fatal("the fetch wasn't stopped")
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	run(local, fetch...)
 }
