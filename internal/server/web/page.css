@@ -97,6 +97,7 @@ h1:has(+ #hosted:not([hidden])) { display: none; }
 #outdated, #signed-out { display: flex; align-items: center; justify-content: space-between; gap: var(--between); margin-bottom: var(--around); padding: .5rem .5rem .5rem 1rem; border-radius: var(--round); background: var(--shoal); }
 #problem, #state.bad { background: var(--bad-ground); border-radius: var(--round); padding: 1rem; margin-top: var(--around); }
 #problem, .why, #state p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#state:empty { display: none; }
 #state { padding: 1.5rem 0 0; }
 #state h2 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
 #state p { margin-top: var(--near); max-width: 60ch; text-wrap: pretty; }
@@ -187,6 +188,10 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .lane-4 { background: var(--lane-4); }
 /* The branch and its stages, like git log with its tags. */
 #bands:not(:empty) + #log { margin-top: var(--far); }
+#bands.empty { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--beside); }
+#bands.empty > p { display: flex; align-items: center; min-height: var(--press-height); }
+#bands.empty .band { width: auto; margin: 0; padding: 0; justify-content: center; min-height: var(--press-height); }
+#bands.empty + #log { margin-top: var(--beside); }
 #log { position: relative; }
 .commit { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 26px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
 .commit.at { display: block; min-height: calc(16px + 28px * var(--rows)); padding-block: .6875rem .5rem; }
@@ -518,10 +523,6 @@ body { font-variant-numeric: tabular-nums; }
   .offer + .offer { margin-top: 0; }
   #browse { margin-top: var(--beside); }
   #flow { margin-top: var(--beside); }
-  #bands.compact { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--beside); }
-  #bands.compact .band { width: auto; min-height: var(--press-height); justify-content: center; margin: 0; padding: 0; }
-  #bands.compact b { font-size: var(--small); }
-  #bands.compact:not(:empty) + #log { margin-top: var(--beside); }
 }
 @media (pointer: coarse) { :root { --press-height: 44px; } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
