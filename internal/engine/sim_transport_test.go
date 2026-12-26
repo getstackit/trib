@@ -248,14 +248,18 @@ func (p *party) fetchMirrors(args []string) bool {
 	if !ok {
 		return false
 	}
-	updates, from, ok := planFetch(p.repo, args[1:], true)
+	return transferMirrors(p.repo, remote, args, p.copyReachable)
+}
+
+func transferMirrors(here, remote Repo, args []string, copyHistory func(Repo, Repo, []string, []string) bool) bool {
+	updates, from, ok := planFetch(here, args[1:], true)
 	if !ok || from.Dir != remote.Dir {
 		return false
 	}
 	var tx git.Transaction
 	var tips, have []string
 	for ref, id := range updates {
-		old, ok := p.repo.singleRef(ref)
+		old, ok := here.singleRef(ref)
 		if !ok {
 			return false
 		}
@@ -271,12 +275,12 @@ func (p *party) fetchMirrors(args []string) bool {
 		return true
 	}
 	if len(tips) > 0 {
-		if !p.copyReachable(remote, p.repo, tips, have) {
+		if !copyHistory(remote, here, tips, have) {
 			return false
 		}
 	}
 	// The calling fetch already holds the local ref lock.
-	_, err := p.repo.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin")
+	_, err := here.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin")
 	return err == nil
 }
 
