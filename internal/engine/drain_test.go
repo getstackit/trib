@@ -127,6 +127,7 @@ func TestInterruptedGroup(t *testing.T) {
 				t.Fatal(err)
 			}
 			first := &lander{Trib: newTrib(b.repo, interruptedBackend{b.backend, make(chan struct{}), func() {}}, b.out), branch: "main"}
+			first.events = newRecorder(b.repo, "main")
 			first.groups = &groups{lander: first, ctx: ctx, ahead: true, done: make(bell, 1)}
 			defer first.groups.drop()
 			if _, err := first.turn(ctx, ref); err != nil {
@@ -149,6 +150,7 @@ func TestInterruptedGroup(t *testing.T) {
 			}
 			next := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
 			next.version = strings.Repeat("b", 40)
+			next.events = newRecorder(b.repo, "main")
 			next.groups = &groups{lander: next, ctx: t.Context(), ahead: true, done: make(bell, 1)}
 			defer next.groups.drop()
 			if _, err := next.turn(t.Context(), ref); err != nil {
