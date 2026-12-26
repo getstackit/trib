@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/getstackit/trib/internal/config"
@@ -20,7 +21,18 @@ const projectsVariable = "TRIB_PROJECTS"
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var dir, addr, connect, people string
-	var pages bool
+	var pages, watch bool
+	var page, keys, share, scale, scaleWith string
+	var forWatch []string
+	if i := slices.Index(args, "--"); i >= 0 {
+		args, forWatch = args[:i], args[i+1:]
+	}
+	flags.BoolVar(&watch, "watch", false, "")
+	flags.StringVar(&page, "page", "", "")
+	flags.StringVar(&keys, "keys", "", "")
+	flags.StringVar(&share, "share", "", "")
+	flags.StringVar(&scale, "scale", "", "")
+	flags.StringVar(&scaleWith, "scale-with", "", "")
 	flags.BoolVar(&pages, "pages", false, "")
 	flags.StringVar(&dir, "dir", "trib-host", "")
 	flags.StringVar(&connect, "connect", "", "")
@@ -35,6 +47,27 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
 	}
+	if !watch && (page != "" || keys != "" || share != "" || scale != "" || scaleWith != "" || forWatch != nil) {
+		return errors.New("-page, -keys, -share, -scale, -scale-with and what comes after -- only go with -watch")
+	}
+	if watch && (pages || connect != "") {
+		return errors.New("-watch doesn't go with -pages or -connect")
+	}
+	if (scale != "") != (scaleWith != "") {
+		return errors.New("-scale and -scale-with need each other")
+	}
+	var watching *host.Watching
+	if watch {
+		watching = &host.Watching{Flags: forWatch, Page: page, PagePassword: os.Getenv(engine.PasswordVariable),
+			WorkPassword: os.Getenv(engine.WorkPasswordVariable), Keys: keys, Shared: share, ScaleWith: scaleWith}
+		if scale != "" {
+			limits, err := engine.ParseScale(scale)
+			if err != nil {
+				return err
+			}
+			watching.Scale = limits
+		}
+	}
 	program, err := os.Executable()
 	if err != nil {
 		return err
@@ -47,7 +80,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err != nil {
 		return err
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn})
+	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching})
 	if err != nil {
 		return err
 	}
@@ -67,8 +100,8 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 			return fmt.Errorf("%s: %w", projectsVariable, err)
 		}
 	}
-	if pages && len(h.Projects()) == 0 {
-		return fmt.Errorf("-pages needs the projects in %s", projectsVariable)
+	if (pages || watch) && len(h.Projects()) == 0 {
+		return fmt.Errorf("-pages and -watch need the projects in %s", projectsVariable)
 	}
 	return h.Serve(ctx, addr)
 }

@@ -98,14 +98,27 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 	if err != nil {
 		return err
 	}
-	programs, work := [][]string{{"serve", "-hosted", "-addr", page}}, ""
+	var programs [][]string
+	var work string
+	if h.Watching == nil {
+		programs = append(programs, []string{"serve", "-hosted", "-addr", page})
+	}
 	if !h.OnlyPages {
 		if work, err = freeAddress(); err != nil {
 			return err
 		}
-		watch := []string{"watch", "-workers", work, "-page", "http://" + page}
-		if p.Landing {
-			watch = append(watch, "-land", "-drain", "20s")
+		watch := []string{"watch", "-workers", work}
+		if h.Watching != nil {
+			page = ""
+			if at := h.pageOf(p.Name); at != "" {
+				watch = append(watch, "-page", at)
+			}
+			watch = append(watch, h.Watching.Flags...)
+		} else {
+			watch = append(watch, "-page", "http://"+page)
+			if p.Landing {
+				watch = append(watch, "-land", "-drain", "20s")
+			}
 		}
 		programs = append(programs, watch)
 	}
@@ -174,7 +187,11 @@ func (n *named) Write(p []byte) (int, error) {
 		if !ok {
 			return len(p), nil
 		}
-		fmt.Fprintf(n.to, "%s | %s\n", n.name, line)
+		if fields, ok := bytes.CutPrefix(line, []byte(`{"`)); ok { // it stays JSON for whoever reads that
+			fmt.Fprintf(n.to, `{"project":%q,"%s`+"\n", n.name, fields)
+		} else {
+			fmt.Fprintf(n.to, "%s | %s\n", n.name, line)
+		}
 		n.part = rest
 	}
 }

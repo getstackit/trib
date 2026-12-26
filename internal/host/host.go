@@ -25,7 +25,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/server"
 )
 
@@ -76,7 +78,36 @@ type Options struct {
 	// People is the adapter that people sign in with, or empty if they all use the password. It
 	// is only for OnlyPages, since anybody who can look at one project could change the others.
 	People string
+	// Watching is for a host that runs a trib watch for each project and has no page, or nil. The
+	// projects are those that it starts with, and work lands there if Flags say so.
+	Watching *Watching
 }
+
+// Watching says how to run the trib watch of each project.
+type Watching struct {
+	Flags []string // for each trib watch
+	// Page is the address of the page that has all of these projects, or empty. The first one
+	// is at the top there too, since it may have been there alone before.
+	Page string
+	// PagePassword opens that page.
+	PagePassword string
+	// WorkPassword is for the workers, which take work from all projects.
+	WorkPassword string
+	// Keys is a folder with a private SSH key for each project that needs one of its own, named
+	// after it. A forge can want that: GitHub takes a deploy key for one repository only.
+	Keys string
+	// Shared is how the names of the adapters' variables begin that all projects get, such as
+	// those of the forge that has them all. The rest are only for the first project.
+	Shared string
+	// Scale is how many workers there may be for all projects together, and ScaleWith the
+	// adapter that starts and stops them, or empty.
+	Scale     engine.Scale
+	ScaleWith string
+}
+
+// fixed says whether the projects are those that it starts with, so that there is nothing to
+// remember and nobody can change them on the page.
+func (o Options) fixed() bool { return o.OnlyPages || o.Watching != nil }
 
 // settings is what a host remembers, in host.json.
 type settings struct {
@@ -119,7 +150,7 @@ func Open(o Options) (*Host, error) {
 	o.Dir = dir
 	h := &Host{Options: o, out: &lines{to: o.Out}, within: random(), running: map[string]*runner{},
 		starting: map[string]start{}, hooks: make(chan struct{}, hooksAtOnce)}
-	if o.OnlyPages { // so there is nothing to remember
+	if o.fixed() { // so there is nothing to remember
 		h.settings.Secret = random()
 		return h, nil
 	}
@@ -152,7 +183,7 @@ func random() string {
 }
 
 func (h *Host) save(s settings) error {
-	if h.OnlyPages {
+	if h.fixed() {
 		return nil
 	}
 	data, err := json.MarshalIndent(s, "", "  ")
@@ -204,7 +235,7 @@ func (h *Host) Put(p Project) error {
 	} else {
 		next.Projects = append(next.Projects, p)
 	}
-	if !h.OnlyPages { // whoever set those up chose their order
+	if !h.fixed() { // whoever set those up chose their order
 		slices.SortFunc(next.Projects, func(a, b Project) int { return strings.Compare(a.Name, b.Name) })
 	}
 	if err := h.save(next); err != nil {
@@ -259,6 +290,7 @@ func (h *Host) Run(ctx context.Context) {
 		h.start(p)
 	}
 	h.mu.Unlock()
+	h.scale(ctx)
 	<-ctx.Done()
 	h.mu.Lock()
 	all := h.running
@@ -272,14 +304,33 @@ func (h *Host) Run(ctx context.Context) {
 // environment is what the programs get: what this one has, but not its own passwords.
 func (h *Host) environment(p Project, l *login) []string {
 	env := withoutPasswords()
+	if h.Watching != nil && !h.isFirst(p.Name) {
+		env = slices.DeleteFunc(env, h.Watching.onlyForFirst)
+	}
 	if l != nil {
 		env = append(env, l.env...)
 	}
-	env = append(env, "TRIB_PASSWORD="+h.within, "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
+	page := h.within
+	if h.Watching != nil {
+		page = h.Watching.PagePassword
+	}
+	env = append(env, "TRIB_PASSWORD="+page, "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
 	if h.OnlyPages {
 		return env
 	}
 	return append(env, "TRIB_WORK_PASSWORD="+h.WorkPassword(p.Name))
+}
+
+// isFirst says whether a project is the one that the host was set up for in the first place.
+func (h *Host) isFirst(name string) bool {
+	all := h.Projects()
+	return len(all) > 0 && all[0].Name == name
+}
+
+// onlyForFirst is for what adapters are told, such as a token that can deploy: what one project
+// deploys is no business of the others.
+func (w *Watching) onlyForFirst(kv string) bool {
+	return strings.HasPrefix(kv, adapter.PrivatePrefix) && (w.Shared == "" || !strings.HasPrefix(kv, w.Shared))
 }
 
 // get clones a project, if that hasn't been done.
@@ -304,6 +355,9 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 	}
 	defer os.RemoveAll(part)
 	args := []string{"clone", "--quiet", "--no-checkout"}
+	if key := h.key(p.Name); key != "" {
+		args = append(args, "--config", "core.sshCommand=ssh -o IdentitiesOnly=yes -i '"+key+"'")
+	}
 	if l != nil {
 		args = append(args, "--config", "credential.helper="+l.helper())
 	}
@@ -313,6 +367,21 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 		return fmt.Errorf("couldn't clone %s: %s", p.URL, firstOf(strings.TrimSpace(string(said)), err.Error()))
 	}
 	return os.Rename(part, dir)
+}
+
+// key returns the file with the SSH key that is only for a project, or nothing.
+func (h *Host) key(name string) string {
+	if h.Watching == nil || h.Watching.Keys == "" {
+		return ""
+	}
+	file, err := filepath.Abs(filepath.Join(h.Watching.Keys, name))
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Stat(file); err != nil {
+		return ""
+	}
+	return file
 }
 
 func firstOf(a, b string) string {
