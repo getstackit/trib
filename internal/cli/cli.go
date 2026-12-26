@@ -56,7 +56,7 @@ func (c command) usage() string {
 	const checks = "      -clean                             start checks from nothing\n      -jobs 2                            limit concurrent checks\n"
 	const ref = "      -ref main                          select the target branch\n"
 	switch c.name {
-	case "commit":
+	case "commit", "check":
 		return c.help + checks
 	case "run":
 		return c.help + checks + local
@@ -90,14 +90,22 @@ var commands = []command{
                                          them with the evidence attached; stops at the
                                          first failure, and run again shows the rest
       -shadow                            record predicted inputs for evidence -stats
-      -ref main                          the branch the work is for, to warn about
-                                         conflicts with it and with others' work
+      -ref main                          the branch the work is for; it stops if the
+                                         work conflicts with that, and warns about
+                                         conflicts with others' work
       -wait 90s                          stop waiting after this long, with exit
                                          status 3; the checks go on, and the same
                                          command waits for them and commits
       -skip test,soak -why "reason"      leave these checks out, for a hotfix that can't
                                          wait for them; they run after it has landed
 `, commitCommand},
+	{"check", `  trib check [check ...]                 run these checks on the staged files, or all of
+                                         the stage's, without committing; it stops at the
+                                         first failure, and trib commit doesn't run again
+                                         what passed
+      -stage name                        whose checks to run
+      -ref main                          the branch the work is for
+`, checkCommand},
 	{"land", `  trib land [-ref main] [-m title]       hand over the current branch to be merged
                                          into main, and say where it is in line; go on
                                          with other work meanwhile, and the next trib
@@ -105,7 +113,8 @@ var commands = []command{
       -wait 90s                          wait this long for it to land; exit status 3
                                          means that it is still queued
       -again                             hand over the same commits once more after they
-                                         were handed back
+                                         were handed back, or although they conflict
+                                         with main
       --stack                            land the whole stack below this branch at once,
                                          and wait for that
       --stack --dry-run                  show its members and what is missing
@@ -323,7 +332,7 @@ If there is a remote named origin, trib uses its branch and its tags, and
 pushes the tags it moves. Add -local to use only this repository.
 Without -stage, trib uses the first stage in trib.yaml.
 Checks start from the files that git ignores in their own last run. Add -clean to
-commit, run or watch to start from nothing.
+check, commit, run or watch to start from nothing.
 They run as many checks at once as the machine has cores. Add -jobs 2 to run fewer, if the
 checks keep all cores busy themselves.
 Commands say what to do next, and never ask anything. Exit status is 1 if a check failed

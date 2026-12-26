@@ -220,10 +220,29 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 			fmt.Fprintf(t.out, "couldn't start the checks by themselves, so they stop if this does: %v\n", err)
 			return t.Commit(ctx, opts, gitArgs)
 		}
-		go cmd.Wait()
+		ended := make(chan struct{})
+		go func() {
+			cmd.Wait()
+			close(ended)
+		}()
 		// The checks have begun, so looking for conflicts holds nothing up.
 		if opts.Target != "" {
-			predictions = t.warnBeforeCommit(ctx, s, opts.Target, opts.Shadow)
+			var stuck bool
+			predictions, stuck = t.warnBeforeCommit(ctx, s, opts.Target, opts.Shadow)
+			if stuck {
+				// It may not have the lock yet, so this can't look for it there.
+				cmd.Process.Signal(syscall.SIGTERM)
+				select {
+				case <-ended:
+				case <-time.After(10 * time.Second):
+					return errors.New("the checks don't stop, though the work conflicts with " + opts.Target)
+				}
+				os.Remove(at.log) // the next try looks for conflicts again
+				fmt.Fprintf(t.out, "stopped the checks, so nothing was committed: they have to run again once that is settled. "+
+					"Commit with git commit, then merge %s/%s or restack, settle the conflicts, and run trib commit on the result. "+
+					"If the work is for another branch, name that with -ref\n", remoteName, opts.Target)
+				return ErrConflicts
+			}
 			if len(predictions) > 0 {
 				at.savePredictions(id, opts.Target, predictions)
 			}

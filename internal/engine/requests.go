@@ -162,7 +162,8 @@ type submission struct {
 	Base   git.Revision
 	Branch git.BranchName
 	Title  string
-	Warn   bool // about conflicts, before handing it over
+	Warn   bool // about conflicts, before handing it over, and stop if it can't land with them
+	Anyway bool // even if it can't
 	Anew   bool // even if it is in line, because the trailers are new
 }
 
@@ -220,7 +221,10 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 		}
 	}
 	if s.Warn {
-		t.warnOfConflicts(ctx, target, ref, head, branch)
+		if _, _, stuck := t.warnOfConflicts(ctx, target, ref, head, branch); stuck && !pending && !s.Anyway {
+			fmt.Fprintf(t.out, "not handed over, since it would come straight back. Merge %s/%s or restack, settle the conflicts, and commit that with trib commit. Then run trib land again. To hand it over as it is, add -again\n", remoteName, target)
+			return "", ErrConflicts
+		}
 	}
 	name := branch
 	if m.id != "" {

@@ -36,8 +36,10 @@ type CommitOptions struct {
 	Stage  string
 	Skip   string
 	Why    string
-	// Target is the branch that the work is for. CommitInSteps warns about conflicts with
-	// it and with other work on its way there, unless it is empty.
+	Only   []string // these checks and no others
+	Try    bool     // nothing is going to be committed, so there may be nothing staged
+	// Target is the branch that the work is for. CommitInSteps stops if it conflicts
+	// with that, and warns about other work on its way there, unless this is empty.
 	Target string
 }
 
@@ -70,7 +72,7 @@ func (t *Trib) staging(opts CommitOptions) (*staged, error) {
 		return nil, err
 	} else if headTree == tree {
 		// A merge is worth committing even if it leaves the files as they were.
-		if t.repo.mergeHead() == "" {
+		if t.repo.mergeHead() == "" && !opts.Try {
 			return nil, errors.New("nothing staged to commit")
 		}
 	}
@@ -90,7 +92,14 @@ func (t *Trib) staging(opts CommitOptions) (*staged, error) {
 			return nil, fmt.Errorf("there is no check called %q in %s to skip", c, cfg.File)
 		}
 	}
-	stage.Checks = slices.DeleteFunc(slices.Clone(stage.Checks), func(c string) bool { return slices.Contains(skip, c) })
+	for _, c := range opts.Only {
+		if !slices.Contains(stage.Checks, c) {
+			return nil, fmt.Errorf("%s has no check called %q, only %s", stage.Name, c, strings.Join(stage.Checks, ", "))
+		}
+	}
+	stage.Checks = slices.DeleteFunc(slices.Clone(stage.Checks), func(c string) bool {
+		return slices.Contains(skip, c) || len(opts.Only) > 0 && !slices.Contains(opts.Only, c)
+	})
 	return &staged{tree: tree, head: head, config: config, stage: stage, skip: skip, why: why, target: opts.Target}, nil
 }
 
@@ -107,6 +116,40 @@ func (t *Trib) Commit(ctx context.Context, opts CommitOptions, gitArgs []string)
 		return err
 	}
 	return t.commitStaged(s, trailers, gitArgs)
+}
+
+// Check runs a stage's checks, or only some, against the staged files as Commit would, but
+// commits nothing. Commit doesn't run again what passed here. What fails isn't made sure of,
+// so that whoever is still working on it hears of it at once.
+func (t *Trib) Check(ctx context.Context, opts CommitOptions) error {
+	opts.Try = true
+	s, err := t.staging(opts)
+	if err != nil {
+		return err
+	}
+	if changed, err := t.repo.git("diff", "--name-only"); err != nil {
+		return err
+	} else if changed != "" {
+		fmt.Fprintln(t.out, "note: changes that aren't staged aren't checked")
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	failed := "" // written under the lock of the checks, and read once they are done
+	_, err = t.checkStaged(ctx, s, t.out, func(check string, _ bool) {
+		if failed == "" {
+			failed = check
+		}
+		cancel()
+	})
+	switch {
+	case failed != "":
+		fmt.Fprintf(t.out, "%s failed, so the others were stopped. Mend it, stage that, and run this again. If your change can't be why, trib commit makes sure\n", failed)
+		return ErrChecksFailed
+	case err != nil:
+		return err
+	}
+	fmt.Fprintln(t.out, "nothing was committed. Whatever passed doesn't run again in trib commit, unless files that it sees change")
+	return nil
 }
 
 // checkStaged runs the checks, and returns the evidence.
