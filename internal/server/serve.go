@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -146,7 +147,11 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		panic(err)
 	}
 	index, err := fs.ReadFile(files, "index.html")
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
+		// Checks that ask only for data run without the page, so that changes to it don't
+		// make them run again. The page's own tests fail without it.
+		index = []byte("This trib was built without its page.\n")
+	} else if err != nil {
 		panic(err)
 	}
 	index = bytes.Replace(index, []byte(versionMark), []byte(`data-version="`+version+`"`), 1)
