@@ -5,7 +5,7 @@ import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { view } from "./view.js";
 import { closedOf, holder, linkOf, others, runsOf, sizeOf, standing } from "./work.js";
-import { age, el, length, personOf, plural, short, since } from "./words.js";
+import { age, el, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
 
 // A list shows this many at first.
 const atFirst = 12;
@@ -55,7 +55,7 @@ function brief(p, step) {
   if (p.state === "aside") return p.tries ? `${p.trouble}, so other work goes first` : `finding out why ${p.trouble}`;
   if (p.state === "checking" && p.trouble) return p.trouble;
   if (p.restack) return "needs restacking";
-  if (p.group && !p.trouble && !apart(p.group)) return [p.pull ? `#${p.pull.number}` : "", step && standing(p) === places[p.state] ? "" : standing(p)].filter(Boolean).join(" · ");
+  if (p.group && !p.trouble && !apart(p.group)) return [p.pull ? `#${p.pull.number}` : "", step && standing(p) === pieceIs(p.state) ? "" : standing(p)].filter(Boolean).join(" · ");
   if (p.blockedBy) return `waits for ${p.blockedBy}`;
   if (p.why) return p.state === "held" && p.below ? `waits for ${p.below.pull ? `#${p.below.pull.number}` : `“${p.below.title}”`}` : p.why;
   if (p.stack) return `#${p.pull.number} · ${approvalOf(p.stack)}`;
@@ -75,7 +75,7 @@ export function runLink(run, from) {
 
 function progress(p) {
   if (p.state === "closed") return p.handed ? "handed over, but doesn’t land" : "its branch is still there";
-  if (p.handed) return { back: `handed back ${age(since(p.at))} ago`, held: `held for ${age(since(p.at))}`, aside: `${p.tries ? "set aside" : "failed"} ${age(since(p.at))} ago`, checking: `being checked for ${length(Math.max(1, Math.floor(since(p.at))))}`,
+  if (p.handed) return { back: `${pieceIs("back")} ${age(since(p.at))} ago`, held: `${pieceIs("held")} for ${age(since(p.at))}`, aside: `${p.tries ? pieceIs("aside") : "failed"} ${age(since(p.at))} ago`, checking: `${pieceIs("checking")} for ${length(Math.max(1, Math.floor(since(p.at))))}`,
     review: "lands once it is approved" }[p.state] ?? `waiting for ${age(since(p.at))}`;
   return [p.started ? `started ${age(since(p.started))} ago` : "", p.commits ? plural(p.commits) : "no commits yet",
     p.quiet || p.dormant ? `no activity for ${age(since(p.at))}` : p.commits || !p.started ? `last active ${age(since(p.at))} ago` : ""].filter(Boolean).join(" · ");
@@ -120,8 +120,7 @@ export function work(p, { step, end, elsewhere, holds, by } = {}) {
   return d;
 }
 
-const placeOf = p => p.ahead ? "checking ahead" : p.among ? "triaging" : places[p.state];
-export const places = { draft: "in progress", back: "handed back", review: "to approve", held: "held", ready: "queued", aside: "set aside", checking: "being checked" };
+const placeOf = p => p.ahead ? placeName("ahead") : p.among ? placeName("recovery") : pieceIs(p.state);
 
 // elsewhere says where the rest of a stack is.
 export function elsewhere(rest) {

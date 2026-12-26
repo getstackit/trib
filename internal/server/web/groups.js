@@ -1,10 +1,10 @@
 // Sorts all work by who made it or where it is: by person, by agent session or by folder. The
 // river has a lane for each group with work on its way, and the list has what landed too, as far
 // back as the page has the branch.
-import { folderName, more, places, sessionName, work } from "./lists.js";
+import { folderName, more, sessionName, work } from "./lists.js";
 import { dot, line } from "./parts/line.js";
 import { view } from "./view.js";
-import { age, clock, el, personOf, plural, since } from "./words.js";
+import { age, clock, el, personOf, pieceIs, plural, since } from "./words.js";
 
 // Groups with nothing on their way show up to this many at first.
 const atFirst = 5;
@@ -84,7 +84,7 @@ const sorted = g => g.pieces.toSorted((a, b) => closest.indexOf(a.state) - close
 // doing counts the work of a group by where it is.
 function doing(g) {
   const by = Object.groupBy(g.pieces, p => p.state);
-  return [...closest.filter(state => by[state]).map(state => `${by[state].length} ${places[state]}`), g.commits.length ? `${g.commits.length} landed` : ""].filter(Boolean);
+  return [...closest.filter(state => by[state]).map(state => `${by[state].length} ${pieceIs(state)}`), g.commits.length ? `${g.commits.length} landed` : ""].filter(Boolean);
 }
 
 // titleOf is what a session did last, because its ID says nothing to people.

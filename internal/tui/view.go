@@ -54,11 +54,13 @@ func age(now, since time.Time) string {
 	}
 }
 
+const stateWidth = len("being checked") // the longest
+
 func stateStyle(state string) lipgloss.Style {
 	switch state {
-	case "failed", "stuck", "returned":
+	case "failed", "stuck", engine.PlaceReturned.Name:
 		return alert
-	case "queued", "checking", "busy":
+	case engine.PlaceQueued.Name, engine.PlaceLanding.Piece(), "checking", "busy":
 		return accent
 	default:
 		return muted
@@ -186,16 +188,16 @@ func (l line) render(w int, selected bool, now time.Time) string {
 		marker = accent.Render("› ")
 		style = highlight
 	}
-	titleWidth := w - 19
+	titleWidth := w - 10 - stateWidth
 	hint := ""
 	if w >= 56 {
 		titleWidth = min(48, w*3/5-13)
 		if strings.HasPrefix(l.id, "stage/") {
 			titleWidth = 14
 		}
-		hint = "  " + muted.Render(fit(l.hint, w-21-titleWidth))
+		hint = "  " + muted.Render(fit(l.hint, w-12-stateWidth-titleWidth))
 	}
-	return marker + stateStyle(l.state).Render(fit(l.state, 9)) + " " + style.Render(fit(l.title, titleWidth)) + hint + muted.Render(fmt.Sprintf("%7s", age(now, l.since)))
+	return marker + stateStyle(l.state).Render(fit(l.state, stateWidth)) + " " + style.Render(fit(l.title, titleWidth)) + hint + muted.Render(fmt.Sprintf("%7s", age(now, l.since)))
 }
 
 func (m *model) summary() (string, bool) {
@@ -241,10 +243,10 @@ func (m *model) summary() (string, bool) {
 			}
 		}
 		if held > 0 {
-			summary += fmt.Sprintf(" (%d held)", held)
+			summary += fmt.Sprintf(" (%d %s)", held, engine.PlaceHeld.Name)
 		}
 		if back := len(q.Requests) - n; back > 0 {
-			summary += fmt.Sprintf("   %d handed back", back)
+			summary += fmt.Sprintf("   %d %s", back, engine.PlaceReturned.Name)
 		}
 		if q.Worker != nil && q.Worker.Pool != nil {
 			waiting := 0

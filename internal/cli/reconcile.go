@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func reconcileCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
@@ -25,7 +27,7 @@ func reconcileCommand(ctx context.Context, flags *flag.FlagSet, args []string) e
 		return writeJSON(os.Stdout, rows)
 	}
 	for _, row := range rows {
-		fmt.Printf("%-12s %s %s\n", row.State, short(row.SHA), row.Branch)
+		fmt.Printf("%-13s %s %s\n", engine.QueueState(row.State).Text(), short(row.SHA), row.Branch)
 		if row.Why != "" {
 			fmt.Println("  " + row.Why)
 		}

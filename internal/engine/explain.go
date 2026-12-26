@@ -133,7 +133,7 @@ func (t *Trib) brokenStage(s *Snapshot, st StageSnapshot, config *Config) (*Brea
 	}
 	for _, q := range st.Searches {
 		if q.Answer == "" {
-			b.Found = append(b.Found, fmt.Sprintf("%s: triaging %s", q.Check, commits(q.Among)))
+			b.Found = append(b.Found, fmt.Sprintf("%s: %s %s", q.Check, PlaceTriage.Name, commits(q.Among)))
 		} else {
 			b.Found = append(b.Found, q.Check+": "+q.Answer)
 		}

@@ -4,7 +4,7 @@ import { printedBy } from "./parts.js";
 import { dot, line } from "./parts/line.js";
 import { median } from "./history.js";
 import { gateOf } from "./rows.js";
-import { age, el, length, list, plural, short, since } from "./words.js";
+import { age, el, length, list, placeName, plural, short, since } from "./words.js";
 
 export const poolOf = data => data.queue?.worker?.pool ?? null;
 // How places are drawn below the name of the stretch: as squares of this many pixels, smaller if
@@ -132,7 +132,7 @@ export function explain(data, key) {
 
 // what says what a job is for.
 function what(data, job) {
-  if (job.aside) return "in the background: triaging, or checking again from nothing";
+  if (job.aside) return `in the background: ${placeName("recovery")}, or checking again from nothing`;
   const c = data.commits.find(c => c.sha === job.commit);
   if (c) return c.title;
   return job.kind === gateOf(data)?.name ? "work about to land" : job.commit ? short(job.commit) : "";

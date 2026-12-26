@@ -362,7 +362,7 @@ func TestKeptFilesCantGetACommitReverted(t *testing.T) {
 			eventually(t, "the commit is verified", func() bool { return a.sharedTag() == a.git("rev-parse", "main") })
 		}
 		stop()
-		if out := b.out.String(); strings.Contains(out, "FAIL") || strings.Contains(out, "triaging") || strings.Contains(out, "making sure") {
+		if out := b.out.String(); strings.Contains(out, "FAIL") || strings.Contains(out, PlaceTriage.Name) || strings.Contains(out, "making sure") {
 			t.Errorf("blamed a commit for what an earlier run left:\n%s", out)
 		}
 	}, a, b)

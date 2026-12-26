@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 const { below, parse, root, write } = await import("./web/address.js");
+const { names } = await import("./web/names.js");
 
 const sha = "74d9a485df147ac2412d91cc924878a8a2941018";
 const looking = change => ({ show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", open: new Set(), unfold: new Set(), ...change });
@@ -10,7 +11,7 @@ test("the path says what people look at", () => {
     [{}, ""],
     [{ show: "main" }, "history"],
     [{ show: "checking" }, "landing"],
-    [{ show: "recovery" }, "triaging"],
+    [{ show: "recovery" }, names.recovery.path],
     [{ show: "workers" }, "workers"],
     [{ show: "tests" }, "tests"],
     [{ show: "stage production" }, "stages/production"],
@@ -25,8 +26,9 @@ test("the path says what people look at", () => {
   }
 });
 
-test("links to the old path of triaging still work", () => {
-  assert.equal(write(parse(below("finding-the-cause?by=author"))), "triaging?by=author");
+test("links to what a place was called before still work", () => {
+  for (const { path, former } of Object.values(names)) for (const old of former)
+    assert.equal(write(parse(below(`${old}?by=author`))), `${path}?by=author`);
 });
 
 test("a commit is there with the start of its hash", () => {
