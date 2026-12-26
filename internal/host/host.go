@@ -69,6 +69,9 @@ type Options struct {
 	Program string
 	// Connector is the adapter that connects accounts, or empty if there is none.
 	Connector string
+	// OnlyPages is for projects whose trib watch runs elsewhere. Then the projects are always
+	// those that it starts with, and nothing about them can be changed on the page.
+	OnlyPages bool
 }
 
 // settings is what a host remembers, in host.json.
@@ -110,6 +113,10 @@ func Open(o Options) (*Host, error) {
 	o.Dir = dir
 	h := &Host{Options: o, out: &lines{to: o.Out}, within: random(), running: map[string]*runner{},
 		starting: map[string]start{}, hooks: make(chan struct{}, hooksAtOnce)}
+	if o.OnlyPages { // so there is nothing to remember
+		h.settings.Secret = random()
+		return h, nil
+	}
 	data, err := os.ReadFile(filepath.Join(o.Dir, settingsFile))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -139,6 +146,9 @@ func random() string {
 }
 
 func (h *Host) save(s settings) error {
+	if h.OnlyPages {
+		return nil
+	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
@@ -188,7 +198,9 @@ func (h *Host) Put(p Project) error {
 	} else {
 		next.Projects = append(next.Projects, p)
 	}
-	slices.SortFunc(next.Projects, func(a, b Project) int { return strings.Compare(a.Name, b.Name) })
+	if !h.OnlyPages { // whoever set those up chose their order
+		slices.SortFunc(next.Projects, func(a, b Project) int { return strings.Compare(a.Name, b.Name) })
+	}
 	if err := h.save(next); err != nil {
 		return err
 	}
@@ -257,8 +269,11 @@ func (h *Host) environment(p Project, l *login) []string {
 	if l != nil {
 		env = append(env, l.env...)
 	}
-	return append(env, "TRIB_PASSWORD="+h.within, "TRIB_WORK_PASSWORD="+h.WorkPassword(p.Name),
-		"GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
+	env = append(env, "TRIB_PASSWORD="+h.within, "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
+	if h.OnlyPages {
+		return env
+	}
+	return append(env, "TRIB_WORK_PASSWORD="+h.WorkPassword(p.Name))
 }
 
 // get clones a project, if that hasn't been done.

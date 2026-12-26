@@ -32,7 +32,7 @@ func newAnswerTimes() *answerTimes {
 
 // answerAt names what is at a path, or returns nothing if its time doesn't count.
 func answerAt(path string) string {
-	if isView(path) {
+	if IsView(path) {
 		return "page"
 	}
 	name, ok := strings.CutSuffix(strings.TrimPrefix(path, "/"), ".json")

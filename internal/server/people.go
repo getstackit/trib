@@ -363,7 +363,7 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{name: name, can: mayPromote})))
 		return
 	}
-	if r.Method == http.MethodGet && isView(r.URL.Path) {
+	if r.Method == http.MethodGet && IsView(r.URL.Path) {
 		view := viewOf(r.URL.RequestURI())
 		if view == "/" {
 			view = ""
