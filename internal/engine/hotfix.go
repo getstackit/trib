@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // A hotfix goes on top of what an environment runs, without all that landed since. It lands

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // more commits a file on the branch that is checked out.

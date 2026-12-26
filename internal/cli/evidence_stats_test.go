@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func TestEvidenceStats(t *testing.T) {

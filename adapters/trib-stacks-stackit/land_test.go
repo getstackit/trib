@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestLanding(t *testing.T) {

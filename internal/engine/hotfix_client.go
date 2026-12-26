@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // HotfixOptions says how to hand a hotfix over.

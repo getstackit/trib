@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 // pauseCommand is both trib pause and trib resume.

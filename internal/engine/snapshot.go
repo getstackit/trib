@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Snapshot is everything there is to show about a branch and its stages. The

@@ -6,7 +6,7 @@ import (
 	"flag"
 	"os"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {

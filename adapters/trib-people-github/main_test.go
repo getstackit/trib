@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 func testKey(t *testing.T) string {

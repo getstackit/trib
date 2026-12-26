@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // push moves the branch on from head to a commit that follows it, unless someone else

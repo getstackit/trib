@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // hotfixes returns the hotfixes that a stage runs or that wait to go there, as far as the

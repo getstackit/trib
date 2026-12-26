@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Work that somebody puts first is tried before all other work, and without it. What

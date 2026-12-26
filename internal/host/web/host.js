@@ -4,7 +4,7 @@ import { headline } from "./page/rows.js";
 import { el, plural } from "./page/words.js";
 
 const $ = id => document.getElementById(id);
-const image = "ghcr.io/jonnii/trib-worker:latest";
+const image = "ghcr.io/getstackit/trib-worker:latest";
 let projects = null;
 const states = new Map(); // what each project's page last said, by name
 const asked = new Set();  // projects that someone is about to remove

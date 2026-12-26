@@ -3,8 +3,8 @@ package engine_test
 import (
 	"testing"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/server"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/server"
 )
 
 func TestPromoteOnThePage(t *testing.T) {

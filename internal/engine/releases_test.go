@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func (f *fixture) releases() []Release {

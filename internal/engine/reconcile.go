@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // BranchProgress describes one committed tip or a request below it.

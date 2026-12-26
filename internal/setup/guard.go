@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // Guard puts trib into a clone's git hooks. Git 2.54 and newer read hooks from the

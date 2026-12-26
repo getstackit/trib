@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // inSteps is trib commit as someone runs it, in a new process each time.

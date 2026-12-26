@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestMerge(t *testing.T) {

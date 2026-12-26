@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	api "github.com/jonnii/trib/adapters/internal/railway"
+	"github.com/getstackit/trib/adapter"
+	api "github.com/getstackit/trib/adapters/internal/railway"
 )
 
 // fake has the parts of Railway's API that matter. Its services are page and watcher.

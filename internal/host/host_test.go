@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/cli"
-	"github.com/jonnii/trib/internal/host"
+	"github.com/getstackit/trib/internal/cli"
+	"github.com/getstackit/trib/internal/host"
 )
 
 // The tests run this program as trib, since a host runs one for each project.

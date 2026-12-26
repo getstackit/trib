@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/adapterexec"
-	cfg "github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/adapterexec"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // settledTrailer is in a merge that has files that a merge tool put together, and names both.

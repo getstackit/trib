@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {

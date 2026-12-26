@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 func TestConfigsAreRememberedApart(t *testing.T) {

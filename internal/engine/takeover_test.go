@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // asWatch makes a recorder for a trib watch that began some time ago.

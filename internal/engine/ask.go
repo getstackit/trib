@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/adapterexec"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/adapterexec"
 )
 
 // adapterTimeout is how long an adapter gets to answer. Landing waits for it.

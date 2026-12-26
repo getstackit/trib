@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 const trailerName = "Trib-Evidence"

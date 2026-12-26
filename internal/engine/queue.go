@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // landedTrailer is in the merge that landed some work. It says which request that

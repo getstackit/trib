@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 // fake does what GitHub did on 2026-12-24: it refuses to change the base of a pull request in

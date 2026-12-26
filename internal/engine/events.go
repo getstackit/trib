@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Whatever happens to a branch is written down as a series of events. Like all that trib

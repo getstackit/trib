@@ -21,8 +21,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestMain(m *testing.M) {

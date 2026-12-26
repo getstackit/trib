@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // CheckNewsThroughThePage makes sure that work lands as soon as the forge says that there is

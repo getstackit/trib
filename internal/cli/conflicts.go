@@ -7,7 +7,7 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func writeConflicts(out io.Writer, p *engine.ConflictPreview, asJSON bool) error {

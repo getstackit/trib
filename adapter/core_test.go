@@ -13,7 +13,8 @@ import (
 func TestTheCoreNamesNoTool(t *testing.T) {
 	tools := regexp.MustCompile(`(?i)stackit|github|gitlab|railway|octopus|mergiraf|refs/pull/`)
 	allowed := []string{
-		"github.com/jonnii/trib",          // where trib is
+		"github.com/getstackit/trib",      // where trib is
+		"ghcr.io/getstackit/trib-worker",  // its image for workers
 		"github.com/BurntSushi/toml",      // a library, by where it is
 		"github.com/charmbracelet/x/ansi", // terminal text, also a library
 		"trib adapter check forge github", // an example of a command

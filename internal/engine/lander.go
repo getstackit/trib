@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // DefaultBatch is the ordinary ceiling on requests checked together.

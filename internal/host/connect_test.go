@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/host"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/host"
 )
 
 var connectorPasswords = []string{engine.PasswordVariable, engine.WorkPasswordVariable, engine.MetricsTokenVariable, engine.NewsTokenVariable}

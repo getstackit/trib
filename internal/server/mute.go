@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 // mutePath is where the page sends what somebody decided about a test.

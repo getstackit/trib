@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 // Only the initial history is limited by -n. Print subsequent batches in full.

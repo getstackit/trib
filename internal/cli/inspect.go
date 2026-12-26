@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/server"
+	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/server"
 )
 
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {

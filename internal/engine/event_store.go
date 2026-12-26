@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // eventsSince returns what the commits that lead to one have, oldest first. It leaves out

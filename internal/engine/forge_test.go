@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // withForge makes the remote's main use an adapter for the forge.

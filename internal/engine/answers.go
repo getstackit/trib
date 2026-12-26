@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jonnii/trib/internal/git"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // Starting git is most of what trib costs, and mostly to hear again what it already

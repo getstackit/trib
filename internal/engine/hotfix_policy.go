@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // hotfixRules is what a hotfix for a stage needs, and what of that can wait until it has

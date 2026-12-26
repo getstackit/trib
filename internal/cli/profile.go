@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/profile"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/profile"
 )
 
 // profiled are the commands that go on for long enough to look into.

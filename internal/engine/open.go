@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 type Config = config.Config

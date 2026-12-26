@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/engine/scheduler"
 )
 
 // Other is how a worker says that it takes every kind of work that it doesn't name.

@@ -10,8 +10,8 @@ package main
 import (
 	"context"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/adapters/internal/github"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/adapters/internal/github"
 )
 
 func main() { adapter.StacksThatLand(stacks, prepare, finish) }

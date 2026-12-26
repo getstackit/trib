@@ -5,7 +5,7 @@ import (
 	"flag"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func waitFlags(flags *flag.FlagSet) *engine.WaitOptions {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // hooked makes main tell the test hook about every event, and returns what it was told.

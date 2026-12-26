@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 func short(sha string) string { return sha[:min(len(sha), 8)] }

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	api "github.com/jonnii/trib/adapters/internal/railway"
+	"github.com/getstackit/trib/adapter"
+	api "github.com/getstackit/trib/adapters/internal/railway"
 )
 
 const serviceVariable = adapter.PrivatePrefix + "RAILWAY_WORKER"

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/skills"
+	"github.com/getstackit/trib/skills"
 	"go.yaml.in/yaml/v3"
 )
 

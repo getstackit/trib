@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Version identifies the binary, never the repository it is watching.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // A deployment has two sources of evidence. Only check the environment

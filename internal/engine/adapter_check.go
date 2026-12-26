@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	cfg "github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/adapter"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // ErrAdapter says that an adapter breaks a rule. What it was is in the output.

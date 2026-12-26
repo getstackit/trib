@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/jonnii/trib/adapters/ci"
-	"github.com/jonnii/trib/internal/setup"
+	"github.com/getstackit/trib/adapters/ci"
+	"github.com/getstackit/trib/internal/setup"
 )
 
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // Unproven names the checks of the first stage that have to run before the newest commit can

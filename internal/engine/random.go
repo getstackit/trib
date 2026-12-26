@@ -6,7 +6,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // A check that fails twice can still be one that fails at random, above all on a slow machine.

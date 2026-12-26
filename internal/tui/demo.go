@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 var scenes = []string{"busy", "broken", "paused", "silent", "healthy", "many branches", "many workers"}

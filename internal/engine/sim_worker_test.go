@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // workplace is where simulated workers reach a watcher. It takes the place of the network,

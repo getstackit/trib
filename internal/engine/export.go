@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // ProvenCheck is what is known about one check of one commit.

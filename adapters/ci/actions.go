@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jonnii/trib/internal/setup"
+	"github.com/getstackit/trib/internal/setup"
 	"go.yaml.in/yaml/v3"
 )
 

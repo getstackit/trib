@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Only the simulated bare origin has no hooks or access controls. Keep these

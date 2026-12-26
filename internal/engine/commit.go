@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	cfg "github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/git"
+	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // mergeHead returns the other commit of an in-progress merge. The file

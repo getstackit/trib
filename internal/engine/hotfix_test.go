@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // inAHurry has production on its first commit, and another on main that staging hasn't seen.

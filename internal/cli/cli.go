@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/skills"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/skills"
 )
 
 func Main() {

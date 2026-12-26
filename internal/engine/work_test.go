@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 func TestWorkerMeasurements(t *testing.T) {

@@ -3,7 +3,7 @@ package engine
 import (
 	"slices"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // One manifest uses the same reports for its proofs and warnings. Passes

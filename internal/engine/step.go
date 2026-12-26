@@ -13,7 +13,7 @@ import (
 	"strings"
 	"syscall"
 
-	cfg "github.com/jonnii/trib/internal/config"
+	cfg "github.com/getstackit/trib/internal/config"
 )
 
 // secretPrefix begins the variables that a machine has for steps. A step that names KEY in its

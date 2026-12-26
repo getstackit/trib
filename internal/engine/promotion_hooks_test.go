@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
+	"github.com/getstackit/trib/adapter"
 )
 
 // The first commit ran everywhere before this project added its hooks.

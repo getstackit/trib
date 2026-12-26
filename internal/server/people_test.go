@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/engine"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/engine"
 )
 
 const peoplePassword = "a long enough password"

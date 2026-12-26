@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/adapter"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // The page has an address, and trib watch has none. So trib watch tells the page when there

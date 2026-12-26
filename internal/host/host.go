@@ -25,7 +25,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // Project is a repository that a host looks after.

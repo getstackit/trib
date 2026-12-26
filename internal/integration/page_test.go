@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/server"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/server"
 )
 
 func pageRepo(t *testing.T) (*engine.Trib, string) {

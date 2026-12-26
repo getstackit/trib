@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/server"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/server"
 )
 
 // lines reads an answer that goes on, line by line.

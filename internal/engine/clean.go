@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/config"
+	"github.com/getstackit/trib/internal/config"
 )
 
 // CleanCheck is what came of running a stage's checks from nothing on a commit that

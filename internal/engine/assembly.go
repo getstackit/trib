@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Assembly counts landings and the checks charged to completed runs in

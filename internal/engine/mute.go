@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jonnii/trib/internal/git"
-	"github.com/jonnii/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // Somebody can mute a test that fails at random. It still runs, but a check doesn't fail

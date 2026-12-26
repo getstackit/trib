@@ -6,8 +6,8 @@ import (
 	"io"
 	"runtime"
 
-	"github.com/jonnii/trib/internal/engine"
-	"github.com/jonnii/trib/internal/tui"
+	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/tui"
 )
 
 func tuiCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {

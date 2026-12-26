@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	cfg "github.com/jonnii/trib/internal/config"
-	"github.com/jonnii/trib/internal/protocol"
+	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // simOptions says what happens in a simulation. Zero values are a quiet one.
