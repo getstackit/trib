@@ -226,7 +226,7 @@ const closed = pieces => {
 export function listStretch(data, stretch, pieces, by) {
   const title = el("h2", "", stretch.name, el("span", "detail", ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
   const left = stretch.key === "drafts" ? closed(pieces) : [];
-  if (!of.length) return [title, none("Nothing here right now."), ...left];
+  if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
   if (by) return [title, ...grouped(of, by)];
   if (stretch.batches) {
     const ahead = of[0].ahead;

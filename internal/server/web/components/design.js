@@ -156,7 +156,7 @@ export function pageFaults() {
   // The river is the main view, so a phone shows its start at once, whatever is above it. The font of this check is wide.
   const river = $("flow"), lowest = .8;
   if (!wide && shown(river) && box(river).top + scrollY > lowest * innerHeight) found.push(`Positioning: the river starts ${px(box(river).top + scrollY)} down, and has to within ${px(lowest * innerHeight)}`);
-  const first = $("by"), beside = sections[0]?.querySelector("h2");
+  const first = $("lanes").hidden ? $("bands").firstElementChild : $("by"), beside = sections[0]?.querySelector("h2");
   if (wide && first && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };
     const middleOf = b => (b.top + b.bottom) / 2, middle = node => middleOf(node === first ? box(node) : firstLine(node)), heads = [first, beside, ...third ? [$("happened-title")] : []].map(middle);
