@@ -70,6 +70,10 @@ func predictionBudget(name string, took time.Duration, timings []Timing) time.Du
 }
 
 func (t *Trib) tryPrediction(ctx context.Context, s *staged, c plannedCheck, found passes, took time.Duration) predictionResult {
+	local, ok := t.backend.(*Local)
+	if !ok {
+		return predictionResult{}
+	}
 	at, err := t.repo.steps()
 	if err != nil {
 		return predictionResult{}
@@ -98,12 +102,11 @@ func (t *Trib) tryPrediction(ctx context.Context, s *staged, c plannedCheck, fou
 		return predictionResult{}
 	}
 	// A fresh checkout, no retries, no mute exceptions or failure history.
-	job.spare = true
 	// Required jobs may have been waiting when this one finished.
 	// Only try for spare capacity while there is time for a full run.
 	var res Result
 	for {
-		res, err = t.backend.Run(ctx, job, io.Discard)
+		res, err = local.run(ctx, job, io.Discard, true)
 		if !errors.Is(err, errBusy) {
 			break
 		}

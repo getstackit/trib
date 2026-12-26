@@ -164,7 +164,7 @@ func TestPredictionNeedsAnIdleSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer slot.Close()
-	if _, err := local.Run(t.Context(), Job{spare: true}, io.Discard); !errors.Is(err, errBusy) {
+	if _, err := local.run(t.Context(), Job{}, io.Discard, true); !errors.Is(err, errBusy) {
 		t.Fatal(err)
 	}
 }

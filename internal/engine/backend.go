@@ -54,7 +54,6 @@ type Job struct {
 	// Tape, if there is one, gets what the command prints while it runs.
 	Tape *Tape
 
-	spare    bool          // only take an idle slot, never queue behind required checks
 	attempts *LocalRetries // private to this commit check
 	scratch  string
 	slot     string // which of the jobs at once it is, on a worker
@@ -166,13 +165,18 @@ func (a *account) give(dir string) error {
 	return os.Lchown(dir, a.uid, a.gid)
 }
 
-func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
+func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (Result, error) {
+	return l.run(ctx, job, out, false)
+}
+
+// A speculative run only takes an idle slot. It never queues behind required work.
+func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (res Result, err error) {
 	if l.first != nil {
 		defer l.first.add()()
 	}
 	res.on = thisPlatform
 	start := time.Now()
-	if job.spare {
+	if spare {
 		select {
 		case l.slots <- struct{}{}:
 		default:
@@ -188,7 +192,7 @@ func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (res Result, er
 	defer func() { <-l.slots }()
 	if l.budget != nil {
 		var slot *os.File
-		if job.spare {
+		if spare {
 			slot, err = l.budget.spareSlot()
 		} else {
 			slot, err = l.budget.acquire(ctx)
