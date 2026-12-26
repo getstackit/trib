@@ -113,6 +113,7 @@ func newSerialFixture(t *testing.T) *fixture {
 	repo := Repo{Dir: t.TempDir()}
 	out := &bytes.Buffer{}
 	f := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, filepath.Join(t.TempDir(), "log")}
+	t.Cleanup(f.environments.wg.Wait) // a question still under way writes to the repository
 	f.copy(filepath.Join(templates(), "work"), repo.Dir)
 	f.write("trib.yaml", "checks:\n  good: echo ran >> "+f.log+"; test ! -e broken\nstages:\n  - name: fast\n    checks: [good]\n")
 	f.git("commit", "-q", "-m", "first")
@@ -275,6 +276,7 @@ func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 	put(filepath.Join(own, "refs", "remotes", "origin", "HEAD"), "ref: refs/remotes/origin/main\n")
 	repo, out := Repo{Dir: dir}, &bytes.Buffer{}
 	b := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, a.log}
+	t.Cleanup(b.environments.wg.Wait)
 	return a, b
 }
 
