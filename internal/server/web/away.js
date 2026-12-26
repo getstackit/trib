@@ -112,7 +112,7 @@ const button = (label, act) => {
 };
 
 // draw draws the summary from what there is to say.
-export const draw = (from, facts) => [el("div", "top", el("h2", "", "While you were away ", el("span", "detail", `since ${clock(from)}`)), el("div", "acts", button("See all", "all"), button("Hide", "hide"))),
+export const draw = (from, facts) => [el("div", "top", el("h2", "", `Since ${clock(from)}`), el("div", "acts", button("See all", "all"), button("Hide", "hide"))),
   el("dl", "facts", ...facts.flatMap(f => [el("dt", "", f.about), el("dd", "", f.first ? el("b", "", f.first) : null, f.first && f.text ? " " : null, f.text)]))];
 
 // summary is what the page has under its headline, for as long as it is news.
@@ -158,7 +158,7 @@ const atFirst = 8;
 // listOf draws everything that happened.
 export function listOf(a, data, left = a.from) {
   const outages = outagesOf(data, a), wrong = troubles(a, outages), all = groups(a, new Set(data.commits.map(c => c.sha))), rest = all.slice(atFirst);
-  return [el("h2", "", "While you were away ", el("span", "detail", `since ${clock(a.from)}`)),
+  return [el("h2", "", `Since ${clock(a.from)}`),
     new Date(a.from) - new Date(left) > minute ? el("p", "detail", `You were last here ${clock(left)}. trib can’t say what happened before ${clock(a.from)}.`) : null,
     ...wrong.length ? [part("Went wrong and was fixed", wrong.length), el("ul", "", ...wrong)] : [],
     ...all.length ? [part("Landed", a.landed.length), el("ul", "", ...all.slice(0, atFirst)), rest.length ? more("away rest", `Show ${rest.length} more`, el("ul", "", ...rest)) : null] : [],

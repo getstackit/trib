@@ -17,7 +17,7 @@ test("a dial has its normal range, and says more only if it is off", () => {
   assert.ok(d.at < d.to);
   const slow = named(states.slow(), "Time to land");
   assert.ok(slow.off && slow.at > slow.to);
-  assert.match(slow.why, /^Normal is up to 11m\. Likely why: 5 runs/);
+  assert.match(slow.why, /^Likely why: 5 runs/);
 });
 
 test("it says where the end of the range comes from", () => {
@@ -39,7 +39,7 @@ test("what wasn’t measured has no needle, and what isn’t known yet no range"
 });
 
 test("the headline names the worst of them, unless main is broken", () => {
-  assert.equal(headline(states.healthy()).title, "Everything is running as it should");
+  assert.equal(headline(states.healthy()).title, "");
   const slow = headline(states.slow()), out = headline(states.outage());
   assert.deepEqual([slow.title, slow.bad, slow.dial], ["Work takes longer than usual to land", false, "wait"]);
   assert.match(slow.text, /^Since .*\. 5 runs are being checked side by side/);
@@ -62,11 +62,11 @@ test("a dial is late, or bad if it is off by far or something is broken", () => 
   assert.equal(level({ name: "wait", value: 60, off: false }), "");
 });
 
-test("without measures the page is as before", () => {
+test("without measures there are no dials or health claim", () => {
   const data = { ...states.healthy(), dials: undefined };
   assert.equal(verdict(data), null);
   assert.deepEqual(dialsOf(data), []);
-  assert.equal(headline(data).title, "main is healthy");
+  assert.equal(headline(data).title, "");
   assert.deepEqual(dialsOf({ dials: [{ name: "newer", value: 1 }] }), []);
 });
 

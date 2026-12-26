@@ -137,9 +137,9 @@ function random(data, t) {
 }
 
 const slower = t => line("div", { sign: dot("late"), title: broken(t.name), by: `${length(t.usually)} before · ${t.check}`, time: length(t.lately) });
-const skipped = t => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why || "skipped", t.check].join(" · "), loud: true });
+const skipped = t => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why, t.check].filter(Boolean).join(" · "), loud: true });
 
-const part = (title, note, all, draw) => all.length ? [el("h3", "part", title, el("span", "detail", ` ${note}`)), ...all.map(draw)] : [];
+const part = (title, note, all, draw) => all.length ? [el("h3", "part", title, note ? el("span", "detail", ` ${note}`) : null), ...all.map(draw)] : [];
 
 // listOf draws the list.
 export function listOf(report, data) {
@@ -147,8 +147,8 @@ export function listOf(report, data) {
   const nodes = [el("h2", "", "Tests"), el("p", "detail", `${plural(report.known, "test")} in ${plural(report.checks.length, "check")}. In 14 days ${report.flaky || "none"} of ${plural(report.runs, "run")} failed at random${report.wasted ? `, which cost ${cost(report.wasted)} of worker time` : ""}.`),
     ...part("Muted", "can fail without holding up work", muting, t => muted(data, t)),
     ...part("Fail at random", "failed, then passed on the same files", report.random, t => random(data, t)),
-    ...part("Got slower", "than usual, lately", report.slower, slower),
-    ...part("Never run", "skipped each time", report.skipped, skipped)];
+    ...part("Got slower", "", report.slower, slower),
+    ...part("Never run", "", report.skipped, skipped)];
   if (!muting.length && !report.random.length && !report.slower.length && !report.skipped.length) nodes.push(el("p", "none", "None of them needs a look."));
   return nodes;
 }
