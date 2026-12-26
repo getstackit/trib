@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -75,14 +76,47 @@ func (n *tries) String() string {
 	return fmt.Sprintf("failed %d of %d times", n.failed, n.runs)
 }
 
-// seenRandom says whether this has seen a check fail and then pass on the same files.
-func (r *reporter) seenRandom(c plannedCheck) bool {
-	if r == nil {
+// inconclusive withholds blame only when every failure has a matching pass.
+// A pass from an earlier verification must be for this test on these inputs.
+// Without a test report we cannot tell if an old failure is the same one.
+func (n *tries) inconclusive(c plannedCheck, book TestBook) bool {
+	if n.unnamed || len(n.broken) == 0 {
 		return false
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.ContainsFunc(r.report.Flaky, func(f Flake) bool { return f.Check == c.name && f.Key == c.key })
+	unresolved := map[[2]string]bool{}
+	for id := range n.broken {
+		if !n.passed[id] {
+			unresolved[id] = true
+		}
+	}
+	for _, check := range book.Checks {
+		if check.Name != c.name {
+			continue
+		}
+		for _, test := range check.Tests {
+			id := [2]string{test.Group, test.Name}
+			if unresolved[id] && slices.ContainsFunc(test.Failures, func(f TestFailure) bool { return f.Key == c.key && f.Flaky }) {
+				delete(unresolved, id)
+			}
+		}
+	}
+	return len(unresolved) == 0
+}
+
+// uncertain is only about attribution. Even an inconclusive failure invalidates evidence.
+func (t *Trib) uncertain(c plannedCheck, n *tries) bool {
+	if n.random() {
+		return true
+	}
+	if n.unnamed || len(n.broken) == 0 {
+		return false
+	}
+	var book TestBook
+	if t.repo.readReport(protocol.TestsOf(t.mutes.target()), &book) != nil {
+		return false
+	}
+	book.forget(time.Now())
+	return n.inconclusive(c, book)
 }
 
 // failsAgain runs a check some more that failed twice with the staged files and passes without
