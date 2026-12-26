@@ -7,7 +7,7 @@ hide: [navigation, toc]
 <div class="intro" markdown>
 <div markdown>
 
-<span class="kicker">For Git, on your own machines</span>
+<span class="kicker">Open source, for Git, on your own machines</span>
 
 # Agent-first CI <br><span>and merge queue.</span>
 

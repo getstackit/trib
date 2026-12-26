@@ -1,7 +1,7 @@
 # No check or service here uses the documents, or GitHub's workflows, which only publish
 # them. Railway's staging service has watch paths for all the rest, so a new folder at the
 # top has to be added there, or staging doesn't deploy a change to only that.
-ignore: ["*.md", doc, .github]
+ignore: ["*.md", LICENSE, doc, .github]
 
 # Production's trib may not know these yet.
 optional: [checks.anywhere, checks.tests]

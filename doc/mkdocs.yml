@@ -3,6 +3,7 @@ site_description: Agent-first CI and merge queue for Git, on your own machines. 
 site_url: https://getstackit.github.io/trib/
 repo_url: https://github.com/getstackit/trib
 repo_name: getstackit/trib
+copyright: Open source under the <a href="https://github.com/getstackit/trib/blob/main/LICENSE">MIT license</a>
 docs_dir: src
 site_dir: _site
 strict: true
