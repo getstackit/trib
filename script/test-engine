@@ -18,10 +18,10 @@ esac
 # log for every throwaway checkout. Share compiled packages across paths.
 set -- -count=1 -trimpath "$@"
 # A worker with two CPUs runs two pieces at once, and trib commit as many as there are CPUs.
-# So with a few CPUs all four run together, and each gets fewer slots.
+# Limit nested test parallelism when several shards share a small machine.
 parallel=4
 case "$(nproc 2>/dev/null || echo 1)" in
-    3|4|5) parallel=2 ;;
+    2|3|4|5) parallel=2 ;;
 esac
 case ${GOMAXPROCS:-} in
     1|2) parallel=$GOMAXPROCS ;;
