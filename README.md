@@ -693,11 +693,12 @@ it needed something that the machine didn't have at first.
 
 A check can pass when it shouldn't, for example thanks to files from an earlier run. That shows
 when `trib watch` [checks the commit again from nothing](#what-stays-between-runs) and it fails,
-four times in a row.
+even after retries.
 
-A check that passes in one of those tries fails at random, and no commit is blamed for it. The
-same goes if it fails each time but trib saw it fail and then pass on the same files before, or if
-other tests fail each time. `trib status` and the page say so, and the evidence stays good.
+If a retry passes, trib reports the recovery and keeps the evidence. If no attempt passes,
+the evidence stops counting even when the cause is inconclusive. When every failing test also
+passed on these inputs, trib withholds blame. A previous recovery of another test in the same
+check cannot excuse a new failure. A timeout ends the retries early.
 
 From then on trib doesn't accept that evidence, on any machine that has fetched the answer. If the
 same files come back later, with a revert for example, the check runs again from nothing. Once it
