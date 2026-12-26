@@ -87,7 +87,7 @@ func (r *reporter) seenRandom(c plannedCheck) bool {
 
 // failsAgain runs a check some more that failed twice with the staged files and passes without
 // them. If it passes after all, that is the result, with how often it failed noted for the evidence.
-func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first Result) (Result, string, error) {
+func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first Result) (Result, []Result, string, error) {
 	n := &tries{}
 	n.add(false, first.Before)
 	n.add(false, first.Tests)
@@ -97,7 +97,7 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first
 	for n.again(last) {
 		res, err := t.runForgiving(ctx, t.backend, c, job, io.Discard)
 		if err != nil {
-			return first, "", err
+			return first, nil, "", err
 		}
 		n.add(res.Passed, res.Tests)
 		if last = res; !res.Passed {
@@ -107,19 +107,14 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first
 	verdict := fmt.Sprintf("it %s with your change", n)
 	switch {
 	case last.Passed:
-		for _, f := range failed {
-			was := c
-			was.tests, was.took = f.Tests, f.Run
-			t.history.recordFailure(was, "")
-		}
-		return last, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
+		return last, failed, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
 	case n.random():
 		verdict += ", but not because of the same tests each time, so they fail at random"
 	}
 	if known := t.knownRandom(c.name, first.Tests.failed()); len(known) > 0 {
 		verdict += fmt.Sprintf(". trib has seen %s fail at random before", listed(testNames(known), len(known)))
 	}
-	return first, verdict, nil
+	return first, nil, verdict, nil
 }
 
 // knownRandom returns those of some tests that trib watch saw fail and then pass on the same files.

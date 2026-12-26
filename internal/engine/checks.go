@@ -282,6 +282,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			if err == nil {
 				t.forgive(c, &res)
 			}
+			var retries []Result
 			verdict := ""
 			if err == nil && !res.Passed && t.base != "" {
 				mu.Lock()
@@ -293,7 +294,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					mu.Lock()
 					fmt.Fprintf(t.out, "        %s\n        in case it fails at random, %s runs up to %d more times with your change\n", verdict, c.name, mostTries-2)
 					mu.Unlock()
-					res, verdict, err = t.failsAgain(ctx, c, job, res)
+					res, retries, verdict, err = t.failsAgain(ctx, c, job, res)
 				}
 				mu.Lock()
 				if same {
@@ -378,6 +379,12 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					}
 				}
 				return
+			}
+			// Only the result collector holds the lock on the shared history.
+			for _, attempt := range retries {
+				was := c
+				was.tests, was.took = attempt.Tests, attempt.Run
+				t.history.recordFailure(was, "")
 			}
 			if res.First != "" {
 				first := c
