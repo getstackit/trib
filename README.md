@@ -276,6 +276,7 @@ in 14 days 7 of 412 runs failed on files that also passed, which took 23m5s
 
 fail at random, those that waste the most first
   TestCheckout  test  4 of 412 runs, which took 14m20s, last 1h35m0s ago on linux/amd64 for cart/total
+      cart_test.go:41: timed out waiting for the total
 
 got slower
   TestSearch  test  9.1s lately, 3.2s before
@@ -285,6 +286,7 @@ never run
 ```
 
 - A test fails at random if it failed and then passed on the same files.
+- Below it is what it printed when it last failed, at most 12 lines. `trib tests -json` has more.
 - A test got slower if its last few passes took at least half as long again as is usual for it, and
   over a second more. What a busy machine adds to all tests of the check doesn't count.
 - The runs are those that `trib watch` and its workers did, not those of `trib commit`. A pass that

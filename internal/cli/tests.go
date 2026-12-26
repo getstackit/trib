@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/jonnii/trib/internal/engine"
 )
 
@@ -79,11 +82,23 @@ func writeTests(wr io.Writer, s engine.TestSummary, ref string, now time.Time) e
 			return
 		}
 		fmt.Fprintf(out, "\n%s\n", title)
-		w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+		// Aligned first, as what a test printed would end the columns.
+		var lines strings.Builder
+		w := tabwriter.NewWriter(&lines, 0, 0, 2, ' ', 0)
 		for _, t := range tests {
 			fmt.Fprintf(w, "  %s\t%s\t%s\n", t.Name, t.Check, say(t))
 		}
 		w.Flush()
+		i := 0
+		for line := range strings.Lines(lines.String()) {
+			out.WriteString(line)
+			if last := tests[i].Last; last != nil {
+				for _, said := range failureLines(last.Said) {
+					fmt.Fprintf(out, "      %s\n", said)
+				}
+			}
+			i++
+		}
 	}
 	part("muted, so their failures don't count", s.Muted, func(t engine.TestNews) string {
 		said := fmt.Sprintf("until %s, by %s: %s", t.Mute.Until.Local().Format("Mon 2 Jan 15:04"), t.Mute.By, t.Mute.Why)
@@ -115,4 +130,41 @@ func writeTests(wr io.Writer, s engine.TestSummary, ref string, now time.Time) e
 		return "skipped: " + t.Why
 	})
 	return out.Flush()
+}
+
+// mostFailureLines is how many lines trib tests shows of what a failed test printed.
+const mostFailureLines = 12
+
+// failureLines is what a failed test printed, without empty lines and those with which go test
+// says that a test starts, waits or ends. Of a lot it leaves out the middle, since some tools say
+// first what went wrong and others last.
+func failureLines(said string) []string {
+	var lines []string
+	for line := range strings.Lines(ansi.Strip(said)) {
+		line = strings.TrimRightFunc(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) && r != '\t' {
+				return -1
+			}
+			return r
+		}, line), unicode.IsSpace)
+		start := strings.TrimSpace(line)
+		if start == "" || start == "Failed" || strings.HasPrefix(start, "=== ") || strings.HasPrefix(start, "--- FAIL: ") {
+			continue
+		}
+		lines = append(lines, strings.ReplaceAll(line, "\t", "    "))
+	}
+	indent := -1
+	for _, line := range lines {
+		if n := len(line) - len(strings.TrimLeft(line, " ")); indent < 0 || n < indent {
+			indent = n
+		}
+	}
+	for i := range lines {
+		lines[i] = lines[i][indent:]
+	}
+	if cut := len(lines) - mostFailureLines; cut > 0 {
+		half := mostFailureLines / 2
+		lines = slices.Replace(lines, half, half+cut, fmt.Sprintf("[%s left out, see trib tests -json]", plural(cut, "line")))
+	}
+	return lines
 }
