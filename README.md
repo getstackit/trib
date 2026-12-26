@@ -3074,7 +3074,8 @@ Install [mise](https://mise.jdx.dev), review and trust this checkout with
 `mise trust`, then run `mise install` for the pinned Go and golangci-lint.
 Run `mise tasks` to list the tasks. Use `mise run check` to check your working
 tree before staging. Keep using `script/trib commit` to verify the staged files
-and record evidence.
+and record evidence. In a cloud container that can't download mise, `script/cloud-setup` gets all of
+that from npm and Go's module proxy.
 
 | Command | What it does |
 | --- | --- |
