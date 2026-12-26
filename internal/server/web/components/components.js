@@ -210,11 +210,11 @@ const components = [
   ["Top of the page", [
     { name: "Header", code: "index.html", examples: [["", () => own("header", n => {
       n.querySelector("#repo").textContent = "shop";
-      n.querySelector("#fresh").textContent = "Live";
+      n.querySelector("#fresh").textContent = "";
       n.querySelector("#me").append(new Option("Highlight my work"));
     })], ["Somebody signed in", () => own("header", n => {
       n.querySelector("#repo").textContent = "shop";
-      n.querySelector("#fresh").textContent = "Live";
+      n.querySelector("#fresh").textContent = "";
       n.querySelector("#me").append(new Option("Highlight my work"));
       n.querySelector("#person").hidden = false;
       n.querySelector("#person span").textContent = "ann";

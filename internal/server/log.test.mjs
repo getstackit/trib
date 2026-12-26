@@ -11,24 +11,24 @@ const said = lines => lines.filter(l => l.say).map(l => [l.labels.map(o => o.nam
 
 test("each stage says how far it is ahead of the next environment", () => {
   const lines = logOf(report(8, stage("fast", 0), stage("soak", 1), stage("staging", 2, {}), stage("live", 5, {})));
-  assert.deepEqual(said(lines), [["main", "2 ahead of staging"], ["soak", "has passed from here down"], ["staging", "3 ahead of live"], ["live", "runs this and all below"]]);
+  assert.deepEqual(said(lines), [["main", "2 ahead of staging"], ["staging", "3 ahead of live"]]);
 });
 
 test("a commit that changes nothing for an environment isn't ahead of it", () => {
   const live = same => said(logOf(report(8, stage("fast", 0), stage("live", 3, { same })))).map(([, say]) => say);
-  assert.deepEqual(live("c0"), ["nothing new for live", "runs this and all below"]);
-  assert.deepEqual(live("c2"), ["2 ahead of live", "runs this and all below"]);
+  assert.deepEqual(live("c0"), ["nothing new for live"]);
+  assert.deepEqual(live("c2"), ["2 ahead of live"]);
 });
 
 test("environments that are together, and none at all", () => {
-  assert.deepEqual(said(logOf(report(3, stage("fast", 0), stage("staging", 0, {}), stage("live", 0, {})))), [["main staging live", "runs this and all below"]]);
+  assert.deepEqual(said(logOf(report(3, stage("fast", 0), stage("staging", 0, {}), stage("live", 0, {})))), []);
   assert.deepEqual(said(logOf(report(3, stage("fast", 0)))), []);
 });
 
 test("a hotfix is shown beside the branch, and the commit that brought it says so", () => {
   const hotfix = { base: "c3", requests: [], fixes: [{ sha: "f1", title: "Fix", live: true, in: "c1", how: "merged" }] };
   const lines = logOf(report(5, stage("fast", 0), stage("live", 3, { running: "f1", hotfix })));
-  assert.deepEqual(said(lines), [["main", "3 ahead of live"], ["live hotfix", "runs this"]]);
+  assert.deepEqual(said(lines), [["main", "3 ahead of live"]]);
   assert.deepEqual(lines.filter(l => l.brought).map(l => l.title), ["Change 1"]);
 });
 
