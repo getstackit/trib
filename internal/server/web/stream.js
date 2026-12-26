@@ -16,6 +16,7 @@ import { age, el, plural, since } from "./words.js";
 export function upperOf(data, pieces, shown) {
   if (!data.queue) return [];
   const upper = stretches(data, pieces).filter(s => !(s.side || s.batches) || s.pieces.length || s.key === shown);
+  upper.find(s => s.key === "drafts").hasClosed = pieces.some(p => p.state === "closed");
   // The workers run the checks, so they are shown with them.
   const checking = upper.find(s => s.key === "checking"), machines = places(data, shown);
   if (machines) Object.assign(checking, { places: machines.nodes, least: 42 + machines.tall + (checking.note ? 17 : 0) });
@@ -58,6 +59,27 @@ function band(b) {
   return node;
 }
 
+// Keep the stretches for links and search even when their counts all say zero.
+// The worker squares still lead to the workers, and a phone has no overview of closed PRs.
+function emptyQueue(upper, queue) {
+  const label = queue.error ? "Queue unavailable" : queue.stopped ? "Queue stopped" : "Queue empty";
+  const nodes = [el("p", "detail", label)];
+  const places = upper.find(b => b.key === "checking")?.places;
+  if (places?.length) {
+    const workers = el("button", "band", ...places);
+    workers.type = "button";
+    workers.dataset.key = workers.dataset.show = "workers";
+    nodes.push(workers);
+  }
+  if (matchMedia("(max-width: 899px)").matches && upper.some(b => b.hasClosed)) {
+    const closed = el("button", "fold", "Closed pull requests");
+    closed.type = "button";
+    closed.dataset.key = closed.dataset.show = "drafts";
+    nodes.push(closed);
+  }
+  return nodes;
+}
+
 // drawStream draws it all in the nodes that it is given, and returns where everything is.
 // Chosen is what people look at, spotted the line that an event points to, and lit says which
 // dots stand out, if not all do. Lanes split the river, and their names go in heads.
@@ -72,16 +94,17 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
     groups.forEach((b, i) => { b.heading = probe.children[i].offsetHeight; });
     probe.remove();
   }
-  const plan = layout(flow.clientWidth, upper, { top: bands.offsetTop, lanes });
+  const empty = upper.length > 0 && upper.every(b => !b.pieces.length);
+  // A selected grouping also shows landed commits. Leave a way to turn it off.
+  if (heads) heads.parentNode.hidden = !view.by && (empty || !upper.length);
+  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
   if (heads) {
     put(heads, plan.columns.map(head));
     heads.parentNode.classList.toggle("named", plan.columns.some(named));
   }
   bands.style.paddingBottom = `${plan.tail}px`;
-  // With no work, notices or worker slots, all three controls fit on one line on a phone.
-  plan.compact = matchMedia("(max-width: 899px)").matches && upper.length > 0 && upper.every(b => b.folded);
-  bands.classList.toggle("compact", plan.compact);
-  put(bands, plan.bands.map(band));
+  bands.classList.toggle("empty", empty);
+  put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));
   plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === `next ${l.name}`))));
   // Labels get about a third of the width, so that the titles keep the rest.
   const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines);

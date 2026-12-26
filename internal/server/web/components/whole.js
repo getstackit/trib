@@ -35,5 +35,10 @@ await import("../page.js");
 if (asked.has("check")) {
   await drawn();
   const faults = asked.has("press") ? await pressed() : [...faultsOf(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
+  if (asked.get("state") === "healthy" && !asked.has("by")) {
+    if (document.querySelector("#state h2")) faults.push("The healthy page has a redundant headline");
+    if (document.getElementById("by").getClientRects().length || document.getElementById("bands").innerText !== "Queue empty")
+      faults.push("An empty queue should show only its status above the branch");
+  }
   report([...broken, ...faults]);
 }

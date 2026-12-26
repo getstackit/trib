@@ -71,6 +71,12 @@ test("a stretch lists exactly the work that it counts, once", () => {
 const section = (data, key) => listStretch(data, stretches(data, piecesOf(data)).find(s => s.key === key), piecesOf(data), "").filter(Boolean);
 const find = (nodes, name) => nodes.flatMap(n => all(n, c => c.className?.split(" ").includes(name)));
 
+test("closed pull requests stay reachable when there is no work in progress", () => {
+  const nodes = section(states.closedOnly(), "drafts");
+  assert.equal(nodes[0].textContent, "Closed pull requests");
+  assert.deepEqual(titles(nodes), ["cart/total"]);
+});
+
 test("a stack is whole where the first of it is, and elsewhere only what is there", () => {
   const steps = nodes => nodes.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key);
   const first = section(spread, "checking");
