@@ -10,6 +10,7 @@ import (
 	"runtime/trace"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -66,6 +67,8 @@ func (r Repository) output(ctx context.Context, env []string, input string, args
 		cmd.Env = append(os.Environ(), env...)
 	}
 	cmd.Stdin = strings.NewReader(input)
+	// Killed outright, git leaves its lock files behind, and nothing can change those refs again.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = time.Second // git's helpers can outlive it and hold its output open
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
