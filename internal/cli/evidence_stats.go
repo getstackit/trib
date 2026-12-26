@@ -76,7 +76,17 @@ func writeEvidenceStats(out io.Writer, s *engine.EvidenceStats, branch string, w
 			}
 		}
 		fmt.Fprintln(w, "latest uses the target alone. queue adds waiting and checking work. queue<4 skips predictions at four or more changes to that check.")
-		fmt.Fprintln(w, "Matches count changed inputs only. Times are estimates from tip and landing passes. No predicted checks ran.")
+		fmt.Fprintln(w, "Matches count changed inputs only. Times are estimates from tip and landing passes.")
+	}
+	if slices.ContainsFunc(checks, func(name string) bool { return s.Checks[name].Trials != nil }) {
+		fmt.Fprintln(w, "\nChecks run locally on predicted merges")
+		fmt.Fprintln(w, "check\tattempts\tpassed\tfailed\tstopped\tmatched without rerun\tagent time\tmean landing wait")
+		for _, name := range checks {
+			if a := s.Checks[name].Trials; a != nil && a.Attempts > 0 {
+				fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", name, a.Attempts, a.Passed, a.Attempts-a.Passed-a.Stopped, a.Stopped, a.Matched, about(a.Seconds), about(a.WaitedSeconds/float64(a.Attempts)))
+			}
+		}
+		fmt.Fprintln(w, "Matches count once per batch. Other evidence may also have covered the same inputs.")
 	}
 	return w.Flush()
 }

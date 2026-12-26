@@ -54,6 +54,7 @@ type Job struct {
 	// Tape, if there is one, gets what the command prints while it runs.
 	Tape *Tape
 
+	spare   bool // only take an idle slot, never queue behind required checks
 	scratch string
 	slot    string // which of the jobs at once it is, on a worker
 }
@@ -170,14 +171,27 @@ func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (res Result, er
 	}
 	res.on = thisPlatform
 	start := time.Now()
-	select {
-	case l.slots <- struct{}{}:
-		defer func() { <-l.slots }()
-	case <-ctx.Done():
-		return res, ctx.Err()
+	if job.spare {
+		select {
+		case l.slots <- struct{}{}:
+		default:
+			return res, errBusy
+		}
+	} else {
+		select {
+		case l.slots <- struct{}{}:
+		case <-ctx.Done():
+			return res, ctx.Err()
+		}
 	}
+	defer func() { <-l.slots }()
 	if l.budget != nil {
-		slot, err := l.budget.acquire(ctx)
+		var slot *os.File
+		if job.spare {
+			slot, err = l.budget.spareSlot()
+		} else {
+			slot, err = l.budget.acquire(ctx)
+		}
 		if err != nil {
 			return res, err
 		}

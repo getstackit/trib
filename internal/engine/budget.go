@@ -53,6 +53,26 @@ func tryLock(path string) (*os.File, error) {
 	return f, nil
 }
 
+var errBusy = errors.New("no spare local check slot")
+
+func (b *checkBudget) spareSlot() (*os.File, error) {
+	_, waiting, err := b.usage()
+	if err != nil || waiting > 0 {
+		return nil, errBusy
+	}
+	return b.trySlot()
+}
+
+func (b *checkBudget) trySlot() (*os.File, error) {
+	for i := range b.slots {
+		f, err := tryLock(filepath.Join(b.dir, "slot-"+strconv.Itoa(i)))
+		if err != nil || f != nil {
+			return f, err
+		}
+	}
+	return nil, errBusy
+}
+
 func (b *checkBudget) acquire(ctx context.Context) (*os.File, error) {
 	if err := os.MkdirAll(b.dir, 0700); err != nil {
 		return nil, err
@@ -62,11 +82,8 @@ func (b *checkBudget) acquire(ctx context.Context) (*os.File, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		for i := range b.slots {
-			f, err := tryLock(filepath.Join(b.dir, "slot-"+strconv.Itoa(i)))
-			if err != nil || f != nil {
-				return f, err
-			}
+		if f, err := b.trySlot(); !errors.Is(err, errBusy) {
+			return f, err
 		}
 		if waiting == nil {
 			f, err := os.CreateTemp(b.dir, "waiting-")
@@ -138,11 +155,18 @@ func LocalChecks() string {
 	if err != nil {
 		return err.Error()
 	}
-	entries, err := os.ReadDir(b.dir)
-	if err != nil {
+	running, waiting, err := b.usage()
+	if err != nil || running+waiting == 0 {
 		return ""
 	}
-	var running, waiting int
+	return fmt.Sprintf("local checks across worktrees: %d of %d running, %d waiting", running, b.slots, waiting)
+}
+
+func (b *checkBudget) usage() (running, waiting int, err error) {
+	entries, err := os.ReadDir(b.dir)
+	if err != nil {
+		return 0, 0, err
+	}
 	for _, e := range entries {
 		if !e.Type().IsRegular() {
 			continue
@@ -161,8 +185,5 @@ func LocalChecks() string {
 			}
 		}
 	}
-	if running+waiting == 0 {
-		return ""
-	}
-	return fmt.Sprintf("local checks across worktrees: %d of %d running, %d waiting", running, b.slots, waiting)
+	return running, waiting, nil
 }

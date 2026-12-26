@@ -30,7 +30,11 @@ func TestMain(m *testing.M) {
 		// Run the commit worker in the repository prepared by the parent.
 		worker, err := Open(".", os.Stdout, Options{Jobs: 2})
 		if err == nil {
-			err = worker.CheckStaged(context.Background(), CommitOptions{})
+			opts := CommitOptions{}
+			if slices.Contains(os.Args, "-shadow") {
+				opts.Shadow, opts.Target = true, "main"
+			}
+			err = worker.CheckStaged(context.Background(), opts)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

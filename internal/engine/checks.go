@@ -35,6 +35,7 @@ type checkRun struct {
 	persist bool
 	// onFailure hears of a failure at once, and again when it is sure.
 	onFailure func(check string, sure bool)
+	onPass    func(plannedCheck, Result) // only fresh passes, under the result lock
 	// base is the commit below the staged files, to find out whether what fails with them
 	// also does without. It is empty if there is nothing to compare with.
 	base string
@@ -408,6 +409,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			t.history.recordPass(c.key, pastPass{res.Run, res.on, res.Muted})
 			t.history.sawWork(c.name, time.Now())
 			trailers[i] = t.history.trailer(c)
+			if t.onPass != nil && !distrusted && before.count == 0 && len(res.Muted) == 0 {
+				t.onPass(c, res)
+			}
 			if t.persist {
 				if err := t.repo.remember(trailers[i]); err != nil {
 					fmt.Fprintf(t.out, "        couldn't note that it passed: %v\n", err)
