@@ -282,6 +282,8 @@ var commands = []command{
                                          adapter trib-connect-<name>
       -pages                             only show the projects in TRIB_PROJECTS, each
                                          with a trib watch that runs elsewhere
+      -people name                       with -pages, let people sign in and see the
+                                         projects that they have access to
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]
                                          look into the trib watch that runs in this clone, or
@@ -298,6 +300,8 @@ var commands = []command{
 `, guardCommand},
 	{"skill", `  trib skill                             print a skill for coding agents, as SKILL.md
 `, skillCommand},
+	{"version", `  trib version                           say which release this is, or which commit
+`, versionCommand},
 }
 
 var usage = overview()
@@ -333,6 +337,9 @@ func run(ctx context.Context, args []string, help io.Writer) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || (args[0] == "help" && len(args) == 1) {
 		fmt.Fprint(help, usage)
 		return nil
+	}
+	if args[0] == "--version" {
+		args = []string{"version"}
 	}
 	if args[0] == "help" {
 		if len(args) != 2 {

@@ -6,6 +6,7 @@
 </h1>
 
 **Agent-first CI and merge queue for Git. You host it yourself.**
+Open source, under the [MIT license](LICENSE).
 
 [Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
 
@@ -2095,8 +2096,8 @@ access to it:
    `TRIB_ADAPTER_GITHUB_SIGN_IN_KEY`. In the image, also set `TRIB_PEOPLE` to `github`, which
    adds `-people github`. Otherwise `trib-people-github` has to be on the `PATH`.
 
-For a repository that isn't on github.com, [name your GitHub](#github-enterprise) too. Signing in
-doesn't work yet for the pages of `trib host`. For another tool, [write an adapter](ADAPTERS.md#people).
+For a repository that isn't on github.com, [name your GitHub](#github-enterprise) too. For
+[several projects](#several-projects), people sign in to `trib host -pages`. For another tool, [write an adapter](ADAPTERS.md#people).
 
 ### GitHub Enterprise
 
@@ -2443,7 +2444,8 @@ alone. Settings and clones are in `/data`, or in `-dir` for `trib host` without 
 folder: the workers' passwords are made from a secret in it. `TRIB_PROJECTS`, such as
 `one=https://example.com/you/one.git two=...`, adds projects at the start.
 
-Everybody with the page's password can see and change all projects.
+Everybody with the page's password can see and change all projects. With `-pages`, below, people can
+sign in instead, and then each sees only their own.
 
 **If each project has a `trib watch` of its own already,** `trib host -pages` only shows their pages in
 one place. It runs no `trib watch`, needs no key that can push, and keeps nothing, so the projects are
@@ -2451,6 +2453,12 @@ those in `TRIB_PROJECTS` and nobody can change them on the page. In the image, t
 trib-start pages`. Tell each `trib watch` where its page is, such as `-page
 https://trib.example.com/p/one`. You can put it where the page of one project was: name that one first,
 and links to it, its webhook and its `trib watch` still get there.
+
+`trib host -pages -people github`, or `TRIB_PEOPLE=github` in the image, has people
+[sign in with GitHub](#signing-in-with-github). They see the projects whose repositories they can push
+to, or read if they are private, and hear nothing of the others. Install the app on all of those
+repositories. A private app can only be installed on repositories of the account that owns it, so for
+several accounts make it public: that lets nobody in who has no access.
 
 **Repositories on GitHub.** "Connect an account" on the page makes a GitHub App that belongs to you
 or your organization, and you choose which repositories it can see. Then you pick one from a list.

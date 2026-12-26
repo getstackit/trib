@@ -80,7 +80,7 @@ const above = node => {
   Object.assign(node.style, { position: "static", width: "fit-content" });
   return node;
 };
-const dropped = (label, names, chosen) => el("div", "pop choices", el("b", "", label), ...names.map(name => {
+const dropped = (label, names, chosen) => el("div", "pop options", el("b", "", label), ...names.map(name => {
   const row = el("button", "", el("span", "", name), name === chosen ? icon("passed") : null);
   row.setAttribute("aria-selected", name === chosen);
   return row;

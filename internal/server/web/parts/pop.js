@@ -32,7 +32,7 @@ export function closeOnMove(box) {
 //
 // An option can say in data-name what it is called in the list, where the select's label is above it.
 export function dropdowns() {
-  const list = el("div", "pop choices");
+  const list = el("div", "pop options");
   list.id = "choices";
   list.popover = "auto";
   list.setAttribute("role", "listbox");

@@ -19,11 +19,12 @@ import (
 const projectsVariable = "TRIB_PROJECTS"
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var dir, addr, connect string
+	var dir, addr, connect, people string
 	var pages bool
 	flags.BoolVar(&pages, "pages", false, "")
 	flags.StringVar(&dir, "dir", "trib-host", "")
 	flags.StringVar(&connect, "connect", "", "")
+	flags.StringVar(&people, "people", "", "")
 	flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -31,23 +32,22 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if pages && connect != "" {
 		return errors.New("-connect doesn't go with -pages, which changes nothing about the projects")
 	}
+	if people != "" && !pages {
+		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
+	}
 	program, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	connector := ""
-	if connect != "" {
-		if !config.ValidName(connect) {
-			return fmt.Errorf("-connect needs the name of an adapter, not %q", connect)
-		}
-		if connector, err = exec.LookPath("trib-connect-" + connect); err != nil {
-			return fmt.Errorf("-connect %s: %w", connect, err)
-		}
-		if connector, err = filepath.Abs(connector); err != nil {
-			return err
-		}
+	connector, err := findAdapter("connect", connect)
+	if err != nil {
+		return err
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages})
+	signIn, err := findAdapter("people", people)
+	if err != nil {
+		return err
+	}
+	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn})
 	if err != nil {
 		return err
 	}
@@ -71,4 +71,19 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		return fmt.Errorf("-pages needs the projects in %s", projectsVariable)
 	}
 	return h.Serve(ctx, addr)
+}
+
+// findAdapter returns the program for a flag that names an adapter, or nothing without a name.
+func findAdapter(kind, name string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	if !config.ValidName(name) {
+		return "", fmt.Errorf("-%s needs the name of an adapter, not %q", kind, name)
+	}
+	program, err := exec.LookPath("trib-" + kind + "-" + name)
+	if err != nil {
+		return "", fmt.Errorf("-%s %s: %w", kind, name, err)
+	}
+	return filepath.Abs(program)
 }

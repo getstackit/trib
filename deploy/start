@@ -34,7 +34,11 @@ if [ "$1" = pages ]; then
 		TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
 		TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET="${TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET:-}" \
 		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
-		trib host -pages -dir "$HOME/pages" -addr "0.0.0.0:${PORT:-8080}" "$@"
+		TRIB_ADAPTER_GITHUB_SIGN_IN_ID="${TRIB_ADAPTER_GITHUB_SIGN_IN_ID:-}" \
+		TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET="${TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET:-}" \
+		TRIB_ADAPTER_GITHUB_SIGN_IN_KEY="${TRIB_ADAPTER_GITHUB_SIGN_IN_KEY:-}" \
+		trib host -pages -dir "$HOME/pages" -addr "0.0.0.0:${PORT:-8080}" \
+		${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} "$@"
 fi
 # A restarted container still has its old clone.
 rm -rf repo

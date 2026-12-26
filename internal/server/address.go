@@ -35,9 +35,9 @@ func IsView(path string) bool {
 
 // viewOf returns an address within the page, or nothing if that isn't one. So nobody can be
 // sent to another site with it.
-func viewOf(address string) string {
+func viewOf(address string, isView func(path string) bool) string {
 	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || !IsView(u.Path) {
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || !isView(u.Path) {
 		return ""
 	}
 	return (&url.URL{Path: u.Path, RawQuery: u.RawQuery}).String()

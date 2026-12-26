@@ -21,6 +21,10 @@ import (
 
 // The tests run this program as trib, since a host runs one for each project.
 func TestMain(m *testing.M) {
+	if strings.HasPrefix(filepath.Base(os.Args[0]), "trib-people-") {
+		signIn.Main()
+		return
+	}
 	if os.Getenv("TRIB_TEST_HOST") != "" && len(os.Args) == 1 {
 		connector.Main()
 		return

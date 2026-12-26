@@ -14,3 +14,9 @@
   #person .name { display: none; }
   #account .name { display: block; }
 }
+/* The name of a project makes room for the rest, so that this stays one row. */
+@media (max-width: 899px) {
+  #hosted { flex: 1 1 0; }
+  #project { max-width: 100%; }
+  #hosted:not([hidden]) ~ #whose #me { max-width: 9.5rem; }
+}

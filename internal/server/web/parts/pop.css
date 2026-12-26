@@ -9,7 +9,7 @@
 .pop button { display: flex; align-items: center; justify-content: space-between; gap: var(--around); width: 100%; min-height: 32px; padding: .25rem .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pop button:is(:hover, :focus) { background: var(--raised-picked); }
 .pop button:focus-visible { outline-offset: -2px; }
-.choices:not(.keys) button { outline: 0; }
+.options:not(.keys) button { outline: 0; }
 .pop button + b { margin-top: var(--near); border-top: 1px solid var(--raised-edge); }
 .pop [aria-selected=true] { font-weight: 600; }
 
