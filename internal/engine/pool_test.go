@@ -322,7 +322,7 @@ func TestAJobThatStopsWorkersFails(t *testing.T) {
 	// The first two are the same worker, which is there again, so it only lost its connection.
 	for _, name := range []string{"a", "a", "b"} {
 		w.offer = Offer{Name: name, Take: map[string]int{"fast": 1}, Most: 1}
-		sent, err := w.next(context.Background())
+		sent, err := w.next(context.Background(), nil)
 		if err != nil || sent == nil {
 			t.Fatal(sent, err)
 		}
@@ -365,7 +365,7 @@ func TestWorkersNeedThePassword(t *testing.T) {
 	a, b := twoMachines(t)
 	_, address := pooled(t, b)
 	w := &workshop{Trib: a.Trib, client: workClient, base: address, password: "another one", offer: Offer{Name: "w", Most: 1}}
-	if job, err := w.next(context.Background()); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
+	if job, err := w.next(context.Background(), nil); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
 		t.Errorf("got %v, %v", job, err)
 	}
 	if err := b.Workers("127.0.0.1:0", "short"); err == nil {

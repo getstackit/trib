@@ -198,6 +198,21 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 			res: Result{Note: "its workers went away"}}
 		return
 	}
+	p.back(t)
+}
+
+// again puts a job back that a worker had no room for after all, so it never started.
+// The caller holds the pool lock.
+func (p *Pool) again(t *task, why string) {
+	if t.ctx.Err() != nil {
+		return
+	}
+	fmt.Fprintf(p.out, "  back  %-12s on %s, %s\n", t.job.Check, t.worker.Name, why)
+	p.free(t)
+	p.back(t)
+}
+
+func (p *Pool) back(t *task) {
 	t.queued = time.Now()
 	if t.job.Turn != nil {
 		t.job.Turn(false)

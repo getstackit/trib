@@ -299,7 +299,19 @@ func (w *world) worker(lifetime context.Context, who string, first bool) {
 		p.connected = m.connected
 		done := make(chan struct{})
 		closing, last := context.WithCancel(ctx)
-		go func() { defer close(done); shop.run(ctx, closing) }()
+		elsewhere := func() {}
+		if pick(w.seed, who, "other projects")%2 == 0 {
+			shop.bench = newBench(take, shop.offer.Most)
+			elsewhere = func() { w.elsewhere(ctx, shop, n) }
+		}
+		go func() {
+			defer close(done)
+			var others sync.WaitGroup
+			others.Go(elsewhere)
+			shop.run(ctx, closing)
+			cancel()
+			others.Wait()
+		}()
 		w.trouble(lifetime, p, m, n)
 		if pick(w.seed, who, "finishes", n)%2 == 0 {
 			last()
@@ -320,6 +332,24 @@ func (w *world) worker(lifetime context.Context, who string, first bool) {
 		if !w.sleepContext(lifetime, time.Duration(pick(w.seed, who, "down", n)%uint64(4*time.Minute)), who) {
 			return
 		}
+	}
+}
+
+// elsewhere has a worker do jobs for another project now and then.
+func (w *world) elsewhere(ctx context.Context, shop *workshop, n int) {
+	other := &workshop{}
+	for k := 0; ; k++ {
+		draw := func(what string, most time.Duration) time.Duration {
+			return time.Duration(pick(w.seed, shop.offer.Name, n, what, k) % uint64(most))
+		}
+		pause(ctx, draw("idle", 4*time.Minute))
+		lane, _ := shop.offer.lane("fast")
+		if ctx.Err() != nil || !shop.bench.begin(ctx, other, lane, 0) {
+			return
+		}
+		w.count("jobs for other projects")
+		pause(ctx, draw("busy", 2*time.Minute))
+		shop.bench.end(other, lane)
 	}
 }
 

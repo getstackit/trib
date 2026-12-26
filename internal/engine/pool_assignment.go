@@ -62,7 +62,7 @@ func (p *Pool) clear(t *task) {
 			// One is enough, if that makes room.
 			lane, _ := w.lane(t.job.Kind)
 			here = slices.DeleteFunc(here, func(o *task) bool {
-				return w.busy > w.Most || w.running[lane] >= w.Take[lane] && o.lane != lane
+				return w.load() > w.Most || w.running[lane]+w.Elsewhere[lane] >= w.Take[lane] && o.lane != lane
 			})
 			if len(here) == 0 {
 				continue
@@ -96,7 +96,7 @@ func (p *Pool) put(t *task) {
 			continue
 		}
 		// The emptiest is best, and among those the one that ran it last, for what that left.
-		if best == nil || w.busy < best.busy || w.busy == best.busy && w.Name == p.warm[t.job.Check] {
+		if best == nil || w.load() < best.load() || w.load() == best.load() && w.Name == p.warm[t.job.Check] {
 			best = w
 		}
 	}
@@ -170,7 +170,7 @@ func (p *Pool) spareFor(stage StageName) bool {
 		return false
 	}
 	for _, w := range p.workers {
-		if !w.closing && w.asks != nil && w.busy == 0 && w.room(stage) {
+		if !w.closing && w.asks != nil && w.load() == 0 && w.room(stage) {
 			return true
 		}
 	}
