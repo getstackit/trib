@@ -14,7 +14,8 @@ import (
 // An adapter of the kind connect lets trib host reach a team's repositories, so that nobody
 // has to make keys by hand. It remembers nothing itself: what it needs later goes into
 // Kept, which trib host stores and hands back with each request. Only trib host and the
-// adapter ever see that.
+// adapter ever see that. A trib host -watch stores nothing: it asks for access without Kept, and
+// the adapter then goes by its variables that begin with LoginPrefix.
 
 // ConnectRequest asks where to send a person who wants to connect their account.
 type ConnectRequest struct {
@@ -71,7 +72,7 @@ type Repository struct {
 type AccessRequest struct {
 	Version int             `json:"version"`
 	Ask     string          `json:"ask"` // "access"
-	Kept    json.RawMessage `json:"kept"`
+	Kept    json.RawMessage `json:"kept,omitempty"`
 	URL     string          `json:"url"`
 }
 

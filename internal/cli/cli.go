@@ -302,7 +302,8 @@ var commands = []command{
                                          run the checks
       -dir trib-host                     where to keep its settings and clones
       -connect name                      let people connect accounts on the page, with the
-                                         adapter trib-connect-<name>
+                                         adapter trib-connect-<name>; with -watch, let that
+                                         log in to the projects whose addresses are https://
       -pages                             only show the projects in TRIB_PROJECTS, each
                                          with a trib watch that runs elsewhere
       -people name                       with -pages, let people sign in and see the
@@ -311,8 +312,6 @@ var commands = []command{
                                          TRIB_PROJECTS; -addr is where workers connect, and
                                          each one takes work from all projects
       -page http://...                   with -watch, the page of trib host -pages
-      -keys dir                          with -watch, SSH keys that are for one project,
-                                         in files with the projects' names
       -share TRIB_ADAPTER_...            with -watch, which TRIB_ADAPTER_ variables all
                                          projects get, by how they begin; the first project
                                          gets all of them

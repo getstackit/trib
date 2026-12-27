@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +138,21 @@ func testTheAppsLogin(t *testing.T, host string) {
 	made, err := a.connected(ctx, adapter.ConnectedRequest{Query: map[string]string{"code": "abc"}})
 	if err != nil || made.Name != "ann" || made.Manage != on("https://github.com/apps/trib-x/installations/new") {
 		t.Fatal(made, err)
+	}
+	// Without anything kept, the app is in the settings.
+	project := adapter.AccessRequest{URL: on("https://github.com/ann/project.git")}
+	t.Setenv(idVariable, "7")
+	t.Setenv(keyVariable, strings.ReplaceAll(text, "\n", `\n`))
+	if login, err := a.access(ctx, project); err != nil || login.Password != "ghs_x" || login.Env != nil {
+		t.Error(login, err)
+	}
+	for _, name := range []string{idVariable, keyVariable} {
+		was := os.Getenv(name)
+		os.Setenv(name, "")
+		if _, err := a.access(ctx, project); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("without %s: %v", name, err)
+		}
+		os.Setenv(name, was)
 	}
 	// The setting is only for new apps.
 	a.site = func() (github.Site, error) { return github.At("other.example.com"), nil }
