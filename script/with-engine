@@ -15,7 +15,6 @@ case "${1:-}" in
     both) compile="go list -export -test" ;;
     *) echo "usage: script/with-engine imported|tests|both COMMAND..." >&2; exit 2 ;;
 esac
-shift
 
 engine=github.com/getstackit/trib/internal/engine
 # With -trimpath, checkouts in different places share it. Without inlining (-l), it takes a
@@ -32,6 +31,12 @@ export GOGC="${GOGC:-50}"
         exec 9>"$cache/trib-engine.lock"
         flock 9
     fi
+    # Leave room for a second check on a 2 GB worker. Only the compiler needs
+    # this target, so keep it out of the tests and the linter.
+    case "$1" in
+        tests|both) export GOMEMLIMIT="${GOMEMLIMIT:-768MiB}" ;;
+    esac
     $compile -p=1 ./internal/engine
 ) >/dev/null 2>&1 || true
+shift
 exec "$@"
