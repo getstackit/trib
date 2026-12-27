@@ -59,10 +59,10 @@ func (r Repo) localLog(args []string) (string, bool) {
 			_, base = r.resolve(base)
 		}
 		tips := args[exclude+1:]
-		if len(tips) > 1 {
-			return r.stackLog(base, tips)
+		if len(tips) == 1 {
+			tips = []string{id}
 		}
-		return r.linearLog(base, id, work)
+		return r.stackLog(base, tips, work)
 	default:
 		return r.recentObjects(id)
 	}
@@ -90,98 +90,114 @@ func (r Repo) passSubjects(id string) (string, bool) {
 	return "", false
 }
 
-// stackLog handles several short branches built on the same target.
-// Read shared parents once. With no merges, --topo-order starts with
-// the newest tip (argument order for ties), then follows its parents
-// until a parent still has another child. Emit the target once, last.
-func (r Repo) stackLog(base string, tips []string) (string, bool) {
-	if !isID(base) {
-		return "", false
-	}
+// Read each commit at most once. When the target has moved, a branch
+// can run into an earlier merge or the root instead of the target.
+// Stop there only if the target also reaches it. All ancestors below
+// that point are excluded, so we need not open them.
+func (r Repo) stackCommits(base string, tips []string) (map[string]localCommit, map[string]bool, bool) {
 	commits := make(map[string]localCommit)
-	children := make(map[string]int)
-	var starts []string
-	for _, tip := range tips {
-		if !isID(tip) {
-			return "", false
+	read := func(id string) bool {
+		if !isID(id) || len(commits) >= shortWalk {
+			return false
 		}
-		for id := tip; id != base; {
-			if _, seen := commits[id]; seen {
+		c, ok := r.localCommit(id)
+		commits[id] = c
+		return ok
+	}
+	if !read(base) {
+		return nil, nil, false
+	}
+	var stop string
+	for _, id := range tips {
+		for commits[id].id == "" {
+			if !read(id) {
+				return nil, nil, false
+			}
+			parents := commits[id].parents
+			if len(parents) != 1 {
+				if stop != "" && stop != id {
+					return nil, nil, false
+				}
+				stop = id
 				break
 			}
-			if len(commits) >= shortWalk-1 {
-				return "", false
-			}
-			c, ok := r.localCommit(id)
-			if !ok || len(c.parents) != 1 {
-				return "", false
-			}
-			if id == tip {
-				starts = append(starts, id)
-			}
-			commits[id] = c
-			id = c.parents[0]
-			children[id]++
+			id = parents[0]
 		}
 	}
-	if len(commits) == 0 {
+	excluded := map[string]bool{base: true}
+	if stop != "" {
+		pending := []string{base}
+		for len(pending) > 0 {
+			id := pending[0]
+			pending = pending[1:]
+			for _, parent := range commits[id].parents {
+				if excluded[parent] {
+					continue
+				}
+				if commits[parent].id == "" && !read(parent) {
+					return nil, nil, false
+				}
+				excluded[parent] = true
+				if parent != stop {
+					pending = append(pending, parent)
+				}
+			}
+		}
+		if !excluded[stop] {
+			return nil, nil, false
+		}
+	}
+	return commits, excluded, true
+}
+
+// With no incoming merges, --topo-order starts with the newest tip
+// (argument order for ties), then follows its parents until a parent
+// still has another child. Leave multiple boundary ordering to Git.
+// The raw message format is only requested for a single linear tip.
+func (r Repo) stackLog(base string, tips []string, work bool) (string, bool) {
+	commits, excluded, ok := r.stackCommits(base, tips)
+	if !ok {
 		return "", false
 	}
-	// A tip listed before its descendant was added to starts too.
-	starts = slices.DeleteFunc(starts, func(id string) bool { return children[id] != 0 })
+	children := make(map[string]int)
+	for id, c := range commits {
+		if !excluded[id] {
+			children[c.parents[0]]++
+		}
+	}
+	var starts []string
+	for _, id := range tips {
+		if !excluded[id] && children[id] == 0 && !slices.Contains(starts, id) {
+			starts = append(starts, id)
+		}
+	}
 	slices.SortStableFunc(starts, func(a, b string) int { return commits[b].committed.Compare(commits[a].committed) })
 	var out strings.Builder
+	var boundary string
 	for _, tip := range starts {
-		for id := tip; id != base && children[id] == 0; {
+		for id := tip; children[id] == 0; {
 			c := commits[id]
-			if !c.writeWork(&out, ">") {
+			parent := c.parents[0]
+			if !work {
+				out.WriteString(c.id + " " + parent + "\n" + c.message + "\x00")
+			} else if !c.writeWork(&out, ">") {
 				return "", false
 			}
-			id = c.parents[0]
+			if excluded[parent] {
+				if boundary != "" && boundary != parent {
+					return "", false
+				}
+				boundary = parent
+				break
+			}
+			id = parent
 			children[id]--
 		}
 	}
-	c, ok := r.localCommit(base)
-	if !ok || !c.writeWork(&out, "-") {
+	if work && boundary != "" && !commits[boundary].writeWork(&out, "-") {
 		return "", false
 	}
 	return strings.TrimSuffix(out.String(), "\n"), true
-}
-
-// A branch built directly on the target has only one possible ordering.
-// Require the exact base. Leave divergent branches, merges and longer
-// ranges to Git.
-func (r Repo) linearLog(base, id string, work bool) (string, bool) {
-	if !isID(base) {
-		return "", false
-	}
-	var out strings.Builder
-	for range shortWalk {
-		c, ok := r.localCommit(id)
-		if !ok {
-			return "", false
-		}
-		if work && (id != base || out.Len() != 0) {
-			mark := ">"
-			if id == base {
-				mark = "-"
-			}
-			if !c.writeWork(&out, mark) {
-				return "", false
-			}
-		}
-		if id == base {
-			return strings.TrimSuffix(out.String(), "\n"), true
-		}
-		if len(c.parents) != 1 {
-			return "", false
-		}
-		id = c.parents[0]
-		if !work {
-			out.WriteString(c.id + " " + id + "\n" + c.message + "\x00")
-		}
-	}
-	return "", false
 }
 
 // Keep the workFormat fields in lockstep. Let Git interpret possible
