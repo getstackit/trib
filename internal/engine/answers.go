@@ -195,7 +195,7 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if !found {
 		return "", false
 	}
-	if command == "rev-parse" || command == "cat-file" || command == "log" && len(args) == 3 && args[1] == pastFormat {
+	if command == "rev-parse" || command == "cat-file" || command == "log" && localLogFormat(args) {
 		// Replacements can change the tree or its contents without
 		// moving the named commit. Leave these repositories to Git.
 		return said.String(), r.plainHistory()
@@ -211,8 +211,8 @@ func (r Repo) read(args []string) (string, bool) {
 	if len(args) == 5 && args[0] == "for-each-ref" && args[1] == "--sort=-committerdate" && args[2] == markerFormat {
 		return r.readMarkers(args[3:]...)
 	}
-	if len(args) == 4 && args[2] == pastFormat && slices.Equal(args, recent(args[3])) {
-		return r.recentObjects(args[3])
+	if args[0] == "log" {
+		return r.localLog(args[1:])
 	}
 	if args[0] != "rev-parse" && args[0] != "cat-file" {
 		return "", false

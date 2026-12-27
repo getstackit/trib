@@ -48,12 +48,14 @@ func (r Repo) log(head string, tips []string, args ...string) (string, error) {
 	return r.commands().Input(context.Background(), strings.Join(revisions, "\n")+"\n", append(args, "--stdin")...)
 }
 
+var workFormat = "--format=%m%x00%H%x00%P%x00%T%x00%aI%x00" +
+	trailers(startTrailer) + "%x00" + trailers(dropTrailer) + "%x00" + trailers(hotfixForTrailer) + "%x00" +
+	eachTrailer(agentTrailer) + "%x00" + eachTrailer(personTrailer) + "%x00%cI%x00%an%x00%ae%x00%s"
+
 // work lists the commits that lead to some others and that head doesn't have. A commit
 // comes before its parents.
 func (r Repo) work(head string, tips ...string) ([]workCommit, error) {
-	out, err := r.log(head, tips, "--topo-order", "--boundary", "--format=%m%x00%H%x00%P%x00%T%x00%aI%x00"+
-		trailers(startTrailer)+"%x00"+trailers(dropTrailer)+"%x00"+trailers(hotfixForTrailer)+"%x00"+
-		eachTrailer(agentTrailer)+"%x00"+eachTrailer(personTrailer)+"%x00%cI%x00%an%x00%ae%x00%s")
+	out, err := r.log(head, tips, "--topo-order", "--boundary", workFormat)
 	if err != nil {
 		return nil, err
 	}

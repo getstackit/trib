@@ -379,8 +379,8 @@ func TestEarlierRequestsShareQueueHistory(t *testing.T) {
 	if len(u.tips) != 3 || u.tips[earlierName("topic", one)] != one || u.tips[earlierName("topic", two)] != two {
 		t.Fatal(u.tips)
 	}
-	if got := gitRuns(a.repo.Dir) - before; got != 1 {
-		t.Fatalf("used %d Git commands, want one history read", got)
+	if got := gitRuns(a.repo.Dir) - before; got != 0 {
+		t.Fatalf("used %d Git commands for a short linear history", got)
 	}
 }
 
