@@ -633,7 +633,7 @@ func (f *fixture) batch(files ...string) string {
 	}
 	for _, file := range files {
 		f.write(file, "")
-		f.git("commit", "-q", "-m", "add "+file)
+		f.recordStaged("add " + file)
 	}
 	f.out.Reset()
 	if err := f.run(); !errors.Is(err, ErrChecksFailed) {
