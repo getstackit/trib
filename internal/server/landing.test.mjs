@@ -34,6 +34,11 @@ test("without an estimate it says what it waits for", () => {
   assert.equal(lead(slowly(d => { d.queue.worker.checks.at(-2).typical_seconds = 90; })), "Waiting for test");
 });
 
+test("a check that started again is what everything waits for", () => {
+  const data = slowly(d => { Object.assign(d.queue.worker.checks.at(-2), { typical_seconds: 90, again: [{ seconds: 333 }] }); });
+  assert.equal(lead(data), "Waiting for test, which started again");
+});
+
 test("what is in the way goes before any estimate", () => {
   assert.equal(lead(states.landingFailed()), "browsers failed");
   assert.equal(lead(slowly(d => { d.queue.stopped = { checks: ["test"] }; })), "Nothing can land now");

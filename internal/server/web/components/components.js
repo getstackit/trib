@@ -18,6 +18,7 @@ import { icon, icons } from "../parts/icon.js";
 import { dot as sign, line } from "../parts/line.js";
 import { stats } from "../parts/stats.js";
 import { listMatches, listStretch, matcher, overview } from "../lists.js";
+import { landingOf } from "../landing.js";
 import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
@@ -142,16 +143,24 @@ const past = (data, show = "", unfold = []) => box => looking({ show, unfold: ne
 });
 
 // list asks for events as the page does, so it takes a moment until they are there.
-const list = (answer, { find = "", open = "", spot, more = false, breaks = false } = {}) => async () => {
+const list = (answer, { find = "", open = "", spot, more = false, breaks = false, about = {} } = {}) => async () => {
   answers["events.json"] = { events: answer, more };
   view.find = find;
   events.look({ stage: "nothing" }, () => {});
-  await new Promise(done => events.look({}, done));
+  await new Promise(done => events.look(about, done));
   if (breaks) {
     delete answers["events.json"];
     await new Promise(done => events.older(done));
   }
   return place("div", "happened", ...opened(open || ".none", events.draw(spot).filter(Boolean)));
+};
+// ran is a landing run, or what lands now, with its events.
+const ran = (id, data = quiet, answer = happened.runs) => async () => {
+  answers["events.json"] = { events: answer, more: false };
+  view.find = "";
+  events.look({ stage: "nothing" }, () => {});
+  await new Promise(done => events.look({ run: id }, done));
+  return looking({ show: `run ${id}` }, () => { const d = data(), pieces = piecesOf(d); return listed(landingOf(id, d, upperOf(d, pieces, "checking").find(s => s.key === "checking"), pieces).flat()); });
 };
 const review = (data, more, ...acts) => async () => {
   const d = data();
@@ -295,6 +304,8 @@ const components = [
       ["By author", stretch("drafts", "", { by: "author" })], ["What a search finds", () => looking({ find: "search" }, () => { const d = busy(); return listed(listMatches(upperOf(d, piecesOf(d)), matcher("search"), "")); })],
       ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], () => false, "")))],
       ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces, new Set())); })]] },
+    { name: "Landing run", about: "One go at landing some work: what became of it, how its checks went, and why any started again. What lands now is drawn the same.", code: "landing.js landingOf", examples: [
+      ["It landed, though a check started again", ran("4")], ["What lands now, where a check started again", ran("5", states.landingAgain)], ["It failed", ran("1")], ["It landed after that", ran("2")], ["Beside what lands now", ran("3")], ["It was too long ago", ran("0", quiet, [])]] },
     { name: "Groups", about: "All work by person, agent session or folder. The number is that of its lane in the river, and the one that is open stands out there.", code: "groups.js listOf", examples: [
       ["By session", by("session")], ["A session opened", by("session", "[data-key^='session ']")], ["Nobody used an agent", by("session", "", states.stageFailed)], ["By person", by("author")], ["By folder", by("folder")], ["Nothing is on its way", by("folder", "", states.healthy)]] },
     { name: "History", about: "What happened on the branch, a line for each commit.", code: "parts.js row, river.js", examples: [
@@ -302,7 +313,7 @@ const components = [
       ["Repaired", past(states.repaired)], ["In quarantine", past(states.quarantine)], ["Production runs a hotfix", past(states.hotfix)]] },
     { name: "Events", about: "What happened, newest first. An icon says what sort of thing it is, and is red if that failed. Its words are like all others, because it is over.", code: "events.js draw", examples: [
       ["Single ones, one picked", list(happened.single, { spot: { n: happened.single[2].n, found: true } })], ["Something with steps", list(happened.steps)], ["Its steps", list(happened.steps, { open: "details" })],
-      ["Landing runs", list(happened.runs)], ["A run that failed, opened", list(happened.runs, { open: `[data-key="event run 1"]` })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],
+      ["Landing runs", list(happened.runs)], ["Each step of a run", list(happened.runs, { about: { run: "4" } })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],
       ["None yet", list([])], ["A search without matches", list([], { find: "x" })], ["More can’t be loaded", list(happened.single.slice(0, 2), { more: true, breaks: true })]] },
     { name: "Worker list", about: "What each worker runs, and what waits.", code: "workers.js view", examples: [
       ["Busy", () => listed(workers(pooled()))], ["Sixteen workers", () => listed(workers(pooled(crew(16))))], ["More parts than workers", () => listed(workers(pooled({ crowded: 4, room: 2 })))], ["No worker takes a check", () => listed(workers(pooled({ waiting: { soak: 1 }, no_taker: ["soak"], next: [{ check: "soak", kind: "soak", commit: "", since: ago(131) }] })))],
