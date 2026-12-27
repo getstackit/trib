@@ -64,16 +64,12 @@ func writeQueue(out io.Writer, q *engine.Queue) {
 	}
 	position := 0
 	for _, r := range q.Requests {
-		state := r.State
-		if state == engine.QueueStateWaiting {
-			state = "queued"
-		}
-		fmt.Fprintf(out, "  %-8s %s (%s)\n", state, r.Title, r.Branch)
+		fmt.Fprintf(out, "  %-13s %s (%s)\n", r.State.Text(), r.Title, r.Branch)
 		if r.State != engine.QueueStateReturned {
 			position++
 			fmt.Fprintf(out, "           %d of %d, submitted %s ago", position, total, engine.DurationText(max(0, time.Since(r.Time))))
 			if r.State == engine.QueueStateChecking {
-				fmt.Fprintf(out, ", checking for %s", engine.DurationText(max(0, time.Since(r.Since))))
+				fmt.Fprintf(out, ", "+engine.PlaceLanding.Piece()+" for %s", engine.DurationText(max(0, time.Since(r.Since))))
 			}
 			fmt.Fprintln(out)
 		}

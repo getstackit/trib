@@ -33,6 +33,17 @@ func TestThePageAndItsScriptKnowTheSamePaths(t *testing.T) {
 	}
 }
 
+// The page can't ask Go what a place is called, so it has a copy.
+func TestThePageHasTheNamesOfPlaces(t *testing.T) {
+	script, err := fs.ReadFile(Files(), "names.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(script) != Names() {
+		t.Error("web/names.js isn't what internal/engine/places.go says, run go generate ./internal/server")
+	}
+}
+
 func TestPeopleOnlyComeBackToThePage(t *testing.T) {
 	for address, want := range map[string]string{
 		"/": "/", "/?find=a+b": "/?find=a+b", "/landing": "/landing", "/finding-the-cause": "/finding-the-cause", "/workers": "/workers", "/promote/production/74d9?me=ann": "/promote/production/74d9?me=ann",

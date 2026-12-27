@@ -54,13 +54,13 @@ func (e Event) String() string {
 			said = "didn't land: " + work
 		}
 	case WorkHeld:
-		said = "held: " + work
+		said = PlaceHeld.Name + ": " + work
 	case WorkReleased:
-		said = "queued again: " + work
+		said = PlaceQueued.Name + " again: " + work
 	case WorkPrioritized:
 		said = "put first by " + e.By + ": " + work
 	case WorkReturned:
-		said = "handed back: " + work
+		said = PlaceReturned.Name + ": " + work
 	case WorkLanded:
 		said = fmt.Sprintf("landed: %s as %s, after %s", work, short(e.Commit), seconds(e.Seconds))
 	case PullOpened:

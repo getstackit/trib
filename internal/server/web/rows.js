@@ -11,7 +11,7 @@
 //          being checked
 //   mark   what its dot shows, count included
 import { verdict } from "./dials.js";
-import { age, day, length, list, plural, short, since } from "./words.js";
+import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
 import { going } from "./promote.js";
 import { asks, landing } from "./work.js";
@@ -142,7 +142,7 @@ export function why(s) {
   if (s.state === "quiet") return `Nothing has been heard for ${age(since(s.updated))}, so trib watch may have stopped.`;
   return (s.searches ?? []).map(q => q.answer
     ? `${q.check}: ${q.answer}${q.fix ? `\n${q.check}: ${q.fix}` : ""}`
-    : `${q.check}: triaging ${plural(q.among)}`).join("\n");
+    : `${q.check}: ${placeName("recovery")} ${plural(q.among)}`).join("\n");
 }
 
 // rows is what happened on the branch and how far each stage has got.
@@ -187,7 +187,7 @@ export function rows(data, opened = new Set()) {
   if (quarantine) {
     const first = rows.findIndex(r => r.lane != null), checks = data.stages.flatMap(s => s.outages ?? []).find(o => o.quarantine === quarantine.commit)?.checks;
     rows.splice(Math.max(0, first), 0, { key: "sorting", lane: 1, busy: true, mark: "", water: "maybe",
-      title: checks ? `Triaging ${list(checks)}` : "Finding out what to put back", meta: ["on the side, while work lands"], time: "now" });
+      title: checks ? `${placeHeading("recovery")} ${list(checks)}` : "Finding out what to put back", meta: ["on the side, while work lands"], time: "now" });
   }
   return [...top, ...rows];
 }

@@ -5,21 +5,39 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/getstackit/trib/internal/engine"
 )
 
 // places and kinds are the paths that the page has for what people look at. A name follows
 // each of the kinds. web/address.js says what they stand for.
 var (
-	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine",
-		"in-progress", "handed-back", "to-approve", "queued", "set-aside", "checking-ahead", "triaging", "landing"}
-	former = []string{"finding-the-cause"} // what places were called before, for links to them
+	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine"}
 	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases"}
 )
+
+// placesOfWork are the paths of what is on its way, and formerPlaces those that they had under
+// other names, for links to them.
+func placesOfWork() (paths []string) {
+	for _, p := range engine.Places() {
+		if p.Listed {
+			paths = append(paths, p.Path())
+		}
+	}
+	return paths
+}
+
+func formerPlaces() (paths []string) {
+	for _, p := range engine.Places() {
+		paths = append(paths, p.Former...)
+	}
+	return paths
+}
 
 // addViews has the page answer for all of these.
 func addViews(mux *http.ServeMux, page http.HandlerFunc) {
 	mux.HandleFunc("GET /{$}", page)
-	for _, place := range slices.Concat(places, former) {
+	for _, place := range slices.Concat(places, placesOfWork(), formerPlaces()) {
 		mux.HandleFunc("GET /"+place, page)
 	}
 	for _, kind := range kinds {
@@ -31,7 +49,7 @@ func addViews(mux *http.ServeMux, page http.HandlerFunc) {
 func IsView(path string) bool {
 	path, ok := strings.CutPrefix(path, "/")
 	kind, _, named := strings.Cut(path, "/")
-	return ok && (path == "" || slices.Contains(places, path) || slices.Contains(former, path) || named && slices.Contains(kinds, kind))
+	return ok && (path == "" || slices.Contains(slices.Concat(places, placesOfWork(), formerPlaces()), path) || named && slices.Contains(kinds, kind))
 }
 
 // viewOf returns an address within the page, or nothing if that isn't one. So nobody can be

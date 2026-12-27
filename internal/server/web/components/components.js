@@ -30,7 +30,7 @@ import { drawStream, tipOf, upperOf } from "../stream.js";
 import { links } from "../sections.js";
 import { view } from "../view.js";
 import { needs, piecesOf } from "../work.js";
-import { el } from "../words.js";
+import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
 import { faultsOf, report, styleFaults } from "./design.js";
 import { answered, ago, busy, crew, diff, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
@@ -275,7 +275,7 @@ const components = [
   ["River", [
     { name: "Dots", about: "A dot is a piece of work. It is hollow until it is handed over, and larger if it changes more. The ring fills up with the checks that passed.", code: "flow.js dot", examples: [["", dots]] },
     { name: "River", about: "All work on its way, over the branch and its stages.", code: "stream.js drawStream", narrow: true, examples: [
-      ["Busy", stream(states.busy)], ["One batch ahead", stream(states.batches)], ["Triaging", stream(states.recovery)], ["A hotfix goes first, and a check failed", stream(states.urgent)], ["Queue empty", stream(states.healthy)], ["Queue empty with workers", stream(states.emptyWithWorkers)], ["Queue empty with a closed pull request", stream(states.closedOnly)], ["One piece is queued", stream(states.one)], ["Nothing can land", stream(states.stopped)], ["One stretch is picked", stream(states.busy, { view: { show: "line" } })],
+      ["Busy", stream(states.busy)], ["One batch ahead", stream(states.batches)], [placeHeading("recovery"), stream(states.recovery)], ["A hotfix goes first, and a check failed", stream(states.urgent)], ["Queue empty", stream(states.healthy)], ["Queue empty with workers", stream(states.emptyWithWorkers)], ["Queue empty with a closed pull request", stream(states.closedOnly)], ["One piece is queued", stream(states.one)], ["Nothing can land", stream(states.stopped)], ["One stretch is picked", stream(states.busy, { view: { show: "line" } })],
       ["What a search finds stands out", stream(states.busy, { lit: matcher("search") })], ["One person’s work stands out", stream(states.busy, { view: { me: "ann" } })],
       ["A lane for each session", stream(states.fewSessions, { by: "session" })], ["100 sessions, of which 4 have a lane", stream(states.manySessions, { by: "session" })], ["Lanes with failed, prioritized and hotfix work", stream(states.busy, { by: "session" })], ["A lane for each person", stream(states.batches, { by: "author" })], ["A lane for each folder", stream(states.urgent, { by: "folder" })],
       ["Pointing at a dot", stream(states.busy, { tip: "search/box" })], ["Landing is paused", stream(states.paused)]] },
@@ -291,7 +291,7 @@ const components = [
     { name: "Work", about: "A line for each piece of work. A stack is one thing, with a bar for how far it has got and all its steps.", code: "lists.js listStretch", examples: [
       ["In progress", stretch("drafts")], ["Queued, with a stack and work that was put first", stretch("line")], ["Handed back, one opened", stretch("back", "stock/api")], ["To approve", stretch("review")], ["A hotfix goes first", stretch("line", "", {}, states.urgent)], ["A check failed", stretch("aside", "stock/api", {}, states.urgent)], ["No answer about it, opened", stretch("aside", "mail/queue", {}, states.unanswered)], ["Landing, opened", stretch("checking", "cart/total")],
       ["Landing together", stretch("checking", "", {}, states.landing)], ["Landing, slower than usual", stretch("checking", "", {}, states.landingSlow)], ["Landing, a check failed", stretch("checking", "", {}, states.landingFailed)], ["Landing by author", stretch("checking", "", { by: "author" }, states.landing)],
-      ["Triaging", stretch("recovery", "stock/api", {}, states.recovery)], ["Checking ahead", stretch("ahead", "mail/queue", {}, states.batches)],
+      [placeHeading("recovery"), stretch("recovery", "stock/api", {}, states.recovery)], [placeHeading("ahead"), stretch("ahead", "mail/queue", {}, states.batches)],
       ["By author", stretch("drafts", "", { by: "author" })], ["What a search finds", () => looking({ find: "search" }, () => { const d = busy(); return listed(listMatches(upperOf(d, piecesOf(d)), matcher("search"), "")); })],
       ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], () => false, "")))],
       ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces, new Set())); })]] },

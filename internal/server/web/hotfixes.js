@@ -1,7 +1,7 @@
 // Says which hotfixes there are, so that log.js and flow.js can draw them beside the branch.
 // They are on top of what an environment runs, and the branch gets them later.
 import { underWay } from "./promote.js";
-import { length, list, short, since } from "./words.js";
+import { length, list, pieceIs, short, since } from "./words.js";
 
 // baseOf is the place in data.commits that an environment parts from. That is what it runs,
 // unless that is a hotfix.
@@ -33,7 +33,7 @@ export function hotfixesOf(data) {
       return { sha: f.sha, title: f.title, author: f.author, person: f.person, live: f.live, in: f.in, runs: f.sha === e.running, bad: stuck || failed.length > 0, note: notes.filter(Boolean).join(" · ") };
     });
     const pending = h.requests.map(r => ({ sha: r.sha, title: r.title, pending: true, bad: r.state === "returned",
-      note: { checking: "hotfix being checked", returned: `handed back: ${r.why}`, held: `held${r.why ? `: ${r.why}` : ""}` }[r.state] ?? "hotfix waiting to be checked" }));
+      note: { checking: `hotfix ${pieceIs("checking")}`, returned: `${pieceIs("back")}: ${r.why}`, held: `${pieceIs("held")}${r.why ? `: ${r.why}` : ""}` }[r.state] ?? "hotfix waiting to be checked" }));
     const to = data.commits.findIndex(c => c.sha === h.fixes[0]?.in);
     return [{ stage: s.name, level, base: baseOf(data, s), to: to < 0 ? undefined : to, coming: to < 0 && merge && merge.state !== "returned", fixes: [...pending, ...fixes] }];
   });

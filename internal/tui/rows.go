@@ -52,7 +52,7 @@ func overview(s *engine.Snapshot) []line {
 		}
 		add("QUEUE", queue)
 		if len(returned) > 0 {
-			add("HANDED BACK", returned)
+			add(strings.ToUpper(engine.PlaceReturned.Name), returned)
 		}
 	}
 
@@ -111,11 +111,8 @@ func overview(s *engine.Snapshot) []line {
 }
 
 func request(r engine.Request) line {
-	l := line{id: "request/" + r.Branch, state: string(r.State), title: r.Title, hint: cmp.Or(r.Why, r.Author), since: r.Since,
+	l := line{id: "request/" + r.Branch, state: r.State.Text(), title: r.Title, hint: cmp.Or(r.Why, r.Author), since: r.Since,
 		info: []string{r.Branch, r.Author + "  ·  " + short(r.SHA)}}
-	if r.State == engine.QueueStateWaiting {
-		l.state = "queued"
-	}
 	if r.State == engine.QueueStateHeld && r.Pull != nil && r.Pull.State == "review" {
 		l.hint = fmt.Sprintf("#%d needs approval", r.Pull.Number)
 	}
@@ -173,7 +170,7 @@ func stage(st engine.StageSnapshot) line {
 		l.hint += fmt.Sprintf(" · tag %d behind", st.Behind)
 	}
 	for _, search := range st.Searches {
-		l.info = append(l.info, cmp.Or(search.Answer, fmt.Sprintf("Triaging %d commits", search.Among)), search.Fix)
+		l.info = append(l.info, cmp.Or(search.Answer, fmt.Sprintf("%s %d commits", strings.ToUpper(engine.PlaceTriage.Name[:1])+engine.PlaceTriage.Name[1:], search.Among)), search.Fix)
 	}
 	l.checks("CHECKS", st.Checks)
 	return l
