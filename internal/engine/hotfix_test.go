@@ -607,3 +607,25 @@ func TestUndoneSearchesOnceUnlessFixWasRemoved(t *testing.T) {
 	check(add(restored, "This reverts commit "+fix+"."), true)
 	check(add(add(removed, revertTrailer+": "+fix), backTrailer+": "+fix), true)
 }
+
+// Main gets a hotfix that conflicts through a branch, and what is reverted then is that landing.
+func TestAHotfixIsGoneOnceItsLandingIsReverted(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	f.git("switch", "-q", "-c", "hotfix")
+	fix := f.more("fix")
+	f.git("switch", "-q", "-c", "by-hand", "main")
+	f.more("other")
+	f.git("merge", "-q", "--no-ff", "-m", "Merge the hotfix", "hotfix")
+	f.git("switch", "-q", "main")
+	f.more("later")
+	f.git("merge", "-q", "--no-ff", "-m", "Land by-hand", "by-hand")
+	landing := f.git("rev-parse", "HEAD")
+	if in, how, err := f.repo.mended(fix, base, "main"); err != nil || in != landing || how != "merged" {
+		t.Errorf("%q brought it (%s, %v), not %s", in, how, err, landing)
+	}
+	f.git("revert", "--no-edit", "-m", "1", landing)
+	if in, how, err := f.repo.mended(fix, base, "main"); err != nil || in != "" {
+		t.Errorf("%q still has it (%s, %v), though that was reverted", in, how, err)
+	}
+}

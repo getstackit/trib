@@ -236,11 +236,21 @@ func (r Repo) arrival(commit, ref string) (string, error) {
 	if err != nil || slices.Contains(line, commit) {
 		return commit, err
 	}
-	out, err := r.git("rev-list", "--ancestry-path", "--first-parent", commit+".."+ref)
-	if all := strings.Fields(out); err == nil && len(all) > 0 {
-		return all[len(all)-1], nil
+	// It can have come through a branch that merged it, so ask for more than first parents.
+	out, err := r.git("rev-list", "--ancestry-path", commit+".."+ref)
+	if err != nil {
+		return commit, err
 	}
-	return commit, err
+	has := map[string]bool{}
+	for id := range strings.FieldsSeq(out) {
+		has[id] = true
+	}
+	for _, id := range slices.Backward(line) { // the oldest first
+		if has[id] {
+			return id, nil
+		}
+	}
+	return commit, nil
 }
 
 // undone says whether a commit that ref was at has been taken out again.
