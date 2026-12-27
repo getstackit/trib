@@ -2,7 +2,7 @@
 import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
-import { around, aside, failedRun, headlineOf, runOf } from "./runs.js";
+import { around, aside, failedRun, headlineOf, runIcon, runOf } from "./runs.js";
 import { el, length, list } from "./words.js";
 
 // What is here is about the search in find, and about one piece of work, commit, stage or run if
@@ -15,6 +15,7 @@ const wordsOf = text => text.toLowerCase().split(/\s+/).filter(Boolean);
 // things says the same as wanted.about in live.go: what the work, commit or run was a step of.
 function things(all) {
   if (about.run) return new Set(around(about.run, all).map(id => `run ${id}`));
+  if (about.stage) return new Set(all.filter(e => e.stage === about.stage).flatMap(e => e.of ?? []).filter(key => key.startsWith("run ")));
   if (!about.work && !about.commit) return new Set();
   const of = new Set(all.filter(e => about.work ? e.branch === about.work : e.commit === about.commit && e.kind === "work-landed").flatMap(e => e.of ?? []));
   for (const e of all) if (e.kind === "run-started" && of.has(`run ${e.run}`)) for (const before of e.checked ?? []) of.add(`run ${before}`);
@@ -103,7 +104,7 @@ export const numbered = n => events?.find(e => e.n === n);
 export const landing = e => e.branch && events.findLast(l => l.kind === "work-landed" && l.branch === e.branch && l.n >= e.n)?.commit;
 
 const bad = new Set(["work-returned", "run-ended", "check-failed", "stage-failed", "stage-stuck", "landing-stuck", "line-stopped", "commit-reverted", "commits-quarantined", "evidence-disproved"]);
-const good = new Set(["work-landed", "stage-passed", "environment-changed", "line-started", "landing-unstuck", "stage-unstuck"]);
+const good = new Set(["work-landed", "hotfix-landed", "stage-passed", "environment-changed", "line-started", "landing-unstuck", "stage-unstuck"]);
 
 const isBad = e => bad.has(e.kind) && !["postponed", "interrupted", "passed"].includes(e.state) || e.kind === "promotion-changed" && ["failed", "refused"].includes(e.state);
 const isGood = e => good.has(e.kind) || e.kind === "promotion-changed" && e.state === "done";
@@ -118,7 +119,7 @@ const signs = {
   "stage-checking": "started", "stage-passed": "passed", "stage-failed": "failed", "check-started": "started", "check-passed": "passed", "check-failed": "failed", "check-skipped": "passed", "check-interrupted": "returned", "check-stopped": "removed",
   "search-started": "search", "search-answered": "search", "environment-changed": "environments", "promotion-changed": "promoted", "hotfix-landed": "hotfix", "settings-skipped": "settings", "settings-known": "settings",
 };
-const iconOf = e => e.kind === "run-ended" && !isBad(e) ? "passed" : signs[e.kind];
+const iconOf = e => e.kind === "run-ended" ? runIcon(e.state) : signs[e.kind];
 const isCheck = e => e.kind.startsWith("check-");
 
 function clock(e) {
@@ -211,7 +212,7 @@ const steps = (it, text = stepText) => el("ol", "", ...it.steps.map(e => el("li"
 // runEntry says what became of a landing run, and leads to all that it did.
 function runEntry(it) {
   const run = runOf(it.of.slice(4), it.steps, events), color = failedRun(run) ? "bad" : ["landed", "passed"].includes(run.state) ? "good" : "", several = run.work.length > 1;
-  const b = said("button", { text: headlineOf(run), title: several ? "" : run.work[0]?.title, by: run.work[0]?.by }, { landed: "merged", passed: "passed" }[run.state] ?? (color ? "failed" : "started"), color, clock(it.steps[0]), run.seconds != null ? length(run.seconds) : "");
+  const b = said("button", { text: headlineOf(run), title: several ? "" : run.work[0]?.title, by: run.work[0]?.by }, runIcon(run.state), color, clock(it.steps[0]), run.seconds != null ? length(run.seconds) : "");
   b.type = "button";
   b.dataset.show = it.of;
   b.dataset.key = `event ${it.of}`;

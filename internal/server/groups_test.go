@@ -104,6 +104,7 @@ func TestStepsOfLandingRuns(t *testing.T) {
 		want wanted
 		got  []int64
 	}{
+		"stage includes work and outcome":               {wanted{stage: "fast"}, []int64{15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1}},
 		"a run, with those that it was split into":      {wanted{run: "1"}, []int64{15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1}},
 		"a run, with the one that it was split from":    {wanted{run: "2"}, []int64{12, 10, 8, 7, 6, 4, 3, 2, 1}},
 		"every run that a piece of work was in":         {wanted{work: "b"}, []int64{15, 14, 13, 11, 9, 7, 6, 4, 3, 2, 1}},

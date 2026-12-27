@@ -384,6 +384,10 @@ const event = (kind, minute, text, more) => ({ n: ++count, time: minutes(minute)
 const newest = events => events.toSorted((a, b) => b.n - a.n);
 const landed = "0001".repeat(10);
 export const events = {
+  outcomes: newest([
+    event("run-ended", 12, "didn’t land, waiting to retry", { state: "postponed" }),
+    event("run-ended", 9, "didn’t land, interrupted", { state: "interrupted" }),
+    event("hotfix-landed", 2, "production: hotfix can go there", { branch: "fix/login", title: "Restore login", run: "h", of: ["run h"], stage: "production" })]),
   single: newest([
     event("work-dropped", 70, "dropped: Try a darker theme (old/theme)", { title: "Try a darker theme", by: "sam", branch: "old/theme" }),
     event("work-returned", 34, "handed back: Read stock from the new API (stock/api): test failed", { title: "Read stock from the new API", by: "lee", branch: "stock/api" }),

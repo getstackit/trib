@@ -133,7 +133,7 @@ func around(events []engine.Event, run string) map[string]bool {
 	for _, e := range events {
 		switch {
 		case e.Run == run && e.Branch != "":
-			left[e.Branch] = e.Kind != engine.WorkLanded && e.Kind != engine.WorkReturned
+			left[e.Branch] = e.Kind != engine.WorkLanded && e.Kind != engine.HotfixLanded && e.Kind != engine.WorkReturned
 		case e.Run != "" && left[e.Branch]:
 			found[runOf(e)] = true
 			left[e.Branch] = false
