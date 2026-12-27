@@ -31,6 +31,11 @@ func (r Repo) localLog(args []string) (string, bool) {
 		return "", false
 	}
 	id := args[len(args)-1]
+	// Lost-work and evidence checks ask about the tracking ref directly.
+	// Resolve it just as the answer cache does, including a caller's snapshot.
+	if id == "HEAD" || strings.HasPrefix(id, "refs/") {
+		_, id = r.resolve(id)
+	}
 	if !isID(id) {
 		return "", false
 	}
