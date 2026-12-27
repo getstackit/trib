@@ -91,3 +91,28 @@ test("what happened to work is said apart from its title and branch", () => {
   assert.equal(aside("Round totals passed, to land next", title), "passed, to land next");
   assert.equal(aside("soak: 00010001 passed", title, branch), "");
 });
+
+test("work that passed in one run and landed in another shows the checks it had, and their time", () => {
+  const before = [
+    event("run-started", "8", { title: "D", among: 2, branches: ["d", "e"] }),
+    ...["d", "e"].map(branch => event("work-checking", "8", { branch, title: branch.toUpperCase() })),
+    event("check-skipped", "8", { check: "vet", branch: "d", evidence: "0123456789" }),
+    event("check-started", "8", { check: "test", branch: "d", try: 1 }),
+    event("check-passed", "8", { check: "test", branch: "d", seconds: 90, try: 1 }),
+    event("run-ended", "8", { branch: "d", state: "passed" }),
+  ], after = [
+    event("run-started", "9", { title: "D", among: 2, branches: ["d", "e"], checked: ["8"] }),
+    ...["d", "e"].map(branch => event("work-landed", "9", { branch, title: branch.toUpperCase(), commit: branch, seconds: 125 })),
+    event("check-skipped", undefined, { check: "test", commit: "e", evidence: "e" }),
+  ], all = [...before, ...after].reverse(), run = runOf("9", after.toReversed(), all);
+  assert.equal(headlineOf(run), "Landed 2 together");
+  assert.deepEqual(run.checks.map(c => `${c.name} ${noteOf(c)}`), ["test passed in 1m 30s"]);
+  assert.deepEqual([run.checked, run.into, run.began, run.seconds], [["8"], [], before[0].time, 9]);
+  assert.equal(outcomeOf(run.work[0], run), "landed 2m 5s after it was handed over");
+  assert.deepEqual(runOf("8", before.toReversed(), all).into, ["9"]);
+});
+
+test("a check that was stopped says after how long and why", () => {
+  const steps = [event("check-started", "10", { check: "test", branch: "d" }), event("check-stopped", "10", { check: "test", branch: "d", seconds: 5, why: "vet failed" })].reverse();
+  assert.equal(noteOf(runOf("10", steps).checks[0]), "stopped after 5.0s: vet failed");
+});

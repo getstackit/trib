@@ -4,14 +4,14 @@ import { clock, length, list, pieceIs } from "./words.js";
 
 const ends = { "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
 
-// around says the same as in groups.go: a run, the one it was split from, and those that what
+// around says the same as in groups.go: a run, those that checked its work, the one it was split from, and those that what
 // it left undone was tried in next. It takes all events, newest first.
 export function around(id, all) {
   const found = new Set([id]), left = new Set();
   for (const e of all.toReversed()) {
     if (e.run === id && e.branch) left[["work-landed", "work-returned"].includes(e.kind) ? "delete" : "add"](e.branch);
     else if (e.run && left.delete(e.branch)) found.add(e.run);
-    if (e.run === id && e.from) found.add(e.from);
+    if (e.run === id) for (const before of [e.from, ...e.checked ?? []]) if (before) found.add(before);
     if (e.from === id) found.add(e.run);
   }
   return [...found];
@@ -26,6 +26,15 @@ function interrupt(c, what) {
 // againOf says that a check started again and why, for one of those times.
 export function againOf({ at, seconds, why }) {
   return `${at ? `Started again at ${clock(at)}` : "Waits to start again"}, after ${length(seconds ?? 0)}${why ? `: ${why}` : ""}`;
+}
+
+// checkedIn fills in how the checks went for work that passed in other runs before it landed.
+// Several of those can have run the same check at the same time, and then the longest counts.
+function checkedIn(runs, checks) {
+  for (const c of runs.flatMap(r => r.checks)) {
+    const now = checks.get(c.name), kept = !now || now.reused || now.evidence;
+    if (c.state === "passed" && c.seconds && (kept || now.earlier && now.seconds < c.seconds)) checks.set(c.name, { ...c, earlier: true });
+  }
 }
 
 // runOf also looks at other events, to find what became of the work that it left undone.
@@ -58,18 +67,22 @@ export function runOf(id, steps, all = steps) {
     if (!e.branch) continue;
     const w = work.get(e.branch) ?? { branch: e.branch };
     work.set(e.branch, Object.assign(w, { title: e.title || w.title || e.branch, by: e.by || w.by }));
-    if (ends[e.kind] && e.run === id) Object.assign(w, { how: ends[e.kind], commit: e.commit, why: e.why });
+    if (ends[e.kind] && e.run === id) Object.assign(w, { how: ends[e.kind], commit: e.commit, why: e.why, waited: e.kind === "work-landed" ? e.seconds : undefined });
   }
+  const checked = steps.find(e => e.kind === "run-started" && e.run === id)?.checked ?? [];
+  const before = checked.map(other => runOf(other, all.filter(e => e.run === other), all)).filter(r => r.last);
+  checkedIn(before, checks);
   const landed = [...work.values()].filter(w => w.how === "landed").length;
   let state = landed ? "landed" : end?.state ?? "running";
-  const from = steps.find(e => e.from)?.from, into = around(id, all).filter(other => other !== id && other !== from);
+  const from = steps.find(e => e.from)?.from, into = around(id, all).filter(other => other !== id && other !== from && !checked.includes(other));
   if (state === "running" && into.length) state = "interrupted"; // trib was stopped before it could say so
   for (const w of work.values()) w.again = !w.how && all.some(e => e.branch === w.branch && into.includes(e.run));
   const last = inOrder.findLast(e => e.run === id) ?? inOrder.at(-1);
+  const began = [first?.time, ...before.map(r => r.began)].filter(Boolean).sort()[0];
   // Checks that didn't get to an answer were still running when it ended.
   if (state !== "running") for (const c of checks.values()) if (c.state === "running") c.state = "waiting";
-  return { id, state, from, into, work: [...work.values()], checks: [...checks.values()], base: steps.findLast(e => e.base)?.base,
-    failed: end?.checks ?? [], why: end?.why, began: first.time, seconds: state === "running" ? null : (new Date(last.time) - new Date(first.time)) / 1000, last };
+  return { id, state, from, into, checked, work: [...work.values()], checks: [...checks.values()], base: steps.findLast(e => e.base)?.base,
+    failed: end?.checks ?? [], why: end?.why, began, seconds: state === "running" ? null : (new Date(last.time) - new Date(began)) / 1000, last };
 }
 
 export const failedRun = run => ["split", "failed", "stopped"].includes(run.state);
@@ -84,7 +97,7 @@ export function headlineOf(run) {
       return `Landed ${landed.length === 1 ? landed[0].title : `${landed.length} together`}${rest ? `, ${rest} didn’t` : ""}`;
     }
     case "running": return `Checking ${them}`;
-    case "passed": return `${them} passed, to land next`;
+    case "passed": return run.into.length ? `${them} passed` : `${them} passed, to land next`;
     case "split": return `${them} ${failed}, so trib tried fewer`;
     case "failed": return `${them}: ${run.failed.length ? `${list(run.failed)} failed` : "couldn’t land"}`;
     case "stopped": return `${them} ${failed}, and so does the branch by itself`;
@@ -95,7 +108,7 @@ export function headlineOf(run) {
 
 // outcomeOf says what became of one piece of its work.
 export function outcomeOf(w, run) {
-  if (w.how === "landed") return "landed";
+  if (w.how === "landed") return w.waited ? `landed ${length(w.waited)} after it was handed over` : "landed";
   if (w.how === "returned") return pieceIs("back");
   if (w.how === "held") return pieceIs("held");
   if (run.state === "running") return "";

@@ -416,6 +416,13 @@ func (w wanted) about(events []engine.Event, of [][]string) map[string]bool {
 			}
 		}
 	}
+	for _, e := range events { // the checks of what landed can have run in a run before that
+		if e.Kind == engine.RunStarted && things[runOf(e)] {
+			for _, before := range e.Checked {
+				things["run "+before] = true
+			}
+		}
+	}
 	return things
 }
 

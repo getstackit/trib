@@ -22,6 +22,11 @@ type tried struct {
 // wrote down before it.
 func (t checkTries) follow(e Event) []Event {
 	switch e.Kind {
+	case RunStarted:
+		if t[e.Run] != nil {
+			return nil // other work landed first, and it goes on after that
+		}
+		t[e.Run] = &tried{count: map[string]int{}, open: map[string]Event{}}
 	case RunEnded, WorkLanded, HotfixLanded:
 		if e.Run == "" {
 			return []Event{e}

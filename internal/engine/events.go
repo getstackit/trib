@@ -48,9 +48,14 @@ type Event struct {
 	ID       string   `json:"id,omitempty"` // of a promotion, pull request or landing request
 	State    string   `json:"state,omitempty"`
 	URL      string   `json:"url,omitempty"`
-	Run      string   `json:"run,omitempty"`  // the landing run that it was a step of, see Run
-	From     string   `json:"from,omitempty"` // the run that failed and was split into this one
-	Base     string   `json:"base,omitempty"` // the commit that a run put its work on
+	// Landing is the landing that work is on: all from being handed over once until it lands, comes
+	// back or is withdrawn. Landings has those of all the work in a run.
+	Landing  string   `json:"landing,omitempty"`
+	Landings []string `json:"landings,omitempty"`
+	Run      string   `json:"run,omitempty"`     // the landing run that it was a step of, see Run
+	Checked  []string `json:"checked,omitempty"` // the runs that passed with this work before, so this one can land it
+	From     string   `json:"from,omitempty"`    // the run that failed and was split into this one
+	Base     string   `json:"base,omitempty"`    // the commit that a run put its work on
 	// Changes has what else is different from then on in each report, by its ref without
 	// "refs/trib/".
 	Changes map[string][]edit `json:"changes,omitempty"`
@@ -83,7 +88,8 @@ const (
 	WorkReleased   = "work-released" // it no longer has to wait
 	asideState     = "aside"         // of held work that trib got no answer about
 	WorkReturned   = "work-returned"
-	RunEnded       = "run-ended" // without landing anything itself; State has how, and Checks what failed
+	RunStarted     = "run-started" // with all of the work in Branches, Commits and Landings
+	RunEnded       = "run-ended"   // without landing anything itself; State has how, and Checks what failed
 	// By put it before all other work.
 	WorkPrioritized = "work-prioritized"
 	PullOpened      = "pull-opened"

@@ -59,7 +59,8 @@ function around(run) {
     return link(other ? headlineOf(other) : "An earlier run", `run ${id}`, `to ${id}`);
   };
   const part = (name, ...all) => [heading(name), el("ul", "around", ...all.map(one => el("li", "", one)))];
-  return [...run.into.length ? part(failedRun(run) ? "Tried after this one failed" : "What came next", ...run.into.map(named)) : [],
+  return [...run.checked.length ? part("Checked in", ...run.checked.map(named)) : [],
+    ...run.into.length ? part(failedRun(run) ? "Tried after this one failed" : "What came next", ...run.into.map(named)) : [],
     ...run.from ? part("Split from", named(run.from)) : [],
     ...run.base ? part("Started from", [link(short(run.base), `commit ${run.base}`, `base ${run.id}`), el("span", "detail", ` at ${clock(run.began)}`)]) : []];
 }
@@ -70,7 +71,7 @@ const names = { landed: "Landed", running: "Checking", passed: "Passed", interru
 function becameOf(run) {
   const n = run.work.length, landed = run.work.filter(w => w.how === "landed").length, failed = run.failed.length ? `${list(run.failed)} failed` : "It couldn’t land";
   const waiting = run.checks.filter(c => c.state !== "passed");
-  return { landed: landed < n ? `${landed} of ${n} landed` : "", passed: "Passed, to land next", split: `${failed}, so TRIB tried fewer together`, failed,
+  return { landed: landed < n ? `${landed} of ${n} landed` : "", passed: run.into.length ? "" : "Passed, to land next", split: `${failed}, so TRIB tried fewer together`, failed,
     stopped: `${failed}, and so does the branch by itself`, interrupted: "TRIB stopped before this was over", running: waiting.length ? `Waiting for ${namesOf(waiting)}` : "It lands any moment now" }[run.state] ?? "It has to be tried again";
 }
 

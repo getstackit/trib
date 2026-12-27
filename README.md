@@ -2169,8 +2169,14 @@ beside the river.
 One go at landing some work is a run: the work goes on top of the branch, is checked once,
 and then it lands or it doesn't. Every event of a run has its id in `run`, and `base` has the
 commit it started on. If a run fails with several pieces of work, the ones it is split into
-name it in `from`. A run that lands nothing ends with `run-ended`, whose `state` says why.
-The merges that a run lands have its id in their `Trib-Landed` trailer. The page shows a run
+name it in `from`. Each run begins with `run-started`, which has all of its work. If that already
+passed in runs beside the landing, their ids are in `checked`, and they have the checks. A run that
+lands nothing ends with `run-ended`, whose `state` says why.
+The merges that a run lands have its id in their `Trib-Landed` trailer.
+
+A landing is one piece of work on its way, from being handed over once until it lands, comes back
+or is withdrawn. Events about it have its id in `landing`, and so has the trailer. `run-started`
+has those of all the work in the run in `landings`. Work that is handed over again is on a new one. The page shows a run
 as one event, which leads to its work, its checks, why any of them started again and what became
 of them. Landing is that same view, of the run that is being checked now.
 

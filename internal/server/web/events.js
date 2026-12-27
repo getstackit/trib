@@ -16,7 +16,9 @@ const wordsOf = text => text.toLowerCase().split(/\s+/).filter(Boolean);
 function things(all) {
   if (about.run) return new Set(around(about.run, all).map(id => `run ${id}`));
   if (!about.work && !about.commit) return new Set();
-  return new Set(all.filter(e => about.work ? e.branch === about.work : e.commit === about.commit && e.kind === "work-landed").flatMap(e => e.of ?? []));
+  const of = new Set(all.filter(e => about.work ? e.branch === about.work : e.commit === about.commit && e.kind === "work-landed").flatMap(e => e.of ?? []));
+  for (const e of all) if (e.kind === "run-started" && of.has(`run ${e.run}`)) for (const before of e.checked ?? []) of.add(`run ${before}`);
+  return of;
 }
 
 // matching says the same as wanted.has there. It goes by all events that this page knows.
@@ -110,7 +112,7 @@ const colorOf = e => isBad(e) ? "event bad" : isGood(e) ? `event good${e.kind ==
 // What sort of thing happened. One that isn't here has a plain dot.
 const signs = {
   "work-started": "branch", "work-pushed": "pushed", "work-handed-over": "queued", "work-dropped": "removed", "work-gone": "removed", "work-checking": "started", "work-held": "held",
-  "work-released": "started", "work-returned": "returned", "work-prioritized": "first", "work-landed": "merged", "run-ended": "failed", "pull-opened": "pull", "pull-reviewed": "pull", "pull-closed": "pull",
+  "work-released": "started", "work-returned": "returned", "work-prioritized": "first", "work-landed": "merged", "run-started": "started", "run-ended": "failed", "pull-opened": "pull", "pull-reviewed": "pull", "pull-closed": "pull",
   "commit-pushed": "commit", "commit-reverted": "returned", "commits-quarantined": "aside", "commits-put-back": "merged", "quarantine-ended": "passed", "branches-deleted": "removed",
   "line-stopped": "alert", "line-started": "started", "landing-stuck": "alert", "landing-unstuck": "started", "stage-stuck": "alert", "stage-unstuck": "started", "evidence-disproved": "alert",
   "stage-checking": "started", "stage-passed": "passed", "stage-failed": "failed", "check-started": "started", "check-passed": "passed", "check-failed": "failed", "check-skipped": "passed", "check-interrupted": "returned", "check-stopped": "removed",
@@ -154,13 +156,21 @@ function single(e, spot) {
 function entries() {
   const all = [], known = new Map();
   // What a run did is beside these, so here is each step of it.
-  if (about.run && !find) return events.filter(e => e.of?.includes(`run ${about.run}`)).map(e => ({ steps: [e] }));
+  const starts = events.filter(e => e.kind === "run-started" && e.checked), checkedFor = id => starts.find(e => e.run === id)?.checked ?? [];
+  if (about.run && !find) {
+    const of = [about.run, ...checkedFor(about.run)].map(id => `run ${id}`);
+    // What it was about is said for each piece of work too, unless that was before.
+    return events.filter(e => (e.kind !== "run-started" || e.checked) && e.of?.some(thing => of.includes(thing))).map(e => ({ steps: [e] }));
+  }
+  // A run that checked what another one landed is part of that.
+  const part = new Set(events.filter(e => e.kind === "work-landed" && e.run).flatMap(e => checkedFor(e.run)).map(id => `run ${id}`));
   for (const e of events) {
     if (find || !e.of?.length) { // a search finds single events
       all.push({ steps: [e] });
       continue;
     }
     for (const of of e.of) {
+      if (part.has(of)) continue;
       if (!known.has(of)) all.push(known.set(of, { of, steps: [] }).get(of));
       known.get(of).steps.push(e);
     }

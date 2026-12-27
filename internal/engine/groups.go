@@ -22,6 +22,7 @@ type groups struct {
 	checks      runningChecks
 	running     []*group
 	ready       []string          // tips that passed in a group, or can't be to blame for one that failed
+	passed      map[string]string // the run that each tip last passed in
 	from        map[string]string // the run that failed and has each tip tried again
 	split       []splitPart       // parts of groups that failed, to be tried next
 	alone       []string          // tips that failed by themselves while nothing says that the checks work
@@ -119,6 +120,7 @@ func (g *groups) choose(head string, waiting []Request) (work []Request, err err
 	for i := range g.split {
 		g.split[i].tips = slices.DeleteFunc(g.split[i].tips, gone)
 	}
+	maps.DeleteFunc(g.passed, func(sha, _ string) bool { return gone(sha) })
 	g.split = slices.DeleteFunc(g.split, func(part splitPart) bool { return len(part.tips) == 0 })
 	if head == g.broken {
 		g.drop()
@@ -412,6 +414,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 		if on == nil {
 			r.sound = slices.Clone(g.sound)
 		}
+		g.startRun(r.run, r.work, nil)
 		note = g.noteRun(r.run, r.work, p, func(checks []CheckStatus) {
 			if run.From != "" {
 				return
@@ -557,6 +560,10 @@ func (g *groups) take(r *group) error {
 		}
 		for _, q := range r.work {
 			g.ready = append(g.ready, q.SHA)
+			if g.passed == nil {
+				g.passed = map[string]string{}
+			}
+			g.passed[q.SHA] = r.run.ID
 		}
 		g.end(r, RunPassed, "")
 		return nil

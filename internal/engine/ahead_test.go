@@ -61,6 +61,25 @@ func TestTheNextBatchIsTriedAheadOfItsTurn(t *testing.T) {
 	if runs, _ := os.ReadFile(a.log); strings.Count(string(runs), "add-one add-two") != 1 || strings.Count(string(runs), "\n") != 3 {
 		t.Errorf("the checks ran on:\n%s%s", runs, b.said())
 	}
+	// Each was checked in one run and landed in another, which says so.
+	patiently(t, "every run is over", func() bool { return a.openRuns() == "" })
+	events, err := a.Events("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	passed, checked := map[string]string{}, map[string][]string{}
+	for _, e := range events {
+		switch e.Kind {
+		case RunEnded:
+			passed[e.Landing] = e.Run
+		case RunStarted:
+			checked[e.Run] = e.Checked
+		case WorkLanded:
+			if from := checked[e.Run]; len(from) != 1 || from[0] != passed[e.Landing] {
+				t.Errorf("%s landed in run %s, checked in %v, but passed in %q", e.Branch, e.Run, from, passed[e.Landing])
+			}
+		}
+	}
 }
 
 func TestWorkTriedAheadOfItsTurnStartsAgainIfTheOtherFails(t *testing.T) {

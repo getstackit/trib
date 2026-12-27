@@ -91,6 +91,7 @@ type Landing struct {
 	// Together is how many pieces of work landed on the same checks, this one included.
 	Together int    `json:"together"`
 	Run      string `json:"run,omitempty"` // the landing run that they were in
+	ID       string `json:"id,omitempty"`  // of this landing, as the events have it. Older ones have none
 }
 
 // Queue is the work on its way to a branch.
@@ -223,6 +224,8 @@ func (l *Landing) read(trailer string) (timed bool) {
 			l.Waited = waited.Seconds()
 		case name == "run":
 			l.Run = value
+		case name == "landing":
+			l.ID = value
 		case name == "together":
 			if n, err := strconv.Atoi(value); err == nil {
 				l.Together = n
