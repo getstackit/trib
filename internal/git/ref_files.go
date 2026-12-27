@@ -2,9 +2,9 @@ package git
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"iter"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +17,26 @@ const maxLoose = 500
 func (d Directories) fileRefs() bool {
 	_, err := os.Lstat(filepath.Join(d.Common, "reftable"))
 	return errors.Is(err, fs.ErrNotExist)
+}
+
+// Most loose refs fit in a small stack buffer. ReadAt leaves the offset at
+// zero for longer symbolic targets and avoids a Stat to size every read.
+func readLooseRef(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	var buf [128]byte
+	n, err := f.ReadAt(buf[:], 0)
+	if errors.Is(err, io.EOF) {
+		return strings.TrimSpace(string(buf[:n])), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	data, err := io.ReadAll(f)
+	return strings.TrimSpace(string(data)), err
 }
 
 // ListRefs avoids opening loose refs outside the requested namespaces.
@@ -38,11 +58,11 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 	}
 	loose := map[string]string{}
 	read := func(path, name string) error {
-		data, err := os.ReadFile(path)
+		value, err := readLooseRef(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil // it went away in the meantime
 		}
-		if value := strings.TrimSpace(string(data)); IsID(value) || strings.HasPrefix(value, "ref: ") {
+		if IsID(value) || strings.HasPrefix(value, "ref: ") {
 			loose[name] = value
 		} else if err == nil {
 			err = fs.ErrInvalid
@@ -98,9 +118,12 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 	if !ok {
 		return nil, false
 	}
-	all := maps.Collect(packedRefs(packed, ""))
-	maps.Copy(all, loose)
-	return all, true
+	for name, id := range packedRefs(packed, "") {
+		if _, exists := loose[name]; !exists {
+			loose[name] = id
+		}
+	}
+	return loose, true
 }
 
 // A directory can contain a requested prefix or lie below it.
@@ -124,9 +147,8 @@ func (d Directories) ReadRef(ref Ref) (string, bool) {
 	if !d.fileRefs() {
 		return "", false
 	}
-	data, err := os.ReadFile(filepath.Join(d.Common, name))
+	id, err := readLooseRef(filepath.Join(d.Common, name))
 	if err == nil {
-		id := strings.TrimSpace(string(data))
 		return id, IsID(id)
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -162,11 +184,10 @@ func packedRefs(data, filter string) iter.Seq2[string, string] {
 // symbolic chains and ambiguous missing names to the snapshot resolver.
 func (d Directories) ResolveRef(name string) (Ref, string) {
 	if name == "HEAD" {
-		data, err := os.ReadFile(filepath.Join(d.Worktree, "HEAD"))
+		value, err := readLooseRef(filepath.Join(d.Worktree, "HEAD"))
 		if err != nil {
 			return "", ""
 		}
-		value := strings.TrimSpace(string(data))
 		if IsID(value) && d.fileRefs() {
 			return "HEAD", value
 		}

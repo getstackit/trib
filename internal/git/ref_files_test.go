@@ -3,6 +3,7 @@ package git
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -123,5 +124,39 @@ func TestListRefsSkipsUnrelatedFiles(t *testing.T) {
 	write("refs/remotes/origin/HEAD", "ref: refs/heads/main")
 	if got, ok := dirs.ListRefs("refs/remotes/origin/HEAD"); !ok || got != id+" refs/remotes/origin/HEAD\n" {
 		t.Fatalf("symbolic list = %q, %v", got, ok)
+	}
+}
+
+func TestReadLongSymbolicRef(t *testing.T) {
+	root := t.TempDir()
+	dirs := Directories{Worktree: root, Common: root}
+	for _, n := range []int{127, 128, 129, 256} {
+		value := "ref: refs/" + strings.Repeat("x", n-len("ref: refs/"))
+		if err := os.WriteFile(filepath.Join(root, "HEAD"), []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if refs, ok := dirs.ReadRefs(); !ok || refs["HEAD"] != value {
+			t.Fatalf("lost %d-byte symbolic ref: %v", n, refs)
+		}
+	}
+}
+
+func BenchmarkReadRefs(b *testing.B) {
+	root := b.TempDir()
+	dirs := Directories{Worktree: root, Common: root}
+	heads := filepath.Join(root, "refs", "heads")
+	if err := os.MkdirAll(heads, 0755); err != nil {
+		b.Fatal(err)
+	}
+	for i := range 200 {
+		if err := os.WriteFile(filepath.Join(heads, strconv.Itoa(i)), []byte(strings.Repeat("a", 40)+"\n"), 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if refs, ok := dirs.ReadRefs(); !ok || len(refs) != 200 {
+			b.Fatal("missing refs")
+		}
 	}
 }
