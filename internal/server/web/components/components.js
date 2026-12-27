@@ -34,13 +34,13 @@ import { view } from "../view.js";
 import { needs, piecesOf } from "../work.js";
 import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
+import { clashes, sheetsAt } from "./clashes.js";
 import { faultsOf, report, styleFaults } from "./design.js";
 import { answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
 
-const text = async path => (await fetch(path)).text();
-const [css, html] = await Promise.all([text("../page.css"), text("../index.html")]);
+const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
 // A sheet made here leaves out what page.css imports, so those are put before it.
-const imported = await Promise.all([...css.matchAll(/^@import "(.+)";$/gm)].map(([, path]) => text(`../${path}`)));
+const { "page.css": css, ...parts } = files, imported = Object.values(parts);
 const sheets = [...imported, css.replace(/^@import .*$/gm, "")].map(rules => {
   const made = new CSSStyleSheet();
   made.replaceSync(rules);
@@ -495,7 +495,7 @@ await draw();
 toPart();
 if (checking) {
   const root = sheet.cssRules[0].style, unnamed = [...root].filter(n => n.startsWith("--") && root.getPropertyValue(n).includes("light-dark(") && !uses[n.slice(2)]);
-  report([...faults, ...styleFaults([...imported, css]), ...unnamed.map(n => `Repetition: ${n} is a color, and Colors on this page doesn’t say what for`)]);
+  report([...faults, ...styleFaults([...imported, css]), ...clashes(files), ...unnamed.map(n => `Repetition: ${n} is a color, and Colors on this page doesn’t say what for`)]);
 }
 addEventListener("hashchange", async () => {
   await draw();

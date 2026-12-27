@@ -1,5 +1,6 @@
 // Opens the page of trib host with made-up projects and measures it, as whole.js does for the
 // page of one project. It is only here for the test, so trib host doesn't serve it.
+import { clashes, sheetsAt } from "./page/components/clashes.js";
 import { faultsOf, report } from "./page/components/design.js";
 import { Answer, drawn } from "./page/components/drawn.js";
 import { states } from "./page/components/samples.js";
@@ -8,6 +9,7 @@ const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
 addEventListener("unhandledrejection", e => broken.push(`Broken: ${e.reason}`));
 
+const sheets = { ...await sheetsAt(new URL("page/", import.meta.url)), "host.css": await (await fetch("host.css")).text() };
 const page = new DOMParser().parseFromString(await (await fetch("index.html")).text(), "text/html");
 document.body.replaceChildren(...page.body.childNodes);
 document.documentElement.style.colorScheme = asked.get("theme") ?? "";
@@ -27,4 +29,4 @@ await import("./host.js");
 await drawn();
 if (!document.querySelectorAll("#projects > li").length) broken.push("Broken: it lists no projects");
 for (const more of document.querySelectorAll("#projects details")) more.open = true;
-report([...broken, ...faultsOf(document.body)]);
+report([...broken, ...faultsOf(document.body), ...clashes(sheets, { only: "host.css" })]);
