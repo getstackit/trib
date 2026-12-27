@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -180,6 +181,7 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 		return
 	}
 	fmt.Fprintf(p.out, "  lost  %-12s on %s, %s\n", t.job.Check, name, why)
+	reason := "its worker" + strings.TrimPrefix(why, "it") // on the page nothing names the worker before that
 	p.free(t)
 	gone := 0
 	if blame {
@@ -198,7 +200,7 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 			res: Result{Note: "its workers went away"}}
 		return
 	}
-	p.back(t)
+	p.back(t, name, reason)
 }
 
 // again puts a job back that a worker had no room for after all, so it never started.
@@ -207,15 +209,18 @@ func (p *Pool) again(t *task, why string) {
 	if t.ctx.Err() != nil {
 		return
 	}
-	fmt.Fprintf(p.out, "  back  %-12s on %s, %s\n", t.job.Check, t.worker.Name, why)
+	name := t.worker.Name
+	fmt.Fprintf(p.out, "  back  %-12s on %s, %s\n", t.job.Check, name, why)
 	p.free(t)
-	p.back(t)
+	p.back(t, name, why)
 }
 
-func (p *Pool) back(t *task) {
+// back has a job wait again that a worker had, for a reason that people get to see.
+// The caller holds the pool lock.
+func (p *Pool) back(t *task, worker, why string) {
 	t.queued = time.Now()
 	if t.job.Turn != nil {
-		t.job.Turn(false)
+		t.job.Turn(Turn{Worker: worker, Why: why})
 	}
 	p.put(t)
 }

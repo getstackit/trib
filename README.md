@@ -2158,6 +2158,17 @@ A shared result says that another group was running the check already.
 When a check times out the event names either its configured limit or
 its usual duration. The worker and watcher logs use `result=timeout`.
 
+A check can also lose the worker that it runs on, or make way for something more urgent. Then
+`check-interrupted` says why, after how long and on which worker, and the check starts again
+elsewhere. That isn't a failure and says nothing about the work:
+
+```
+landing Round totals (cart/total): test was interrupted after 5m33s on worker-7f9c: its worker went quiet
+landing Round totals (cart/total): test started
+```
+
+A worker that goes quiet has often run out of memory.
+
 ### Finding what to speed up
 
 `trib times` has single runs. `trib bottlenecks` says where to spend your time if landing takes

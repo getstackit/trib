@@ -73,18 +73,16 @@ func (p *Pool) clear(t *task) {
 			stops = here
 		}
 	}
-	for _, o := range stops {
+	had := make([]string, len(stops))
+	for i, o := range stops {
 		if o.stop != nil {
 			o.stop()
 		}
+		had[i] = o.worker.Name
 		p.free(o)
 	}
-	for _, o := range stops {
-		o.queued = time.Now()
-		if o.job.Turn != nil {
-			o.job.Turn(false)
-		}
-		p.put(o)
+	for i, o := range stops {
+		p.back(o, had[i], madeWay)
 	}
 }
 
@@ -132,7 +130,7 @@ func (p *Pool) give(t *task, w *poolWorker) {
 	t.job.Tape.begin()
 	p.tell()
 	if t.job.Turn != nil {
-		t.job.Turn(true)
+		t.job.Turn(Turn{Running: true, Worker: w.Name})
 	}
 	t.took += time.Since(t.queued)
 	t.lane, _ = w.lane(t.job.Kind)
@@ -144,7 +142,7 @@ func (p *Pool) give(t *task, w *poolWorker) {
 	w.asks = nil
 	// If the worker never got it, that isn't the job's fault.
 	id := t.id
-	t.silent = time.AfterFunc(p.quiet, func() { p.lose(id, false, "never started") })
+	t.silent = time.AfterFunc(p.quiet, func() { p.lose(id, false, "it never started the check") })
 }
 
 // free takes a job away from the worker that has it.

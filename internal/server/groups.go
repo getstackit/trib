@@ -90,7 +90,7 @@ func grouped(events []engine.Event) [][]string {
 				all[i] = []string{last}
 			}
 		case engine.StageChecking, engine.StagePassed, engine.StageFailed, engine.StageStuck, engine.StageUnstuck, engine.EnvironmentChanged,
-			engine.CheckStarted, engine.CheckPassed, engine.CheckFailed, engine.CheckSkipped:
+			engine.CheckStarted, engine.CheckPassed, engine.CheckFailed, engine.CheckSkipped, engine.CheckInterrupted:
 			if e.Branch != "" {
 				for _, branch := range together[e.Branch] {
 					if way[branch] != "" {

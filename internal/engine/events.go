@@ -38,6 +38,7 @@ type Event struct {
 	Muted    []string `json:"muted,omitempty"`    // those that failed in one that passed, as they are muted
 	Evidence string   `json:"evidence,omitempty"` // the commit that proves a skipped check, if one does yet
 	Why      string   `json:"why,omitempty"`
+	Worker   string   `json:"worker,omitempty"` // the one that a check was interrupted on
 	Seconds  float64  `json:"seconds,omitempty"`
 	Among    int      `json:"among,omitempty"`   // how many commits, or pieces of work, it is one of
 	Commits  []string `json:"commits,omitempty"` // others that it deals with
@@ -108,7 +109,8 @@ const (
 	CheckPassed        = "check-passed"
 	CheckFailed        = "check-failed"
 	CheckSkipped       = "check-skipped"
-	StagePassed        = "stage-passed" // its tag moved
+	CheckInterrupted   = "check-interrupted" // after Seconds, for what Why says. It starts again
+	StagePassed        = "stage-passed"      // its tag moved
 	StageFailed        = "stage-failed"
 	StageStuck         = "stage-stuck"
 	StageUnstuck       = "stage-unstuck"

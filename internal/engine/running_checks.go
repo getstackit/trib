@@ -39,14 +39,14 @@ type runningCheck struct {
 	stop      context.CancelFunc
 	submitted chan struct{}
 	done      chan struct{}
-	running   bool
+	turn      Turn // the last one
 	waiters   map[*checkWaiter]struct{}
 	output    bytes.Buffer
 	result    Result
 	err       error
 }
 
-type checkWaiter struct{ turn func(bool) }
+type checkWaiter struct{ turn func(Turn) }
 
 func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBackend, job Job, output *bytes.Buffer, queued chan struct{}) (Result, error) {
 	if err := ctx.Err(); err != nil {
@@ -74,12 +74,12 @@ func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBa
 			r.jobs = make(map[checkExecution]*runningCheck)
 		}
 		r.jobs[key] = current
-		job.Turn = func(running bool) {
+		job.Turn = func(turn Turn) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
-			current.running = running
+			current.turn = turn
 			for notify := range current.waiters {
-				notify.turn(running)
+				notify.turn(turn)
 			}
 		}
 		go func() {
@@ -96,8 +96,8 @@ func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBa
 			}
 			close(current.done)
 		}()
-	} else if current.running {
-		waiter.turn(true)
+	} else if current.turn.Running {
+		waiter.turn(current.turn)
 	}
 	current.waiters[waiter] = struct{}{}
 	r.mu.Unlock()

@@ -99,6 +99,9 @@ func (y yielding) Run(ctx context.Context, job Job, out io.Writer) (Result, erro
 	return y.Backend.Run(ctx, job, out)
 }
 
+// madeWay is why a job that gives way had to stop.
+const madeWay = "it made way for something more urgent"
+
 // saysTurns says whether a backend uses Job.Turn.
 func saysTurns(b Backend) bool {
 	switch b := b.(type) {
@@ -123,7 +126,7 @@ func (b *behind) Run(ctx context.Context, job Job, out io.Writer) (res Result, e
 	patient := true
 	turn := job.Turn
 	if turn == nil {
-		turn = func(bool) {}
+		turn = func(Turn) {}
 	}
 	for {
 		busy, changed := b.first.now()
@@ -138,7 +141,7 @@ func (b *behind) Run(ctx context.Context, job Job, out io.Writer) (res Result, e
 			busy, changed = b.first.now()
 		}
 		waited := time.Since(start)
-		turn(true)
+		turn(Turn{Running: true})
 		var output bytes.Buffer
 		run, stop := context.WithCancel(ctx)
 		gaveWay, ended := make(chan bool, 1), make(chan struct{})
@@ -163,7 +166,7 @@ func (b *behind) Run(ctx context.Context, job Job, out io.Writer) (res Result, e
 		interrupted := <-gaveWay && err != nil && ctx.Err() == nil
 		stop()
 		if interrupted {
-			turn(false)
+			turn(Turn{Why: madeWay})
 			continue
 		}
 		res.Queue += waited

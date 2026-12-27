@@ -234,8 +234,8 @@ func (t *Trib) stepOnWorker(ctx context.Context, name string, step cfg.Step, com
 	}
 	job := Job{Check: CheckName(name), Command: script, Commit: in.commit, Kind: cfg.ReleaseKind,
 		Rank: 1, Urgent: true, Step: true, Secrets: step.Secrets, Gives: step.Gives, Asks: asks, Waits: say}
-	job.Turn = func(running bool) {
-		if running {
+	job.Turn = func(turn Turn) {
+		if turn.Running {
 			say("")
 		}
 	}

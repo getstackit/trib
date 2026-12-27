@@ -126,6 +126,11 @@ func (e Event) String() string {
 		if e.Evidence == "" {
 			said = fmt.Sprintf("%s: %s skipped, it passed on the same files before", where, e.Check)
 		}
+	case CheckInterrupted:
+		said = fmt.Sprintf("%s: %s was interrupted after %s", where, e.Check, seconds(e.Seconds))
+		if e.Worker != "" {
+			said += " on " + e.Worker
+		}
 	case StagePassed:
 		said = fmt.Sprintf("%s: %s passed", e.Stage, short(e.Commit))
 	case StageFailed:
