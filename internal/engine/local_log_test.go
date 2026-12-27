@@ -92,7 +92,7 @@ func TestSnapshotLandingsMatchGit(t *testing.T) {
 	check(root, 60, 0)
 	message := "Merge topic\n\nTitle\n\nTrib-Landed: topic request=" + root + " waited=2 together=3"
 	tip := makeCommit(root, message)
-	check(tip, 60, 1)
+	check(tip, 60, 0)
 	check(makeCommit(tip, "next"), 1, 1)
 	check(makeCommit(tip, message+"\nTrib-Landed: other request="+root), 60, 2)
 	check(makeCommit(tip, "bad\n\nTrib-Landed: missing"), 60, 2)

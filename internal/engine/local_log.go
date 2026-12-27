@@ -16,7 +16,7 @@ func localLogFormat(args []string) bool {
 	switch len(args) {
 	case 3:
 		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "-1" && args[1] == "--format=%B" ||
-			args[0] == "--first-parent" && args[1] == "--format=%s"
+			args[0] == "--first-parent" && (args[1] == "--format=%s" || args[1] == cleanupFormat)
 	case 4:
 		return args[0] == "-z" && args[1] == "--format=%H %P%n%B" && strings.HasPrefix(args[2], "^")
 	case 6:
@@ -46,6 +46,10 @@ func (r Repo) localLog(args []string) (string, bool) {
 	case "--first-parent":
 		if len(args) == 6 {
 			return r.shortHistory(id, args[1], args[2])
+		}
+		if args[1] == cleanupFormat {
+			// Cleanup needs the entire line. Never return a partial walk.
+			return r.firstParents(id, 0, shortWalk+1, true)
 		}
 		return r.passSubjects(id)
 	case "--topo-order", "-z":
@@ -222,8 +226,6 @@ func (c localCommit) writeWork(out *strings.Builder, mark string) bool {
 	return true
 }
 
-// For short first-parent histories of plain one-line commits there is
-// no body or trailer interpretation to do. Leave other messages to Git.
 func (r Repo) shortHistory(id, offset, limit string) (string, bool) {
 	skip, err := strconv.Atoi(strings.TrimPrefix(offset, "--skip="))
 	if err != nil || skip < 0 || skip >= shortWalk {
@@ -233,27 +235,5 @@ func (r Repo) shortHistory(id, offset, limit string) (string, bool) {
 	if err != nil || n <= 0 {
 		return "", false
 	}
-	var out strings.Builder
-	for i := range shortWalk {
-		c, ok := r.localCommit(id)
-		if !ok {
-			return "", false
-		}
-		if i >= skip {
-			title := strings.TrimSuffix(c.message, "\n")
-			if title == "" || strings.TrimSpace(title) != title || strings.ContainsAny(title, "\n:") {
-				return "", false
-			}
-			fields := []string{id, strings.Join(c.parents, " "), c.author, c.committed.Format(time.RFC3339),
-				"", "", "", "", "", title, ""}
-			out.WriteString(strings.Join(fields, "\n"))
-			out.WriteByte(0)
-			n--
-		}
-		if n == 0 || len(c.parents) == 0 {
-			return out.String(), true
-		}
-		id = c.parents[0]
-	}
-	return "", false
+	return r.firstParents(id, skip, n, false)
 }
