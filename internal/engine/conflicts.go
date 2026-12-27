@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -135,17 +136,12 @@ func (c *ConflictComparison) compare(ctx context.Context, r Repo, head string, s
 	// Ask Git even when the two sets of paths are disjoint. Directory renames
 	// and file/directory conflicts can involve different names on each side.
 	out, err := r.commands().Run(ctx, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", c.SHA, head)
+	_, err = readMergeTree(out, err)
 	blocked := map[string]bool{}
-	if exitCode(err) == 1 {
-		_, names, _ := strings.Cut(out, "\x00")
-		for name := range strings.SplitSeq(names, "\x00") {
-			if name != "" {
-				blocked[name] = true
-				c.Conflicts = append(c.Conflicts, name)
-			}
-		}
-		if len(c.Conflicts) == 0 {
-			return err
+	if files, ok := errors.AsType[conflictingFiles](err); ok {
+		c.Conflicts = append(c.Conflicts, files...)
+		for _, name := range files {
+			blocked[name] = true
 		}
 	} else if err != nil {
 		return err

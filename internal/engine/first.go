@@ -272,17 +272,17 @@ func (l *lander) makesWay(u *unlanded, head string, q Request) (*Verdict, error)
 // one of them is at odds with the branch, that isn't the other's fault.
 func (r Repo) clash(head, one, other string) ([]string, error) {
 	out, err := r.git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", one, other)
+	_, err = readMergeTree(out, err)
 	if err == nil {
 		return nil, nil
 	}
-	if exitCode(err) != 1 {
+	files, ok := errors.AsType[conflictingFiles](err)
+	if !ok {
 		if _, none := r.git("merge-base", one, other); exitCode(none) == 1 {
 			return nil, nil // they share no history, which landing them says
 		}
 		return nil, err
 	}
-	_, names, _ := strings.Cut(out, "\x00")
-	files := slices.DeleteFunc(strings.Split(names, "\x00"), func(name string) bool { return name == "" })
 	for _, tip := range []string{one, other} {
 		out, err := r.git("diff", "--name-only", "--no-renames", "-z", head+"..."+tip)
 		if err != nil {
