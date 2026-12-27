@@ -18,7 +18,8 @@ for the page and commands.
   Landing on main and running in production are separate outcomes.
 
 On the page, **Activity** collects the steps of each landing. **Problems** keeps groups
-that need attention or had trouble, including recoveries. **All events** shows each public
+that need attention or had trouble, including recoveries. It filters the events loaded so
+far. Use **Show older** to include earlier history. **All events** shows each public
 event separately. Open a landing for its runs and commit. Its total starts at handover.
 The wait shown in its details ends when the first run begins. Run time includes earlier
 runs whose checks were used. Checks can overlap, so adding their durations can overcount.
@@ -110,10 +111,10 @@ the code passed. The second try answers that question.
 
 ```jsonl
 {"n":80,"kind":"stage-checking","stage":"soak","commit":"def","stage_attempt":80}
-{"kind":"check-started","stage":"soak","stage_attempt":80,"check":"test","try":1,"worker":"w1"}
-{"kind":"check-interrupted","stage":"soak","stage_attempt":80,"check":"test","try":1,"worker":"w1","reason":"lost-worker"}
-{"kind":"check-started","stage":"soak","stage_attempt":80,"check":"test","try":2,"worker":"w2","automatic":true}
-{"kind":"check-passed","stage":"soak","stage_attempt":80,"check":"test","try":2,"worker":"w2"}
+{"kind":"check-started","stage":"soak","commit":"def","stage_attempt":80,"check":"test","try":1,"worker":"w1"}
+{"kind":"check-interrupted","stage":"soak","commit":"def","stage_attempt":80,"check":"test","try":1,"worker":"w1","reason":"lost-worker"}
+{"kind":"check-started","stage":"soak","commit":"def","stage_attempt":80,"check":"test","try":2,"worker":"w2","automatic":true}
+{"kind":"check-passed","stage":"soak","commit":"def","stage_attempt":80,"check":"test","try":2,"worker":"w2"}
 {"kind":"stage-passed","stage":"soak","commit":"def","stage_attempt":80}
 ```
 
@@ -189,9 +190,10 @@ These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
 
 ## Checks
 
-A check is for a landing run or for a stage. For a run, `landing`, `branch`, `title`, `among` and `run` are there,
-and the work named is the first in the run. For a stage, they aren't, and `commit` is the one that the
-stage checks.
+A check is for a landing run or for a stage. On a run, `landing`, `branch` and `title`
+identify the first piece of work. The check applies to everyone listed in the corresponding
+`run-started` event. On a stage, `commit` identifies what the stage checks and
+`stage_attempt` distinguishes repeated attempts on that commit.
 
 | Kind | When | Fields |
 |---|---|---|
@@ -275,7 +277,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 
 | Kind | `state` | Meaning |
 |---|---|---|
-| `run-ended` | `passed` | Its checks passed beside another landing. Its work lands in a later run, which has this one in `checked`., `reason` |
+| `run-ended` | `passed` | Its checks passed beside another landing. Its work lands in a later run, which has this one in `checked`. |
 | | `split` | It failed with several pieces of work, so it was split to find out which is to blame. |
 | | `failed` | It failed with a single piece of work. |
 | | `stopped` | Its checks fail without the work too, so the line stopped. |
@@ -329,7 +331,7 @@ Work came back:
 | Reason | Meaning |
 |---|---|
 | `conflict` | It conflicts with the branch. |
-| `check-failed` | Its checks failed. For `check-stopped`, another check failed., `landing`, `stage_attempt`, `worker` |
+| `check-failed` | Its checks failed. For `check-stopped`, another check failed. |
 | `branch-broken` | The checks fail without this work too. |
 | `config` | trib can't work with the `trib.yaml` that it brings. |
 | `hotfix-rules` | It is a hotfix that lacks something that the stage asks for. |
@@ -359,8 +361,8 @@ A check didn't get to its end:
 |---|---|
 | `lost-worker` | Its worker went quiet, stopped or couldn't run it. |
 | `made-way` | Something more urgent went first. |
-| `run-ended` | The run that it was for is over., `reason` |
-| `stage-moved` | The stage went on to another commit., `stage_attempt` |
+| `run-ended` | The run that it was for is over. |
+| `stage-moved` | The stage went on to another commit. |
 | `run-stopped` | trib had to stop it. |
 
 ## What an event changes

@@ -204,6 +204,14 @@ func checkExamples(t *testing.T, text string, fields, states map[string][]string
 		if _, ok := fields[kind]; !ok {
 			t.Errorf("unknown kind %q in %s", kind, line)
 		}
+		if kind == "run-started" {
+			branches, _ := e["branches"].([]any)
+			commits, _ := e["commits"].([]any)
+			landings, _ := e["landings"].([]any)
+			if len(branches) == 0 || len(branches) != len(commits) || len(branches) != len(landings) {
+				t.Errorf("run-started needs a commit and landing for each branch in %s", line)
+			}
+		}
 		for key := range e {
 			if key != "kind" && key != "time" && key != "n" && !slices.Contains(fields[kind], key) {
 				t.Errorf("%s example has undocumented field %s", kind, key)
