@@ -22,9 +22,9 @@ type Guard struct {
 	Repo git.Repository
 	Out  io.Writer
 	// Ref is the branch to guard, and Program the one that the hooks run.
-	Ref, Program string
-	Checks       bool
-	Only         string
+	Ref, Program  string
+	Checks, Share bool
+	Only          string
 }
 
 // guards are git's names of the hooks, with what each does.
@@ -34,9 +34,13 @@ var guards = []guardHook{
 	{"pre-push", "refuses a push to %s, and says to use trib land"},
 	{"post-commit", "says which checks a commit has no pass for, and stops nothing"},
 	{"pre-commit", "checks the staged files before committing"},
+	{"commit-msg", "shares matching passes in commit trailers"},
 }
 
 func (g Guard) hooks() []guardHook {
+	if g.Share {
+		return []guardHook{guards[0], guards[2], guards[3]}
+	}
 	if g.Checks {
 		return []guardHook{guards[0], guards[2]}
 	}
@@ -215,7 +219,7 @@ func (g Guard) State(ctx context.Context) error {
 		state := "on "
 		ref := g.Ref
 		if m := guardLine.FindStringSubmatch(line); m == nil || m[2] != h.hook {
-			if h.hook == "pre-commit" {
+			if h.hook == "pre-commit" || h.hook == "commit-msg" {
 				continue
 			}
 			state, off = "off", true
@@ -239,4 +243,4 @@ func (g Guard) State(ctx context.Context) error {
 	return nil
 }
 
-var guardLine = regexp.MustCompile(`guard (?:-ref (\S+) )?(pre-push|post-commit|pre-commit)`)
+var guardLine = regexp.MustCompile(`guard (?:-ref (\S+) )?(pre-push|post-commit|pre-commit|commit-msg)`)
