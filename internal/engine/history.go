@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,16 @@ type History struct {
 	Failed   []FailedRun   `json:"failed"`   // landing runs, newest first, as far as the events go back
 	Checks   []string      `json:"checks"`   // that work needs to land now
 	Later    []LaterCheck  `json:"later"`    // the checks of the other stages, in their order
+	// Last has when each check last ran, by stage and check. A check that isn't there didn't run
+	// as far as trib knows.
+	Last map[string]map[string]LastRun `json:"last"`
+}
+
+// LastRun is when a check last really ran for a stage, where it could have been skipped because
+// of evidence. What agents run before they commit, and the regular check from nothing, don't count.
+type LastRun struct {
+	Time   time.Time `json:"time"`
+	Failed bool      `json:"failed,omitempty"`
 }
 
 // LaterCheck is a check that runs once work has landed. Its times are only in the events, so
@@ -91,6 +102,15 @@ func (t *Reader) History(branch, head string) (*History, error) {
 		return nil, err
 	}
 	h.Later = laterChecks(config.Stages[1:], events, time.Now().Add(-historyTime))
+	reports := map[string][]Timing{}
+	for _, s := range config.Stages {
+		rep, err := t.repo.report(s.Name)
+		if err != nil {
+			return nil, err
+		}
+		reports[s.Name] = rep.Timings
+	}
+	h.Last = lastRuns(config.Stages, events, h.Landings, reports)
 	for i := len(events) - 1; i >= 0 && len(h.Failed) < failedMost; i-- {
 		if e := events[i]; e.Kind == RunEnded && failedRun(e.State) {
 			h.Failed = append(h.Failed, FailedRun{Run: e.Run, Time: e.Time, Title: e.Title, Among: max(1, e.Among), Checks: e.Checks})
@@ -116,6 +136,44 @@ func laterChecks(stages []Stage, events []Event, since time.Time) []LaterCheck {
 		}
 	}
 	return later
+}
+
+// lastRuns finds the last run of what these stages check now, whether it passed or not. The events
+// know best, but the landings and the reports of the stages can go back further.
+func lastRuns(stages []Stage, events []Event, landings []PastLanding, reports map[string][]Timing) map[string]map[string]LastRun {
+	last := map[string]map[string]LastRun{}
+	for _, s := range stages {
+		last[s.Name] = map[string]LastRun{}
+	}
+	ran := func(stage, check string, run LastRun) {
+		if run.Time.After(last[stage][check].Time) {
+			last[stage][check] = run
+		}
+	}
+	for _, e := range events {
+		if last[e.Stage] != nil && (e.Kind == CheckPassed || e.Kind == CheckFailed) {
+			ran(e.Stage, e.Check, LastRun{e.Time, e.Kind == CheckFailed})
+		}
+	}
+	for i, s := range stages {
+		known := maps.Clone(last[s.Name])
+		for _, t := range reports[s.Name] {
+			for _, c := range t.Checks {
+				if _, ok := known[c.Name]; !ok && t.By == "run" {
+					ran(s.Name, c.Name, LastRun{t.Time, c.State == CheckStateFailed})
+				}
+			}
+		}
+		for _, l := range landings {
+			for check := range l.Ran {
+				if _, ok := known[check]; !ok && i == 0 {
+					ran(s.Name, check, LastRun{Time: l.Time})
+				}
+			}
+		}
+		maps.DeleteFunc(last[s.Name], func(check string, _ LastRun) bool { return !slices.Contains(s.Checks, check) })
+	}
+	return last
 }
 
 func (r Repo) pastLandings(head string) ([]PastLanding, error) {

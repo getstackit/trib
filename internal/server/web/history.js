@@ -94,6 +94,13 @@ function timesOf(each) {
   }).filter(c => c.runs.length).sort((a, b) => b.usual - a.usual);
 }
 
+// without counts the runs that landed work after a time and didn't run a check. A run that
+// landed several pieces has its checks on one of them.
+export function without(all, check, time) {
+  const ran = new Set(all.filter(l => l.ran?.[check]).map(l => l.run));
+  return new Set(all.filter(l => l.run && !ran.has(l.run) && new Date(l.time) > new Date(time)).map(l => l.run)).size;
+}
+
 // saved compares what landing ran with what it didn't have to, because an agent had run it or
 // none of its files had changed. A check that was skipped counts as long as it usually takes.
 // A run that landed several pieces has its checks on one of them, so this goes by run.

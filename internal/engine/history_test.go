@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -32,6 +33,33 @@ func TestLaterChecks(t *testing.T) {
 	}
 }
 
+func TestLastRuns(t *testing.T) {
+	now := time.Now()
+	event := func(kind EventKind, stage, check, run string, ago time.Duration) Event {
+		return Event{Kind: kind, Stage: stage, Check: check, Run: run, Time: now.Add(-ago)}
+	}
+	ran := func(by string, ago time.Duration, checks ...CheckTime) Timing {
+		return Timing{By: by, Time: now.Add(-ago), Checks: checks}
+	}
+	stages := []Stage{{Name: "fast", Checks: []string{"vet", "test", "page", "new"}}, {Name: "soak", Checks: []string{"soak", "vet"}}}
+	last := lastRuns(stages, []Event{
+		event(CheckPassed, "fast", "test", "a", 5*time.Hour), event(CheckPassed, "fast", "vet", "a", 4*time.Hour), event(CheckFailed, "fast", "test", "b", 3*time.Hour),
+		event(CheckSkipped, "fast", "test", "c", time.Hour), event(CheckPassed, "fast", "gone", "c", time.Hour), event(CheckPassed, "elsewhere", "vet", "c", time.Hour),
+	}, []PastLanding{
+		// The commit of a run that the events have is a little younger than the run.
+		{Time: now.Add(-50 * time.Hour), Ran: map[string]float64{"page": 1}}, {Time: now.Add(-40 * time.Hour), Ran: map[string]float64{"page": 1}}, {Time: now.Add(-3 * time.Hour), Ran: map[string]float64{"vet": 1}},
+	}, map[string][]Timing{"soak": {
+		ran("clean", time.Hour, CheckTime{Name: "soak"}), ran("run", 30*time.Hour, CheckTime{Name: "soak", State: CheckStateFailed}), ran("run", 35*time.Hour, CheckTime{Name: "soak"}),
+	}})
+	want := map[string]map[string]LastRun{
+		"fast": {"vet": {now.Add(-4 * time.Hour), false}, "test": {now.Add(-3 * time.Hour), true}, "page": {now.Add(-40 * time.Hour), false}},
+		"soak": {"soak": {now.Add(-30 * time.Hour), true}},
+	}
+	if !reflect.DeepEqual(last, want) {
+		t.Errorf("got %v, want %v", last, want)
+	}
+}
+
 func TestHistory(t *testing.T) {
 	a, b := twoMachines(t)
 	began := time.Now().Add(-time.Minute)
@@ -47,7 +75,7 @@ func TestHistory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(h.Landings) != 2 || len(h.Checks) == 0 || h.Failed == nil || h.Later == nil {
+		if len(h.Landings) != 2 || len(h.Checks) == 0 || h.Failed == nil || h.Later == nil || h.Last["fast"]["good"].Time.Before(began) {
 			t.Fatalf("%+v", h)
 		}
 		last := h.Landings[1]

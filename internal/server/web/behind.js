@@ -2,13 +2,13 @@
 // history.json, which is only asked for while somebody looks.
 import { below } from "./address.js";
 import { dialsOf, took } from "./dials.js";
-import { dayStart, hours, kinds, landings, laterName, laterRuns, runs, saved, ticks, unproven } from "./history.js";
+import { dayStart, hours, kinds, landings, laterName, laterRuns, runs, saved, ticks, unproven, without } from "./history.js";
 import { flakes, outages } from "./parts.js";
 import { rangeOf } from "./parts/dials.js";
 import { causes } from "./parts/causes.js";
 import { chevron, dot, line } from "./parts/line.js";
 import { columns, key, measure, scatter, small, strip } from "./parts/chart.js";
-import { clock, day as dayTime, el, list, madeBy, plural } from "./words.js";
+import { age, clock, day as dayTime, el, list, madeBy, plural } from "./words.js";
 
 let known = null, head = "", asking = "", problem = "";
 
@@ -89,25 +89,35 @@ function trendOf(c) {
     more: t.shared == null ? more : t.shared ? `${more} Most other checks got ${t.way} too, so it is probably the workers.` : `${more} Most other checks didn’t get ${t.way}, so it is probably the check itself.` };
 }
 
-function beforeLanding(past) {
-  const all = runs(past.landings, past.checks);
-  if (!all.length) return part("Before landing", "Landing ran no checks in the last three days.");
-  return everyRun("Before landing", "Usual times for the last ten runs. Each chart has its own scale.", all);
+// lastRun says when a check last really ran, because evidence can stand in for it many times. It
+// may have failed, and then it isn't in the chart.
+function lastRun(last, now, skipped = 0) {
+  if (!last) return "Hasn’t run lately.";
+  const since = skipped ? ` Skipped in ${plural(skipped, "landing")} since.` : "";
+  return `Last ran ${age((now - new Date(last.time)) / 1000)} ago${last.failed ? " and failed" : ""}.${since}`;
 }
 
-function afterLanding(past) {
+function beforeLanding(past, stage, now) {
+  const all = runs(past.landings, past.checks), not = past.checks.filter(name => !all.some(c => c.name === name)), last = past.last[stage] ?? {};
+  return everyRun("Before landing", "Usual times for the last ten runs. Each chart has its own scale.", [...all, ...not.map(name => ({ name }))],
+    c => lastRun(last[c.name], now, last[c.name] && without(past.landings, c.name, last[c.name].time)));
+}
+
+function afterLanding(past, now) {
   if (!past.later.length) return null;
-  const all = laterRuns(past.later), not = past.later.filter(c => !c.runs.length).map(laterName);
-  return everyRun("After landing", ["Excluded from check duration.", not.length ? `${list(not)} didn’t run lately.` : ""].filter(Boolean).join(" "), all);
+  const all = laterRuns(past.later), not = past.later.filter(c => !c.runs.length), last = new Map(past.later.map(c => [laterName(c), past.last[c.stage]?.[c.name]]));
+  return everyRun("After landing", "Excluded from check duration.", [...all, ...not.map(c => ({ name: laterName(c) }))], c => lastRun(last.get(c.name), now));
 }
 
-function everyRun(title, text, all) {
-  if (!all.length) return part(title, text);
+// everyRun has a chart for each check, and only a line for one without times.
+function everyRun(title, text, all, said) {
   return part(title, text,
     el("ul", "measures", ...all.map(c => {
+      if (!c.runs) return measure(c.name, "", "", null, { way: "", text: "", more: said(c) });
+      const trend = trendOf(c);
       const x = i => (i + .5) / c.runs.length, y = s => .9 * s / c.slowest;
       return measure(c.name, took(c.usual), `slowest ${took(c.slowest)}`, small({ says: `${c.name} ran ${plural(c.runs.length, "time")}, the last in ${took(c.last)}`,
-        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, title: `${took(r.seconds)}, ${clock(r.time)}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), trendOf(c));
+        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, title: `${took(r.seconds)}, ${clock(r.time)}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), trend.more].filter(Boolean).join(" ") });
     })),
     key([["", "one run"], ["usual", "usual"], ["odd", "far slower than usual"]]));
 }
@@ -176,7 +186,7 @@ export function view(data, dial, now = Date.now()) {
   if (!d) return [el("p", "none", "trib doesn’t measure this here.")];
   const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
   const waits = past ? null : el("p", "none", problem || "Loading");
-  const all = { landing: () => [past && eachHour(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past), afterLanding(past), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
+  const all = { landing: () => [past && eachHour(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
     first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
   return [top, guidance(d), dial === "ready" ? null : waits, ...all[dial](), about].filter(Boolean);
 }
