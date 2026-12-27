@@ -170,6 +170,16 @@ func (l *Local) prepare(ctx context.Context, k *kept, commit, common string) err
 	// repository's config changes. Only append to a freshly initialized
 	// config. On reuse Git must replace any setting the check left there.
 	url, _ := l.repo.git("config", "--get", "--default=", "remote."+remoteName+".url")
+	if l.as == nil && l.numbers == nil && filepath.IsAbs(k.dir) {
+		if err := l.prepareLocal(ctx, k, commit, common, refs, url); err != nil {
+			return fmt.Errorf("preparing %s: %w", k.dir, err)
+		}
+		return nil
+	}
+	return l.prepareWorker(ctx, k, commit, common, refs, url)
+}
+
+func (l *Local) prepareWorker(ctx context.Context, k *kept, commit, common, refs, url string) error {
 	if k.fresh {
 		url = quoteConfigValue.Replace(url)
 	}

@@ -401,3 +401,105 @@ func TestKeptOrigin(t *testing.T) {
 	f.git("config", "remote.origin.url", "changed")
 	keep(false, "changed")
 }
+
+func TestReuseRestoresCheckout(t *testing.T) {
+	f := newFixture(t)
+	f.write("tracked", "original\n")
+	f.write(".gitignore", "built\n")
+	f.git("commit", "-qm", "files")
+	f.git("config", "remote.origin.url", "file:///origin")
+	job := Job{Check: "reuse", Command: "true", Commit: f.git("rev-parse", "HEAD")}
+	l := newLocal(f.repo, 1)
+	k, err := l.keep(t.Context(), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Repo{Dir: k.dir}
+	run := func(args ...string) string {
+		t.Helper()
+		got, err := r.run(args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	for _, name := range []string{"tracked", "added", "built", "stray"} {
+		if err := os.WriteFile(filepath.Join(k.dir, name), []byte("changed\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("add", "added", "tracked")
+	run("tag", "local")
+	run("config", "remote.origin.url", "file:///changed")
+	if err := os.WriteFile(filepath.Join(k.dir, ".git", "shallow"), []byte(job.Commit+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	k.release(true)
+	f.git("tag", "upstream")
+	k, err = l.keep(t.Context(), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.release(true)
+	if k.fresh || k.dir != r.Dir {
+		t.Fatal("lost the kept checkout")
+	}
+	if got := run("status", "--porcelain", "--ignored"); got != "!! built" {
+		t.Errorf("unexpected files: %s", got)
+	}
+	if run("tag") != "upstream" || run("rev-parse", "--is-shallow-repository") != "false" || run("config", "remote.origin.url") != "file:///origin" {
+		t.Fatal("kept stale repository metadata")
+	}
+}
+
+func TestKeptCheckoutRejectsRedirection(t *testing.T) {
+	f := newFixture(t)
+	l := newLocal(f.repo, 1)
+	k := &kept{dir: filepath.Join(t.TempDir(), "check")}
+	if err := os.Symlink(f.repo.Dir, k.dir); err != nil {
+		t.Fatal(err)
+	}
+	head := f.git("rev-parse", "HEAD")
+	if err := l.prepareLocal(t.Context(), k, head, filepath.Join(f.repo.Dir, ".git"), "", ""); err == nil {
+		t.Fatal("used a redirected checkout")
+	}
+	if got := f.git("symbolic-ref", "HEAD"); got != "refs/heads/main" {
+		t.Fatal(got)
+	}
+}
+
+func BenchmarkKeptSetup(b *testing.B) {
+	r := Repo{Dir: b.TempDir()}
+	if err := os.CopyFS(r.Dir, os.DirFS(filepath.Join(templates(), "work"))); err != nil {
+		b.Fatal(err)
+	}
+	if err := firstCheckout(b.Context(), r, []byte("settings\n")); err != nil {
+		b.Fatal(err)
+	}
+	head, err := r.run("rev-parse", "HEAD")
+	if err != nil {
+		b.Fatal(err)
+	}
+	l := newLocal(r, 1)
+	for _, state := range []string{"fresh", "reuse"} {
+		for _, method := range []string{"shell", "local"} {
+			b.Run(state+"/"+method, func(b *testing.B) {
+				k := &kept{dir: filepath.Join(b.TempDir(), "check"), fresh: true}
+				prepare := l.prepareLocal
+				if method == "shell" {
+					prepare = l.prepareWorker
+				}
+				setup := func() {
+					if err := prepare(b.Context(), k, head, filepath.Join(r.Dir, ".git"), head+" refs/heads/main\n", "file:///origin"); err != nil {
+						b.Fatal(err)
+					}
+				}
+				setup()
+				k.fresh = state == "fresh"
+				for b.Loop() {
+					setup()
+				}
+			})
+		}
+	}
+}
