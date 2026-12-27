@@ -9,7 +9,12 @@ import (
 )
 
 func TestAnAutomaticStageNeedsNobody(t *testing.T) {
-	a, b, staging, production, _ := withDeploys(t)
+	a, b, staging, production, first := withDeploys(t)
+	// An automatic request names the commit it replaces. Let the watcher
+	// observe that commit before enabling automatic deployment.
+	stop := b.watch()
+	eventually(t, "staging reports the first commit", func() bool { return a.shared("env/staging") == first })
+	stop()
 	config := a.git("show", "HEAD:trib.yaml")
 	a.write("trib.yaml", strings.Replace(config, "    checks: [up]\n", "    checks: [up]\n    deploy: test\n    automatic: true\n", 1)+"\n")
 	a.git("commit", "-q", "-m", "deploy staging too")
@@ -17,19 +22,20 @@ func TestAnAutomaticStageNeedsNobody(t *testing.T) {
 	next := a.git("rev-parse", "main")
 	before := production.running.Load()
 	b.deploying(adapter.Deploying)
-	stop := b.watch()
+	stop = b.watch()
 	defer stop()
 	eventually(t, "trib asks for it by itself", func() bool {
 		past := a.stage("staging").Environment.Promotions
-		return len(past) == 1 && past[0].Commit == next && past[0].Automatic && past[0].State == PromotionStateDeploying
+		return len(past) == 1 && past[0].Commit == next && past[0].From == first && past[0].Automatic && past[0].State == PromotionStateDeploying
 	})
 	staging.running.Store(next)
 	b.deploying(adapter.Deployed)
 	eventually(t, "it passes there", func() bool { return a.shared("confidence/staging") == next })
-	e := a.stage("staging").Environment
-	if len(e.Promotions) != 1 || e.Promotions[0].State != PromotionStateDone || !e.Automatic {
-		t.Errorf("staging: %+v", e)
-	}
+	// The confidence tag and the promotion report are published separately.
+	eventually(t, "the automatic promotion finishes", func() bool {
+		e := a.stage("staging").Environment
+		return e.Automatic && len(e.Promotions) == 1 && e.Promotions[0].Commit == next && e.Promotions[0].State == PromotionStateDone
+	})
 	if e := a.stage("production").Environment; len(e.Promotions) > 0 || e.Automatic || production.running.Load() != before {
 		t.Errorf("it touched production: %+v", e)
 	}
