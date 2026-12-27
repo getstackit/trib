@@ -23,7 +23,7 @@ import (
 func withDeploys(t *testing.T) (a, b *fixture, staging, production *host, first string) {
 	a, b, staging, production = withEnvironments(t)
 	a.write("trib.yaml", strings.TrimSpace(a.git("show", "HEAD:trib.yaml"))+"\n    deploy: test\n    notice: [deploy]\n")
-	a.git("commit", "-q", "-m", "deploy it")
+	a.recordStaged("deploy it")
 	a.git("push", "-q", "origin", "main")
 	first = a.git("rev-parse", "main")
 	staging.running.Store(first)

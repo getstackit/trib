@@ -44,7 +44,7 @@ func withEnvironments(t *testing.T) (a, b *fixture, staging, production *host) {
 		"stages:\n  - name: fast\n    checks: [good]\n"+
 		"  - name: staging\n    environment: "+staging.url+"/version\n    checks: [up]\n"+
 		"  - name: production\n    environment: "+production.url+"/version\n    checks: [live]\n")
-	a.git("commit", "-q", "-m", "add environments")
+	a.recordStaged("add environments")
 	a.git("push", "-q", "origin", "main")
 	return a, b, staging, production
 }

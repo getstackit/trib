@@ -89,7 +89,7 @@ func (f *fixture) onTop(branch, on, file string) {
 	f.git("fetch", "-q", "origin")
 	f.git("switch", "-q", "-c", branch, on)
 	f.write(file, "")
-	f.git("commit", "-q", "-m", "add "+file)
+	f.recordStaged("add " + file)
 	f.git("push", "-q", "origin", branch)
 }
 
