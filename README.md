@@ -1314,17 +1314,22 @@ and exit successfully. This command never submits work or changes the queue.
 ### From an agent
 
 Any agent that can run shell commands can use trib, and `trib help` is all it needs to read.
-To have it reach for trib by itself, add the skill, which says when to use which command. It
-is an [Agent Skill](https://agentskills.io), a format that many agents read. `trib init` adds
-it for you, or you can do it yourself:
+The bundled [Agent Skill](https://agentskills.io) tells it when to use each command.
+To install the skill for your user account, run this from any directory.
 
-```
-mkdir -p .agents/skills/trib && trib skill > .agents/skills/trib/SKILL.md
+```sh
+trib agent install
 ```
 
-Codex, Gemini CLI and GitHub Copilot look there. Claude Code looks in
-`.claude/skills/trib` instead. Run it again after an update of trib. The skill adds nothing
-that the commands don't do.
+TRIB looks for `~/.claude` and `~/.codex` and writes `skills/trib/SKILL.md` under each
+directory it finds. To choose an agent or install before either directory exists, use
+`trib agent install --format codex` or `--format claude`. For both, use
+`--format claude,codex` or repeat `--format`. After updating trib, add `--force` to
+replace a copy that differs, including any local edits.
+
+To share the skill with a project, `trib init` adds it under `.agents/skills/trib`
+for Codex, Gemini CLI and GitHub Copilot, and `.claude/skills/trib` for Claude Code.
+It leaves existing files alone. `trib skill` prints the bundled copy for other locations.
 
 Most agents stop a command that runs for too long, often after a few minutes. So have
 them run `trib land`, which returns once the work is handed over, or `trib land -wait 90s` to

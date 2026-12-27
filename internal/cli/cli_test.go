@@ -28,6 +28,8 @@ func TestCommandHelp(t *testing.T) {
 func TestCommandValidation(t *testing.T) {
 	t.Chdir(t.TempDir())
 	for args, want := range map[string]string{
+		"agent":                         "agent install",
+		"agent remove":                  "agent install",
 		"land -local":                   "flag provided but not defined",
 		"start -local title":            "flag provided but not defined",
 		"releases -local -ref topic":    "stage",

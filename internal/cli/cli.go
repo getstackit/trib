@@ -329,6 +329,12 @@ var commands = []command{
       -only fmt,lint                     check just these names in pre-commit
       -run script/trib                   what the hooks run, if not the trib on the PATH
 `, guardCommand},
+	{"agent", `  trib agent install                     install the skill for this user in existing
+                                         ~/.claude and ~/.codex directories
+      --format claude,codex              choose one or both, even on a new machine.
+                                         Repeat the flag or separate names with commas.
+      --force                            replace a skill whose contents differ
+`, agentCommand},
 	{"skill", `  trib skill                             print a skill for coding agents, as SKILL.md
 `, skillCommand},
 	{"version", `  trib version                           say which release this is, or which commit
