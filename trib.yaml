@@ -50,9 +50,10 @@ checks:
     tests: junit-adapters.xml
     anywhere: true
     files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/setup, skills]
+  # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core
-    files: ["!internal/engine/*_test.go", "!script/test-engine", "!adapters/trib-*/**", "!adapters/internal"]
+    files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!adapters/trib-*/**", "!adapters/internal"]
     tests: junit.xml
     anywhere: true
   page:
