@@ -53,7 +53,19 @@ func (b batchPolicy) searching(work []Request) bool {
 // work builds on, by commit. A stack isn't cut at the limit if the rest of it comes next.
 func (b batchPolicy) choose(head string, waiting []Request, below map[string][]Request) []Request {
 	only := func(tips []string) []Request {
-		return slices.DeleteFunc(slices.Clone(waiting), func(q Request) bool { return !slices.Contains(tips, q.SHA) })
+		work := slices.DeleteFunc(slices.Clone(waiting), func(q Request) bool { return !slices.Contains(tips, q.SHA) })
+		if len(work) == 0 || len(below[work[0].SHA]) == 0 {
+			return work
+		}
+		// A parent may have joined the queue since the failure. Trying
+		// the child alone would merge nothing and immediately retry it.
+		// Start with a parent that can land on its own, in queue order.
+		for _, q := range waiting {
+			if len(below[q.SHA]) == 0 && contains(below[work[0].SHA], q.SHA) {
+				return []Request{q}
+			}
+		}
+		return nil
 	}
 	switch {
 	case b.brokenHead == head:
