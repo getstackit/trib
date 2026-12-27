@@ -8,6 +8,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // The two disposable clones and their bare origin can use the simulator's
@@ -51,6 +54,18 @@ func sessionFor(r Repo) *fixtureSession {
 		return nil
 	}
 	return s
+}
+
+// A walk can otherwise read heads before a push and requests after it.
+// The watcher would discard the new request as stale. Hold the writer's
+// lock only while reading the refs, never during object transfer.
+func fixtureRefs(remote Repo, under ...string) (git.RefSnapshot, bool) {
+	if value, ok := fixtureSessions.Load(remote.Dir); ok {
+		w := &value.(*fixtureSession).refs
+		w.mu.Lock()
+		defer w.mu.Unlock()
+	}
+	return remote.refs(under...)
 }
 
 func (s *fixtureSession) update(cmd *exec.Cmd, run func(*exec.Cmd) error) error {
@@ -105,5 +120,40 @@ func TestSharedFixtureTransactions(t *testing.T) {
 	before = gitRuns(a.repo.Dir)
 	if _, err := a.repo.addReport(t.Context(), "other"); err != nil || gitRuns(a.repo.Dir) != before+1 {
 		t.Fatal("didn't use Git for a custom repository", err)
+	}
+}
+
+func TestFixtureMirrorSeesWholeSubmission(t *testing.T) {
+	a, _ := twoMachines(t)
+	remote, ok := plainOrigin(a.repo)
+	if !ok {
+		t.Fatal("missing bare origin")
+	}
+	id := a.git("rev-parse", "HEAD")
+	const request = "refs/trib/requests/main/task"
+	create := "create refs/heads/task " + id + "\ncreate " + request + " " + id + "\n"
+	remove := "delete refs/heads/task\ndelete " + request + "\n"
+	done := make(chan error, 1)
+	go func() {
+		for range 20 {
+			for _, tx := range []string{create, remove} {
+				if err := remote.updateRefs(tx); err != nil {
+					done <- err
+					return
+				}
+			}
+		}
+		done <- nil
+	}()
+	args := fetchArgs("main", protocol.FetchRefspecs())
+	for range 40 {
+		updates, _, ok := planFetch(a.repo, args[1:], true)
+		if !ok || updates[request] != updates[protocol.Branches+"task"] {
+			t.Errorf("mirror saw only part of a submission: %v", updates)
+			break
+		}
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
