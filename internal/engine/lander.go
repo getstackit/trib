@@ -25,6 +25,7 @@ type lander struct {
 	worker *workerReporter
 	// recovered are the checks that passed in the watcher before this one.
 	recovered map[EvidenceKey]bool
+	regrouped map[string]groupPass // most recent abandoned pass per check
 	*Trib
 	branch, stage string
 	retried       string     // the newest commit when a hotfix that was handed back last had another go
@@ -638,6 +639,9 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	head, p, a := batch.head, batch.verification, batch.result
 	tip := p.target
 	l.recoverChecks(a, p.checks)
+	if a.work[0].reverts == "" {
+		l.reuseGroupPasses(p.checks)
+	}
 	if slices.ContainsFunc(p.checks, func(c plannedCheck) bool { return c.evidence == "" }) {
 		l.report.Checking, l.report.With = &Verdict{Request: a.work[0].id(), Time: time.Now()}, nil
 		for _, q := range a.work[1:] {
