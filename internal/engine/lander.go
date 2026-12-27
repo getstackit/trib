@@ -257,11 +257,11 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			return busy, err
 		}
 	}
-	var work []Request
+	var chosen chosenWork
 	grouped := l.groups != nil && l.groups.useful(head, waiting)
 	if grouped {
 		// The groups start first, since a long line takes a while to look through.
-		if work, err = l.groups.choose(head, waiting); err != nil {
+		if chosen, err = l.groups.choose(head, waiting); err != nil {
 			return false, err
 		}
 		if err := l.refuseConflicts(head, waiting, nil); err != nil {
@@ -271,8 +271,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		if l.groups != nil {
 			l.groups.drop()
 		}
-		work = l.report.apart(l.choose(head, waiting))
+		chosen = chosenWork{head: head, work: l.report.apart(l.choose(head, waiting))}
 	}
+	work := chosen.work
 	if len(work) == 0 {
 		return false, nil
 	}
@@ -286,7 +287,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		from = l.groups.source(work)
 	}
 	run := l.newRun(from, head)
-	a, err := l.landIn(ctx, run, head, work)
+	a, err := l.landIn(ctx, run, chosen)
 	for err == nil && a.overtaken {
 		// Its checks passed, and still count on top of what landed meanwhile.
 		var left []Request
@@ -304,7 +305,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			}
 		}
 		conflicts := a.conflicts
-		if a, err = l.landIn(ctx, run, a.head, left); err == nil {
+		if a, err = l.landIn(ctx, run, chosenWork{head: a.head, work: left}); err == nil {
 			a.conflicts = append(conflicts, a.conflicts...)
 		}
 	}
@@ -344,7 +345,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		l.groups.recovering = true
 		l.groups.record(false)
 	}
-	if grouped && l.groups.fresh && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
+	if grouped && chosen.tip != "" && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
 		l.groups.divide(run.ID, a.work, a.suspects, names(a.failed))
 		return true, nil
 	}
@@ -522,14 +523,23 @@ type preparedLanding struct {
 	trailers []string
 }
 
+// chosenWork keeps temporary merges with the exact base and ordered requests
+// that produced them. A retry on a different base starts with just the work.
+type chosenWork struct {
+	head  string
+	work  []Request
+	tip   string // set when choosing the batch already required merging it
+	trees []string
+}
+
 func (l *lander) land(ctx context.Context, head string, work []Request) (*attempt, error) {
-	return l.landIn(ctx, l.newRun("", head), head, work)
+	return l.landIn(ctx, l.newRun("", head), chosenWork{head: head, work: work})
 }
 
 // landIn is one more go at landing something in a run.
-func (l *lander) landIn(ctx context.Context, run Run, head string, work []Request) (*attempt, error) {
-	a, began := &attempt{head: head, run: run}, time.Now()
-	err := l.tryLanding(ctx, a, work)
+func (l *lander) landIn(ctx context.Context, run Run, chosen chosenWork) (*attempt, error) {
+	a, began := &attempt{head: chosen.head, run: run}, time.Now()
+	err := l.tryLanding(ctx, a, chosen)
 	if !a.landed {
 		l.failedFor(a, began)
 	}
@@ -537,9 +547,9 @@ func (l *lander) landIn(ctx context.Context, run Run, head string, work []Reques
 	return a, err
 }
 
-func (l *lander) tryLanding(ctx context.Context, a *attempt, work []Request) error {
-	started, head := time.Now(), a.head
-	batch, err := l.planLanding(head, work, a)
+func (l *lander) tryLanding(ctx context.Context, a *attempt, chosen chosenWork) error {
+	started := time.Now()
+	batch, err := l.planLanding(chosen, a)
 	if err != nil || batch == nil {
 		return err
 	}
@@ -611,21 +621,27 @@ func (m *merging) add(q Request) error {
 
 // planLanding creates Git objects without moving refs. Conflicts and invalid
 // configuration go on the attempt even when there's nothing to check.
-func (l *lander) planLanding(head string, work []Request, a *attempt) (*landingPlan, error) {
-	m := merging{lander: l, head: head}
-	for _, q := range work {
-		if err := m.add(q); err != nil {
-			return nil, err
+func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error) {
+	head, work := chosen.head, chosen.work
+	tip, trees := chosen.tip, chosen.trees
+	a.work = work
+	if tip == "" {
+		m := merging{lander: l, head: head}
+		for _, q := range work {
+			if err := m.add(q); err != nil {
+				return nil, err
+			}
 		}
+		for i := range m.conflicts {
+			m.conflicts[i].Run = a.run.ID
+		}
+		a.conflicts = append(a.conflicts, m.conflicts...)
+		a.work, tip, trees = m.work, m.tip, m.trees
 	}
-	tip, trees := m.tip, m.trees
-	for i := range m.conflicts {
-		m.conflicts[i].Run = a.run.ID
-	}
-	a.work, a.tree, a.conflicts = m.work, m.tree(), append(a.conflicts, m.conflicts...)
 	if len(a.work) == 0 {
 		return nil, nil
 	}
+	a.tree = trees[len(trees)-1]
 	l.startRun(a.run, a.work, l.checkedBefore(a.work))
 	fmt.Fprintf(l.out, "landing %s\n", describe(a.work))
 	config, err := l.repo.config(a.tree)

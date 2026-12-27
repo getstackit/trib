@@ -220,9 +220,39 @@ func TestOrdinaryWorkUsesOneOrderedBatch(t *testing.T) {
 	_, b, g, waiting := grouping(t, parts, "web/a", "api/b", "web/c", "api/d")
 	head := b.git("rev-parse", "origin/main")
 	g.batch.limit = 3
-	work, err := g.choose(head, waiting)
+	chosen, err := g.choose(head, waiting)
+	work := chosen.work
 	if err != nil || !slices.Equal(batchIDs(work), batchIDs(waiting[:3])) || len(g.running) != 0 {
 		t.Fatalf("got %s with %d groups, %v", describe(work), len(g.running), err)
+	}
+}
+
+func TestPlanReusesOnlyTheChosenMerges(t *testing.T) {
+	_, b, g, waiting := grouping(t, plain, "x", "x", "y")
+	g.stage = "fast"
+	head := b.git("rev-parse", "origin/main")
+	chosen, err := g.choose(head, waiting)
+	if err != nil || chosen.tip == "" || len(chosen.trees) != 2 ||
+		!slices.Equal(batchIDs(chosen.work), batchIDs([]Request{waiting[0], waiting[2]})) {
+		t.Fatalf("chose %s with %d trees: %v", describe(chosen.work), len(chosen.trees), err)
+	}
+	plan, err := g.planLanding(chosen, &attempt{head: head})
+	if err != nil || plan == nil {
+		t.Fatal("planning", err)
+	}
+	if plan.head != head || plan.verification.target != chosen.tip || plan.result.tree != chosen.trees[1] ||
+		&plan.trees[0] != &chosen.trees[0] || len(plan.result.conflicts) != 0 || len(plan.verification.checks) == 0 {
+		t.Fatal("lost the chosen trees, included a skipped conflict, or skipped verification")
+	}
+	// A retry on a different base must include the new files.
+	b.git("switch", "-q", "--detach", head)
+	next := b.more("later")
+	retry, err := g.planLanding(chosenWork{head: next, work: chosen.work}, &attempt{head: next})
+	if err != nil || retry == nil {
+		t.Fatal("replanning", err)
+	}
+	if got := b.git("ls-tree", "--name-only", retry.result.tree, "--", "later"); got != "later" {
+		t.Fatal("reused trees after the base moved")
 	}
 }
 
@@ -233,7 +263,8 @@ func TestSplitsOnlyInvestigateTheFailedCheck(t *testing.T) {
 	defer g.drop()
 	head := b.git("rev-parse", "origin/main")
 	g.divide("failed", waiting, waiting[:2], []string{"web"})
-	work, err := g.choose(head, waiting)
+	chosen, err := g.choose(head, waiting)
+	work := chosen.work
 	if err != nil || !slices.Equal(batchIDs(work), batchIDs(waiting[2:])) || len(g.running) != 2 {
 		t.Fatalf("landing %v, running %d: %v", batchIDs(work), len(g.running), err)
 	}
@@ -272,12 +303,14 @@ func TestParallelSplitShrinksTheNextOrdinaryBatch(t *testing.T) {
 	g.split = nil // the parts have all been dealt with
 	g.rejected = true
 	g.batch.accept(waiting[4:]) // a cleared part, before the investigation ended
-	work, err := g.assemble(head, nil, waiting)
+	chosen, err := g.assemble(head, nil, waiting)
+	work := chosen.work
 	if err != nil || len(work) != 4 {
 		t.Fatalf("took %d, want 4: %v", len(work), err)
 	}
 	g.batch.accept(work)
-	work, err = g.assemble(head, nil, waiting)
+	chosen, err = g.assemble(head, nil, waiting)
+	work = chosen.work
 	if err != nil || len(work) != 8 {
 		t.Fatalf("took %d, want 8: %v", len(work), err)
 	}
