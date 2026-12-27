@@ -118,6 +118,22 @@ func TestWorkThatCameBackIsNotWithdrawn(t *testing.T) {
 	}, a, b)
 }
 
+// Work that waited goes on with its landing, but what trib puts back by itself has none.
+func TestOnlyWorkThatWasHandedOverHasAnOpenLanding(t *testing.T) {
+	known := newKnownWork()
+	known.take(Event{Kind: WorkHandedOver, Branch: "work", Commit: "c1", Landing: "l1"})
+	known.take(Event{Kind: WorkReturned, Branch: "work", Commit: "c1", Landing: "l1"})
+	if len(known.Landings) != 0 {
+		t.Errorf("landings = %v after it came back", known.Landings)
+	}
+	known.take(Event{Kind: WorkReleased, Branch: "work", Commit: "c1", Landing: "l1"})
+	known.take(Event{Kind: WorkHeld, Branch: "put-back-c0", Commit: "c2", Landing: "c2"})
+	known.take(Event{Kind: WorkReleased, Branch: "put-back-c0", Commit: "c2", Landing: "c2"})
+	if len(known.Landings) != 1 || known.Landings["l1"].Branch != "work" {
+		t.Errorf("landings = %v", known.Landings)
+	}
+}
+
 // The author of the work needn't be who hands it over.
 func TestEventsSayWhoDidIt(t *testing.T) {
 	a, b := twoMachines(t)
