@@ -317,17 +317,17 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 	}
 	p := l.report.Pulls
 	if q.autoPull != 0 && !l.selected(q) {
-		return &Verdict{Why: fmt.Sprintf("pull request #%d is no longer selected at this commit or the forge did not answer", q.autoPull)}, nil
+		return &Verdict{Why: fmt.Sprintf("pull request #%d is no longer selected at this commit or the forge did not answer", q.autoPull), Reason: ReasonPullUnknown, Pull: q.autoPull}, nil
 	}
 	if p == nil {
 		return nil, nil
 	}
 	if p.Error != "" && !l.pullsKnown[q.id()] {
-		return &Verdict{Why: fmt.Sprintf("it isn't known whether this has a pull request, because trib can't ask %s: %s", p.From, p.Error)}, nil
+		return &Verdict{Why: fmt.Sprintf("it isn't known whether this has a pull request, because trib can't ask %s: %s", p.From, p.Error), Reason: ReasonPullUnknown}, nil
 	}
 	if q.Of != "" && p.has(q.Of) {
 		open := p.Open[q.Of]
-		return &Verdict{Why: fmt.Sprintf("%s has newer commits, and pull request #%d is about those too. Run trib land on %s again: %s", q.Of, open.Number, q.Of, open.URL)}, nil
+		return &Verdict{Why: fmt.Sprintf("%s has newer commits, and pull request #%d is about those too. Run trib land on %s again: %s", q.Of, open.Number, q.Of, open.URL), Reason: ReasonNewerCommits}, nil
 	}
 	seen := map[string]bool{}
 	var missing func(branch, commit string) (*Verdict, error)
@@ -346,7 +346,7 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 		}
 		if pull != nil {
 			if why := pull.ApprovalReason(); why != "" {
-				return &Verdict{Why: about + why, Refused: pull.State == "refused"}, nil
+				return &Verdict{Why: about + why, Reason: pull.reason(), Pull: pull.Number, Refused: pull.State == "refused"}, nil
 			}
 		}
 		// The rest may be what other pull requests are about.
@@ -371,12 +371,12 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 			}
 			if pull.Stacked {
 				return &Verdict{Why: fmt.Sprintf("%s%s goes into %s, and the forge doesn't let that change while it is in a stack. Land the whole stack with trib land --stack from the top of it, or take it out of the stack and change its base to %s: %s",
-					about, pull, pull.Into, l.branch, pull.URL)}, nil
+					about, pull, pull.Into, l.branch, pull.URL), Reason: ReasonPullBase, Pull: pull.Number}, nil
 			}
 			// GitHub calls a pull request merged if its base gets its commits, and
 			// afterwards it is too late to change the base.
 			return &Verdict{Why: fmt.Sprintf("%s%s goes into %s. Change its base to %s, or it would stay open after this lands: %s",
-				about, pull, pull.Into, l.branch, pull.URL)}, nil
+				about, pull, pull.Into, l.branch, pull.URL), Reason: ReasonPullBase, Pull: pull.Number}, nil
 		}
 		// Somebody who closes a pull request doesn't want the work, unless it is in another one.
 		for _, name := range slices.Sorted(maps.Keys(p.Closed)) {
@@ -387,13 +387,13 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 			if name != branch {
 				about = "it includes " + name + ", and "
 			}
-			return &Verdict{Why: fmt.Sprintf("%spull request #%d was closed without merging. Reopen it or open another one to land this: %s", about, last.Number, last.URL), Refused: true}, nil
+			return &Verdict{Why: fmt.Sprintf("%spull request #%d was closed without merging. Reopen it or open another one to land this: %s", about, last.Number, last.URL), Reason: ReasonPullClosed, Pull: last.Number, Refused: true}, nil
 		}
 		file, err := l.repo.guarded(config, l.branch, head, commit, below)
 		if err != nil || file == "" {
 			return nil, err
 		}
-		return &Verdict{Why: fmt.Sprintf("%sit changes %s, which needs a person's approval here. Open a pull request for %s", about, file, u.branchOf(branch))}, nil
+		return &Verdict{Why: fmt.Sprintf("%sit changes %s, which needs a person's approval here. Open a pull request for %s", about, file, u.branchOf(branch)), Reason: ReasonNeedsPull}, nil
 	}
 	return missing(q.Branch, q.SHA)
 }

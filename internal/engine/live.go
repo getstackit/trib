@@ -54,13 +54,14 @@ type Report struct {
 }
 
 // stop says that a check won't go on, and why.
-func (s *CheckStatus) stop(why string) {
-	s.State, s.Started, s.why, s.lost = CheckStateWaiting, nil, why, Turn{}
+func (s *CheckStatus) stop(reason Reason, why string) {
+	s.State, s.Started, s.reason, s.why, s.lost = CheckStateWaiting, nil, reason, why, Turn{}
 }
 
 // CheckStatus is how far one check has got on one commit.
 type CheckStatus struct {
 	why            string     // passed to the event recorder only
+	reason         Reason     // the same, for a check that doesn't go on
 	lost           Turn       // the same, for a check that ran and has to wait again
 	TypicalSeconds float64    `json:"typical_seconds,omitempty"`
 	Name           string     `json:"name"`

@@ -81,12 +81,14 @@ func (l *lander) stackApproval(u *unlanded, head string, q Request) (*Verdict, e
 // The dashboard uses the same validation and review decisions as landing.
 // A stack that changed must never hide an independent review request.
 func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, summary *StackSummary) (*Verdict, error) {
-	hold := func(why string) (*Verdict, error) { return &Verdict{Why: why}, nil }
+	hold := func(reason Reason, pull int, why string) (*Verdict, error) {
+		return &Verdict{Why: why, Reason: reason, Pull: pull}, nil
+	}
 	if pulls == nil || pulls.Error != "" {
-		return hold("waiting for current pull requests for the stack")
+		return hold(ReasonPullUnknown, 0, "waiting for current pull requests for the stack")
 	}
 	if err := r.checkCombined(q.plan, u.target, head); err != nil {
-		return hold(err.Error())
+		return hold(ReasonStackChanged, 0, err.Error())
 	}
 	utility := *q.plan.Combined
 	all := append(slices.Clone(q.plan.Members), utility)
@@ -97,19 +99,19 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 	for _, m := range all {
 		open := pulls.Open[m.Branch]
 		if u.tips[m.Branch] != m.Commit {
-			return hold(fmt.Sprintf("%s changed or landed after the stack was made ready", m.Branch))
+			return hold(ReasonStackChanged, 0, fmt.Sprintf("%s changed or landed after the stack was made ready", m.Branch))
 		}
 		if open.Number != m.Number || open.Into != m.Into || open.Head != m.Commit || !strings.EqualFold(open.URL, m.URL) {
-			return hold(fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number))
+			return hold(ReasonStackChanged, 0, fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number))
 		}
 		included[m.Branch] = true
 		if open.Draft {
-			return hold(fmt.Sprintf("pull request #%d is still a draft", m.Number))
+			return hold(ReasonDraft, m.Number, fmt.Sprintf("pull request #%d is still a draft", m.Number))
 		}
 		approved := false
 		for _, review := range open.Reviews {
 			if review.Says == adapter.Changes {
-				return &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Refused: true}, nil
+				return &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Reason: ReasonChangesRequested, Pull: m.Number, Refused: true}, nil
 			}
 			if review.Says == adapter.Approved && review.Commit == m.Commit {
 				approved = true
@@ -128,7 +130,7 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 	}
 	for name, open := range pulls.Open {
 		if !included[name] && u.tips[name] != "" && u.has(q.SHA, name) {
-			return hold(fmt.Sprintf("pull request #%d is included but missing from the stack", open.Number))
+			return hold(ReasonStackChanged, open.Number, fmt.Sprintf("pull request #%d is included but missing from the stack", open.Number))
 		}
 	}
 	if summary != nil {
@@ -143,7 +145,7 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 		}
 	}
 	if !combined && len(missing) > 0 {
-		return hold(fmt.Sprintf("pull request #%d needs approval for the whole stack, or approve %s individually", utility.Number, strings.Join(missing, ", ")))
+		return hold(ReasonNeedsApproval, utility.Number, fmt.Sprintf("pull request #%d needs approval for the whole stack, or approve %s individually", utility.Number, strings.Join(missing, ", ")))
 	}
 	return nil, nil
 }

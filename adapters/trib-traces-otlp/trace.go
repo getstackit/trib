@@ -153,7 +153,7 @@ func (t *tracer) take(e event) (trace, bool) {
 		return t.close(t.known(e), e, success), true
 	case "work-returned":
 		return t.close(t.known(e), e, failure), true
-	case "work-dropped", "work-gone":
+	case "work-dropped", "work-gone", "work-withdrawn":
 		// Most of these are about work that was never handed over, or has landed.
 		if p := t.find(e); p != nil {
 			return t.close(p, e, cancellation), true

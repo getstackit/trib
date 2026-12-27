@@ -360,7 +360,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			fmt.Fprintf(l.out, "%d of them can't be to blame for %s, so they go first\n", n, strings.Join(names(a.failed), ", "))
 		}
 	case rejectSingle:
-		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: a.why, Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: run.ID}
+		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: run.ID}
 		if a.probe != nil {
 			l.holdFor(a.probe, v)
 		} else if err := l.refuse(v); err != nil {
@@ -384,6 +384,7 @@ func (l *lander) refuse(v Verdict) error {
 	} else if wait {
 		fmt.Fprintf(l.out, "%s waits for what is in quarantine: %s\n", short(string(v.Request)), v.Why)
 		v.Why += ". It builds on commits that are in quarantine, so it waits until trib has decided about those"
+		v.Reason = ReasonQuarantine
 		l.report.Held = append(l.report.Held, v)
 		return nil
 	}
@@ -431,7 +432,7 @@ func (l *lander) refuseConflicts(head string, waiting, work []Request) error {
 		}
 		if why == "" {
 			l.fits[q.SHA] = true
-		} else if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: why + l.restack(q)}); err != nil {
+		} else if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: why + l.restack(q), Reason: ReasonConflict}); err != nil {
 			return err
 		}
 	}
@@ -596,7 +597,7 @@ func (m *merging) add(q Request) error {
 		return err
 	}
 	if why != "" {
-		m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: why + m.restack(q)})
+		m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: why + m.restack(q), Reason: ReasonConflict})
 		return nil
 	}
 	if m.tip, err = m.repo.commitLanding(tree, m.tip, q, 0, nil); err != nil {

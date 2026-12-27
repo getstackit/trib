@@ -126,7 +126,7 @@ func (l *lander) setAside(head string, waiting []Request) (left []Request, err e
 			// It isn't the work's fault if a check can't tell. Only if the check keeps passing
 			// for others in between, does it take somebody to look at the work.
 			if u.Between >= triesAlone {
-				if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Checks: u.Checks, Why: fmt.Sprintf(
+				if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Checks: u.Checks, Reason: ReasonNoAnswer, Why: fmt.Sprintf(
 					"trib tried this %d times without an answer, though %s passed for other work in between. Nothing says that the work is wrong, but look at why it can't be checked: %s",
 					u.Times, strings.Join(u.Checks, ", "), u.Why)}); err != nil {
 					return nil, err
@@ -148,7 +148,7 @@ func (l *lander) setAside(head string, waiting []Request) (left []Request, err e
 			fmt.Fprintf(l.out, "%s is tried once more, since %s moved on\n", short(q.SHA), l.branch)
 			l.noteUnanswered(q.id(), &unanswered{Base: head, Last: u.Last, Why: u.Why, Again: true})
 		case u.Base == head && u.Again && u.Times > 0 && u.Checks == nil:
-			if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: "trib tried this several times and couldn't tell whether it can land, though other work landed in between: " + u.Why}); err != nil {
+			if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Reason: ReasonNoAnswer, Why: "trib tried this several times and couldn't tell whether it can land, though other work landed in between: " + u.Why}); err != nil {
 				return nil, err
 			}
 			l.noteUnanswered(q.id(), nil)
@@ -185,7 +185,7 @@ func (l *lander) setAside(head string, waiting []Request) (left []Request, err e
 			fmt.Fprintf(l.out, "%s is set aside after %d tries without an answer: %s\n", short(q.SHA), u.Times, u.Why)
 		}
 		verdicts = append(verdicts, Verdict{Request: q.id(), Time: u.Aside,
-			Checks: u.Checks, Why: fmt.Sprintf("trib couldn't tell whether this can land in %d tries on %s, so other work goes first: %s", u.Times, short(head), u.Why)})
+			Checks: u.Checks, Reason: ReasonNoAnswer, Why: fmt.Sprintf("trib couldn't tell whether this can land in %d tries on %s, so other work goes first: %s", u.Times, short(head), u.Why)})
 	}
 	l.report.Aside = verdicts
 	return left, nil

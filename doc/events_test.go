@@ -17,11 +17,12 @@ import (
 // EVENTS.md lists every kind of event and every field of one, and none that is gone.
 func TestEventsAreDocumented(t *testing.T) {
 	kinds, fields := declaredEvents(t)
+	reasons := constants(t, "reasons.go")
 	text, err := os.ReadFile("../EVENTS.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kindsHere, fieldsHere, used []string
+	var kindsHere, fieldsHere, reasonsHere, used []string
 	table := ""
 	for line := range strings.Lines(string(text)) {
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
@@ -48,10 +49,13 @@ func TestEventsAreDocumented(t *testing.T) {
 			}
 		case "Field/What it says":
 			fieldsHere = append(fieldsHere, names...)
+		case "Reason/Meaning":
+			reasonsHere = append(reasonsHere, names...)
 		}
 	}
 	compare(t, "kind", kinds, kindsHere)
 	compare(t, "field", fields, fieldsHere)
+	compare(t, "reason", reasons, reasonsHere)
 	for _, field := range fields {
 		if !slices.Contains(used, field) && !slices.Contains([]string{"n", "time", "kind", "changes", "writers"}, field) {
 			t.Errorf("EVENTS.md doesn't say which kinds have the field %q", field)
@@ -63,12 +67,12 @@ func compare(t *testing.T, what string, code, document []string) {
 	t.Helper()
 	for _, name := range code {
 		if !slices.Contains(document, name) {
-			t.Errorf("EVENTS.md lacks the %s %q from internal/engine/events.go", what, name)
+			t.Errorf("EVENTS.md lacks the %s %q from the code", what, name)
 		}
 	}
 	for i, name := range document {
 		if !slices.Contains(code, name) {
-			t.Errorf("EVENTS.md has the %s %q, which isn't in internal/engine/events.go", what, name)
+			t.Errorf("EVENTS.md has the %s %q, which isn't in the code", what, name)
 		}
 		if slices.Contains(document[:i], name) {
 			t.Errorf("EVENTS.md has the %s %q twice", what, name)
@@ -85,48 +89,57 @@ func quoted(cell string) (names []string) {
 	return names
 }
 
-// declaredEvents reads the source, so that this needs neither the engine nor a list of the kinds.
-func declaredEvents(t *testing.T) (kinds, fields []string) {
+// declarations reads the source, so that this needs neither the engine nor a list of the kinds.
+func declarations(t *testing.T, name string) (specs []ast.Spec) {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "../internal/engine/events.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), "../internal/engine/"+name, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range file.Decls {
-		group, ok := d.(*ast.GenDecl)
-		if !ok {
+		if group, ok := d.(*ast.GenDecl); ok && (group.Tok == token.CONST || group.Tok == token.TYPE) {
+			specs = append(specs, group.Specs...)
+		}
+	}
+	return specs
+}
+
+// constants returns the texts of a file's exported constants.
+func constants(t *testing.T, name string) (values []string) {
+	t.Helper()
+	for _, spec := range declarations(t, name) {
+		c, ok := spec.(*ast.ValueSpec)
+		if !ok || !c.Names[0].IsExported() {
 			continue
 		}
-		for _, spec := range group.Specs {
-			switch spec := spec.(type) {
-			case *ast.ValueSpec:
-				if group.Tok != token.CONST || !spec.Names[0].IsExported() {
-					continue
-				}
-				value, ok := spec.Values[0].(*ast.BasicLit)
-				if !ok {
-					t.Fatalf("%s in events.go isn't a plain text", spec.Names[0])
-				}
-				kinds = append(kinds, unquote(t, value))
-			case *ast.TypeSpec:
-				event, ok := spec.Type.(*ast.StructType)
-				if !ok || spec.Name.Name != "Event" {
-					continue
-				}
-				for _, f := range event.Fields.List {
-					if f.Tag == nil {
-						continue // it isn't written down
-					}
-					name, _, _ := strings.Cut(reflect.StructTag(unquote(t, f.Tag)).Get("json"), ",")
-					fields = append(fields, name)
-				}
+		value, ok := c.Values[0].(*ast.BasicLit)
+		if !ok {
+			t.Fatalf("%s in %s isn't a plain text", c.Names[0], name)
+		}
+		values = append(values, unquote(t, value))
+	}
+	if len(values) == 0 {
+		t.Fatalf("found nothing in %s", name)
+	}
+	return values
+}
+
+func declaredEvents(t *testing.T) (kinds, fields []string) {
+	t.Helper()
+	for _, spec := range declarations(t, "events.go") {
+		event, ok := spec.(*ast.TypeSpec)
+		if !ok || event.Name.Name != "Event" {
+			continue
+		}
+		for _, f := range event.Type.(*ast.StructType).Fields.List {
+			if f.Tag == nil {
+				continue // it isn't written down
 			}
+			name, _, _ := strings.Cut(reflect.StructTag(unquote(t, f.Tag)).Get("json"), ",")
+			fields = append(fields, name)
 		}
 	}
-	if len(kinds) == 0 || len(fields) == 0 {
-		t.Fatal("found no events in events.go")
-	}
-	return kinds, fields
+	return constants(t, "events.go"), fields
 }
 
 func unquote(t *testing.T, literal *ast.BasicLit) string {

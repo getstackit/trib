@@ -150,6 +150,12 @@ func (f *fixture) openRuns() string {
 	started, handed := map[string]Event{}, map[string]bool{}
 	for _, e := range events {
 		switch e.Kind {
+		case WorkReturned, WorkHeld, WorkWithdrawn, WorkGone, CheckInterrupted, CheckStopped:
+			if e.Reason == "" {
+				return fmt.Sprintf("no reason in %+v", e)
+			}
+		}
+		switch e.Kind {
 		case WorkHandedOver:
 			handed[e.Landing] = true
 		case RunStarted:

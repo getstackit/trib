@@ -349,6 +349,7 @@ func (l *lander) explainQuarantine(v *Verdict) {
 	for _, o := range l.report.Quarantine.Out {
 		if on, err := l.repo.contains(string(v.Request), o.Commit); err == nil && on {
 			v.Why += fmt.Sprintf(", which goes on without %s: it %s", short(o.Commit), o.Why)
+			v.Reason = ReasonQuarantine
 			return
 		}
 	}

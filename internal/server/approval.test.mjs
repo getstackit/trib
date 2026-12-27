@@ -109,3 +109,12 @@ test("a check that is often flaky asks for a person until a day after the last t
   const wanted = needs({ stages: [{ name: "fast", flaky: flaky("test", 1, 2, 3) }], queue: {} }, piecesOf({ stages: [], queue: { branches: [{ name: "a", pull: { state: "review", number: 1 } }] } }));
   assert.deepEqual(wanted.map(n => n.title), [undefined, "test is flaky"]);
 });
+
+test("what work waits for goes by the reason and not by the words, unless an older watcher gives none", () => {
+  const state = request => piecesOf({ stages: [], queue: { requests: [{ branch: "a", state: "held", pull: { number: 4, state: "review", by: [] }, ...request }] } })[0].state;
+  assert.equal(state({ why: "said in some other way", reason: "needs-approval", aboutPull: 4 }), "review");
+  assert.equal(state({ why: "pull request #4 is named here, but this waits for another", reason: "needs-approval", aboutPull: 3 }), "held");
+  assert.equal(state({ why: "it builds on b, which lands first", reason: "branch-lands-first" }), "held");
+  assert.equal(state({ why: "pull request #4 needs a person's approval" }), "review");
+  assert.equal(state({ why: "it builds on b, which lands first" }), "held");
+});

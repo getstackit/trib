@@ -91,7 +91,7 @@ func (p *QueuePause) closedTo(q Request) *Verdict {
 	if !p.refuses() || q.special() || !q.Time.After(p.New.Time) {
 		return nil
 	}
-	return &Verdict{Why: p.NewText() + ". This came after that, so it waits until trib resume"}
+	return &Verdict{Why: p.NewText() + ". This came after that, so it waits until trib resume", Reason: ReasonPaused}
 }
 
 // pause reads what is paused for a branch. It is nil if nobody ever paused anything.

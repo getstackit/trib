@@ -116,7 +116,7 @@ export function headline(data) {
   // Nothing moves these until someone hands over the branch below them.
   const missing = [...new Set((q?.requests ?? []).filter(r => r.state === "held" && r.on && !q.requests.some(b => b.branch === r.on)).map(r => r.on))]
     .filter(on => !q.branches?.some(b => b.name === on && asks(b.pull)));
-  const unasked = (q?.requests ?? []).filter(r => r.state === "held" && r.why?.includes("Open a pull request")).length;
+  const unasked = (q?.requests ?? []).filter(r => r.state === "held" && (r.reason ? r.reason === "needs-pull-request" : r.why?.includes("Open a pull request"))).length;
   const todo = [
     q?.worker?.only_checks && q.requests?.length ? `${plural(q.requests.length, "piece")} of work ${q.requests.length > 1 ? "wait" : "waits"}, because landing is off.` : "",
     unasked ? `${plural(unasked, "piece")} of work ${unasked > 1 ? "need" : "needs"} a pull request before a person can approve ${unasked > 1 ? "them" : "it"}.` : "",

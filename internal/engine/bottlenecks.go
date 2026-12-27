@@ -315,7 +315,7 @@ func landingShare(events []Event, runs []*landingRun, from, to time.Time) *Landi
 		case WorkHeld:
 			// Work whose checks failed is only set aside for a moment.
 			hold(e, len(e.Checks) == 0)
-		case WorkReleased, WorkChecking, WorkReturned, WorkDropped, WorkGone, WorkHandedOver:
+		case WorkReleased, WorkChecking, WorkReturned, WorkDropped, WorkGone, WorkWithdrawn, WorkHandedOver:
 			hold(e, false)
 		case WorkLanded:
 			hold(e, false)

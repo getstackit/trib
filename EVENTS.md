@@ -30,16 +30,17 @@ The commit is the newest one on the work's branch.
 
 | Kind | When | Fields |
 |---|---|---|
-| `work-started` | Work was announced with `trib start`. | `branch`, `commit`, `title`, `by` |
+| `work-started` | Work was announced with `trib start`. | `branch`, `commit`, `title`, `by`, `actor`, `agent` |
 | `work-pushed` | A branch has a new commit that isn't handed over. | `branch`, `commit`, `title`, `by` |
-| `work-handed-over` | Somebody asked to land it. This begins a landing. | `branch`, `commit`, `title`, `by`, `id`, `landing` |
+| `work-handed-over` | Somebody asked to land it. This begins a landing. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `id`, `landing` |
 | `work-checking` | A run with this work began, once for each piece of work in it. | `branch`, `commit`, `title`, `by`, `landing`, `among`, `run`, `from`, `base` |
-| `work-held` | It has to wait, for example for an approval or for a second try. Another reason is another event. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `checks`, `run`, `state` |
+| `work-held` | It has to wait, for example for an approval or for a second try. Another reason is another event. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run`, `state` |
 | `work-released` | It no longer has to wait, and is back in line. | `branch`, `commit`, `title`, `by`, `landing` |
-| `work-returned` | It was handed back, so somebody has to change it. This ends its landing. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `checks`, `run` |
-| `work-prioritized` | Somebody put it before all other work, with `trib prioritize`. | `branch`, `title`, `by`, `why` |
-| `work-dropped` | Somebody gave it up, with `trib drop`. | `branch`, `commit`, `title`, `by`, `landing` |
-| `work-gone` | Its branch was deleted, or the target has all of it. `why` says which. | `branch`, `commit`, `why`, `landing` |
+| `work-returned` | It was handed back, so somebody has to change it. This ends its landing, unless it came back for a review and somebody approves it after all. Then `work-released` goes on with it. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run` |
+| `work-prioritized` | Somebody put it before all other work, with `trib prioritize`. | `branch`, `title`, `by`, `actor`, `why` |
+| `work-withdrawn` | Its landing ended without an answer, because the work was handed over again or its branch changed. `why` says which. | `branch`, `commit`, `landing`, `why`, `reason` |
+| `work-dropped` | Somebody gave it up, with `trib drop`. This ends its landing, if it was on one. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `landing` |
+| `work-gone` | Its branch was deleted, or the target has all of it. `why` says which. This ends its landing, if it was on one. | `branch`, `commit`, `why`, `reason`, `landing` |
 
 ## Landing runs
 
@@ -60,7 +61,7 @@ These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
 | Kind | When | Fields |
 |---|---|---|
 | `pull-opened` | A pull request was opened for a branch. | `branch`, `title`, `id`, `url` |
-| `pull-reviewed` | Somebody approved it or asked for changes, as `state` says. `commit` is what they looked at. | `branch`, `commit`, `title`, `by`, `id`, `url`, `state` |
+| `pull-reviewed` | Somebody approved it or asked for changes, as `state` says. `commit` is what they looked at. | `branch`, `commit`, `title`, `by`, `actor`, `id`, `url`, `state` |
 | `pull-closed` | It was closed or merged, as `state` says if that is known. | `branch`, `title`, `id`, `url`, `state` |
 
 ## The branch itself
@@ -75,8 +76,8 @@ These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
 | `quarantine-ended` | All was decided about the quarantine that `commit` began. `commits` has those that stay out. | `commit`, `commits` |
 | `line-stopped` | Nothing lands for now, because `checks` fail on `commit`, which passed before. | `commit`, `checks`, `why` |
 | `line-started` | Work can land again after that. | |
-| `queue-paused` | Somebody paused the queue with `trib pause`. `state` says what. | `by`, `state`, `why` |
-| `queue-resumed` | Somebody resumed it, or the pause ended. | `by`, `state`, `why` |
+| `queue-paused` | Somebody paused the queue with `trib pause`. `state` says what. | `by`, `actor`, `state`, `why` |
+| `queue-resumed` | Somebody resumed it, or the pause ended. | `by`, `actor`, `state`, `why` |
 | `landing-stuck` | `trib watch` can't land anything, for the error in `why`. | `why` |
 | `landing-unstuck` | It can again. | |
 | `branches-deleted` | trib deleted branches some time after they landed. `commits` has where each was, in the same order. | `branches`, `commits` |
@@ -93,8 +94,8 @@ stage checks.
 | `check-passed` | It ran and passed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `muted` |
 | `check-failed` | It ran and failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `tests` |
 | `check-skipped` | It didn't have to run, since it passed on the same files before. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `why`, `evidence` |
-| `check-interrupted` | It lost its worker or made way for something more urgent. It starts again. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `worker` |
-| `check-stopped` | It was stopped and doesn't go on, for example because another check failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds` |
+| `check-interrupted` | It lost its worker or made way for something more urgent. It starts again. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `worker` |
+| `check-stopped` | It was stopped and doesn't go on, for example because another check failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds` |
 
 Every `check-started` is followed by one of the others, unless the watcher was killed.
 
@@ -111,7 +112,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `search-started` | trib began to look for the commit that broke `check`, among so many. | `stage`, `check`, `among` |
 | `search-answered` | It is done. `why` has the answer, and `commits` the one to blame if it found one. | `stage`, `check`, `among`, `why`, `commits` |
 | `environment-changed` | The stage's environment runs another commit now. | `stage`, `commit` |
-| `promotion-changed` | A promotion began, ended or was refused, as `state` says. | `stage`, `commit`, `id`, `by`, `state`, `why`, `url` |
+| `promotion-changed` | A promotion began, ended or was refused, as `state` says. | `stage`, `commit`, `id`, `by`, `actor`, `state`, `why`, `url` |
 | `hotfix-landed` | A hotfix landed on the stage's hotfix branch, so it can be promoted. `checks` has those that it skipped, and `why` the reason. | `stage`, `commit`, `branch`, `title`, `by`, `checks`, `why`, `run`, `base` |
 
 ## The watcher
@@ -132,7 +133,9 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `branch` | text | The branch with the work it is about. |
 | `commit` | text | The commit it is about, by its full id. |
 | `title` | text | What the work or the commit is called. |
-| `by` | text | Who did it, or who made the work. |
+| `by` | text | For events about work or a commit, its author, by the commit. For reviews, promotions, pauses and priorities, who did that. |
+| `actor` | text | Who did what the event says: whom their agent said it works for, or else the name that git has for them. It is missing where trib can't tell, such as for `work-pushed`. |
+| `agent` | object | The coding agent that did it for them, with its `name` and, if it says that, its `session`. |
 | `stage` | text | The stage in `trib.yaml`. For a check of a landing run, the stage that work has to pass to land. |
 | `check` | text | The check's name in `trib.yaml`. |
 | `checks` | list of text | Several of those. Mostly the ones that failed. |
@@ -140,6 +143,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `muted` | list of text | The tests that failed in a check that passed, because they are [muted](README.md#muting-a-test-that-fails-at-random). |
 | `evidence` | text | The commit that proves a skipped check. Without it, the check passed on the same files, but no commit says so yet. |
 | `why` | text | The reason, in words for people. Don't let a program depend on the wording. |
+| `reason` | text | The same in one word, for programs, see [below](#reasons). |
 | `worker` | text | The worker that a check was interrupted on. |
 | `seconds` | number | How long it took. |
 | `try` | number | How often the check has started, this time included, for that run or for that stage and commit. |
@@ -180,6 +184,68 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | | `done` | It runs there. |
 | | `failed` | It didn't get there. |
 | | `refused` | trib didn't begin with it. |
+
+## Reasons
+
+`why` has the details. New reasons can come.
+
+Work waits, and a person has to do something:
+
+| Reason | Meaning |
+|---|---|
+| `needs-approval` | Its pull request needs an approval, or another one since it changed. |
+| `draft` | Its pull request is still a draft. |
+| `needs-pull-request` | It changes files that need an approval, and has no pull request. |
+| `changes-requested` | Somebody asked for changes. The work comes back for that. |
+| `pull-request-closed` | Its pull request was closed without merging. The work comes back for that. |
+| `pull-request-base` | Its pull request goes into another branch. |
+| `newer-commits` | Its branch has newer commits, and the pull request is about those too. |
+| `stack-changed` | The stack isn't as it was when it was handed over. |
+| `branch-not-handed-over` | It builds on a branch that nobody handed over. |
+| `branch-came-back` | It builds on a branch that was handed back. |
+| `needs-restack` | It still has old commits of the branch below it. |
+| `paused` | Somebody paused handing over work. |
+
+Work waits for something that ends by itself:
+
+| Reason | Meaning |
+|---|---|
+| `pull-request-unknown` | The forge didn't answer about its pull request. |
+| `branch-lands-first` | It builds on a branch that lands first. |
+| `makes-way` | It conflicts with work that somebody put first. |
+| `making-sure` | It failed, and trib finds out whether it is to blame. |
+| `no-answer` | trib tried it several times and couldn't tell. In the end it comes back for that. |
+| `quarantine` | It builds on commits in quarantine. It comes back if those stay out. |
+
+Work came back:
+
+| Reason | Meaning |
+|---|---|
+| `conflict` | It conflicts with the branch. |
+| `check-failed` | Its checks failed. For `check-stopped`, another check failed. |
+| `branch-broken` | The checks fail without this work too. |
+| `config` | trib can't work with the `trib.yaml` that it brings. |
+| `hotfix-rules` | It is a hotfix that lacks something that the stage asks for. |
+
+A landing ended without an answer, or a branch is gone:
+
+| Reason | Meaning |
+|---|---|
+| `handed-over-again` | The work was handed over again. |
+| `branch-changed` | The branch no longer has what was handed over. |
+| `branch-deleted` | The branch was deleted. |
+| `already-there` | The target has all of it, though trib didn't land it. |
+| `taken-back` | Only the request to land it was removed. |
+
+A check didn't get to its end:
+
+| Reason | Meaning |
+|---|---|
+| `lost-worker` | Its worker went quiet, stopped or couldn't run it. |
+| `made-way` | Something more urgent went first. |
+| `run-ended` | The run that it was for is over. |
+| `stage-moved` | The stage went on to another commit. |
+| `run-stopped` | trib had to stop it. |
 
 ## What an event changes
 
