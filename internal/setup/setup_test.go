@@ -66,6 +66,22 @@ func TestDraftsFromTools(t *testing.T) {
 			map[string]string{"vet": "go vet ./...", "test": "go test ./...", "clippy": "cargo clippy --all-targets -- -D warnings", "test-2": "cargo test"}},
 		"make": {map[string]string{"Makefile": "test: build\n\tx\nlint:\n\ty\ncheck := no\n"},
 			map[string]string{"test": "make test", "lint": "make lint"}},
+		"uv": {map[string]string{"pyproject.toml": "[dependency-groups]\ndev = ['pytest', 'ruff']\n", "uv.lock": ""},
+			map[string]string{"test": "uv run --locked pytest", "lint": "uv run --locked ruff check ."}},
+		"python without a lockfile": {map[string]string{"pyproject.toml": "[tool.pytest.ini_options]\n[tool.ruff]\n"},
+			map[string]string{"test": "python3 -m venv .venv && .venv/bin/pip install -q . pytest && .venv/bin/python -m pytest"}},
+		"one solution":  {map[string]string{"App.slnx": "", "src/App/App.csproj": ""}, map[string]string{"test": "dotnet test"}},
+		"two solutions": {map[string]string{"My App.sln": "", "Other.sln": ""}, map[string]string{"test": "dotnet test 'My App.sln'"}},
+		"folders": {map[string]string{"apps/web/package.json": `{"scripts": {"test": "x"}}`, "apps/web/package-lock.json": "", "apps/web/plugin/go.mod": "",
+			"services/Orders.Api/Orders.Api.csproj": "", "it's/Cargo.toml": "", "web/node_modules/x/go.mod": "", "a/b/c/d/e/go.mod": "", ".x/go.mod": ""},
+			map[string]string{"apps-web-test": "cd apps/web && npm ci && npm run test", "services-orders-api-test": "cd services/Orders.Api && dotnet test",
+				"it-s-clippy": `cd 'it'\''s' && cargo clippy --all-targets -- -D warnings`, "it-s-test": `cd 'it'\''s' && cargo test`}},
+		"another language in a folder": {map[string]string{"go.mod": "", "tools/go.mod": "", "web/package.json": `{"scripts": {"lint": "x"}}`},
+			map[string]string{"vet": "go vet ./...", "test": "go test ./...", "web-lint": "cd web && npm install && npm run lint"}},
+		"workspace": {map[string]string{"package.json": `{"workspaces": ["packages/*"]}`, "yarn.lock": "", "packages/a/package.json": `{"scripts": {"test": "x"}}`},
+			map[string]string{"packages-a-test": "cd packages/a && yarn install --immutable && yarn run test"}},
+		"mise monorepo": {map[string]string{"mise.toml": "monorepo_root = true\n[monorepo]\nconfig_roots = ['apps/*', 'gone']\n", "apps/web/mise.toml": "[tasks.test]\n[tasks.dev]\n", "apps/api/.mise.toml": "[tasks.lint]\n"},
+			map[string]string{"apps-web-test": `export MISE_TRUSTED_CONFIG_PATHS="$(pwd -P)" && mise run --force //apps/web:test`, "apps-api-lint": `export MISE_TRUSTED_CONFIG_PATHS="$(pwd -P)" && mise run --force //apps/api:lint`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, _, err := project(t, tt.files)

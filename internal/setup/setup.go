@@ -100,7 +100,9 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 			}
 		}
 		if len(d.Checks) == 0 {
-			d.tools(top.FS())
+			if err := d.tools(top.FS()); err != nil {
+				return err
+			}
 		}
 		if len(d.Checks) == 0 {
 			d.explain(out)
@@ -158,7 +160,12 @@ Next:
 			data, _ := top.ReadFile(name)
 			return string(data)
 		}
-		if warning := config.LooseTools(files); warning != "" {
+		var drafted config.Config
+		drafted.Checks = map[string]config.Check{}
+		for _, c := range d.Checks {
+			drafted.Checks[c.Name] = config.Check{Mise: c.Mise}
+		}
+		if warning := config.LooseTools(files, drafted.MiseFolders()); warning != "" {
 			fmt.Fprintln(out, "     "+warning)
 		}
 	}
