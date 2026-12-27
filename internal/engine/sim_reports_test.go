@@ -13,16 +13,19 @@ import (
 	"testing"
 )
 
-// Only simulated clones have a private, fixed object layout. Keep the
-// real pack and Git path for all other tests, including transport tests.
-func simulatedReports(r Repo, newHash func() hash.Hash) objectStorage {
+// Only disposable clones with a known object layout write loose files.
+func fixtureObjects(r Repo, newHash func() hash.Hash) objectStorage {
 	if found, ok := parties.Load(r.Dir); ok {
-		return &simReports{party: found.(*party)}
+		return &simReports{repo: r, party: found.(*party)}
+	}
+	if sessionFor(r) != nil {
+		return &simReports{repo: r}
 	}
 	return gitObjectStorage(r, newHash)
 }
 
 type simReports struct {
+	repo    Repo
 	party   *party
 	objects []simObject
 }
@@ -38,10 +41,10 @@ func (s *simReports) add(_ byte, name string, data, id []byte) {
 }
 
 func (s *simReports) store(ctx context.Context) error {
-	if s.party.dead.Load() {
+	if s.party != nil && s.party.dead.Load() {
 		return errDead
 	}
-	dirs, ok := s.party.repo.gitDirs()
+	dirs, ok := s.repo.gitDirs()
 	if !ok {
 		return errors.New("missing simulation object directory")
 	}

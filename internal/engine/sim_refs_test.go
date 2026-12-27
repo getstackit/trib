@@ -39,7 +39,9 @@ func (w *simRefWriter) update(p *party, dir string, env []string, input string) 
 		if err := cmd.Start(); err != nil {
 			return err
 		}
-		p.count("git commands")
+		if p != nil {
+			p.count("git commands")
+		}
 		w.cmd, w.in, w.out = cmd, in, bufio.NewReader(out)
 	}
 	if _, err := io.WriteString(w.in, "start\n"+input+"commit\n"); err != nil {
