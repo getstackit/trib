@@ -1,9 +1,29 @@
 # Events
 
-Everything that happens to a branch is written down as an event: work that is handed over,
-checks that start and end, commits that land, stages that pass and versions that go out. This
-page has every kind of event and every field. For how to look at them, see
-[Seeing what's happening](README.md#seeing-whats-happening).
+TRIB records what it observes on a target branch. Use the events to follow a change,
+explain a retry or find out what reached production. See [Seeing what's happening](README.md#seeing-whats-happening)
+for the page and commands.
+
+## Follow one change
+
+- **Work** lives on a branch. Its name can be used again.
+- **A landing** begins each time somebody hands work over. Follow `landing` across retries,
+  even if the same branch or commit is handed over again later.
+- **A run** tries to land one or more pieces of work together. Join `run` to `run-started`.
+  The entries at the same position in `branches`, `commits` and `landings` belong together.
+  A split points back via `from`. A run using earlier passes names those runs in `checked`.
+- **A check** can start more than once. Look at `try` within a run or a stage and commit.
+  For a stage checking the same commit again, `stage_attempt` identifies a particular start.
+- **A promotion** has its own `id`. Follow it to see whether the commit reached the environment.
+  Landing on main and running in production are separate outcomes.
+
+On the page, **Activity** collects the steps of each landing. **Problems** keeps groups
+that need attention or had trouble, including recoveries. **All events** shows each public
+event separately. Open a landing for its runs and commit. Its total starts at handover.
+The wait shown in its details ends when the first run begins. Run time includes earlier
+runs whose checks were used. Checks can overlap, so adding their durations can overcount.
+
+## Read the stream
 
 ```sh
 trib events                         # last 50, oldest first
@@ -18,10 +38,10 @@ trib events -follow -json -n 5000   # one JSON object per line, and new ones as 
 ```
 
 - `trib watch` and `trib run` write them, in batches of commits under `refs/trib/events/<branch>`.
-  They need a remote. Once an event is written it never changes.
-- At least the last 5,000 are kept.
-- An empty field is left out. So a program that reads events should treat a missing field as
-  empty, not as an error, and put up with kinds and fields that it doesn't know.
+  They need a remote. A public event keeps its number and contents while it is retained.
+- At least the last 5,000 public events are kept once that many have occurred. A history can begin mid-run.
+- An empty optional field is left out. Treat missing optional fields as empty.
+  Ignore unfamiliar kinds and fields.
 - Older events lack fields that came later.
 
 Filters combine. The CLI matches exact field values before applying `-n`, and keeps filtering
@@ -33,8 +53,81 @@ In the page’s search box, try `stage:soak kind:check-failed`, `branch:feat/tot
 `landing:5d0c1f` (use the full ID) or `n:13608`. Field searches ignore case. To share
 one event, copy the address after searching by its number.
 
-Every event has `n`, `time` and `kind`. The tables below say what else each kind has. Any event can
-also have `changes` and `writers`, see [What an event changes](#what-an-event-changes).
+Every event has `n`, `time` and `kind`. The tables below list possible additional fields.
+Order by `n` within one target branch. Several events can have the same timestamp.
+The CLI prints local time in plain text and UTC in JSON. It starts with the last `-n`
+matches and then prints all new matches with `-follow`. Use `-n 0 -follow` for only new events.
+
+**Public events and stored records differ.** The CLI, including `-json`, and the page
+omit `noted` records and remove `changes`, `writers` and `known`. Gaps in `n` are normal.
+The page adds display text and grouping information and lists the newest events first.
+A watcher that was offline can observe a changed branch when it returns. It cannot
+reconstruct every intermediate check. Read [What an event changes](#what-an-event-changes)
+for the internal storage format.
+
+## Worked examples
+
+These are abbreviated JSON lines, oldest first. IDs are shortened and unrelated fields,
+including timestamps, are omitted. The [full example](#read-the-stream) shows the envelope.
+
+### Work lands on the first run
+
+Follow `a` from the submitted tip `abc` to the merge `def`. Of the 42 seconds from
+handover to landing, the test took 30 seconds. The rest includes waiting and merging.
+
+```jsonl
+{"kind":"work-handed-over","branch":"cart","commit":"abc","landing":"a"}
+{"kind":"run-started","run":"r1","branches":["cart"],"commits":["abc"],"landings":["a"]}
+{"kind":"work-checking","branch":"cart","landing":"a","run":"r1"}
+{"kind":"check-started","run":"r1","check":"test","try":1}
+{"kind":"check-passed","run":"r1","check":"test","try":1,"seconds":30}
+{"kind":"work-landed","branch":"cart","landing":"a","run":"r1","commit":"def","seconds":42}
+```
+
+### A failed batch splits
+
+The first failure belongs to the batch. Only the second landing comes back.
+
+```jsonl
+{"kind":"work-handed-over","branch":"cart","landing":"a"}
+{"kind":"work-handed-over","branch":"stock","landing":"b"}
+{"kind":"run-started","run":"r1","branches":["cart","stock"],"commits":["abc","bbb"],"landings":["a","b"]}
+{"kind":"check-failed","run":"r1","check":"test"}
+{"kind":"run-ended","run":"r1","state":"split","checks":["test"]}
+{"kind":"run-started","run":"r2","from":"r1","branches":["cart"],"commits":["abc"],"landings":["a"]}
+{"kind":"check-passed","run":"r2","check":"test"}
+{"kind":"work-landed","landing":"a","run":"r2","branch":"cart","commit":"def"}
+{"kind":"run-started","run":"r3","from":"r1","branches":["stock"],"commits":["bbb"],"landings":["b"]}
+{"kind":"check-failed","run":"r3","check":"test"}
+{"kind":"run-ended","run":"r3","state":"failed","checks":["test"]}
+{"kind":"work-returned","landing":"b","branch":"stock","run":"r3","reason":"check-failed"}
+```
+
+### A worker goes quiet
+
+The stage continues on another worker. The interruption says nothing about whether
+the code passed. The second try answers that question.
+
+```jsonl
+{"n":80,"kind":"stage-checking","stage":"soak","commit":"def","stage_attempt":80}
+{"kind":"check-started","stage":"soak","stage_attempt":80,"check":"test","try":1,"worker":"w1"}
+{"kind":"check-interrupted","stage":"soak","stage_attempt":80,"check":"test","try":1,"worker":"w1","reason":"lost-worker"}
+{"kind":"check-started","stage":"soak","stage_attempt":80,"check":"test","try":2,"worker":"w2","automatic":true}
+{"kind":"check-passed","stage":"soak","stage_attempt":80,"check":"test","try":2,"worker":"w2"}
+{"kind":"stage-passed","stage":"soak","commit":"def","stage_attempt":80}
+```
+
+### A second promotion succeeds
+
+Both requests target the same commit. Their IDs distinguish the failure from the recovery.
+
+```jsonl
+{"kind":"promotion-changed","stage":"production","id":"p1","commit":"def","state":"deploying"}
+{"kind":"promotion-changed","stage":"production","id":"p1","commit":"def","state":"failed","why":"deployment timed out"}
+{"kind":"promotion-changed","stage":"production","id":"p2","commit":"def","state":"deploying"}
+{"kind":"environment-changed","stage":"production","commit":"def"}
+{"kind":"promotion-changed","stage":"production","id":"p2","commit":"def","state":"done"}
+```
 
 ## Work on its way
 
@@ -133,7 +226,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 |---|---|---|
 | `settings-skipped` | `trib watch` is too old for settings in `trib.yaml`, and goes on without them. | `stage`, `why` |
 | `settings-known` | It knows all of them again. `why` has the names it didn't know. | `stage`, `why` |
-| `noted` | Nothing worth telling, but a report changed. The page doesn't show these. | `known` |
+| `noted` | Internal record of a report update, writer change or snapshot. | `known` |
 
 ## Fields
 
@@ -159,7 +252,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `worker` | text | The worker assigned to this try, when the backend reports it. |
 | `stage_attempt` | number | The `n` of the latest `stage-checking` for this stage and commit. A new start has a new number, even for the same commit. Absent if no start is known. |
 | `automatic` | boolean | TRIB started a run, retried a check, released held work or cleaned up branches on its own. Absence says nothing about who decided. |
-| `seconds` | number | How long it took. |
+| `seconds` | number | Elapsed seconds for a check try, or total time since handover for `work-landed`. |
 | `try` | number | How often the check has started, this time included, for that run or for that stage and commit. |
 | `memory` | number | The most memory that a check needed, in bytes. Only known on Linux. |
 | `among` | number | How many pieces of work are in the run, or how many commits a search looks at. |
@@ -272,7 +365,10 @@ A check didn't get to its end:
 
 ## What an event changes
 
-trib's reports, such as the state of the queue, are the sum of what the events changed. `changes` has
+This section applies to records in Git. Compaction preserves the public events and writes
+a snapshot of the reports in a new `noted` record. Earlier report edits can disappear.
+
+TRIB's reports, such as the state of the queue, are the sum of what the events changed. `changes` has
 that for each report, by its ref without `refs/trib/`, such as `queue/main` or `live/fast`. Each is a list
 of edits to the report's JSON:
 
