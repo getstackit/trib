@@ -450,6 +450,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 	runChecks := checkRun{Trib: t}
 	if why == nil && run.From == "" && !g.clean && g.hotfix == "" {
 		runChecks.onPass = r.completed
+		runChecks.retryTimeouts = len(r.work) > 1
 	}
 	if why == nil {
 		runChecks.shared = &g.checks

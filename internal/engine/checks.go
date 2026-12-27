@@ -31,8 +31,9 @@ func (t *Trib) runChecks(ctx context.Context, commit string, checks []plannedChe
 // across invocations. A watcher only reuses passes within its own process.
 type checkRun struct {
 	*Trib
-	shared  *runningChecks
-	persist bool
+	shared        *runningChecks
+	persist       bool
+	retryTimeouts bool // first attempt on an ordinary multi-request batch
 	// onFailure hears of a failure at once, and again when it is sure.
 	onFailure func(check string, sure bool)
 	onPass    func(plannedCheck, Result) // only fresh passes, under the result lock
@@ -70,6 +71,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		mu       sync.Mutex // guards t.out and errs
 		errs     []error
 		failed   []plannedCheck
+		slow     []plannedCheck
 		twice    = true
 		printed  strings.Builder
 		trailers = make([]string, len(checks))
@@ -359,9 +361,15 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			state := CheckStatePassed
 			if !res.Passed {
 				c.tests = res.Tests
-				state, failed = CheckStateFailed, append(failed, c)
-				twice = twice && res.Twice
-				hurry()
+				state = CheckStateFailed
+				// Don't cancel siblings or blame any request for a slow worker.
+				if t.retryTimeouts && c.automaticTimeout() {
+					slow = append(slow, c)
+				} else {
+					failed = append(failed, c)
+					twice = twice && res.Twice
+					hurry()
+				}
 			}
 			note(i, func(s *CheckStatus) {
 				s.State, s.Seconds, s.Tests, s.Muted = state, res.Run.Seconds(), testNames(c.tests.failed()), mutedList(res.Muted)
@@ -402,7 +410,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				t.saw(c, commit, res, failures{}, false)
 				said := failureOf(c.tests, output.String())
 				fmt.Fprintf(&printed, "%s:\n%s\n", c.name, said)
-				t.history.recordFailure(c, said)
+				if !t.retryTimeouts || !c.automaticTimeout() {
+					t.history.recordFailure(c, said)
+				}
 				if t.persist {
 					if err := t.repo.remember(failedNote + string(c.key)); err != nil {
 						fmt.Fprintf(t.out, "        couldn't note that it failed: %v\n", err)
@@ -460,6 +470,17 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			return nil, open
 		}
 		return nil, errors.Join(errs...)
+	}
+	if len(slow) > 0 {
+		if len(failed) == 0 {
+			if err := whole.Err(); err != nil {
+				return nil, err
+			}
+			return t.retrySlowChecks(whole, commit, checks, slow, trailers, note)
+		}
+		// Isolate only the real failures. The full landing gate still
+		// requires an answer from every check that didn't finish.
+		stopped = append(stopped, names(slow)...)
 	}
 	if len(failed) > 0 {
 		slices.Sort(stopped)

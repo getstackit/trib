@@ -656,6 +656,9 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	}
 	began := time.Now()
 	run := l.runLanding
+	if len(a.work) > 1 && a.run.From == "" && !l.clean && l.hotfix == "" {
+		run = checkRun{Trib: l.Trib, grace: l.grace, retryTimeouts: true}.execute
+	}
 	if a.work[0].reverts != "" {
 		run = l.runChecks // it can land if others fail, so all of them have to finish
 	}

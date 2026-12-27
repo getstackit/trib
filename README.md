@@ -544,9 +544,16 @@ stage with an `environment` ignores `files`.
 
 A check that never ends would keep everything behind it from landing. So `trib watch` stops
 one in the first stage that takes three times as long as it usually does, but not before it
-had 5 minutes. That counts as a failure. It gets a second try, like all of them, for twice the
-usual time. The usual time is the middle one of the times it passed, so there is no limit until
-it has passed three times.
+had 5 minutes. The usual time is the middle one of the times it passed, so there is no
+automatic limit until it has passed three times.
+
+If several requests are being checked together and only automatic timeouts
+prevented the batch from passing, the watcher lets the other checks finish.
+It retries just the timed-out checks once in fresh checkouts of the same
+merge before splitting the batch. A second timeout, a failed test or a
+limit in trib.yaml follows the ordinary failure path. A single request
+still gets its normal confirmation run for twice the usual time, with
+the same 5 minute minimum.
 
 You can set the limit, which then also counts in later stages and when you run checks yourself:
 

@@ -155,3 +155,89 @@ func TestWorkIsHandedBackIfItCanNotBeTriedOnceMore(t *testing.T) {
 		t.Errorf("ran %d times:\n%s", n, b.out)
 	}
 }
+
+// Return deterministic timeouts without waiting for the watcher's minimum.
+type slowBatchBackend struct {
+	web, api            atomic.Int32
+	first, retry, other Result
+	kept                atomic.Bool
+}
+
+func (b *slowBatchBackend) Run(_ context.Context, j Job, _ io.Writer) (Result, error) {
+	if j.Check == "web" {
+		b.web.Add(1)
+		return b.other, nil
+	}
+	if b.api.Add(1) == 1 {
+		return b.first, nil
+	}
+	b.kept.Store(j.Keep)
+	return b.retry, nil
+}
+
+func TestTimeoutKeepsBatchTogether(t *testing.T) {
+	for _, ahead := range []bool{false, true} {
+		t.Run(map[bool]string{true: "group", false: "direct"}[ahead], func(t *testing.T) {
+			_, b, g, waiting := grouping(t, parts, "web/a", "api/b")
+			head := b.git("rev-parse", "origin/main")
+			backend := &slowBatchBackend{first: Result{Late: 5 * time.Minute}, retry: Result{Passed: true, Run: time.Second}, other: Result{Passed: true, Run: 2 * time.Second}}
+			g.backend = backend
+			g.stage, g.ctx, g.done, g.ahead = "fast", t.Context(), make(bell, 1), ahead
+			g.events = newRecorder(b.repo, "main")
+			defer g.drop()
+			if ahead {
+				if _, err := g.choose(head, waiting); err != nil || len(g.running) != 1 {
+					t.Fatalf("start: %v, %d groups", err, len(g.running))
+				}
+				<-g.running[0].done
+				if err := g.takeAnswers(head, waiting); err != nil || len(g.ready) != 2 || len(g.split) != 0 {
+					t.Fatalf("group split: %v, %v", err, g.split)
+				}
+			}
+			a, err := g.land(t.Context(), head, waiting)
+			if err != nil || !a.landed || len(a.commits) != 2 {
+				t.Fatalf("batch: %+v, %v, %s", a, err, b.out)
+			}
+			if backend.api.Load() != 2 || backend.web.Load() != 1 || backend.kept.Load() || len(g.history.failed) != 0 {
+				t.Fatalf("api %d, web %d, kept %v, failed %v", backend.api.Load(), backend.web.Load(), backend.kept.Load(), g.history.failed)
+			}
+			msg := b.git("show", "-s", "--format=%B", a.commits[1])
+			if !strings.Contains(msg, "web passed") || !strings.Contains(msg, "api passed") || strings.Contains(msg, "failed=") {
+				t.Fatal(msg)
+			}
+		})
+	}
+}
+
+func TestBatchTimeoutBoundaries(t *testing.T) {
+	timeout := Result{Late: 5 * time.Minute}
+	broken := Result{Late: 5 * time.Minute, Tests: &Tests{Results: []TestResult{{Name: "broken", State: TestFailed}}}}
+	for _, tc := range []struct {
+		name  string
+		first Result
+		limit time.Duration
+		mixed bool
+		want  int32
+	}{
+		{"stuck", timeout, 0, false, 2},
+		{"explicit", timeout, time.Minute, false, 1},
+		{"assertion", broken, 0, false, 1},
+		{"mixed", timeout, 0, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			backend := &slowBatchBackend{first: tc.first, retry: timeout, other: Result{Passed: !tc.mixed}}
+			f.backend = backend
+			checks := []plannedCheck{{name: "web", key: "web", Run: "true"}, {name: "api", key: "api", Run: "true", Limit: tc.limit, keep: true}}
+			r := checkRun{Trib: f.Trib, retryTimeouts: true}
+			_, err := r.execute(t.Context(), f.git("rev-parse", "HEAD"), checks, nil)
+			failure, ok := errors.AsType[*failure](err)
+			if !ok || backend.api.Load() != tc.want || backend.web.Load() != 1 || len(failure.checks) != 1 {
+				t.Fatalf("failure %+v, api %d, web %d", err, backend.api.Load(), backend.web.Load())
+			}
+			if tc.mixed && (failure.checks[0].name != "web" || strings.Join(failure.unfinished, ",") != "api") {
+				t.Fatalf("wrong suspects %+v", failure)
+			}
+		})
+	}
+}
