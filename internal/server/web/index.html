@@ -74,6 +74,11 @@
     <section id="events" aria-labelledby="happened-title">
       <div class="top">
         <h2 id="happened-title">Events <span id="about" class="detail"></span></h2>
+        <span class="pick plain"><select id="feed" aria-label="Which events to show" autocomplete="off">
+          <option value="">Activity</option>
+          <option value="problems">Problems</option>
+          <option value="all">All events</option>
+        </select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
         <button id="raise" class="fold" type="button"></button>
       </div>
       <div id="happened"></div>

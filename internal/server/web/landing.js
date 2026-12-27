@@ -89,7 +89,7 @@ export function landingOf(id, data, stretch, pieces) {
   if (!run) return [title("Landing run", ""), el("p", "none", isComplete() ? "That landing run was too long ago, so what it did isn’t kept any more." : "Loading")];
   const n = run.work.length, gate = data.stages.find(s => !s.environment)?.name, over = run.state !== "running", lead = becameOf(run);
   const checks = run.checks.map(c => ({ ...c, typical_seconds: usualOf(data, { check: c.name, kind: gate }), said: over && c.state === "waiting" ? noteOf(c) : "", failedFirst: c.failed > 0 && c.state === "passed" }));
-  return [title(names[run.state] ?? "Didn’t land", ` ${[n > 1 ? `${n} together` : "", run.seconds != null ? length(run.seconds) : "", clock(run.last.time)].filter(Boolean).join(" · ")}`),
+  return [title(names[run.state] ?? "Didn’t land", ` ${[n > 1 ? `${n} together` : "", run.seconds > 0 ? length(run.seconds) + " run" : "", clock(run.last.time)].filter(Boolean).join(" · ")}`),
     lead ? el("p", failedRun(run) ? "lead trouble" : "lead", lead) : null, run.why && !lead.startsWith(run.why) ? el("p", "why", run.why) : null,
     ...measured(checks), ...n ? [heading("Work", `${n}`), ...run.work.flatMap(w => pieceOf(w, run))] : [], ...around(run)];
 }
