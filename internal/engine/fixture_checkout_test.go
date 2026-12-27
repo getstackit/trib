@@ -90,7 +90,10 @@ func stageFixture(r Repo, name string) bool {
 	}()
 	data, err := os.ReadFile(path)
 	var idx index.Index
-	if err != nil || index.NewDecoder(bytes.NewReader(data), batch.newHash()).Decode(&idx) != nil ||
+	if name == "" && os.IsNotExist(err) {
+		// The simulator's initial clone has no commit or index yet.
+		idx.Version = 2
+	} else if err != nil || index.NewDecoder(bytes.NewReader(data), batch.newHash()).Decode(&idx) != nil ||
 		idx.Version != 2 || idx.ResolveUndo != nil {
 		return false
 	}
@@ -284,5 +287,24 @@ func BenchmarkFixtureStaging(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestSimulationCloneStagesWithoutGit(t *testing.T) {
+	w := &world{dir: t.TempDir(), t: t}
+	w.setUp(w.dir, "init", "--bare", "--initial-branch=main", "--template=", "remote.git")
+	p := w.join("judge")
+	defer parties.Delete(p.repo.Dir)
+	for _, content := range []string{"initial\n", "edited\n"} {
+		if err := os.WriteFile(filepath.Join(p.repo.Dir, "file"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if !stageFixture(p.repo, "") {
+			t.Fatal("simulation clone fell back to git add")
+		}
+		if got := w.setUp(p.repo.Dir, "show", ":file"); got != strings.TrimSpace(content) {
+			t.Fatal("unexpected staged contents", got)
+		}
+		w.setUp(p.repo.Dir, "commit", "-qm", "change")
 	}
 }

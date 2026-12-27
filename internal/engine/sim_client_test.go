@@ -411,7 +411,9 @@ func (p *party) race() {
 	if err := files.write(dir); err != nil {
 		p.fail("%v", err)
 	}
-	p.setUp(dir, "add", "--all")
+	if !stageFixture(Repo{Dir: dir}, "") {
+		p.setUp(dir, "add", "--all")
+	}
 	p.setUp(dir, "commit", "--quiet", "-m", "Push "+w.id)
 	w.commit = p.setUp(dir, "rev-parse", "HEAD")
 	p.setUp(dir, "push", "--quiet", "origin", "HEAD:refs/heads/main")
