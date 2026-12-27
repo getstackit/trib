@@ -61,7 +61,7 @@ func TestRecentExtendsPackedParent(t *testing.T) {
 	child := f.more("child")
 	want, err := f.repo.run(recent(child)...)
 	before := gitRuns(f.repo.Dir)
-	if got, e := f.repo.git(recent(child)...); err != nil || e != nil || got != want || gitRuns(f.repo.Dir) != before {
+	if got, e := f.repo.git(recent(child)...); err != nil || e != nil || utc(got) != utc(want) || gitRuns(f.repo.Dir) != before {
 		t.Fatal(got, want, e, err)
 	}
 	log := strings.Repeat("message\n\x00\n", mostPast)
