@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	cfg "github.com/getstackit/trib/internal/config"
@@ -34,5 +35,19 @@ func TestConfigsAreRememberedApart(t *testing.T) {
 	}
 	if _, err := c.parse("stages: 1"); err == nil {
 		t.Error("a broken file went through")
+	}
+}
+
+// Somebody may add a project to a watcher before its trib.yaml has landed.
+func TestAMissingConfigIsSaidPlainly(t *testing.T) {
+	f := newFixture(t)
+	f.git("rm", "-q", "--ignore-unmatch", "trib.yaml")
+	f.git("commit", "-q", "--allow-empty", "-m", "no trib.yaml")
+	_, err := f.repo.config("HEAD")
+	if err == nil || !strings.Contains(err.Error(), "there is no trib.yaml in HEAD") || strings.Contains(err.Error(), "exit status") {
+		t.Errorf("said %v", err)
+	}
+	if _, err := f.repo.config("nowhere"); err == nil || !strings.Contains(err.Error(), "reading trib.yaml") {
+		t.Errorf("without such a commit it said %v", err)
 	}
 }
