@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/getstackit/trib/adapter"
 	cfg "github.com/getstackit/trib/internal/config"
 )
 
@@ -211,13 +212,13 @@ func (p *promoter) decide(ctx context.Context, job hookJob) (hook PromotionHook)
 	failed, bad := errors.AsType[*stepFailed](err)
 	switch late := untold(err); {
 	case err == nil:
-		hook.State = "passed"
+		hook.State = adapter.PromotionPassed
 	case late != nil:
-		hook.State, hook.Reason = "pending", late.Said
+		hook.State, hook.Reason = adapter.PromotionPending, late.Said
 	case bad:
-		hook.State, hook.Reason = "failed", failed.said
+		hook.State, hook.Reason = adapter.PromotionFailed, failed.said
 	default:
-		hook.State, hook.Reason = "unanswered", oneLine(err.Error(), 300)
+		hook.State, hook.Reason = adapter.PromotionUnanswered, oneLine(err.Error(), 300)
 	}
 	return hook
 }

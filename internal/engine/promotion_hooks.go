@@ -22,13 +22,15 @@ type PromotionReview struct {
 	Hooks  []PromotionHook `json:"hooks"`
 }
 
+const hookChecking adapter.PromotionVerdict = "checking"
+
 // PromotionHook keeps the verdict separate from what the project does with it.
 type PromotionHook struct {
-	Name     string    `json:"name"`
-	Advisory bool      `json:"advisory,omitempty"`
-	State    string    `json:"state"` // checking, passed, failed, pending or unanswered
-	Reason   string    `json:"reason,omitempty"`
-	Checked  time.Time `json:"checked"`
+	Name     string                   `json:"name"`
+	Advisory bool                     `json:"advisory,omitempty"`
+	State    adapter.PromotionVerdict `json:"state"` // checking, passed, failed, pending or unanswered
+	Reason   string                   `json:"reason,omitempty"`
+	Checked  time.Time                `json:"checked"`
 }
 
 func (h PromotionHook) String() string {
@@ -36,7 +38,7 @@ func (h PromotionHook) String() string {
 	if h.Advisory {
 		name += " (advisory)"
 	}
-	s := name + " " + h.State
+	s := name + " " + string(h.State)
 	if h.Reason != "" {
 		s += " — " + h.Reason
 	}
@@ -52,9 +54,9 @@ func (review PromotionReview) block(stage Stage) (string, bool) {
 	var waiting []string
 	for _, name := range stage.Promotion.Required {
 		i := slices.IndexFunc(review.Hooks, func(h PromotionHook) bool { return h.Name == name && !h.Advisory })
-		if i < 0 || review.Hooks[i].State == "checking" {
+		if i < 0 || review.Hooks[i].State == hookChecking {
 			waiting = append(waiting, name)
-		} else if h := review.Hooks[i]; h.State != "passed" {
+		} else if h := review.Hooks[i]; h.State != adapter.PromotionPassed {
 			return h.String(), false
 		}
 	}
@@ -120,19 +122,14 @@ func (p *promoter) runHook(ctx context.Context, job hookJob) {
 		err := p.repo.askAdapter(ctx, "trib-hook-"+hook.Name, call.request, &a)
 		hook.Checked = time.Now().UTC()
 		hook.Reason = oneLine(a.Reason, 300)
-		switch {
-		case err != nil:
+		if err != nil {
 			// An adapter's stderr may contain credentials. Keep it out of Git.
-			hook.State, hook.Reason = "unanswered", "no valid answer"
+			hook.State, hook.Reason = adapter.PromotionUnanswered, "no valid answer"
 			if ctx.Err() == nil {
 				fmt.Fprintf(p.out, "%s: promotion hook %s: %v\n", call.request.Stage, hook.Name, err)
 			}
-		case a.Pending:
-			hook.State = "pending"
-		case *a.Passed:
-			hook.State = "passed"
-		default:
-			hook.State = "failed"
+		} else {
+			hook.State = a.Verdict()
 		}
 		done <- hook
 	})
@@ -242,10 +239,10 @@ func (p *promoter) reviewStage(ctx context.Context, c *Config, head string, stag
 		}
 		r := PromotionReview{From: from, Commit: commit, Config: policy}
 		for _, name := range stage.Promotion.Required {
-			r.Hooks = append(r.Hooks, PromotionHook{Name: name, State: "checking"})
+			r.Hooks = append(r.Hooks, PromotionHook{Name: name, State: hookChecking})
 		}
 		for _, name := range stage.Promotion.Advisory {
-			r.Hooks = append(r.Hooks, PromotionHook{Name: name, State: "checking", Advisory: true})
+			r.Hooks = append(r.Hooks, PromotionHook{Name: name, State: hookChecking, Advisory: true})
 		}
 		rep.Reviews = append([]PromotionReview{r}, rep.Reviews...)
 		changed = true
@@ -261,7 +258,7 @@ func (p *promoter) reviewStage(ctx context.Context, c *Config, head string, stag
 				changed = true
 				continue
 			}
-			if hook.State == "passed" || hook.State == "failed" || time.Since(hook.Checked) < hookRetry {
+			if hook.State == adapter.PromotionPassed || hook.State == adapter.PromotionFailed || time.Since(hook.Checked) < hookRetry {
 				continue
 			}
 			if p.hooks.running[call] == nil {
