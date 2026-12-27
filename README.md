@@ -822,6 +822,13 @@ the differences from any proven tip matched the given patterns. Patterns use
 Go's `path.Match` on repository paths, so `*` stays within a directory.
 This doesn't change the checks or establish that a file is safe to leave out.
 
+The table of checks that ran again though the files they mostly run for hadn't changed
+shows which [`files`](#checking-only-what-a-change-affects) may be too wide. If most runs
+of a check had a `*.go` file changed, it counts those that had none and names what had
+changed instead. It uses the `files` in `trib.yaml` today, so once a check leaves something
+out, the runs for that are no longer counted. What changed is counted against main before the
+landing or a tip with evidence, whichever is closest. A single such run isn't shown.
+
 ### Would checking the predicted merge help?
 
 `trib commit -shadow` uses the fetch for conflict warnings to predict which

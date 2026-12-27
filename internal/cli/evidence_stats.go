@@ -66,6 +66,7 @@ func writeEvidenceStats(out io.Writer, s *engine.EvidenceStats, branch string, w
 			fmt.Fprintf(w, "  %d\t%q\n", s.Files[file], file)
 		}
 	}
+	writeUnusualRuns(w, s.Checks)
 	if slices.ContainsFunc(checks, func(name string) bool { return len(s.Checks[name].Shadow) > 0 }) {
 		fmt.Fprintln(w, "\nShadow predictions for submitted tips, assuming the usual checks still run")
 		fmt.Fprintln(w, "check\tpolicy\tsamples\tchanged\tmatches\treruns covered\textra agent time\tof which missed\tworker time at most")
@@ -89,4 +90,30 @@ func writeEvidenceStats(out io.Writer, s *engine.EvidenceStats, branch string, w
 		fmt.Fprintln(w, "Matches count once per batch. Other evidence may also have covered the same inputs.")
 	}
 	return w.Flush()
+}
+
+// writeUnusualRuns leaves out what happened only once, which says little.
+func writeUnusualRuns(w io.Writer, checks map[string]*engine.EvidenceCounts) {
+	names := slices.Sorted(maps.Keys(checks))
+	names = slices.DeleteFunc(names, func(name string) bool { u := checks[name].Unusual; return u == nil || u.Runs < 2 })
+	if len(names) == 0 {
+		return
+	}
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(checks[b].Unusual.Seconds, checks[a].Unusual.Seconds) })
+	fmt.Fprintln(w, "\nChecks that ran again though the files they mostly run for hadn't changed, with today's files")
+	fmt.Fprintln(w, "check\tmostly runs for\truns without\tworker time\tchanged instead, by runs")
+	for _, name := range names {
+		u := checks[name].Unusual
+		files := slices.Sorted(maps.Keys(u.Files))
+		slices.SortStableFunc(files, func(a, b string) int { return cmp.Compare(u.Files[b], u.Files[a]) })
+		var changed []string
+		for _, file := range files[:min(3, len(files))] {
+			changed = append(changed, fmt.Sprintf("%q %d", file, u.Files[file]))
+		}
+		if more := len(files) - len(changed); more > 0 {
+			changed = append(changed, fmt.Sprintf("%d more", more))
+		}
+		fmt.Fprintf(w, "%s\t%s\t%d of %d\t%s\t%s\n", name, u.Mostly, u.Runs, u.Of, orDash(u.Seconds), strings.Join(changed, ", "))
+	}
+	fmt.Fprintln(w, "If a check can't read those files, leave them out of its files in trib.yaml. This doesn't show whether it reads them.")
 }

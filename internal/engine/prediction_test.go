@@ -161,7 +161,7 @@ func TestShadowRequiresCompatiblePlatformToSaveWork(t *testing.T) {
 	for _, anywhere := range []bool{false, true} {
 		c.Anywhere = anywhere
 		var counts EvidenceCounts
-		if err := f.measureCheck(t.Context(), &EvidenceStats{}, &counts, c, tree, []tipEvidence{tip}, proof, nil); err != nil {
+		if _, err := f.measureCheck(t.Context(), &EvidenceStats{}, &counts, c, tree, []tipEvidence{tip}, proof, nil); err != nil {
 			t.Fatal(err)
 		}
 		if got := counts.Shadow["queue"]; got == nil || got.Matches != 1 || (got.WorkerSeconds == 1) != anywhere {
