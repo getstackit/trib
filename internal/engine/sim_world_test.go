@@ -322,11 +322,6 @@ func (p *party) arrived(kind string, refs []pushed) {
 
 // start runs git, if it takes git to do that.
 func (p *party) start(cmd *exec.Cmd) error {
-	if cmd.Args[1] == "-c" {
-		if handled, err := p.commitTree(cmd); handled {
-			return err
-		}
-	}
 	// Plan a mirror just once. The generic fixture would read both
 	// repositories before finding it needs a prune or a new commit.
 	if cmd.Args[1] == "fetch" && simulationMirror(cmd.Args[1:]) {

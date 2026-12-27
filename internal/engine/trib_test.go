@@ -251,7 +251,11 @@ func timedMachines(t *testing.T) (a, b *fixture) {
 
 func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 	t.Helper()
-	head := a.git("rev-parse", "--verify", "main") + "\n"
+	head, ok := a.repo.singleRef("refs/heads/main")
+	if !ok || head == "" {
+		t.Fatal("missing main in fixture")
+	}
+	head += "\n"
 	// This comes to the same as a push and a clone, which take about 15 programs.
 	remote, dir := t.TempDir(), t.TempDir()
 	a.copy(filepath.Join(templates(), "bare"), remote)

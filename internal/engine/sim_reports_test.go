@@ -194,40 +194,94 @@ func (r Repo) simCode(id string) (code, bool) {
 	return c, visit(id, "")
 }
 
-// Only the simulator controls both identities and the clock. TestMain's
-// author environment takes precedence over -c author.* and user.*. Keep
-// revision expressions, duplicate parents and unknown options on Git.
-func (p *party) commitTree(cmd *exec.Cmd) (bool, error) {
+// TestMain fixes the author even when -c author.* is present. Only
+// intercept TRIB's stdin commits in the disposable clones. Keep explicit
+// dates (including earlierRequest), other identities and options on Git.
+func (r Repo) fixtureCommit(cmd *exec.Cmd) (bool, error) {
 	args := cmd.Args[1:]
-	if len(args) < 8 || args[6] != "commit-tree" || !isID(args[7]) {
+	request := len(args) == 6 && slices.Equal(args[:3], []string{"-c", "commit.gpgSign=false", "commit-tree"}) &&
+		args[4] == "-p" && isID(args[5]) && args[3] == args[5]+"^{tree}"
+	if !request {
+		if len(args) < 8 || args[6] != "commit-tree" || !isID(args[7]) {
+			return false, nil
+		}
+		synthetic := slices.Equal(args[:6], []string{"-c", "user.name=trib", "-c", "user.email=" + tribAddress, "-c", "commit.gpgSign=false"})
+		landing := slices.Equal(args[:3], []string{"-c", "commit.gpgSign=false", "-c"}) && strings.HasPrefix(args[3], "author.name=") &&
+			args[4] == "-c" && strings.HasPrefix(args[5], "author.email=")
+		if !synthetic && !landing {
+			return false, nil
+		}
+	}
+	_, simulated := parties.Load(r.Dir)
+	if _, dated := requestDates.Load(r.Dir); dated || !simulated && sessionFor(r) == nil || !r.plainHistory() {
 		return false, nil
 	}
-	synthetic := slices.Equal(args[:6], []string{"-c", "user.name=trib", "-c", "user.email=" + tribAddress, "-c", "commit.gpgSign=false"})
-	landing := slices.Equal(args[:3], []string{"-c", "commit.gpgSign=false", "-c"}) && strings.HasPrefix(args[3], "author.name=") &&
-		args[4] == "-c" && strings.HasPrefix(args[5], "author.email=")
-	if !synthetic && !landing {
+	env := cmd.Environ()
+	value := func(key string) string {
+		for _, line := range env {
+			if v, ok := strings.CutPrefix(line, key+"="); ok {
+				return v
+			}
+		}
+		return ""
+	}
+	name, email := "trib", tribAddress
+	if request {
+		name, email = "t", "t@example.com"
+	}
+	if value("GIT_AUTHOR_NAME") != "t" || value("GIT_AUTHOR_EMAIL") != "t@example.com" ||
+		value("GIT_COMMITTER_NAME") != name || value("GIT_COMMITTER_EMAIL") != email {
 		return false, nil
 	}
-	if os.Getenv("GIT_AUTHOR_NAME") != "t" || os.Getenv("GIT_AUTHOR_EMAIL") != "t@example.com" ||
-		!slices.Contains(cmd.Env, "GIT_COMMITTER_NAME=trib") || !slices.Contains(cmd.Env, "GIT_COMMITTER_EMAIL="+tribAddress) {
+	now := time.Now()
+	date := ""
+	if simulated {
+		now = now.UTC()
+		date = fmt.Sprintf("@%d +0000", now.Unix())
+	}
+	if value("GIT_AUTHOR_DATE") != date || value("GIT_COMMITTER_DATE") != date {
 		return false, nil
 	}
-	if kind, _, ok := p.repo.object(args[7]); !ok || kind != "tree" {
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return false, nil
+	}
+	reader := git.ObjectReader{Dirs: dirs}
+	defer reader.Close()
+	var tree string
+	var parents []string
+	if request {
+		kind, data, ok := reader.Read(args[5])
+		if !ok || kind != "commit" {
+			return false, nil
+		}
+		tree, _, ok = commitLinks(data)
+		if !ok {
+			return false, nil
+		}
+		parents = []string{args[5]}
+	} else {
+		tree = args[7]
+		for i := 8; i < len(args); i += 2 {
+			if args[i] != "-p" || i+1 == len(args) || slices.Contains(parents, args[i+1]) {
+				return false, nil
+			}
+			if kind, _, ok := reader.Read(args[i+1]); !ok || kind != "commit" {
+				return false, nil
+			}
+			parents = append(parents, args[i+1])
+		}
+	}
+	if kind, _, ok := reader.Read(tree); !ok || kind != "tree" {
 		return false, nil
 	}
 	var data bytes.Buffer
-	fmt.Fprintln(&data, "tree", args[7])
-	for i := 8; i < len(args); i += 2 {
-		if args[i] != "-p" || i+1 == len(args) || slices.Contains(args[8:i], args[i+1]) {
-			return false, nil
-		}
-		if kind, _, ok := p.repo.object(args[i+1]); !ok || kind != "commit" {
-			return false, nil
-		}
-		fmt.Fprintln(&data, "parent", args[i+1])
+	fmt.Fprintln(&data, "tree", tree)
+	for _, id := range parents {
+		fmt.Fprintln(&data, "parent", id)
 	}
-	now := time.Now().Unix()
-	fmt.Fprintf(&data, "author t <t@example.com> %d +0000\ncommitter trib <%s> %d +0000\n\n", now, tribAddress, now)
+	stamp := fmt.Sprintf("%d %s", now.Unix(), now.Format("-0700"))
+	fmt.Fprintf(&data, "author t <t@example.com> %s\ncommitter %s <%s> %s\n\n", stamp, name, email, stamp)
 	body, err := io.ReadAll(cmd.Stdin)
 	if err != nil {
 		return true, err
@@ -237,7 +291,7 @@ func (p *party) commitTree(cmd *exec.Cmd) (bool, error) {
 		return false, nil
 	}
 	data.Write(body)
-	batch := objectBatch{repo: p.repo}
+	batch := objectBatch{repo: r}
 	id := batch.add(1, "commit", data.Bytes())
 	if err := batch.store(context.Background()); err != nil {
 		return true, err
@@ -256,29 +310,76 @@ func checkSimulationObjects(t *testing.T) {
 	f.write("docs/blank", "")
 	tree := f.git("write-tree")
 	head := f.git("rev-parse", "HEAD")
+	f.git("repack", "-ad")
 	p := &party{repo: f.repo}
 	parties.Store(f.repo.Dir, p)
 	defer parties.Delete(f.repo.Dir)
-	for _, message := range []string{"title", "title\n\nbody\n"} {
-		args := []string{"-c", "commit.gpgSign=false", "-c", "author.name=person", "-c", "author.email=other@example.com", "commit-tree", tree, "-p", head}
-		cmd := exec.Command("git", args...)
-		cmd.Dir = f.repo.Dir
-		cmd.Env = append(os.Environ(), "GIT_COMMITTER_NAME=trib", "GIT_COMMITTER_EMAIL="+tribAddress)
-		onTime(cmd)
-		cmd.Stdin = strings.NewReader(message)
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		if handled, err := p.commitTree(cmd); !handled || err != nil {
-			t.Fatal(handled, err)
+	for _, args := range [][]string{
+		{"-c", "commit.gpgSign=false", "-c", "author.name=person", "-c", "author.email=other@example.com", "commit-tree", tree, "-p", head},
+		{"-c", "commit.gpgSign=false", "commit-tree", head + "^{tree}", "-p", head},
+	} {
+		for _, message := range []string{"title", "title\n\nbody\n"} {
+			cmd := exec.Command("git", args...)
+			cmd.Dir = f.repo.Dir
+			if len(args) > 6 {
+				cmd.Env = append(os.Environ(), "GIT_COMMITTER_NAME=trib", "GIT_COMMITTER_EMAIL="+tribAddress)
+			}
+			onTime(cmd)
+			cmd.Stdin = strings.NewReader(message)
+			var out bytes.Buffer
+			cmd.Stdout = &out
+			if handled, err := p.repo.fixtureCommit(cmd); !handled || err != nil {
+				t.Fatal(handled, err)
+			}
+			id := strings.TrimSpace(out.String())
+			cmd.Stdin, cmd.Stdout = strings.NewReader(message), nil
+			want, err := cmd.Output()
+			if err != nil || id != strings.TrimSpace(string(want)) {
+				t.Fatalf("got %s, want %s (%v)", id, want, err)
+			}
+			if got, ok := f.repo.simCode(id); !ok || !reflect.DeepEqual(got, p.archive(id)) {
+				t.Fatal("code differs from git archive", got)
+			}
 		}
-		id := strings.TrimSpace(out.String())
-		cmd.Stdin, cmd.Stdout = strings.NewReader(message), nil
-		want, err := cmd.Output()
-		if err != nil || id != strings.TrimSpace(string(want)) {
-			t.Fatalf("got %s, want %s (%v)", id, want, err)
-		}
-		if got, ok := f.repo.simCode(id); !ok || !reflect.DeepEqual(got, p.archive(id)) {
-			t.Fatal("code differs from git archive", got)
-		}
+	}
+}
+
+func TestFixtureCommitMatchesGit(t *testing.T) {
+	a, _ := twoMachines(t)
+	head := a.git("rev-parse", "HEAD")
+	tree := a.git("rev-parse", "HEAD^{tree}")
+	const body = "title\n\nbody\n"
+	args := []string{"-c", "commit.gpgSign=false", "-c", "author.name=t", "-c", "author.email=t@example.com", "commit-tree", tree, "-p", head}
+	cmd := exec.Command("git", args...)
+	cmd.Dir = a.repo.Dir
+	cmd.Env = append(os.Environ(), "GIT_COMMITTER_NAME=trib", "GIT_COMMITTER_EMAIL="+tribAddress)
+	cmd.Stdin = strings.NewReader(body)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if handled, err := a.repo.fixtureCommit(cmd); !handled || err != nil {
+		t.Fatal(handled, err)
+	}
+	id := strings.TrimSpace(out.String())
+	c, ok := a.repo.localCommit(id)
+	if !ok {
+		t.Fatal("missing commit")
+	}
+	stamp := c.committed.Format(time.RFC3339)
+	cmd.Env = append(cmd.Env, "GIT_AUTHOR_DATE="+stamp, "GIT_COMMITTER_DATE="+stamp)
+	cmd.Stdin, cmd.Stdout = strings.NewReader(body), nil
+	if handled, _ := a.repo.fixtureCommit(cmd); handled {
+		t.Fatal("ignored custom dates")
+	}
+	want, err := cmd.Output()
+	if err != nil || id != strings.TrimSpace(string(want)) {
+		t.Fatalf("got %s, want %s (%v)", id, want, err)
+	}
+	a.earlierRequest()
+	request, err := a.repo.emptyCommit(t.Context(), head, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := a.repo.localCommit(request); !ok || time.Since(c.committed) < time.Minute {
+		t.Fatal("lost earlier request date")
 	}
 }
