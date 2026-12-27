@@ -97,10 +97,14 @@ func gitCommand(ctx context.Context, args ...string) *exec.Cmd {
 	if cmd.Err == nil && filepath.IsAbs(cmd.Path) {
 		for _, dir := range filepath.SplitList(path) {
 			if !filepath.IsAbs(dir) {
-				return cmd
+				break
+			}
+			// Directories after the selected Git do not affect its lookup.
+			if filepath.Join(dir, "git") == cmd.Path {
+				lastGit.Store(&gitLocation{path, cmd.Path})
+				break
 			}
 		}
-		lastGit.Store(&gitLocation{path, cmd.Path})
 	}
 	return cmd
 }

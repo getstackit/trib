@@ -262,7 +262,7 @@ func BenchmarkGitCommand(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	b.Setenv("PATH", strings.Repeat(b.TempDir()+string(os.PathListSeparator), 16)+filepath.Dir(git))
+	b.Setenv("PATH", strings.Repeat(b.TempDir()+string(os.PathListSeparator), 16)+filepath.Dir(git)+string(os.PathListSeparator)+".")
 	repo := Repository{Exec: func(cmd *exec.Cmd) error { return cmd.Err }}
 	b.ReportAllocs()
 	for b.Loop() {
