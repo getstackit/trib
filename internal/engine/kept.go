@@ -126,20 +126,30 @@ dir=$1 fresh=$2 commit=$3 common=$4 url=$5 temp=$6
 if [ -n "$temp" ]; then rm -rf "$temp"; mkdir -p "$temp"; fi
 if [ "$fresh" = true ]; then
 	rm -rf "$dir"
-	mkdir -p "$dir"
 	GIT_DEFAULT_REF_FORMAT=files git init --quiet --template= "$dir"
 fi
 cd "$dir"
-rm -rf .git/refs .git/shallow
-mkdir -p .git/refs .git/objects/info
+if [ "$fresh" = false ]; then
+	rm -rf .git/refs .git/shallow
+	mkdir -p .git/refs .git/objects/info
+fi
 cat >.git/packed-refs
 echo "$common/objects" >.git/objects/info/alternates
 if [ -f "$common/shallow" ]; then cp "$common/shallow" .git/shallow; fi
 echo "$commit" >.git/HEAD
-if [ -n "$url" ]; then git config remote.origin.url "$url"; fi
+if [ -n "$url" ]; then
+	if [ "$fresh" = true ]; then
+		printf '[remote "origin"]\n\turl = "%s"\n' "$url" >>.git/config
+	else
+		git config remote.origin.url "$url"
+	fi
+fi
 git -c core.hooksPath=/dev/null reset --quiet --hard
 if [ "$fresh" = false ]; then git -c core.hooksPath=/dev/null clean -ffdq; fi
 `
+
+// Escapes recognized inside a double-quoted git config value.
+var quoteConfigValue = strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "\n", "\\n", "\t", "\\t", "\b", "\\b")
 
 func (l *Local) prepare(ctx context.Context, k *kept, commit, common string) error {
 	last, err := io.ReadAll(k.lock)
@@ -156,8 +166,14 @@ func (l *Local) prepare(ctx context.Context, k *kept, commit, common string) err
 	if err != nil {
 		return err
 	}
-	url, _ := l.repo.git("config", "--get", "remote."+remoteName+".url") // there may be none
-	temp := ""                                                           // it stays the same, because build tools can take a new one for a change
+	// An absent origin is a successful empty answer, reusable until the
+	// repository's config changes. Only append to a freshly initialized
+	// config. On reuse Git must replace any setting the check left there.
+	url, _ := l.repo.git("config", "--get", "--default=", "remote."+remoteName+".url")
+	if k.fresh {
+		url = quoteConfigValue.Replace(url)
+	}
+	temp := "" // it stays the same, because build tools can take a new one for a change
 	if l.numbers != nil {
 		temp = k.temp()
 	}

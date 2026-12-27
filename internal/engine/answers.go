@@ -108,7 +108,11 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	command, args := args[0], args[1:]
 	switch command {
 	case "remote", "config":
-		if command == "config" && (len(args) != 2 || args[0] != "--get") || command == "remote" && len(args) > 0 && args[0] != "get-url" {
+		if command == "config" && (len(args) < 2 || args[0] != "--get" ||
+			len(args) != 2 && (len(args) != 3 || args[1] != "--default=")) {
+			return "", false
+		}
+		if command == "remote" && len(args) > 0 && args[0] != "get-url" {
 			return "", false
 		}
 		config, ok := r.shared("config")
