@@ -332,7 +332,7 @@ type queueScan struct {
 // withdraws the request, even if no client was there to clear its ref.
 func (r Repo) scan(target, head string) (queueScan, error) {
 	defer r.lockRefs()()
-	tips, err := r.tips(head)
+	scan, err := r.scanBranches(target, head)
 	if err != nil {
 		return queueScan{}, err
 	}
@@ -340,7 +340,6 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 	if err != nil {
 		return queueScan{}, err
 	}
-	scan := queueScan{tips: tips}
 	if !isHotfixBranch(target) {
 		if err := scan.includeEarlier(r, target, head, markers); err != nil {
 			return queueScan{}, err

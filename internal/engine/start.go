@@ -21,16 +21,18 @@ const (
 
 // workCommit is a commit that hasn't landed.
 type workCommit struct {
-	sha     string
-	parents []string
-	title   string
-	time    time.Time // when it was first made, whatever was rebased since
-	starts  string    // the branch it announces
-	drops   string    // the branch it gives up
-	mends   string    // the stage that it is a hotfix for
-	empty   bool      // it changes no files
-	by      Makers    // what it says about who made it
-	at      int       // its place among the others; a commit comes before its parents
+	sha           string
+	author, email string
+	committed     time.Time
+	parents       []string
+	title         string
+	time          time.Time // when it was first made, whatever was rebased since
+	starts        string    // the branch it announces
+	drops         string    // the branch it gives up
+	mends         string    // the stage that it is a hotfix for
+	empty         bool      // it changes no files
+	by            Makers    // what it says about who made it
+	at            int       // its place among the others; a commit comes before its parents
 }
 
 // says reports whether a commit is only there to tell trib something.
@@ -51,15 +53,15 @@ func (r Repo) log(head string, tips []string, args ...string) (string, error) {
 func (r Repo) work(head string, tips ...string) ([]workCommit, error) {
 	out, err := r.log(head, tips, "--topo-order", "--boundary", "--format=%m%x00%H%x00%P%x00%T%x00%aI%x00"+
 		trailers(startTrailer)+"%x00"+trailers(dropTrailer)+"%x00"+trailers(hotfixForTrailer)+"%x00"+
-		eachTrailer(agentTrailer)+"%x00"+eachTrailer(personTrailer)+"%x00%s")
+		eachTrailer(agentTrailer)+"%x00"+eachTrailer(personTrailer)+"%x00%cI%x00%an%x00%ae%x00%s")
 	if err != nil {
 		return nil, err
 	}
 	var found []workCommit
 	trees := map[string]string{}
 	for line := range strings.Lines(out) {
-		f := strings.SplitN(strings.TrimSuffix(line, "\n"), "\x00", 11)
-		if len(f) != 11 {
+		f := strings.SplitN(strings.TrimSuffix(line, "\n"), "\x00", 14)
+		if len(f) != 14 {
 			return nil, fmt.Errorf("unexpected output from git log: %q", line)
 		}
 		trees[f[1]] = f[3]
@@ -70,8 +72,12 @@ func (r Repo) work(head string, tips ...string) ([]workCommit, error) {
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, workCommit{sha: f[1], parents: strings.Fields(f[2]), time: when,
-			starts: f[5], drops: f[6], mends: f[7], title: f[10], at: len(found),
+		committed, err := time.Parse(time.RFC3339, f[10])
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, workCommit{committed: committed, author: f[11], email: f[12], sha: f[1], parents: strings.Fields(f[2]), time: when,
+			starts: f[5], drops: f[6], mends: f[7], title: f[13], at: len(found),
 			by: readMakers(strings.Split(f[8], "\x01"), strings.Split(f[9], "\x01"))})
 	}
 	for i := range found {

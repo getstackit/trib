@@ -97,6 +97,9 @@ func (p *QueuePause) closedTo(q Request) *Verdict {
 // pause reads what is paused for a branch. It is nil if nobody ever paused anything.
 func (r Repo) pause(target string) (*QueuePause, error) {
 	ref := protocol.Branches + protocol.PauseBranch(target)
+	if id, err := r.ref(ref); err == nil && id == "" {
+		return nil, nil
+	}
 	out, err := r.git("for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:iso-strict)%00%(contents:body)%01", ref)
 	if err != nil {
 		return nil, err
