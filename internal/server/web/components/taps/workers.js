@@ -6,5 +6,5 @@ export const wide = [
   ["a worker", "[data-tip^=worker] .place", () => $("explain").hidden && text($("list")).includes("Ran before") && Boolean(document.querySelector(".worker.chosen"))],
   ["All workers", "#list [data-show=workers]", () => text($("list")).includes("Waiting for a worker")],
   ["a worker in the list", "#list [data-show^=worker]", () => text($("list")).includes("Ran before")],
-  ["the same worker again", ".worker.chosen .place", () => !text($("list")).includes("Ran before")],
+  ["the same worker again", ".worker.chosen .place", () => text($("list")).includes("Ran before")],
 ];

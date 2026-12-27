@@ -190,7 +190,7 @@ function runLength(data) {
   return times[Math.floor(times.length / 2)] ?? 0;
 }
 
-const about = seconds => seconds < 50 ? `about ${Math.max(5, Math.ceil(seconds / 10) * 10)}s` : `about ${Math.round(seconds / 60) || 1}m`;
+export const about = seconds => seconds < 50 ? `about ${Math.max(5, Math.ceil(seconds / 10) * 10)}s` : `about ${Math.round(seconds / 60) || 1}m`;
 
 // runsOf splits the work that is ready into what lands on each run of the checks, and
 // says when that is, if nothing fails.

@@ -1960,9 +1960,12 @@ Opening a branch highlights its dependencies and the work that builds on it. Pic
 **Follow branch** to keep its position above the river while you look at other work.
 The link remembers the branch and shows where it landed while it is in the recent history.
 
-If [workers](#running-checks-on-other-machines) run the checks, **Checking** has a
-place for each check that they can run at once, hatched where one runs. Pick it to see what
-each worker runs, for how long, and what waits for one.
+**Landing** is the work that is checked together now. Pick it to see when all of it lands or
+which check it waits for, how long each check takes against its usual time, and what is next.
+
+If [workers](#running-checks-on-other-machines) run the checks, **Landing** has a
+place for each check that they can run at once, hatched where one runs. Pick a place to see what
+that worker runs, for how long, and **Workers** at the top for all of them and what waits.
 
 Pick the name of a check that runs to see what it prints, as it prints it. That shows where a
 check hangs. The names are links in the list of workers, in work that is being checked and under
@@ -2004,7 +2007,7 @@ in which nothing broke.
 What happened is beside the river, newest first, and grows as it happens. On a phone it stays at
 the bottom of the screen. Pick a stage, a commit or a piece of work, or search, and only the
 events about that are left. Pick an event, and the river shows where the work or commit is
-now. Pick something again to let go of it. The steps of a landing, of a stage that
+now. Close lets go of what you picked. The steps of a landing, of a stage that
 checks a commit and of a promotion are one entry, which says how that stands and which checks
 failed on the way. Open it to see each step.
 
