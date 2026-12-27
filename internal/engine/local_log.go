@@ -10,6 +10,9 @@ import (
 // Match only the exact log requests we can answer. The answer cache
 // checks plainHistory for these formats, even on a hit.
 func localLogFormat(args []string) bool {
+	if len(args) >= 5 && len(args) <= 4+shortWalk && args[0] == "--topo-order" {
+		return args[1] == "--boundary" && args[2] == workFormat && strings.HasPrefix(args[3], "^")
+	}
 	switch len(args) {
 	case 3:
 		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "-1" && args[1] == "--format=%B" ||
@@ -19,8 +22,6 @@ func localLogFormat(args []string) bool {
 	case 6:
 		return args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
 			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat
-	case 5:
-		return args[0] == "--topo-order" && args[1] == "--boundary" && args[2] == workFormat && strings.HasPrefix(args[3], "^")
 	}
 	return false
 }
@@ -43,11 +44,20 @@ func (r Repo) localLog(args []string) (string, bool) {
 		}
 		return r.passSubjects(id)
 	case "--topo-order", "-z":
-		base := args[len(args)-2][1:]
+		work := args[0] == "--topo-order"
+		exclude := 2
+		if work {
+			exclude = 3
+		}
+		base := args[exclude][1:]
 		if strings.HasPrefix(base, "refs/") {
 			_, base = r.resolve(base)
 		}
-		return r.linearLog(base, id, args[0] == "--topo-order")
+		tips := args[exclude+1:]
+		if len(tips) > 1 {
+			return r.stackLog(base, tips)
+		}
+		return r.linearLog(base, id, work)
 	default:
 		return r.recentObjects(id)
 	}
@@ -75,9 +85,67 @@ func (r Repo) passSubjects(id string) (string, bool) {
 	return "", false
 }
 
+// stackLog handles several short branches built on the same target.
+// Read shared parents once. With no merges, --topo-order starts with
+// the newest tip (argument order for ties), then follows its parents
+// until a parent still has another child. Emit the target once, last.
+func (r Repo) stackLog(base string, tips []string) (string, bool) {
+	if !isID(base) {
+		return "", false
+	}
+	commits := make(map[string]localCommit)
+	children := make(map[string]int)
+	var starts []string
+	for _, tip := range tips {
+		if !isID(tip) {
+			return "", false
+		}
+		for id := tip; id != base; {
+			if _, seen := commits[id]; seen {
+				break
+			}
+			if len(commits) >= shortWalk-1 {
+				return "", false
+			}
+			c, ok := r.localCommit(id)
+			if !ok || len(c.parents) != 1 {
+				return "", false
+			}
+			if id == tip {
+				starts = append(starts, id)
+			}
+			commits[id] = c
+			id = c.parents[0]
+			children[id]++
+		}
+	}
+	if len(commits) == 0 {
+		return "", false
+	}
+	// A tip listed before its descendant was added to starts too.
+	starts = slices.DeleteFunc(starts, func(id string) bool { return children[id] != 0 })
+	slices.SortStableFunc(starts, func(a, b string) int { return commits[b].committed.Compare(commits[a].committed) })
+	var out strings.Builder
+	for _, tip := range starts {
+		for id := tip; id != base && children[id] == 0; {
+			c := commits[id]
+			if !c.writeWork(&out, ">") {
+				return "", false
+			}
+			id = c.parents[0]
+			children[id]--
+		}
+	}
+	c, ok := r.localCommit(base)
+	if !ok || !c.writeWork(&out, "-") {
+		return "", false
+	}
+	return strings.TrimSuffix(out.String(), "\n"), true
+}
+
 // A branch built directly on the target has only one possible ordering.
 // Require the exact base. Leave divergent branches, merges and longer
-// ranges to Git, together with every multi-tip query.
+// ranges to Git.
 func (r Repo) linearLog(base, id string, work bool) (string, bool) {
 	if !isID(base) {
 		return "", false
