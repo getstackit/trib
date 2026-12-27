@@ -45,8 +45,9 @@ type Extent struct {
 	Passed []string `json:"passed,omitempty"`
 	// Evidence maps each matching check to the commit that recorded it.
 	// Unproven lists the remaining first-stage checks when we examined the tip.
-	Evidence map[string]string `json:"evidence,omitempty"`
-	Unproven []string          `json:"unproven,omitempty"`
+	FromRequest []string          `json:"fromRequest,omitempty"`
+	Evidence    map[string]string `json:"evidence,omitempty"`
+	Unproven    []string          `json:"unproven,omitempty"`
 }
 
 const (
@@ -209,7 +210,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 	if err != nil {
 		return err
 	}
-	of := func(tip, on string) (e Extent, err error) {
+	of := func(tip, on string, work ...Request) (e Extent, err error) {
 		var below map[string]bool
 		if on != "" {
 			below = u.reach(u.tips[on])
@@ -232,7 +233,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		if len(e.Folders) == 0 {
 			return e, nil
 		}
-		if len(found) == 0 && len(landed) == 0 {
+		if len(found) == 0 && len(landed) == 0 && (len(work) == 0 || len(work[0].proofs) == 0) {
 			e.Unproven = config.Stages[0].Checks
 			return e, nil
 		}
@@ -241,6 +242,10 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		}
 		checks, err := t.planChecks(config, config.Stages[0], tip, found)
 		for _, c := range checks {
+			t.requestProof(&c, work)
+			if c.carried != "" {
+				e.FromRequest = append(e.FromRequest, c.name)
+			}
 			if c.evidence != "" {
 				e.Passed = append(e.Passed, c.name)
 				if e.Evidence == nil {
@@ -261,7 +266,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 	}
 	for i := range q.Requests {
 		r := &q.Requests[i]
-		if r.Extent, err = of(r.SHA, r.On); err != nil {
+		if r.Extent, err = of(r.SHA, r.On, *r); err != nil {
 			return err
 		}
 	}

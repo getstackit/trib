@@ -155,6 +155,7 @@ type plannedCheck struct {
 	all      bool            // whether it gets all files, whatever it declares
 	key      EvidenceKey     // of its evidence
 	note     string          // why it gets all files, if that isn't what trib.yaml says
+	carried  string          // a matching pass to preserve when the request ref goes away
 	evidence string          // commit holding passing evidence, or empty
 	keep     bool            // whether it may start from what earlier runs left
 	telling  bool            // whether it can soon show which work is to blame for a failure
@@ -224,7 +225,7 @@ func (t *Trib) place(target string, stage Stage) (*plan, error) {
 	return p, nil
 }
 
-func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, error) {
+func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Request) (*plan, error) {
 	p, err := t.place(target, stage)
 	if err != nil {
 		return nil, err
@@ -238,6 +239,7 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, er
 		p.checks, err = t.planChecks(config, stage, target, found)
 		for i := range p.checks {
 			c := &p.checks[i]
+			t.requestProof(c, work)
 			c.typical = typicalDuration(c.name, timings)
 			if c.typical == 0 {
 				c.typical = t.live.runDuration(stage.Name, c.name)

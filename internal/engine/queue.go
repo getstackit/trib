@@ -60,6 +60,7 @@ type Request struct {
 	Makers
 	Extent
 
+	proofs            []evidence         // carried by the request, separate from branch history
 	reviewRefused     bool               // the refusal may be for an included branch rather than this request
 	handedBy          Makers             // who handed it over
 	asksFirst         *First             // what the request says about its priority
