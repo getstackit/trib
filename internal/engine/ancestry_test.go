@@ -101,3 +101,25 @@ func BenchmarkPackedRefsGuard(b *testing.B) {
 		}
 	}
 }
+
+func TestHistoryContains(t *testing.T) {
+	first, last, other := strings.Repeat("1", 40), strings.Repeat("2", 40), strings.Repeat("3", 40)
+	log := first + "\ntree\n" + other + "\n\x00\n" + last + "\nmessage\n" + other + "\n\x00"
+	if !historyContains(log, first) || !historyContains(log, last) || historyContains(log, other) {
+		t.Fatal("only a commit at the start of an entry should match")
+	}
+	if historyContains(first+"0\n", first) || historyContains("", first) {
+		t.Fatal("matched an incomplete entry")
+	}
+}
+
+func BenchmarkHistoryContains(b *testing.B) {
+	id := strings.Repeat("b", 40)
+	entry := strings.Repeat("a", 40) + "\n" + strings.Repeat("x", 1024) + "\n\x00\n"
+	log := strings.Repeat(entry, mostPast-1) + id + "\nlast\n\x00"
+	for b.Loop() {
+		if !historyContains(log, id) {
+			b.Fatal("missing commit")
+		}
+	}
+}

@@ -99,7 +99,7 @@ func (r Repo) makeLanding(tree, head string, q Request, together int, trailers [
 func (r Repo) contains(ref, commit string) (bool, error) {
 	if isID(commit) {
 		// This is only worth a look if it was asked for before.
-		if out, ok := r.recall(recent(ref)); ok && strings.Contains("\x00\n"+out, "\x00\n"+commit+"\n") {
+		if out, ok := r.recall(recent(ref)); ok && historyContains(out, commit) {
 			return true, nil
 		}
 	}
@@ -111,4 +111,12 @@ func (r Repo) contains(ref, commit string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// recent starts each entry with its commit ID. Check the first separately
+// so we never copy the entire cached log to give it a separator.
+func historyContains(out, commit string) bool {
+	const separator = "\x00\n"
+	entry := separator + commit + "\n"
+	return strings.HasPrefix(out, entry[len(separator):]) || strings.Contains(out, entry)
 }
