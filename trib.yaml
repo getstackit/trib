@@ -11,11 +11,12 @@ optional: [checks.anywhere, checks.tests]
 # out, since browsers differ, and hardly any of its passes come from there.
 checks:
   # Go needs one of the page's files, because it builds the folder in, but not what is in them.
-  # So a change to only the page skips format, static analysis and the engine tests.
+  # That is favicon.svg, which hardly ever changes. So a change to only the page skips format,
+  # static analysis and the engine tests.
   format:
     mise: fmt:check
     anywhere: true
-    files: &go ["!*.md", "!doc", "!.github", "!internal/server/*.mjs", "!internal/server/design/testdata", "!internal/server/web/*.js", "!internal/server/web/*.css", "!internal/server/web/components", "!internal/server/web/parts"]
+    files: &go ["!*.md", "!doc", "!.github", "!internal/server/*.mjs", "!internal/server/design/testdata", "!internal/server/web/*.js", "!internal/server/web/*.css", "!internal/server/web/*.html", "!internal/server/web/*.png", "!internal/server/web/views", "!internal/server/web/components", "!internal/server/web/parts"]
   # In the same checkout, lint can reuse packages built by vet.
   static-analysis:
     mise: [vet, lint]
@@ -28,7 +29,7 @@ checks:
     mise: test:engine:1
     tests: junit.xml
     anywhere: true
-    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/httpx, internal/protocol, "internal/server/*.go", internal/server/web/index.html]
+    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/httpx, internal/protocol, "internal/server/*.go", internal/server/web/favicon.svg]
   test-2:
     mise: test:engine:2
     tests: junit.xml
