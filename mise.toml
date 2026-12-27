@@ -90,6 +90,11 @@ description = "Run the page's own tests in Chromium, and measure its contrast, s
 run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' ./internal/server/design"
 env = {TRIB_BROWSER = "find"}
 
+[tasks."build:viewer"]
+description = "Make the library that draws code on the page, after a change in internal/server/viewer"
+dir = "internal/server/viewer"
+run = "npm ci && node build.mjs"
+
 [tasks."test:scripts"]
 description = "Test the launcher and verification scripts with Python"
 run = "python3 -B -m unittest discover -s script -p 'test_*.py'"

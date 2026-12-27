@@ -334,8 +334,14 @@ func CheckPromoteOnThePage(t *testing.T, handler func(context.Context, *Trib, st
 	if code, m := ask("GET", "/manifest.json?stage=production", ""); code != 200 || !strings.Contains(m, `"to":{"sha":"`+first) {
 		t.Errorf("%d %s", code, m)
 	}
-	if code, _ := ask("GET", "/diff.txt?from=--output=x&to="+first, ""); code != 400 {
-		t.Errorf("diff took an option: %d", code)
+	if code, _ := ask("GET", "/code.json?of=--output=x.."+first, ""); code != 400 {
+		t.Errorf("code took an option: %d", code)
+	}
+	if code, m := ask("GET", "/code.json?of="+first, ""); code != 200 || !strings.Contains(m, `"to":"`+first) {
+		t.Errorf("code: %d %s", code, m)
+	}
+	if code, _ := ask("GET", "/file.txt?path=x&commit="+first, ""); code != 400 {
+		t.Errorf("got a file that isn't there: %d", code)
 	}
 	res, err := http.Post(page.URL+"/promote", "application/json", strings.NewReader(order))
 	if err != nil || res.StatusCode != 401 {

@@ -288,14 +288,23 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(tests)
 	})
-	mux.HandleFunc("GET /diff.txt", func(w http.ResponseWriter, r *http.Request) {
-		diff, err := t.Diff(r.Context(), t.Here(branch), r.FormValue("from"), r.FormValue("to"))
+	mux.HandleFunc("GET /code.json", func(w http.ResponseWriter, r *http.Request) {
+		code, err := t.Code(r.Context(), branch, r.FormValue("of"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(code)
+	})
+	mux.HandleFunc("GET /file.txt", func(w http.ResponseWriter, r *http.Request) {
+		text, err := t.CodeFile(r.Context(), branch, r.FormValue("commit"), r.FormValue("path"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprint(w, diff)
+		io.WriteString(w, text)
 	})
 	mux.HandleFunc("GET "+engine.AskedPath, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

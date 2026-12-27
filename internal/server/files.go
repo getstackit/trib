@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // versioned is where the page asks for its files. The version is in their address, so a
@@ -17,11 +18,12 @@ import (
 const versioned = "v/"
 
 type pageFile struct {
-	kind         string
-	data, zipped []byte
+	kind   string
+	data   []byte
+	zipped func() []byte // nothing if that isn't any shorter
 }
 
-// readFiles compresses the page's files once, for everybody who asks.
+// readFiles gets the page's files, each of which is compressed once, for everybody who asks.
 func readFiles(files fs.FS) (map[string]pageFile, error) {
 	all := map[string]pageFile{}
 	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
@@ -36,21 +38,22 @@ func readFiles(files fs.FS) (map[string]pageFile, error) {
 		if f.kind == "" {
 			f.kind = http.DetectContentType(data)
 		}
-		var zipped bytes.Buffer
-		z, _ := gzip.NewWriterLevel(&zipped, gzip.BestCompression) // that level exists
-		if _, err := z.Write(data); err != nil {
-			return err
-		}
-		if err := z.Close(); err != nil {
-			return err
-		}
-		if zipped.Len() < len(data) {
-			f.zipped = zipped.Bytes()
-		}
+		// The library that draws code takes a while, and most people never ask for it.
+		f.zipped = sync.OnceValue(func() []byte { return zipped(data) })
 		all[name] = f
 		return nil
 	})
 	return all, err
+}
+
+func zipped(data []byte) []byte {
+	var short bytes.Buffer
+	z, _ := gzip.NewWriterLevel(&short, gzip.BestCompression) // that level exists
+	z.Write(data)                                             // a buffer takes everything
+	if z.Close(); short.Len() >= len(data) {
+		return nil
+	}
+	return short.Bytes()
 }
 
 // serveVersioned answers for the files of one version. A tab from before asks for another one
@@ -69,9 +72,11 @@ func serveVersioned(files map[string]pageFile, version string) http.HandlerFunc 
 		h.Set("Content-Type", f.kind)
 		h.Add("Vary", "Accept-Encoding")
 		data := f.data
-		if f.zipped != nil && takesGzip(r) {
-			h.Set("Content-Encoding", "gzip")
-			data = f.zipped
+		if takesGzip(r) {
+			if short := f.zipped(); short != nil {
+				h.Set("Content-Encoding", "gzip")
+				data = short
+			}
 		}
 		h.Set("Content-Length", strconv.Itoa(len(data)))
 		w.Write(data)

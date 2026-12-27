@@ -4,7 +4,7 @@ const { below, parse, root, write } = await import("./web/address.js");
 const { names } = await import("./web/names.js");
 
 const sha = "74d9a485df147ac2412d91cc924878a8a2941018";
-const looking = change => ({ show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", open: new Set(), unfold: new Set(), ...change });
+const looking = change => ({ show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", code: "", open: new Set(), unfold: new Set(), ...change });
 
 test("the path says what people look at", () => {
   for (const [change, address] of [
@@ -35,6 +35,13 @@ test("a commit is there with the start of its hash", () => {
   assert.equal(write(looking({ show: "promote", stage: "production", commit: sha })), "promote/production/74d9a485df14");
   assert.equal(parse(below("promote/production/74d9a485df14")).commit, "74d9a485df14");
   assert.equal(write(looking({ show: `commit ${sha}` })), "commits/74d9a485df14");
+});
+
+test("the code in the drawer is beside what is behind it", () => {
+  const other = "0123456789".repeat(4);
+  for (const [code, address] of [[sha, "74d9a485df14"], [`${sha}..${other}`, "74d9a485df14..012345678901"], ["feat/x", "feat/x"], ["feat/x..feat/y", "feat/x..feat/y"]])
+    assert.equal(write(looking({ show: "main", code })), `history?code=${address}`);
+  assert.equal(parse(below("history?code=feat/x..feat/y")).code, "feat/x..feat/y");
 });
 
 test("how the page is laid out is not in the address", () => {

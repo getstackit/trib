@@ -93,9 +93,9 @@ function thirdColumn() {
 }
 
 function alignment(root) {
-  const found = [], third = thirdColumn();
-  for (const [what, where, edge] of edges) for (const inThird of third ? [false, true] : [false]) {
-    const at = [...root.querySelectorAll(where)].filter(n => shown(n) && Boolean(third?.contains(n)) === inThird).map(node => [edge(node.getBoundingClientRect()), node]);
+  const found = [], third = thirdColumn(), areaOf = node => node.closest(".drawer") ?? (third?.contains(node) ? third : null);
+  for (const [what, where, edge] of edges) for (const area of [null, ...third ? [third] : [], ...root.querySelectorAll(".drawer")]) {
+    const at = [...root.querySelectorAll(where)].filter(n => shown(n) && areaOf(n) === area).map(node => [edge(node.getBoundingClientRect()), node]);
     const odd = at.find(([x]) => Math.abs(x - at[0][0]) > near);
     if (odd) found.push(`Alignment: the ${what} of ${called(at[0][1].closest("li, details, .piece, .row") ?? at[0][1])} and ${called(odd[1].closest("li, details, .piece, .row") ?? odd[1])} are ${px(Math.abs(odd[0] - at[0][0]))} apart`);
   }

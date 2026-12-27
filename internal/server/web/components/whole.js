@@ -4,7 +4,7 @@
 import { calmFaults, faultsOf, pageFaults, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
 import { pressed } from "./taps.js";
-import { diff, events, landedBefore, manifest, missed, released, states, tested } from "./samples.js";
+import { code, events, file, landedBefore, manifest, missed, released, states, tested } from "./samples.js";
 
 const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
@@ -18,14 +18,16 @@ document.documentElement.style.colorScheme = asked.get("theme") ?? "";
 if (asked.has("person")) document.documentElement.dataset.person = asked.get("person");
 const data = (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
-const answers = { "status.json": data, "events.json": { events: [...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), more: true }, "manifest.json": manifest(data), "releases.json": released(data), "diff.txt": diff, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
+const answers = { "status.json": data, "events.json": { events: [...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), more: true }, "manifest.json": manifest(data), "releases.json": released(data), "code.json": code(), "file.txt": file, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
 // With away, somebody looks who wasn't here for three hours.
 localStorage.setItem(`seen ${new URL("../", location).pathname}`, JSON.stringify(asked.has("away") ? { last: Date.now() - 3 * 3600e3 } : null));
+localStorage.removeItem("beside"); // from another page of the same test
 let polls = 0;
 globalThis.fetch = async path => {
   // With ended, somebody's sign-in ends after the page has opened.
   if (asked.has("ended") && String(path).endsWith("status.json") && polls++) return new Answer("sign in first", { status: 401 });
   const answer = answers[String(path).split("?")[0].split("/").at(-1)];
+  if (typeof answer === "function") return new Answer(answer(new URL(path).searchParams));
   return answer == null ? new Answer("not here", { status: 404 }) : new Answer(typeof answer === "string" ? answer : JSON.stringify(answer));
 };
 globalThis.EventSource = class extends EventTarget {};

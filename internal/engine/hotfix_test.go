@@ -535,8 +535,8 @@ func TestGoingBackDropsAHotfix(t *testing.T) {
 		t.Errorf("releases: %+v, preview: %+v", r, m.Changes)
 	}
 	// The hotfix is nowhere any more, and what the release changed can still be seen.
-	if diff, err := a.Diff(t.Context(), a.Here("main"), first, fix); err != nil || !strings.Contains(diff, "b/mended") {
-		t.Errorf("diff: %q, %v", diff, err)
+	if diff, err := a.Code(t.Context(), "main", first+".."+fix); err != nil || !strings.Contains(diff.Diff, "b/mended") {
+		t.Errorf("diff: %+v, %v", diff, err)
 	}
 }
 

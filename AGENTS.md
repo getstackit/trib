@@ -128,6 +128,11 @@ What people can look at, such as what is behind a dial, is a view with a file of
 What several views draw goes in `internal/server/web/parts/`, a file for each part with its
 styles beside it. A part draws what it is given and knows nothing about queues or promotions.
 
+The drawer with the code of a change is `code.js`. It draws with a library, https://diffs.com, which
+is in one file with only what the page needs, `web/vendor/diffs.js`. The browser gets that once
+somebody opens the drawer. It is made from `internal/server/viewer`: to update the library or add a
+language, change it there, run `mise run build:viewer` (it needs Node and npm), and commit both.
+
 What opens above the page has the class `pop`, from `parts/pop.css`. For a choice write a plain
 `<select>` in a `pick`, and `parts/pop.js` gives it our own list.
 

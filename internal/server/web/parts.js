@@ -1,7 +1,7 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
 import { more, releasesButton, runLink } from "./lists.js";
-import { commit as commitLink, commitURL } from "./parts/commit.js";
+import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
 import { view } from "./view.js";
@@ -122,10 +122,10 @@ export function row(data, r) {
     ...r.meta.filter(Boolean).map(m => el("p", "detail", m)),
     r.why ? el("p", "why", r.why) : null,
     ...stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
-    ...commit && !several ? [about(data, commit, r.said), commit.run ? runLink(commit.run, commit.sha) : null] : [],
+    ...commit && !several ? [about(data, commit, r.said), opens(commit.sha), commit.run ? runLink(commit.run, commit.sha) : null] : [],
     ...stages.filter(s => s === stage || commit && !several).map(s => el("div", "stage", el("p", "", el("b", "", s.name), el("span", "detail", ` ${s.text}`)), checksOf(s.checks),
       ...[s.clean, ...s.more ?? []].filter(Boolean).map(n => el("p", "detail", n)), s.promote ? el("p", "acts", promoteButton(data, s.promote), releasesButton(s.promote)) : null)),
-    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? [about(data, c), c.run ? runLink(c.run, c.sha) : null] : []))) : null,
+    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? [about(data, c), opens(c.sha), c.run ? runLink(c.run, c.sha) : null] : []))) : null,
     checksOf(r.checks),
     r.output ? more(`${r.key} output`, "Output", el("pre", "", r.output)) : null,
     r.unfold ? button("Show what happened", r.unfold) : null,
