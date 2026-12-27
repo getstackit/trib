@@ -20,6 +20,7 @@ type browser struct {
 	in   *os.File
 	out  *bufio.Reader
 	last int
+	tab  string
 	// trouble is what went wrong in the tab with the page that is open now.
 	trouble []string
 	// limit ends a browser that hangs.
@@ -68,7 +69,11 @@ func open(t *testing.T, path string) *browser {
 			t.Logf("%s said:\n%s", path, said.Bytes())
 		}
 	})
-	return &browser{in: in, out: bufio.NewReader(out), limit: limit}
+	b := &browser{in: in, out: bufio.NewReader(out), limit: limit}
+	if err := b.openTab(); err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // call asks for something in a tab, or of the browser itself without one, and puts the answer
@@ -150,36 +155,74 @@ func (e event) trouble() string {
 	return ""
 }
 
-// faults opens a page in a new tab of this size and returns what it says about itself.
-func (b *browser) faults(url string, width, height int) ([]string, error) {
-	b.limit.Reset(patience)
-	b.trouble = nil
+// Reuse one tab so Chromium can keep its renderer between pages.
+func (b *browser) openTab() error {
 	var target struct {
 		ID string `json:"targetId"`
 	}
 	if err := b.call("", "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
-		return nil, err
+		return err
 	}
-	defer b.call("", "Target.closeTarget", map[string]any{"targetId": target.ID}, nil)
 	var tab struct {
 		ID string `json:"sessionId"`
 	}
 	if err := b.call("", "Target.attachToTarget", map[string]any{"targetId": target.ID, "flatten": true}, &tab); err != nil {
-		return nil, err
-	}
-	if err := b.call(tab.ID, "Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false}, nil); err != nil {
-		return nil, err
+		return err
 	}
 	for _, news := range []string{"Runtime.enable", "Log.enable"} {
 		if err := b.call(tab.ID, news, nil, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := b.call(tab.ID, "Page.navigate", map[string]any{"url": url}, nil); err != nil {
+	b.tab = tab.ID
+	return nil
+}
+
+// Page.navigate can answer while the previous document still has its results on
+// screen. Wait for the new document even when two cases open the same URL.
+func (b *browser) navigate(url string) error {
+	type frame struct {
+		Loader string `json:"loaderId"`
+	}
+	var next struct {
+		frame
+		Error string `json:"errorText"`
+	}
+	if err := b.call(b.tab, "Page.navigate", map[string]any{"url": url}, &next); err != nil {
+		return err
+	}
+	if next.Error != "" {
+		return fmt.Errorf("opening %s: %s", url, next.Error)
+	}
+	if next.Loader == "" {
+		return fmt.Errorf("no new document for %s", url)
+	}
+	for {
+		var page struct {
+			Tree struct {
+				Frame frame `json:"frame"`
+			} `json:"frameTree"`
+		}
+		if err := b.call(b.tab, "Page.getFrameTree", nil, &page); err != nil {
+			return err
+		}
+		if page.Tree.Frame.Loader == next.Loader {
+			return b.call(b.tab, "Page.resetNavigationHistory", nil, nil)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// faults opens a page at this size and returns what it says about itself.
+func (b *browser) faults(url string, width, height int) ([]string, error) {
+	b.limit.Reset(patience)
+	b.trouble = nil
+	if err := b.call(b.tab, "Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false}, nil); err != nil {
 		return nil, err
 	}
-	// Asked again and again, because a question that waits in the tab is lost when the page
-	// takes the place of the blank one.
+	if err := b.navigate(url); err != nil {
+		return nil, err
+	}
 	end, waiting := time.Now().Add(patience/2), false
 	for ; time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		var said struct {
@@ -187,7 +230,7 @@ func (b *browser) faults(url string, width, height int) ([]string, error) {
 				Value *[]string `json:"value"`
 			} `json:"result"`
 		}
-		if err := b.call(tab.ID, "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `
+		if err := b.call(b.tab, "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `
 			document.documentElement?.dataset.faults == null ? null : [...document.querySelectorAll("#faults li")].map(li => li.textContent)`}, &said); err != nil {
 			return nil, err
 		}

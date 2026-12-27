@@ -1,6 +1,7 @@
 package design
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +21,13 @@ func TestPageThatCannotLoadSaysWhy(t *testing.T) {
 		"/missing.js": `import "./gone.js";`,
 		"/good.js":    `export const a = 1;`,
 		// This one breaks and still says what it found.
-		"/partly.js": `setTimeout(() => { document.body.innerHTML = "<ul id=faults><li>one</li></ul>"; document.documentElement.dataset.faults = 1; }, 200); throw new Error("no");`,
+		"/partly.js": `
+			const width = innerWidth;
+			setTimeout(() => {
+				document.body.innerHTML = "<ul id=faults><li>" + width + " " + history.length + "</li></ul>";
+				document.documentElement.dataset.faults = 1;
+			}, 200);
+			throw new Error("no");`,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if name := r.URL.Query().Get("script"); name != "" {
@@ -44,7 +51,12 @@ func TestPageThatCannotLoadSaysWhy(t *testing.T) {
 			t.Errorf("%s took %s", name, took)
 		}
 	}
-	if faults, err := browser.faults(srv.URL+"/?script=partly.js", 400, 400); err != nil || len(faults) != 1 || faults[0] != "one" {
-		t.Errorf("got %q, %v", faults, err)
+	// The same URL at a new width must report for the new document, with no history from earlier cases.
+	for _, width := range []int{400, 800} {
+		faults, err := browser.faults(srv.URL+"/?script=partly.js", width, 400)
+		want := fmt.Sprintf("%d 1", width)
+		if err != nil || len(faults) != 1 || faults[0] != want {
+			t.Errorf("got %q, %v, want %q", faults, err, want)
+		}
 	}
 }
