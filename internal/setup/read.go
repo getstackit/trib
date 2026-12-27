@@ -2,11 +2,14 @@ package setup
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"maps"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 // Mise drafts one check per -mise flag. Earlier tasks prepare the same
@@ -100,3 +103,37 @@ var (
 	miseTask   = regexp.MustCompile(`(?m)^\s*\[tasks\.(?:"([^"]+)"|([\w-]+))\]`)
 	makeTarget = regexp.MustCompile(`(?m)^([\w-]+):(?:[^=]|$)`)
 )
+
+// SplitMise accepts only an aggregate made entirely of literal dependencies.
+// Each child runs with all its own dependencies in its own checkout.
+func SplitMise(name string) Source {
+	return func(files fs.FS, d *Draft) error {
+		for _, path := range []string{"mise.toml", ".mise.toml"} {
+			data, err := fs.ReadFile(files, path)
+			if err != nil {
+				continue
+			}
+			var project struct{ Tasks map[string]any }
+			if _, err := toml.Decode(string(data), &project); err != nil {
+				return fmt.Errorf("reading %s: %w", path, err)
+			}
+			task, _ := project.Tasks[name].(map[string]any)
+			if task == nil {
+				continue
+			}
+			deps, _ := task["depends"].([]any)
+			if len(deps) == 0 || len(task) != 1 {
+				return fmt.Errorf("%s is not a depends-only task, keep it together with -mise %s", name, name)
+			}
+			for _, dep := range deps {
+				s, ok := dep.(string)
+				if !ok || s == name || project.Tasks[s] == nil || strings.ContainsAny(s, " *?[]{}") {
+					return fmt.Errorf("cannot split %s safely, keep it together with -mise %s", name, name)
+				}
+				d.addMise([]string{s}, path+" task "+name)
+			}
+			return nil
+		}
+		return fmt.Errorf("no task %q in mise.toml or .mise.toml", name)
+	}
+}

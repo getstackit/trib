@@ -67,11 +67,26 @@ var ErrNothing = errors.New("found no checks to start from")
 // that is there, and commits nothing. What the sources find is what the project has to pass
 // today, so it goes by the project's tools only if they find nothing.
 func Init(root string, out io.Writer, sources ...Source) error {
+	return DraftProject(root, out, false, sources...)
+}
+
+// DraftProject previews the files Init would create when dry is true.
+func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error {
 	top, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
 	defer top.Close()
+	put := func(name string, data []byte) error {
+		if dry {
+			fmt.Fprintf(out, "would create %s\n", name)
+			if name == config.File {
+				fmt.Fprint(out, string(data))
+			}
+			return nil
+		}
+		return create(top, name, data)
+	}
 	var wrote []string
 	var d Draft
 	if _, err := top.Lstat(config.File); err == nil {
@@ -95,10 +110,12 @@ func Init(root string, out io.Writer, sources ...Source) error {
 		if err != nil {
 			return err
 		}
-		if err := create(top, config.File, data); err != nil {
+		if err := put(config.File, data); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "wrote %s with %s:\n", config.File, count(len(d.Checks), "check"))
+		if !dry {
+			fmt.Fprintf(out, "wrote %s with %s:\n", config.File, count(len(d.Checks), "check"))
+		}
 		for _, c := range d.Checks {
 			fmt.Fprintf(out, "  %s\n      %s\n", c.Name, FirstLine(c.Run))
 		}
@@ -112,14 +129,20 @@ func Init(root string, out io.Writer, sources ...Source) error {
 		case !errors.Is(err, fs.ErrNotExist):
 			return err
 		default:
-			if err := create(top, name, []byte(skills.Trib)); err != nil {
+			if err := put(name, []byte(skills.Trib)); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "wrote %s, which tells coding agents how to use trib\n", name)
+			if !dry {
+				fmt.Fprintf(out, "wrote %s, which tells coding agents how to use trib\n", name)
+			}
 			wrote = append(wrote, name)
 		}
 	}
 	d.explain(out)
+	if dry {
+		fmt.Fprintln(out, "preview only, no files changed")
+		return nil
+	}
 	if len(wrote) == 0 {
 		fmt.Fprintln(out, "\nnothing to do")
 		return nil
