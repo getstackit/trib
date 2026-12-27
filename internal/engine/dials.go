@@ -194,7 +194,7 @@ func flowOf(events []Event, before []string) *flow {
 		case WorkReturned:
 			leave(of(e), e.Time)
 			f.moved = append(f.moved, e.Time)
-		case WorkDropped, WorkGone:
+		case WorkDropped, WorkGone, WorkWithdrawn:
 			leave(of(e), e.Time)
 		case WorkLanded:
 			took := time.Duration(e.Seconds * float64(time.Second))

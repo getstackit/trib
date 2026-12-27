@@ -41,6 +41,7 @@ type marker struct {
 	ref             string        // where the remote has it
 	when            time.Time
 	by              Makers
+	as              string             // the name that git has for whoever handed it over
 	stack           *adapter.StackPlan // what it says about a stack, if it lands a whole one
 	pull            int                // forge submission bound to this pull request
 	first           *First             // what it says about its priority
@@ -53,7 +54,7 @@ const stackTrailer = "Trib-Stack"
 // for work which is handed over while something else from its branch is in line.
 const branchTrailer = "Trib-Branch"
 
-const markerFormat = "--format=" + markerRefFields
+const markerFormat = "--format=%(authorname)%00" + markerRefFields
 const markerRefFields = "%(refname)%00%(objectname)%00%(parent)%00%(committerdate:iso-strict)%00%(contents:subject)%00%(contents:body)%01"
 
 // markers lists the requests to land on a branch, newest first.
@@ -66,7 +67,8 @@ func (r Repo) markers(target string) ([]marker, error) {
 	}
 	var found []marker
 	for entry := range strings.SplitSeq(out, "\x01") {
-		f := strings.SplitN(strings.TrimPrefix(entry, "\n"), "\x00", 6)
+		as, entry, _ := strings.Cut(strings.TrimPrefix(entry, "\n"), "\x00")
+		f := strings.SplitN(entry, "\x00", 6)
 		if len(f) != 6 || !isID(f[2]) {
 			continue
 		}
@@ -75,7 +77,7 @@ func (r Repo) markers(target string) ([]marker, error) {
 			return nil, err
 		}
 		m := marker{proofs: parseTrailers(f[5]), id: f[1], head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
-			by: readMakers(said(f[5], agentTrailer), said(f[5], personTrailer))}
+			by: readMakers(said(f[5], agentTrailer), said(f[5], personTrailer)), as: as}
 		if branch, ok := strings.CutPrefix(f[0], branches); ok {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(f[0], protocol.Branches)
 		} else {
@@ -376,7 +378,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
 			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
-			handedBy: m.by, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
+			handedBy: m.by, handedAs: m.as, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
 		q.autoPull = m.pull
 		if !contains(found, q.SHA) {
 			found = append(found, q)

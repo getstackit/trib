@@ -335,7 +335,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				logger.Info("Stopped after another check failed", "event", "check.canceled", "failed_checks", names(failed),
 					linef("  stop  %-12s because %s failed", c.name, strings.Join(names(failed), ", ")))
 				because := strings.Join(names(failed), ", ") + " failed"
-				note(i, func(s *CheckStatus) { s.stop(because) })
+				note(i, func(s *CheckStatus) { s.stop(ReasonCheckFailed, because) })
 				return
 			}
 			if err != nil {
@@ -357,7 +357,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				if !errors.Is(err, context.Canceled) {
 					because = err.Error()
 				}
-				note(i, func(s *CheckStatus) { s.stop(because) })
+				note(i, func(s *CheckStatus) { s.stop(ReasonRunStopped, because) })
 				return
 			}
 			if res.Late > 0 {

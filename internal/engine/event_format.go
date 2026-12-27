@@ -34,6 +34,8 @@ func (e Event) String() string {
 		said = "handed over: " + work
 	case WorkDropped:
 		said = "dropped: " + work
+	case WorkWithdrawn:
+		said = "taken out of the queue: " + work
 	case WorkGone:
 		said = "gone: " + work
 	case WorkChecking:

@@ -18,13 +18,16 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 	case now.State == CheckStatePassed:
 		e.Kind, e.Seconds, e.Memory, e.Muted = CheckPassed, now.Seconds, now.Memory, now.Muted
 	case was.State == CheckStateRunning && now.lost.Why != "":
-		e.Kind, e.Why, e.Worker = CheckInterrupted, now.lost.Why, now.lost.Worker
+		e.Kind, e.Why, e.Worker, e.Reason = CheckInterrupted, now.lost.Why, now.lost.Worker, ReasonLostWorker
+		if e.Why == madeWay {
+			e.Reason = ReasonMadeWay
+		}
 		if was.Started != nil {
 			e.Seconds = max(0, time.Since(*was.Started).Seconds())
 		}
 	case was.State == CheckStateRunning && now.State == CheckStateWaiting:
 		// Without a reason it doesn't run again, because something else failed or trib stops.
-		e.Kind = CheckStopped
+		e.Kind, e.Reason = CheckStopped, now.reason
 		if was.Started != nil {
 			e.Seconds = max(0, time.Since(*was.Started).Seconds())
 		}

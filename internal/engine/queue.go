@@ -39,10 +39,13 @@ type Request struct {
 	// builds on: a branch, or commits that trib hasn't decided about. Or its checks failed, and
 	// trib makes sure that the environment isn't why. Returned work is no longer in line.
 	State QueueState `json:"state"`
-	Since time.Time  `json:"since"`            // when that state began
-	On    string     `json:"on,omitempty"`     // the branch it is stacked on, if that hasn't landed either
-	Why   string     `json:"why,omitempty"`    // what has to change before it can land
-	Log   string     `json:"output,omitempty"` // the end of what the failing checks printed
+	Since time.Time  `json:"since"`         // when that state began
+	On    string     `json:"on,omitempty"`  // the branch it is stacked on, if that hasn't landed either
+	Why   string     `json:"why,omitempty"` // what has to change before it can land
+	// Reason is that for programs, and AboutPull the number of the pull request that it is about.
+	Reason    Reason `json:"reason,omitempty"`
+	AboutPull int    `json:"aboutPull,omitempty"`
+	Log       string `json:"output,omitempty"` // the end of what the failing checks printed
 	// Checks are the ones that failed, if it was handed back for that or is about to be.
 	Checks []string `json:"checks,omitempty"`
 	// Tests are those that failed in them, as far as their reports say.
@@ -64,6 +67,7 @@ type Request struct {
 	reviewRefused     bool               // the refusal may be for an included branch rather than this request
 	autoPull          int                // forge request number, zero for manual submissions
 	handedBy          Makers             // who handed it over
+	handedAs          string             // the name that git has for them
 	asksFirst         *First             // what the request says about its priority
 	marker, markerRef string             // request ref object, separate from the work at SHA, and where it is
 	plan              *adapter.StackPlan // the stack that it was handed over with
@@ -173,6 +177,8 @@ type Verdict struct {
 	Request   RequestID   `json:"request"`
 	Time      time.Time   `json:"time"`
 	Why       string      `json:"why,omitempty"`
+	Reason    Reason      `json:"reason,omitempty"`
+	Pull      int         `json:"pull,omitempty"` // the number of the pull request that it is about, if it is
 	Log       string      `json:"output,omitempty"`
 	Checks    []string    `json:"checks,omitempty"`
 	Tests     failedTests `json:"tests,omitempty"`
@@ -332,9 +338,10 @@ func (rep *QueueReport) applyVerdict(q *Request) {
 	}
 	if returned != nil {
 		q.State, q.Since, q.Why, q.Log, q.Checks = QueueStateReturned, returned.Time, returned.Why, returned.Log, returned.Checks
-		q.Tests = returned.Tests
+		q.Tests, q.Reason, q.AboutPull = returned.Tests, returned.Reason, returned.Pull
 	} else if wait != nil {
 		q.State, q.Since, q.Why = QueueStateHeld, wait.Time, wait.Why
+		q.Reason, q.AboutPull = wait.Reason, wait.Pull
 		switch reason {
 		case heldDirectly:
 			q.Log = wait.Log

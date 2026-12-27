@@ -256,6 +256,7 @@ func (l *lander) beside(ctx context.Context, p *probe, find func(context.Context
 func (l *lander) holdFor(p *probe, v Verdict) {
 	p.work = append(p.work, v)
 	v.Why += p.why
+	v.Reason = ReasonMakingSure
 	l.report.Probing = append(l.report.Probing, v)
 }
 

@@ -149,7 +149,7 @@ use those instead of new numbers.
 - **Positioning.** What belongs together is closer than what doesn't: `--near`, `--beside`,
   `--between`, `--around`, `--apart` and `--far`. The check finds gaps and colors without a name.
 
-## Add an event or a field
+## Add an event, a field or a reason
 
 Say in `EVENTS.md` when it is written and what it means. The `events-doc` check fails without that.
 

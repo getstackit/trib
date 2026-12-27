@@ -262,7 +262,7 @@ func (l *lander) makesWay(u *unlanded, head string, q Request) (*Verdict, error)
 			l.report.MadeWay = slices.Clone(l.report.MadeWay)
 			l.report.MadeWay[i] = way
 		}
-		return &Verdict{BlockedBy: branch, Why: fmt.Sprintf("it makes way for %s, which %s put first, and conflicts with it in %s",
+		return &Verdict{BlockedBy: branch, Reason: ReasonMakesWay, Why: fmt.Sprintf("it makes way for %s, which %s put first, and conflicts with it in %s",
 			branch, f.By, strings.Join(files, ", "))}, nil
 	}
 	return nil, nil

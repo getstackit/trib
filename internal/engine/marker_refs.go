@@ -47,11 +47,11 @@ func (r Repo) readMarkers(under ...string) (string, bool) {
 		if !ok || kind != "commit" {
 			return "", false
 		}
-		parent, when, title, body, ok := markerFields(string(data))
+		as, parent, when, title, body, ok := markerFields(string(data))
 		if !ok {
 			return "", false
 		}
-		text := strings.Join([]string{ref, id, parent, when.Format(time.RFC3339), title, body}, "\x00") + "\x01"
+		text := strings.Join([]string{as, ref, id, parent, when.Format(time.RFC3339), title, body}, "\x00") + "\x01"
 		found = append(found, entry{when, text})
 	}
 	// Git breaks ties by ref name, the order refList already supplied.
@@ -63,7 +63,7 @@ func (r Repo) readMarkers(under ...string) (string, bool) {
 	return strings.Join(lines, "\n"), true
 }
 
-func markerFields(commit string) (parent string, when time.Time, title, body string, ok bool) {
+func markerFields(commit string) (as, parent string, when time.Time, title, body string, ok bool) {
 	headers, message, _ := strings.Cut(commit, "\n\n")
 	fields := strings.Split(headers, "\n")
 	if len(fields) != 4 || !strings.HasPrefix(fields[0], "tree ") ||
@@ -72,6 +72,10 @@ func markerFields(commit string) (parent string, when time.Time, title, body str
 	}
 	parent, single := strings.CutPrefix(fields[1], "parent ")
 	if !single || !isID(parent) {
+		return
+	}
+	as, _, named := strings.Cut(strings.TrimPrefix(fields[2], "author "), " <")
+	if !named {
 		return
 	}
 	_, date, found := strings.Cut(fields[3], "> ")

@@ -713,6 +713,11 @@ func (w *world) toldAll(line []string, settled bool) {
 			w.fail("event %d has number %d", i+1, e.N)
 		}
 		w.count("event " + string(e.Kind))
+		if e.Reason != "" {
+			w.count("reason " + string(e.Reason))
+		} else if slices.Contains([]EventKind{WorkReturned, WorkHeld, WorkWithdrawn, WorkGone, CheckInterrupted, CheckStopped}, e.Kind) {
+			w.fail("event %d gives no reason: %s", e.N, e)
+		}
 		if len(e.Muted) > 0 {
 			w.count("muted failures let through")
 		}
@@ -757,6 +762,19 @@ func (w *world) toldAll(line []string, settled bool) {
 	}
 	if settled {
 		head := line[len(line)-1]
+		scan, err := repo.scan("main", head)
+		if err != nil {
+			w.fail("%v", err)
+		}
+		waiting := map[string]bool{}
+		for _, q := range scan.requests {
+			waiting[string(q.id())] = true
+		}
+		for id, was := range known.Landings {
+			if !waiting[id] {
+				w.fail("nothing says how the landing %.8s of %s ended", id, was.Branch)
+			}
+		}
 		for stage := range w.stages() {
 			if got := known.Passed[stage]; got != head {
 				w.fail("events say %.8s passed %s, want %.8s", got, stage, head)

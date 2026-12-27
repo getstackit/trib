@@ -26,6 +26,7 @@ type recorder struct {
 	pending  []Event
 	previous map[requestCheck]EvidenceKey // diagnostics only, guarded by mu
 	tries    checkTries                   // guarded by mu
+	back     map[string]bool              // landings whose work came back, guarded by mu
 	wake     chan struct{}
 }
 
@@ -46,6 +47,7 @@ func (r *recorder) record(events ...Event) {
 		}
 		all = append(all, r.tries.follow(e)...)
 	}
+	r.noteReturns(all)
 	r.pending = follow(r.pending, all)
 	if extra := len(r.pending) - maxPending; extra > 0 {
 		r.pending = slices.Delete(r.pending, 0, extra)
@@ -97,6 +99,7 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 	r.sending.Lock()
 	defer r.sending.Unlock()
 	r.mu.Lock()
+	r.noteReturns(events)
 	pending := r.pending
 	r.pending = nil
 	r.mu.Unlock()
@@ -107,6 +110,32 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 		r.mu.Unlock()
 	}
 	return err
+}
+
+// noteReturns remembers what the lander handed back, for the observer. It needs mu.
+func (r *recorder) noteReturns(events []Event) {
+	for _, e := range events {
+		switch {
+		case e.Landing == "":
+		case e.Kind == WorkReturned:
+			if r.back == nil {
+				r.back = map[string]bool{}
+			}
+			r.back[e.Landing] = true
+		case e.Kind == WorkReleased:
+			delete(r.back, e.Landing)
+		}
+	}
+}
+
+// cameBack says whether this process wrote down that a landing ended with work handed back.
+func (r *recorder) cameBack(landing string) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.back[landing]
 }
 
 // startRecording makes t write down what it does, until the returned function is called.

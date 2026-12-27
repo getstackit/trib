@@ -61,7 +61,7 @@ func grouped(events []engine.Event) [][]string {
 				way[e.Branch] = fmt.Sprintf("landing %d", e.N)
 			}
 			all[i] = []string{way[e.Branch]}
-		case engine.WorkDropped, engine.WorkGone:
+		case engine.WorkDropped, engine.WorkGone, engine.WorkWithdrawn:
 			if way[e.Branch] != "" {
 				all[i] = []string{way[e.Branch]}
 			}
@@ -79,7 +79,7 @@ func grouped(events []engine.Event) [][]string {
 		case engine.WorkLanded:
 			landedIn[e.Commit] = way[e.Branch]
 			delete(way, e.Branch)
-		case engine.WorkReturned, engine.WorkDropped, engine.WorkGone:
+		case engine.WorkReturned, engine.WorkDropped, engine.WorkGone, engine.WorkWithdrawn:
 			delete(way, e.Branch)
 		case engine.PromotionChanged:
 			key := "promotion " + e.ID

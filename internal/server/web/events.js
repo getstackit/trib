@@ -111,7 +111,7 @@ const colorOf = e => isBad(e) ? "event bad" : isGood(e) ? `event good${e.kind ==
 
 // What sort of thing happened. One that isn't here has a plain dot.
 const signs = {
-  "work-started": "branch", "work-pushed": "pushed", "work-handed-over": "queued", "work-dropped": "removed", "work-gone": "removed", "work-checking": "started", "work-held": "held",
+  "work-started": "branch", "work-pushed": "pushed", "work-handed-over": "queued", "work-dropped": "removed", "work-gone": "removed", "work-withdrawn": "removed", "work-checking": "started", "work-held": "held",
   "work-released": "started", "work-returned": "returned", "work-prioritized": "first", "work-landed": "merged", "run-started": "started", "run-ended": "failed", "pull-opened": "pull", "pull-reviewed": "pull", "pull-closed": "pull",
   "commit-pushed": "commit", "commit-reverted": "returned", "commits-quarantined": "aside", "commits-put-back": "merged", "quarantine-ended": "passed", "branches-deleted": "removed",
   "line-stopped": "alert", "line-started": "started", "landing-stuck": "alert", "landing-unstuck": "started", "stage-stuck": "alert", "stage-unstuck": "started", "evidence-disproved": "alert",
@@ -185,7 +185,7 @@ function standing({ of, steps }) {
   return steps.find(says) ?? steps[0];
 }
 
-const over = new Set(["work-landed", "work-returned", "work-dropped", "work-gone", "stage-passed", "stage-failed", "work-held", "work-handed-over"]);
+const over = new Set(["work-landed", "work-returned", "work-dropped", "work-gone", "work-withdrawn", "stage-passed", "stage-failed", "work-held", "work-handed-over"]);
 
 // notesOf says how the checks are doing, and which ones failed even if that is over.
 function notesOf(steps, now) {

@@ -31,6 +31,8 @@ type Event struct {
 	Commit   string   `json:"commit,omitempty"`
 	Title    string   `json:"title,omitempty"`
 	By       string   `json:"by,omitempty"`
+	Actor    string   `json:"actor,omitempty"` // who did it, where By can be who made the work
+	Agent    *Agent   `json:"agent,omitempty"` // what they did it with, if that was an agent
 	Stage    string   `json:"stage,omitempty"`
 	Check    string   `json:"check,omitempty"`
 	Checks   []string `json:"checks,omitempty"`
@@ -38,6 +40,7 @@ type Event struct {
 	Muted    []string `json:"muted,omitempty"`    // those that failed in one that passed, as they are muted
 	Evidence string   `json:"evidence,omitempty"` // the commit that proves a skipped check, if one does yet
 	Why      string   `json:"why,omitempty"`
+	Reason   Reason   `json:"reason,omitempty"` // the same for programs, where Why has one
 	Worker   string   `json:"worker,omitempty"` // the one that a check was interrupted on
 	Seconds  float64  `json:"seconds,omitempty"`
 	Try      int      `json:"try,omitempty"`     // which run of the check it is, for that landing run or for the stage and its commit
@@ -82,7 +85,8 @@ const (
 	WorkPushed     = "work-pushed"
 	WorkHandedOver = "work-handed-over"
 	WorkDropped    = "work-dropped"
-	WorkGone       = "work-gone" // the branch was deleted, or the target has all of it
+	WorkGone       = "work-gone"      // the branch was deleted, or the target has all of it
+	WorkWithdrawn  = "work-withdrawn" // its landing is over without an answer, for what Why says
 	WorkChecking   = "work-checking"
 	WorkHeld       = "work-held"
 	WorkReleased   = "work-released" // it no longer has to wait

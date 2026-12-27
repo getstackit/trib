@@ -308,7 +308,7 @@ func (l *lander) waitsFor(u *unlanded, config *Config, head string, q Request) (
 		if _, pending := u.commits[old.Base]; pending {
 			on, base = strings.TrimSuffix(old.BlockedBy, earlierName("", old.Base)), old.Base
 			if tip := u.tips[on]; tip == "" || !u.reach(tip)[base] || u.reach(tip)[q.SHA] {
-				return &Verdict{BlockedBy: on, Base: base, Restack: true,
+				return &Verdict{BlockedBy: on, Base: base, Restack: true, Reason: ReasonNeedsRestack,
 					Why: fmt.Sprintf("it still includes %s from %s. Restack this branch and run trib land again", short(base), on)}, nil
 			}
 		}
@@ -316,22 +316,23 @@ func (l *lander) waitsFor(u *unlanded, config *Config, head string, q Request) (
 	if on == "" {
 		return l.approval(u, config, head, q)
 	}
-	why := "it builds on " + on
+	why, reason := "it builds on "+on, ReasonBranchFirst
 	if id := u.asks[u.tips[on]]; id == "" {
+		reason = ReasonNotHandedOver
 		if u.has(q.SHA, on) {
 			why += ", which isn't handed over. Run trib land on " + on + " first"
 		} else {
 			why += ", which has commits that this doesn't and isn't handed over. Hand it over first, then restack this branch"
 		}
 	} else if v := verdict(l.report.Behind, id); verdict(l.report.Returned, id) != nil || v != nil && v.Refused {
-		why += ", which was handed back"
+		why, reason = why+", which was handed back", ReasonBranchCameBack
 	} else {
 		why += ", which lands first"
 	}
 	if u.reach(q.SHA)[u.tips[on]] && u.of[on] != q.work() {
 		base = u.tips[on]
 	}
-	return &Verdict{Why: why, BlockedBy: on, Base: base}, nil
+	return &Verdict{Why: why, Reason: reason, BlockedBy: on, Base: base}, nil
 }
 
 // foundations returns the work that each piece builds on, all the way down, by commit.

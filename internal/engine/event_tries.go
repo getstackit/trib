@@ -31,12 +31,12 @@ func (t checkTries) follow(e Event) []Event {
 		if e.Run == "" {
 			return []Event{e}
 		}
-		ended := t.end(e.Run, e, "the run ended")
+		ended := t.end(e.Run, e, ReasonRunEnded, "the run ended")
 		delete(t, e.Run)
 		return append(ended, e)
 	case StageChecking:
 		if was := t[stageTries(e.Stage)]; was != nil && was.commit != e.Commit {
-			ended := t.end(stageTries(e.Stage), e, e.Stage+" went on to "+short(e.Commit))
+			ended := t.end(stageTries(e.Stage), e, ReasonStageMoved, e.Stage+" went on to "+short(e.Commit))
 			delete(t, stageTries(e.Stage))
 			return append(ended, e)
 		}
@@ -64,7 +64,7 @@ func (t checkTries) follow(e Event) []Event {
 func stageTries(stage string) string { return "stage " + stage }
 
 // end stops the checks that are still open when something is over.
-func (t checkTries) end(of string, over Event, why string) (events []Event) {
+func (t checkTries) end(of string, over Event, reason Reason, why string) (events []Event) {
 	if t[of] == nil {
 		return nil
 	}
@@ -74,7 +74,7 @@ func (t checkTries) end(of string, over Event, why string) (events []Event) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(t[of].open)) {
 		e := t[of].open[name]
-		e.Kind, e.Why, e.Try, e.Time, e.once = CheckStopped, why, t[of].count[name], at, 0
+		e.Kind, e.Reason, e.Why, e.Try, e.Time, e.once = CheckStopped, reason, why, t[of].count[name], at, 0
 		if over.Why != "" && over.Kind == RunEnded {
 			e.Why = fmt.Sprintf("%s: %s", why, over.Why)
 		}

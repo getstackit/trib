@@ -651,7 +651,7 @@ func (g *groups) blame(r *group) error {
 	}
 	r.failed = r.why.checks
 	g.end(r, RunFailed, explain(g.branch, r.head, r.why.checks, nil))
-	return g.refuse(Verdict{Request: r.work[0].id(), Time: time.Now(), Why: explain(g.branch, r.head, r.why.checks, nil),
+	return g.refuse(Verdict{Request: r.work[0].id(), Time: time.Now(), Why: explain(g.branch, r.head, r.why.checks, nil), Reason: ReasonCheckFailed,
 		Log: tail(r.why.output), Checks: names(r.why.checks), Tests: testsOf(r.why.checks), Run: r.run.ID})
 }
 

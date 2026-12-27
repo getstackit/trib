@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -915,12 +916,16 @@ func TestObserverSeesRequestWithoutBranchMovement(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.queued()
-		events, err := o.changed(known.Tips, known.Handed, a.remoteMain(), false)
+		events, err := o.changed(known.Tips, known.Handed, maps.Clone(known.Landings), a.remoteMain(), false)
+		if title == "revised" && len(events) == 2 && events[0].Kind == WorkWithdrawn {
+			known.take(events[0])
+			events = events[1:]
+		}
 		if err != nil || len(events) != 1 || events[0].Kind != WorkHandedOver || events[0].Commit != head || events[0].Title != title {
 			t.Fatalf("events = %+v, %v", events, err)
 		}
 		known.take(events[0])
-		if again, err := o.changed(known.Tips, known.Handed, a.remoteMain(), false); err != nil || len(again) != 0 {
+		if again, err := o.changed(known.Tips, known.Handed, maps.Clone(known.Landings), a.remoteMain(), false); err != nil || len(again) != 0 {
 			t.Fatalf("repeated events = %+v, %v", again, err)
 		}
 	}

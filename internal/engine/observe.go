@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -32,10 +33,17 @@ type knownWork struct {
 	Passed     map[string]string         `json:"passed,omitempty"`     // the commit that each stage's tag is at
 	Running    map[string]string         `json:"running,omitempty"`    // the commit that each environment runs
 	Promotions map[string]PromotionState `json:"promotions,omitempty"` // the state of each promotion, by stage and id
+	Landings   map[string]openLanding    `json:"landings,omitempty"`   // those that aren't over, by id
+}
+
+// openLanding is work that was handed over and neither landed nor came back.
+type openLanding struct {
+	Branch string `json:"branch"`
+	Commit string `json:"commit"`
 }
 
 func newKnownWork() *knownWork {
-	return &knownWork{Tips: map[string]string{}, Handed: map[string]string{}, Passed: map[string]string{}, Running: map[string]string{}, Promotions: map[string]PromotionState{}}
+	return &knownWork{Tips: map[string]string{}, Handed: map[string]string{}, Passed: map[string]string{}, Running: map[string]string{}, Promotions: map[string]PromotionState{}, Landings: map[string]openLanding{}}
 }
 
 func (k *knownWork) clone() *knownWork {
@@ -46,6 +54,7 @@ func (k *knownWork) clone() *knownWork {
 	maps.Copy(c.Passed, k.Passed)
 	maps.Copy(c.Running, k.Running)
 	maps.Copy(c.Promotions, k.Promotions)
+	maps.Copy(c.Landings, k.Landings)
 	return c
 }
 
@@ -53,6 +62,15 @@ func (k *knownWork) clone() *knownWork {
 func (k *knownWork) take(e Event) {
 	if e.Known != nil {
 		*k = *e.Known.clone()
+	}
+	// Events from before these existed don't say which landing they are about.
+	switch e.Kind {
+	case WorkHandedOver, WorkReleased: // somebody can approve what came back after all
+		if e.Landing != "" {
+			k.Landings[e.Landing] = openLanding{e.Branch, e.Commit}
+		}
+	case WorkLanded, WorkReturned, WorkWithdrawn, WorkDropped, WorkGone:
+		delete(k.Landings, e.Landing)
 	}
 	switch e.Kind {
 	case WorkStarted, WorkPushed, WorkHandedOver, WorkDropped:
@@ -174,7 +192,11 @@ func (o *observer) news(known *knownWork) (events []Event, err error) {
 		}
 		events = append(events, landed...)
 	}
-	work, err := o.changed(tips, handed, head, known.Head == "")
+	open := maps.Clone(known.Landings)
+	for _, e := range events {
+		delete(open, e.Landing)
+	}
+	work, err := o.changed(tips, handed, open, head, known.Head == "")
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +232,7 @@ func (o *observer) news(known *knownWork) (events []Event, err error) {
 			if known.Promotions[stage.Name+" "+p.ID] == p.State {
 				continue
 			}
-			e := Event{Kind: PromotionChanged, Stage: stage.Name, Commit: p.Commit, ID: p.ID, State: string(p.State), By: p.By, Why: p.Why, URL: p.URL, Time: p.Accepted}
+			e := Event{Kind: PromotionChanged, Stage: stage.Name, Commit: p.Commit, ID: p.ID, State: string(p.State), By: p.By, Actor: p.By, Why: p.Why, URL: p.URL, Time: p.Accepted}
 			if p.Ended != nil {
 				e.Time = *p.Ended
 			}
@@ -254,8 +276,9 @@ func (o *observer) arrived(from, to string) (events []Event, err error) {
 	return events, nil
 }
 
-// changed says what happened on branches with work, going by what was on them before.
-func (o *observer) changed(before, handed map[string]string, head string, first bool) (events []Event, err error) {
+// changed says what happened on branches with work, going by what was on them before, and which
+// landings were open.
+func (o *observer) changed(before, handed map[string]string, open map[string]openLanding, head string, first bool) (events []Event, err error) {
 	scan, err := o.repo.scan(o.branch, head)
 	if err != nil {
 		return nil, err
@@ -271,6 +294,22 @@ func (o *observer) changed(before, handed map[string]string, head string, first 
 	asks := map[string]Request{}
 	for _, q := range requests {
 		asks[q.Branch+" "+q.SHA] = q
+		delete(open, string(q.id())) // it is still in line, or came back
+	}
+	for id := range open {
+		if o.events.cameBack(id) {
+			delete(open, id)
+		}
+	}
+	// over returns the landing that ends because its branch is gone or was given up.
+	over := func(branch string) string {
+		for _, id := range slices.Sorted(maps.Keys(open)) {
+			if open[id].Branch == branch {
+				delete(open, id)
+				return id
+			}
+		}
+		return ""
 	}
 	gone := maps.Clone(before)
 	for _, tip := range scan.tips {
@@ -286,7 +325,7 @@ func (o *observer) changed(before, handed map[string]string, head string, first 
 		e := Event{Kind: WorkPushed, Branch: tip.branch, Commit: tip.sha, Title: tip.title, By: tip.author}
 		started, _ := announced(u.own(tip.sha, ""), tip.branch)
 		if a := tip.notice; a != nil && a.title != "" {
-			started = &workCommit{sha: a.id, title: a.title, time: a.began}
+			started = &workCommit{sha: a.id, title: a.title, time: a.began, author: a.author, by: a.by}
 		}
 		if started != nil {
 			e.Title = started.title
@@ -297,30 +336,69 @@ func (o *observer) changed(before, handed map[string]string, head string, first 
 		switch c := u.commits[tip.sha]; {
 		case asked:
 			e.Kind, e.ID, e.Title, e.Landing = WorkHandedOver, q.marker, q.Title, string(q.id())
+			e.did(q.handedBy, q.handedAs)
 			if first {
 				e.Time = q.Time
 			}
 		case c.drops == tip.branch:
-			e.Kind, e.Landing = WorkDropped, handed[tip.branch]
+			e.Kind, e.Landing = WorkDropped, over(tip.branch)
+			e.did(c.by, c.author)
 		case started != nil && started.sha == tip.sha:
 			e.Kind = WorkStarted
+			e.did(started.by, started.author)
 		case started != nil && !seen:
 			first := e
 			first.Kind, first.Commit, first.Time = WorkStarted, started.sha, started.time
+			first.did(started.by, started.author)
 			events = append(events, first)
 		}
 		events = append(events, e)
 	}
 	for _, name := range slices.Sorted(maps.Keys(gone)) {
-		e := Event{Kind: WorkGone, Branch: name, Commit: gone[name], Why: "the branch was deleted", Landing: handed[name]}
+		e := Event{Kind: WorkGone, Branch: name, Commit: gone[name], Why: branchDeleted, Reason: ReasonBranchDeleted, Landing: over(name)}
 		if there, err := o.repo.ref(protocol.Branches + name); err != nil {
 			return nil, err
 		} else if there != "" {
-			e.Why = o.branch + " has all of it"
+			e.Why, e.Reason = o.branch+" has all of it", ReasonAlreadyThere
+		}
+		events = append(events, e)
+	}
+	withdrawn, err := o.withdrawn(open, requests, head)
+	return append(withdrawn, events...), err // they end before the next one begins
+}
+
+const branchDeleted = "the branch was deleted"
+
+// withdrawn ends landings whose request is no longer there.
+func (o *observer) withdrawn(open map[string]openLanding, requests []Request, head string) (events []Event, err error) {
+	for _, id := range slices.Sorted(maps.Keys(open)) {
+		was := open[id]
+		e := Event{Kind: WorkWithdrawn, Branch: was.Branch, Commit: was.Commit, Landing: id, Why: "its branch changed", Reason: ReasonBranchChanged}
+		tip, err := o.repo.ref(protocol.Branches + was.Branch)
+		if err != nil {
+			return nil, err
+		}
+		again := slices.ContainsFunc(requests, func(q Request) bool { return q.work() == was.Branch })
+		if landed, err := o.repo.contains(head, was.Commit); err == nil && landed {
+			e.Why, e.Reason = o.branch+" has all of it", ReasonAlreadyThere
+		} else if again {
+			e.Why, e.Reason = "it was handed over again", ReasonHandedOverAgain
+		} else if tip == "" {
+			e.Why, e.Reason = branchDeleted, ReasonBranchDeleted
+		} else if tip == was.Commit {
+			e.Why, e.Reason = "its request was taken back", ReasonTakenBack
 		}
 		events = append(events, e)
 	}
 	return events, nil
+}
+
+// did notes who did something, by what their agent said or else by the name that git has.
+func (e *Event) did(by Makers, name string) {
+	e.Actor = cmp.Or(by.Person, name)
+	if len(by.Agents) > 0 {
+		e.Agent = &by.Agents[0]
+	}
 }
 
 // stageEvents says what happened to a stage between two reports about it.
@@ -430,14 +508,14 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 	for _, v := range now.Returned {
 		if was.returned(v.Request) == nil {
 			e := about(WorkReturned, v.Request)
-			e.Why, e.Checks, e.Run = v.Why, v.Checks, v.Run
+			e.Why, e.Reason, e.Checks, e.Run = v.Why, v.Reason, v.Checks, v.Run
 			events = append(events, e)
 		}
 	}
 	for _, v := range slices.Concat(now.Held, now.Probing, now.Behind, now.Aside) {
 		if o, _ := was.hold(v.Request); o == nil || o.Why != v.Why {
 			e := about(WorkHeld, v.Request)
-			if e.Why, e.Checks, e.Run = v.Why, v.Checks, v.Run; v.Refused {
+			if e.Why, e.Reason, e.Checks, e.Run = v.Why, v.Reason, v.Checks, v.Run; v.Refused {
 				e.Kind = WorkReturned
 			} else if verdict(now.Aside, v.Request) != nil {
 				e.State = asideState
@@ -459,7 +537,7 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 			known = known || w.Time.Equal(f.Time) && (before == branch || earlierOf(before) == branch || earlierOf(branch) == before)
 		}
 		if !known {
-			events = append(events, Event{Kind: WorkPrioritized, Branch: branch, Title: f.Title, By: f.By, Why: f.Why})
+			events = append(events, Event{Kind: WorkPrioritized, Branch: branch, Title: f.Title, By: f.By, Actor: f.By, Why: f.Why})
 		}
 	}
 	switch {
@@ -477,12 +555,12 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 		{pausedNew, was.Pause.refuses(), now.Pause.refuses(), func() *Paused { return now.Pause.New }},
 	} {
 		if e := (Event{Kind: QueuePaused, State: part.what}); part.now && !part.was {
-			e.By, e.Why = part.by().By, part.by().Why
+			e.By, e.Actor, e.Why = part.by().By, part.by().By, part.by().Why
 			events = append(events, e)
 		} else if part.was && !part.now {
 			e.Kind = QueueResumed
 			if now.Pause != nil && now.Pause.Lifted != nil {
-				e.By, e.Why = now.Pause.Lifted.By, now.Pause.Lifted.Why
+				e.By, e.Actor, e.Why = now.Pause.Lifted.By, now.Pause.Lifted.By, now.Pause.Lifted.Why
 			}
 			events = append(events, e)
 		}
@@ -524,7 +602,7 @@ func pullEvents(was, now *Pulls) (events []Event) {
 				// Without a time, what they looked at tells one review from the next.
 				return b.By == r.By && b.Says == r.Says && b.Time.Equal(r.Time) && (!r.Time.IsZero() || b.Commit == r.Commit)
 			}) {
-				e.Kind, e.By, e.Commit, e.State = PullReviewed, r.By, r.Commit, "approved"
+				e.Kind, e.By, e.Actor, e.Commit, e.State = PullReviewed, r.By, r.By, r.Commit, "approved"
 				if r.Says != adapter.Approved {
 					e.State = "sent back"
 				}
