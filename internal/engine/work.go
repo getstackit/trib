@@ -242,10 +242,12 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 	defer stop(nil)
 	nobody := func() { stop(errNobody) }
 	to := w.tell(sent.ID, nobody)
-	turn := make(chan struct{}, 1)
+	word := newFloor()
 	say := func(n JobNews) {
-		turn <- struct{}{}
-		defer func() { <-turn }()
+		if !word.take() {
+			return // a sign of life came too late, as the watcher has it all
+		}
+		defer word.give()
 		if sent.Calls && time.Since(to.began) > w.callFor {
 			to.Encode(JobNews{More: true})
 			if !to.end() {
@@ -288,7 +290,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 		still()
 		logger.Info("Job sent back", "event", "worker.job.full", linef("  back  %-12s another project took its place", job.Check))
 		say(JobNews{Leaves: true, Full: true})
-		turn <- struct{}{}
+		word.close()
 		to.end()
 		return
 	}
@@ -330,8 +332,30 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 		}
 		say(JobNews{Result: &res, Output: all})
 	}
-	turn <- struct{}{}
+	word.close()
 	to.end()
+}
+
+// floor lets one speak at a time, and nobody once it is closed.
+type floor struct{ taken, closed chan struct{} }
+
+func newFloor() floor { return floor{make(chan struct{}, 1), make(chan struct{})} }
+
+func (f floor) take() bool {
+	select {
+	case f.taken <- struct{}{}:
+		return true
+	case <-f.closed:
+		return false
+	}
+}
+
+func (f floor) give() { <-f.taken }
+
+// close waits until whoever speaks is done.
+func (f floor) close() {
+	f.taken <- struct{}{}
+	close(f.closed)
 }
 
 // printer passes on what a job prints while it runs.
