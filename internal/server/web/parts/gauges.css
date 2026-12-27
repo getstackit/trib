@@ -17,3 +17,7 @@
 .usually b { display: inline-block; width: 2px; height: 12px; margin-right: var(--near); background: var(--ink); vertical-align: -1px; }
 .lead { font-weight: 600; }
 .lead.trouble { color: var(--bad); }
+.gauges li > p { grid-column: 2 / -1; margin: 0; overflow-wrap: anywhere; }
+.around li { padding: var(--near) 0; }
+.reason { padding-left: var(--indent); }
+.gauges li > p .fold { min-height: 0; font-size: inherit; }

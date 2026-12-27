@@ -1,5 +1,6 @@
 // Draws how long checks take, each as a bar with a mark at the time that it usually takes. What
-// passed before and didn't run again is one line. It is given how long each took so far.
+// passed before and didn't run again is one line. It is given how long each took so far, and notes
+// that go below a check.
 import { printedBy } from "../parts.js";
 import { el, length } from "../words.js";
 import { mark } from "./icon.js";
@@ -17,6 +18,7 @@ export function gauges(checks) {
     bar.style.width = share(c.took);
     if (usual) usual.style.left = share(c.typical_seconds);
     return el("li", c.state, mark(c.state), el("span", "name", printedBy(c.name, c.tape)), el("span", "length", bar, usual),
-      el("span", c.late ? "time late" : "time", c.state === "waiting" ? "waiting" : brief(c.took)));
+      el("span", c.late ? "time late" : "time", c.said || (c.state === "waiting" ? "waiting" : brief(c.took))),
+      ...(c.notes ?? []).map(n => el("p", "detail", n)));
   }), kept.length ? el("li", "passed kept", mark("passed"), el("span", "detail", kept.map(c => c.name).join(", ")), el("span", "time", "passed before")) : null);
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-const { aside, headlineOf, noteOf, outcomeOf, runOf } = await import("./web/runs.js");
+const { againOf, aside, headlineOf, noteOf, outcomeOf, runOf } = await import("./web/runs.js");
 
 // Three pieces of work fail together. The first of them lands by itself, one is broken, and
 // the last is tried again later, with nothing to say that it was split off.
@@ -52,6 +52,29 @@ test("a check that passed on the same files before didn't run again", () => {
     event("check-skipped", "5", { check: "test", branch: "d" }),
   ].reverse();
   assert.deepEqual(runOf("5", steps).checks.map(c => `${c.name} ${c.state}, ${noteOf(c)}`), ["vet passed, had passed already", "test passed, had passed already"]);
+});
+
+test("a check that lost its worker says when it started again and why", () => {
+  const steps = [
+    event("work-checking", "6", { branch: "d", title: "D" }),
+    event("check-started", "6", { check: "test", branch: "d" }),
+    event("check-interrupted", "6", { check: "test", branch: "d", seconds: 333, worker: "w-1", why: "its worker went quiet" }),
+    event("check-started", "6", { check: "test", branch: "d" }),
+    event("check-passed", "6", { check: "test", branch: "d", seconds: 66 }),
+  ];
+  const after = count => runOf("6", steps.slice(0, count).reverse()).checks[0];
+  assert.equal(after(3).state, "waiting");
+  assert.equal(againOf(after(3).again[0]), "Waits to start again, after 5m 33s: its worker went quiet");
+  const { state, again, failed } = after(5);
+  assert.deepEqual([state, failed, again.length, again[0].worker, again[0].at], ["passed", 0, 1, "w-1", steps[3].time]);
+  assert.match(againOf(again[0]), /^Started again at .+, after 5m 33s: its worker went quiet$/);
+});
+
+test("a check that started twice without a word about it started again all the same", () => {
+  const steps = [event("check-started", "7", { check: "test", branch: "d" }), event("check-started", "7", { check: "test", branch: "d" })].reverse();
+  const [{ state, again }] = runOf("7", steps).checks;
+  assert.equal(state, "running");
+  assert.match(againOf(again[0]), /^Started again at .+, after 1.0s$/);
 });
 
 test("a run that is under way or handed work back says so", () => {
