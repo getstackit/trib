@@ -39,10 +39,8 @@ func (r Repo) commitFixtureIndex(ctx context.Context, message string) (bool, err
 	if !ok || dirs.Worktree != filepath.Join(r.Dir, ".git") {
 		return false, nil
 	}
-	for _, name := range []string{"index.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply", "rebase-merge", "sequencer"} {
-		if _, err := os.Lstat(filepath.Join(dirs.Worktree, name)); !os.IsNotExist(err) {
-			return false, nil
-		}
+	if !idleFixture(dirs.Worktree) {
+		return false, nil
 	}
 	ref, head := dirs.ResolveRef("HEAD")
 	if !ref.IsBranch() || !isID(head) {
