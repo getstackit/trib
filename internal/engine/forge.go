@@ -308,6 +308,9 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 		return l.stackApproval(u, head, q)
 	}
 	p := l.report.Pulls
+	if q.autoPull != 0 && !l.selected(q) {
+		return &Verdict{Why: fmt.Sprintf("pull request #%d is no longer selected at this commit or the forge did not answer", q.autoPull)}, nil
+	}
 	if p == nil {
 		return nil, nil
 	}

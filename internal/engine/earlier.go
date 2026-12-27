@@ -35,7 +35,7 @@ func (scan *queueScan) includeEarlier(r Repo, target, head string, markers []mar
 	for _, m := range markers {
 		on, ok := now[m.branch]
 		// A stack that lands at once is approved as it is, so nothing may come on top.
-		if !ok || m.branch == target || on.sha == m.head || m.stack != nil ||
+		if !ok || m.branch == target || on.sha == m.head || m.stack != nil || m.pull != 0 ||
 			slices.ContainsFunc(earlier, func(t tip) bool { return t.of == m.branch && t.sha == m.head }) {
 			continue
 		}
