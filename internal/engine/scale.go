@@ -125,7 +125,7 @@ func (p *Pool) load() (l load) {
 		}
 		if p.open(w) {
 			l.workers++
-			if w.busy > asks[w] {
+			if w.load() > asks[w] {
 				l.busy++
 			}
 			l.each = max(l.each, w.Most)

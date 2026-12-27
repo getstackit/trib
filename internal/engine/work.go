@@ -48,7 +48,7 @@ func ParseTake(s string) (map[string]int, error) {
 // errNobody is why a job stops when trib watch doesn't want the answer any more.
 var errNobody = errors.New("nobody waits for this any more")
 
-// Work runs jobs for the trib watch at an address. It takes no more once closing is cancelled,
+// Work runs jobs for the trib watch at an address, or for all projects of a trib host. It takes no more once closing is cancelled,
 // and returns when the ones it has are done. If ctx is cancelled, they stop. They share this
 // machine's repository, and what their tools keep in their home directory.
 func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take map[string]int, most int) error {
@@ -73,7 +73,8 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 		"max_jobs", most, "take", take,
 		linef("worker %s: %d logical CPUs, GOMAXPROCS=%d, cpu.max=%q\nworking for %s, takes %s",
 			w.offer.Name, runtime.NumCPU(), runtime.GOMAXPROCS(0), cpuMax, w.base, w.offer))
-	w.run(ctx, closing)
+	c := &crew{workshop: w, bench: newBench(take, most), every: projectsEvery, at: map[string]context.CancelFunc{}}
+	c.run(ctx, closing)
 	return nil
 }
 
@@ -87,13 +88,25 @@ func (w *workshop) run(ctx, closing context.Context) {
 	for {
 		// If this machine is what is wrong, another one should get to try.
 		pause(asking, w.rest())
-		job, err := w.next(asking)
-		switch {
-		case job == nil:
-		case job.Question != nil:
-			w.jobs.Go(func() { w.reply(ctx, job) })
-		default:
-			w.jobs.Go(func() { w.do(ctx, closing, job) })
+		elsewhere, changed := w.bench.elsewhere(w)
+		answered := make(chan error, 1)
+		w.jobs.Go(func() {
+			job, err := w.next(asking, elsewhere)
+			switch {
+			case job == nil:
+			case job.Question != nil:
+				w.jobs.Go(func() { w.reply(ctx, job) })
+			default:
+				w.jobs.Go(func() { w.do(ctx, closing, job) })
+			}
+			answered <- err
+		})
+		var err error
+		select {
+		case err = <-answered:
+		case <-changed:
+			// There is more room or less, so it asks again. The other side then answers the
+			// last call, and if that brings a job after all, it still runs.
 		}
 		if asking.Err() != nil {
 			if ctx.Err() == nil {
@@ -123,6 +136,7 @@ type workshop struct {
 	speak    time.Duration // how often to pass on what it printed
 	callFor  time.Duration // how long to do that in one call
 	jobs     sync.WaitGroup
+	bench    *bench // nil if nobody else uses this machine
 
 	mu      sync.Mutex
 	running map[*SentJob]int // peak concurrent jobs during each assignment, including itself
@@ -141,9 +155,12 @@ func (w *workshop) post(ctx context.Context, path string, body io.Reader) (*http
 	return w.client.Do(req)
 }
 
-// next asks for a job, and waits for one. There is none if it returns nothing.
-func (w *workshop) next(ctx context.Context) (*SentJob, error) {
-	offer, err := json.Marshal(w.offer)
+// next asks for a job, and waits for one. There is none if it returns nothing. The other side
+// wants to know what else this machine does.
+func (w *workshop) next(ctx context.Context, elsewhere map[string]int) (*SentJob, error) {
+	now := w.offer
+	now.Elsewhere = elsewhere
+	offer, err := json.Marshal(now)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +272,22 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 			}
 		}
 	}()
+
+	lane, _ := w.offer.lane(StageName(job.Kind))
+	patience := w.beat
+	if job.Step {
+		patience = 0
+	}
+	if w.bench.begin(ctx, w, lane, patience) {
+		defer w.bench.end(w, lane)
+	} else if ctx.Err() == nil {
+		still()
+		logger.Info("Job sent back", "event", "worker.job.full", linef("  back  %-12s another project took its place", job.Check))
+		say(JobNews{Leaves: true, Full: true})
+		turn <- struct{}{}
+		to.end()
+		return
+	}
 
 	if sent.Doubts {
 		job.Doubt = func(output []byte, took time.Duration) {

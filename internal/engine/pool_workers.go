@@ -43,6 +43,8 @@ type Offer struct {
 	// Steps says that it knows never to run a step twice, and Secrets names what it has for them.
 	Steps   bool     `json:"steps,omitempty"`
 	Secrets []string `json:"secrets,omitempty"`
+	// Elsewhere is how many jobs it runs for other projects now, by what they count as in Take.
+	Elsewhere map[string]int `json:"elsewhere,omitempty"`
 }
 
 // lane returns what a kind of job counts as on a worker, and whether it takes them at all.
@@ -55,8 +57,11 @@ func (o Offer) lane(kind StageName) (string, bool) {
 
 func (w *poolWorker) room(kind StageName) bool {
 	lane, ok := w.lane(kind)
-	return ok && w.busy < w.Most && w.running[lane] < w.Take[lane]
+	return ok && w.load() < w.Most && w.running[lane]+w.Elsewhere[lane] < w.Take[lane]
 }
+
+// load is how many jobs it runs, for whoever.
+func (w *poolWorker) load() int { return w.busy + total(w.Elsewhere) }
 
 func (p *Pool) served(job Job) bool {
 	for _, w := range p.workers {
@@ -102,6 +107,9 @@ func (p *Pool) register(offer Offer, asks chan attemptID) *poolWorker {
 		p.workers[offer.Name] = worker
 		p.tell()
 		fmt.Fprintf(p.out, "worker %s takes %s\n", offer.Name, offer)
+	}
+	if worker.asks != nil {
+		close(worker.asks) // it asks again because something changed, so nobody needs the last call
 	}
 	worker.Offer, worker.seen, worker.asks = offer, time.Now(), asks
 	p.offer(worker)

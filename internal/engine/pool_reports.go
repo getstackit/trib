@@ -18,6 +18,8 @@ type JobNews struct {
 	// watcher takes that for a worker that couldn't run it, which comes to about the same.
 	Untold *Untold `json:"untold,omitempty"`
 	Leaves bool    `json:"leaves,omitempty"`
+	// Full is there besides Leaves if the job never started, because another project's was faster.
+	Full bool `json:"full,omitempty"`
 	// Closing says that the worker takes no more jobs. This one goes on.
 	Closing bool `json:"closing,omitempty"`
 	// Printed is what came out of the command since the last one of these.
@@ -65,6 +67,8 @@ func (p *Pool) report(id attemptID, news JobNews) (done bool) {
 	case news.More:
 		t.stop = nil
 		t.silent = time.AfterFunc(p.quiet, func() { p.lose(id, true, "it went quiet") })
+	case news.Full:
+		p.again(t, "another project's work was there first")
 	case news.Leaves:
 		p.retry(t, false, "it is stopping")
 	case news.Error != "":

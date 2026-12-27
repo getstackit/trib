@@ -139,6 +139,9 @@ func (s *PoolStatus) String() string {
 		if len(w.Running) > 0 {
 			fmt.Fprintf(&b, "; runs %s", counts(w.Running))
 		}
+		if len(w.Elsewhere) > 0 {
+			fmt.Fprintf(&b, "; for other projects %s", counts(w.Elsewhere))
+		}
 		b.WriteString("\n")
 	}
 	if s.Wanted != nil && *s.Wanted != len(s.Workers) {
