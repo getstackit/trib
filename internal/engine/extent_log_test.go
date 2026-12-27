@@ -102,3 +102,40 @@ func BenchmarkExtentQueue(b *testing.B) {
 		})
 	}
 }
+
+func TestEmptyStatsMatchGit(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		r, tree := selectionTree(t, format)
+		run := func(args ...string) string {
+			t.Helper()
+			out, err := r.run(args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		root := run("commit-tree", tree, "-m", "base")
+		blob := run("hash-object", "-w", "--stdin")
+		for _, name := range []string{"aaa", "zzz", "line\nbreak", "tab\tstop"} {
+			run("update-index", "--add", "--cacheinfo", "100644", blob, name)
+		}
+		next := run("write-tree")
+		one := run("commit-tree", next, "-p", root, "-m", "add empty files")
+		two := run("commit-tree", next, "-p", one, "-m", "unchanged")
+		want := run("log", "--no-walk=unsorted", "-z", "--numstat", extentFormat, two, one)
+		before := gitRuns(r.Dir)
+		got, err := r.extentLog(root, &unlanded{work: []workCommit{{sha: two}, {sha: one}}})
+		if err != nil || got != want || gitRuns(r.Dir) != before {
+			t.Fatalf("%s: got %q want %q: %v", format, got, want, err)
+		}
+		for _, id := range []string{
+			run("commit-tree", tree, "-p", one, "-m", "delete"),
+			run("commit-tree", next, "-p", one, "-m", "test\n\ntRiB-EvIdEnCe: test"),
+			run("commit-tree", next, "-p", two, "-p", one, "-m", "merge"),
+		} {
+			if _, ok := r.emptyStats([]string{one, id}); ok {
+				t.Fatal("expected Git fallback", id)
+			}
+		}
+	}
+}
