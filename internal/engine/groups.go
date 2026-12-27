@@ -26,7 +26,6 @@ type groups struct {
 	from        map[string]string // the run that failed and has each tip tried again
 	split       []splitPart       // parts of groups that failed, to be tried next
 	alone       []string          // tips that failed by themselves while nothing says that the checks work
-	fresh       bool              // what is landing wasn't in a group before
 	broken      string            // the newest commit, if checks fail that aren't known to pass there
 	sound       []plannedCheck    // checks that pass on the commit that the newest groups build on
 	on          string            // which is this one
@@ -110,9 +109,10 @@ func (g *groups) takeAnswers(head string, waiting []Request) error {
 
 // choose starts what there is room for, and returns what to land now. There may be nothing
 // yet, although there is work in line.
-func (g *groups) choose(head string, waiting []Request) (work []Request, err error) {
+func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
+	var work []Request
 	if err := g.takeAnswers(head, waiting); err != nil {
-		return nil, err
+		return chosenWork{}, err
 	}
 	waiting = slices.DeleteFunc(slices.Clone(waiting), g.report.blocked)
 	gone := func(sha string) bool { return !contains(waiting, sha) }
@@ -124,12 +124,11 @@ func (g *groups) choose(head string, waiting []Request) (work []Request, err err
 	g.split = slices.DeleteFunc(g.split, func(part splitPart) bool { return len(part.tips) == 0 })
 	if head == g.broken {
 		g.drop()
-		return g.report.apart(g.batch.choose(head, waiting, g.below)), nil
+		return chosenWork{head: head, work: g.report.apart(g.batch.choose(head, waiting, g.below))}, nil
 	}
 	only := func(tips []string) []Request {
 		return slices.DeleteFunc(slices.Clone(waiting), func(q Request) bool { return !slices.Contains(tips, q.SHA) })
 	}
-	g.fresh = false
 	defer g.tell()
 	switch {
 	case len(g.batch.cleared)+len(g.batch.suspects) > 0:
@@ -170,12 +169,12 @@ func (g *groups) choose(head string, waiting []Request) (work []Request, err err
 		m := merging{lander: g.lander, head: head}
 		for _, q := range only(part.tips) {
 			if err := m.add(q); err != nil {
-				return nil, err
+				return chosenWork{}, err
 			}
 		}
 		if len(m.work) > 0 {
 			if err := g.beginOn(nil, m, nil, g.newRun(g.source(m.work), head), part.checks); err != nil {
-				return nil, err
+				return chosenWork{}, err
 			}
 			room--
 		}
@@ -184,26 +183,27 @@ func (g *groups) choose(head string, waiting []Request) (work []Request, err err
 }
 
 // assemble starts ordinary work only when no split or landing has priority.
-func (g *groups) assemble(head string, work, rest []Request) ([]Request, error) {
+func (g *groups) assemble(head string, work, rest []Request) (chosenWork, error) {
 	if len(work) > 0 || len(g.split)+len(g.alone)+len(g.batch.suspects)+len(g.batch.cleared) > 0 {
-		return work, nil
+		return chosenWork{head: head, work: work}, nil
 	}
 	if len(g.running) > 0 {
-		return nil, g.goAhead(head, rest)
+		return chosenWork{}, g.goAhead(head, rest)
 	}
 	g.finishSplit()
 	m, left, err := g.fill(merging{lander: g.lander, head: head}, rest)
 	if err != nil || len(m.work) == 0 {
-		return nil, err
+		return chosenWork{}, err
 	}
 	if !g.ahead {
-		g.fresh = true
-		return m.work, nil
+		// Only the accepted requests go on to verification. The caller
+		// handles conflicts separately, including work left out of the batch.
+		return chosenWork{head: head, work: m.work, tip: m.tip, trees: m.trees}, nil
 	}
 	if err := g.start(m); err != nil {
-		return nil, err
+		return chosenWork{}, err
 	}
-	return nil, g.goAhead(head, left)
+	return chosenWork{}, g.goAhead(head, left)
 }
 
 // primary identifies an ordinary batch, including a successor once
