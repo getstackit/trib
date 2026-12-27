@@ -708,7 +708,7 @@ func TestWithdrawDuringChecks(t *testing.T) {
 	a.git("commit", "-q", "--amend", "-m", "one and two")
 	a.git("push", "-q", "--force", "origin", "work")
 	l := lander{Trib: b.Trib, branch: "main"}
-	if result, err := l.land(context.Background(), base, batch); err != nil || result.landed {
+	if result, err := l.land(context.Background(), base, batch); err != nil || result.landed() {
 		t.Fatalf("outdated batch = %+v, %v", result, err)
 	}
 	b.mustTick()

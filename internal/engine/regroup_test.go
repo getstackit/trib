@@ -68,7 +68,7 @@ func TestRebuildBatchAfterAbandoningGroup(t *testing.T) {
 				}
 			}
 			got, err := g.land(t.Context(), head, work[1:])
-			if err != nil || !got.landed || len(got.commits) != 2 {
+			if err != nil || !got.landed() || len(got.commits()) != 2 {
 				t.Fatalf("land: %+v, %v", got, err)
 			}
 			if ran := a.ran(); ran != "api" {
@@ -77,7 +77,7 @@ func TestRebuildBatchAfterAbandoningGroup(t *testing.T) {
 			if files := a.remote("ls-tree", "-r", "--name-only", "main"); strings.Contains(files, "api/old") || !strings.Contains(files, "api/new") || !strings.Contains(files, "web/kept") {
 				t.Fatal(files)
 			}
-			msg := b.git("show", "-s", "--format=%B", got.commits[1])
+			msg := b.git("show", "-s", "--format=%B", got.commits()[1])
 			if !strings.Contains(msg, "web passed") || !strings.Contains(msg, "api passed") {
 				t.Fatal(msg)
 			}

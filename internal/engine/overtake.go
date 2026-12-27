@@ -222,7 +222,7 @@ func (o *overtaking) look(ctx context.Context) error {
 	}
 	o.startRun(run, work, nil)
 	if moved, err := o.push(ctx, o.head, landing, work...); err != nil || moved {
-		o.endRun(ctx, &attempt{run: run, work: work, later: o.branch + " or some of the work changed in the meantime"}, err)
+		o.endRun(ctx, &attempt{run: run, work: work, outcome: o.baseChanged()}, err)
 		return err
 	}
 	o.head, o.batch = landing, batch

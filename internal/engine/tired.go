@@ -76,15 +76,16 @@ func (l *lander) countAttempt(ctx context.Context, a *attempt, tried []Request, 
 	if err == nil {
 		tried = a.work // without what conflicts
 	}
-	if ctx.Err() != nil || a.landed || a.gaveWay || len(tried) == 0 {
+	delay, _ := a.outcome.(postponedLanding)
+	if ctx.Err() != nil || a.landed() || delay.reason == ReasonMadeWay || len(tried) == 0 {
 		return false
 	}
 	switch {
-	case err == nil && a.why == "" && a.head != a.run.Base:
+	case err == nil && a.failureReason() == "" && a.head != a.run.Base:
 		return false // the branch moved, so the next try is another one
 	case len(tried) == 1:
 		if err == nil {
-			err = errors.New(cmp.Or(a.why, a.later))
+			err = errors.New(cmp.Or(a.failureReason(), delay.why))
 		}
 		l.noAnswer(tried[0], a.run.Base, err)
 		u := l.report.Unanswered[tried[0].id()]

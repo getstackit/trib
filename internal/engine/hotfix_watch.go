@@ -291,15 +291,16 @@ func (s *stageHotfixes) landNext(ctx context.Context, config *Config, ref, head 
 			return true, nil
 		}
 		a, err := s.land(ctx, head, []Request{q})
+		failed, _ := a.outcome.(*failedLanding)
 		switch {
 		case err != nil:
 			return false, err
-		case a.landed:
-			s.events.record(Event{Kind: HotfixLanded, Landing: string(q.id()), Stage: s.hotfix, Commit: a.commits[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: string(a.run.ID), Base: a.run.Base})
+		case a.landed():
+			s.events.record(Event{Kind: HotfixLanded, Landing: string(q.id()), Stage: s.hotfix, Commit: a.commits()[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: string(a.run.ID), Base: a.run.Base})
 		case len(a.conflicts) > 0:
 			s.handBack(a.conflicts[0])
-		case a.why != "":
-			s.handBack(Verdict{Request: q.id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(a.run.ID)})
+		case failed != nil:
+			s.handBack(Verdict{Request: q.id(), Time: time.Now(), Why: failed.why, Reason: a.reason(), Log: failed.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(a.run.ID)})
 		}
 		return true, nil // or the environment changed, and it goes on top of something else
 	}

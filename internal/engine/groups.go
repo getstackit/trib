@@ -575,18 +575,18 @@ func (g *groups) take(r *group) error {
 		g.end(r, RunPostponed, ReasonVerifyBase, fmt.Sprintf("%s failed, and isn't known to pass at %s", strings.Join(names(f.checks), ", "), short(r.head)))
 		return nil
 	}
-	r.failed, r.output = f.checks, tail(f.output)
+	r.failed = f.checks
 	g.recovering = true
 	if r.run.From == "" {
 		g.record(false)
 	}
 	if len(r.work) > 1 {
-		r.attempt.why = explain(g.branch, r.head, f.checks, nil)
+		why := explain(g.branch, r.head, f.checks, nil)
 		// One search at a time goes on in the landing. For another one, what is to blame is
 		// tried by itself while the rest lands, unless nothing shows that the check works.
 		searching := len(g.batch.suspects)+len(g.batch.cleared) > 0
 		if r.found != nil && (r.found.passes || !searching) {
-			g.accuse(r.attempt, r.found)
+			why += g.accuse(r.attempt, r.found)
 		} else {
 			var err error
 			inputs := batchInputs{head: r.head, merges: r.merges, below: g.below}
@@ -597,7 +597,7 @@ func (g *groups) take(r *group) error {
 				r.suspects = r.work
 			}
 		}
-		g.end(r, RunSplit, "", r.attempt.why)
+		g.end(r, RunSplit, "", why)
 		if r.narrowed && !searching {
 			// The rest lands first, so that what it clashes with is there when that is tried.
 			g.batch, _ = g.batch.afterFailedLanding(r.attempt)
