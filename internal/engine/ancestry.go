@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bufio"
 	"bytes"
 	"os"
 	"path/filepath"
@@ -31,8 +32,44 @@ func (r Repo) plainHistory() bool {
 	if _, err := os.Stat(filepath.Join(dirs.Common, "reftable")); !os.IsNotExist(err) {
 		return false
 	}
-	packed, ok := dirs.Shared("packed-refs")
-	return ok && !strings.Contains(packed, " refs/replace/")
+	return r.answers().noPackedReplacements(filepath.Join(dirs.Common, "packed-refs"))
+}
+
+// Git updates packed-refs by replacing the file. Remember only a
+// successful check, keyed by the file we actually read, never its contents.
+func (a *answers) noPackedReplacements(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	a.mu.Lock()
+	last := a.plainPacked
+	a.mu.Unlock()
+	if last != nil && os.SameFile(last, info) && last.Size() == info.Size() && last.ModTime().Equal(info.ModTime()) {
+		return true
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err = f.Stat()
+	if err != nil {
+		return false
+	}
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		if bytes.Contains(scanner.Bytes(), []byte(" refs/replace/")) {
+			return false
+		}
+	}
+	if scanner.Err() != nil {
+		return false
+	}
+	a.mu.Lock()
+	a.plainPacked = info
+	a.mu.Unlock()
+	return true
 }
 
 func commitLinks(data []byte) (string, []string, bool) {

@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -56,6 +59,43 @@ func TestPackedRevisionReads(t *testing.T) {
 		got, e := f.repo.git(args...)
 		if err != nil || e != nil || got != want || gitRuns(f.repo.Dir) != before {
 			t.Fatal(args, got, want, err, e)
+		}
+	}
+}
+
+func TestRepackedReplacementsInvalidateHistory(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	tip := f.more("new")
+	f.git("pack-refs", "--all")
+	for range 2 {
+		if !f.repo.plainHistory() {
+			t.Fatal("ordinary packed refs changed the history")
+		}
+	}
+	f.git("replace", tip, base)
+	f.git("pack-refs", "--all")
+	dirs, _ := f.repo.gitDirs()
+	if f.repo.answers().noPackedReplacements(filepath.Join(dirs.Common, "packed-refs")) {
+		t.Fatal("missed a packed replacement")
+	}
+}
+
+func BenchmarkPackedRefsGuard(b *testing.B) {
+	r := Repo{Dir: b.TempDir()}
+	if _, err := r.run("init", "-q"); err != nil {
+		b.Fatal(err)
+	}
+	var refs strings.Builder
+	for i := range 3000 {
+		fmt.Fprintf(&refs, "%040x refs/remotes/origin/long-branch-name-%06d\n", i+1, i)
+	}
+	if err := os.WriteFile(filepath.Join(r.Dir, ".git", "packed-refs"), []byte(refs.String()), 0644); err != nil {
+		b.Fatal(err)
+	}
+	for b.Loop() {
+		if !r.plainHistory() {
+			b.Fatal("ordinary packed refs changed the history")
 		}
 	}
 }

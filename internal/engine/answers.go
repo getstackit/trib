@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -15,10 +16,11 @@ import (
 
 // answers has what git said about one repository.
 type answers struct {
-	mu    sync.Mutex
-	dirs  git.Directories
-	known map[string]answer // by arguments and what those refer to
-	size  int
+	mu          sync.Mutex
+	dirs        git.Directories
+	known       map[string]answer // by arguments and what those refer to
+	size        int
+	plainPacked os.FileInfo // last packed-refs verified to have no replacements
 }
 
 type answer struct {
