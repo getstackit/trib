@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -76,7 +77,10 @@ func pushFixture(here Repo, args []string) (bool, error) {
 	}
 	tx := pushUpdates(args)
 	if len(tx) == 0 {
-		return false, nil
+		tx = fixtureBranchPush(here, args)
+		if len(tx) == 0 {
+			return false, nil
+		}
 	}
 	branch, head := tx[0].Ref.BranchName()
 	if !head && !strings.HasPrefix(tx[0].Ref.String(), "refs/tags/") {
@@ -94,6 +98,41 @@ func pushFixture(here Repo, args []string) (bool, error) {
 		return true, fmt.Errorf("could not update tracking branch for %s", branch)
 	}
 	return true, nil
+}
+
+// Fixture setup frequently pushes one freshly made commit to its bare
+// origin. Check the fast-forward locally, then have update-ref enforce
+// the exact old ID in case another client wins the race.
+func fixtureBranchPush(here Repo, args []string) git.Transaction {
+	if len(args) != 3 || args[0] != "-q" || args[1] != remoteName || sessionFor(here) == nil {
+		return nil
+	}
+	name := args[2]
+	if name == "HEAD" || strings.HasPrefix(name, "refs/") || strings.ContainsAny(name, " :*+^~?\t\n") {
+		return nil
+	}
+	branch := git.Branch(name)
+	id, ok := here.singleRef(branch.String())
+	if !ok || id == "" {
+		return nil
+	}
+	if tag, ok := here.singleRef(git.Tag(name).String()); !ok || tag != "" {
+		return nil
+	}
+	remote, ok := plainOrigin(here)
+	if !ok || sessionFor(remote) == nil {
+		return nil
+	}
+	old, ok := remote.singleRef(branch.String())
+	if !ok {
+		return nil
+	}
+	if old != "" {
+		if on, known := here.nearAncestor(id, old); !known || !on {
+			return nil
+		}
+	}
+	return git.Transaction{{Ref: branch, Old: old, New: id, Mode: git.WithLease}}
 }
 
 // Exercise the real Git transport in publication tests. Only plain local
@@ -473,5 +512,28 @@ func TestFixtureVerificationTransfer(t *testing.T) {
 	a.remote("config", "receive.denyDeletes", "true")
 	if _, ok := plainOrigin(a.repo); ok {
 		t.Fatal("custom access controls need Git")
+	}
+}
+
+func TestPlainFixturePushRequiresFastForward(t *testing.T) {
+	a, b := twoMachines(t)
+	args := []string{"-q", "origin", "main"}
+	head := a.more("one")
+	if handled, err := pushFixture(a.repo, args); !handled || err != nil {
+		t.Fatal(handled, err)
+	}
+	if a.remote("rev-parse", "main") != head || a.git("rev-parse", "origin/main") != head {
+		t.Fatal("push did not update both refs")
+	}
+	b.more("different")
+	if handled, err := pushFixture(b.repo, args); handled || err != nil {
+		t.Fatal("shortcut took a divergent push")
+	}
+	if _, err := b.repo.run(append([]string{"push"}, args...)...); err == nil || a.remote("rev-parse", "main") != head {
+		t.Fatal("divergent push succeeded")
+	}
+	a.git("tag", "main")
+	if handled, err := pushFixture(a.repo, args); handled || err != nil {
+		t.Fatal("shortcut took an ambiguous push")
 	}
 }
