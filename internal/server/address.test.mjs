@@ -45,7 +45,7 @@ test("the code in the drawer is beside what is behind it", () => {
 });
 
 test("how the page is laid out is not in the address", () => {
-  assert.equal(write(looking({ show: "promote", stage: "production", open: new Set(["times", "key", "events", "asks", "labels"]) })), "promote/production");
+  assert.equal(write(looking({ show: "promote", stage: "production", open: new Set(["times", "events", "asks", "labels"]) })), "promote/production");
 });
 
 test("a landing run is open where its address leads", () => {

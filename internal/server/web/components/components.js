@@ -18,7 +18,7 @@ import { headline as drawHeadline } from "../parts/headline.js";
 import { icon, icons } from "../parts/icon.js";
 import { dot as sign, line } from "../parts/line.js";
 import { stats } from "../parts/stats.js";
-import { listMatches, listStretch, matcher, overview } from "../lists.js";
+import { listMatches, listStretch, matcher, more, overview } from "../lists.js";
 import { landingOf } from "../landing.js";
 import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
@@ -74,6 +74,11 @@ const own = (selector, change = () => {}) => {
   const node = document.importNode(page.querySelector(selector), true);
   node.hidden = false;
   change(node);
+  return node;
+};
+const folded = (open = false) => {
+  const node = more("example", "Output", el("pre", "", "--- FAIL: TestBasket (0.02s)\n    basket_test.go:41: got 2 items, want 3"));
+  node.open = open;
   return node;
 };
 // What is above the page shows here in its place.
@@ -222,7 +227,7 @@ const components = [
       ["With something to press", () => place("section", "asks", line("div", { sign: sign("review"), title: "Add a search box to the header", heading: true, by: "ann · waiting 40m", end: button("go", "Review #32"), loud: true }))],
       ["Too long for its row", lined({ sign: sign("draft"), title: "Let people pay with their phone at checkout, in every country where we sell something", by: "kim · started · pay/wallet", time: "10:46 AM" })]] },
     { name: "Folded text", about: "What is hidden until people ask for it.", code: "lists.js more", examples: [
-      ["Closed", () => own("#key")], ["Open", () => own("#key", n => { n.open = true; })]] },
+      ["Closed", () => folded()], ["Open", () => folded(true)]] },
     { name: "Icons", about: "For places, for kinds of things that happen, for how a check went and for what a button does. Work itself is always a dot. The words beside an icon say the same.", code: "parts/icon.js", examples: [["", () => {
       const all = el("ul", "", ...icons.map(name => el("li", "", icon(name), el("span", "detail", name))));
       Object.assign(all.style, { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))", gap: "var(--between)" });

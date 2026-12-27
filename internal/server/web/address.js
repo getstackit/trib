@@ -40,7 +40,7 @@ const single = ["track", "find", "by", "me", "code"];
 const brief = { code: name => name.split("..").map(hash).join("..") };
 
 // How the page is laid out isn't what someone looks at, so it isn't in the address.
-export const layout = ["asks", "times", "events", "key", "labels"];
+export const layout = ["asks", "times", "events", "labels"];
 
 // write returns the address of a view, below the root.
 export function write(view) {
