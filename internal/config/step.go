@@ -16,24 +16,49 @@ import (
 // nothing. A step has an effect, so trib never runs it again by itself, and says so if it
 // can't tell how it ended.
 type Step struct {
-	Run  string   // a command from the repository, for a worker
-	Mise []string // tasks run in order, expanded into Run when decoding
-	Use  string   // or else trib-step-<use>, a program that whoever runs the machine installed
-	// On is where: worker, or server for the machine that runs trib watch. Commands from the
-	// repository can't run there, since it can push and has everybody's tokens.
-	On      string
-	Files   []string // patterns for the only files that it gets to see
-	With    Params
+	StepCommand
 	Secrets []string // names of what only this step gets, from the machine that it runs on
 	Gives   []string // names of the values that it leaves for others
 	Needs   []string // steps that have to be done before it, once for all stages
 	Limit   time.Duration
 }
 
-const (
-	OnWorker = "worker"
-	OnServer = "server"
+// StepCommand describes the input used for evidence and the names under
+// which the command receives values from earlier steps.
+type StepCommand interface {
+	Input() Check
+	Given(map[string]string) Params
+	stepCommand()
+}
 
+// WorkerCommand excludes programs installed on the watcher.
+type WorkerCommand interface {
+	StepCommand
+	workerCommand()
+}
+
+// RepositoryStep is a script or expanded mise command. Only this kind
+// of step selects files from the repository.
+type RepositoryStep struct {
+	run         string
+	mise, files []string
+	with        Params
+}
+
+type installedProgram struct {
+	name string
+	with Params
+}
+
+type WorkerProgram struct{ installedProgram }
+type ServerProgram struct{ installedProgram }
+
+func (RepositoryStep) stepCommand()   {}
+func (installedProgram) stepCommand() {}
+func (RepositoryStep) workerCommand() {}
+func (WorkerProgram) workerCommand()  {}
+
+const (
 	// ReleaseKind is what workers take to run steps. No stage can have that name then, or its
 	// checks would go to the worker that somebody set apart for releases.
 	ReleaseKind = "release"
@@ -44,9 +69,14 @@ const (
 )
 
 func (s *Step) UnmarshalYAML(node *yaml.Node) error {
+	var repo RepositoryStep
+	var use, on string
 	if node.Kind != yaml.MappingNode {
-		s.On = OnWorker
-		return node.Decode(&s.Run)
+		if err := node.Decode(&repo.run); err != nil {
+			return err
+		}
+		s.StepCommand = repo
+		return nil
 	}
 	commands := 0
 	for i := 0; i+1 < len(node.Content); i += 2 {
@@ -55,21 +85,21 @@ func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 		switch key.Value {
 		case "run":
 			commands++
-			err = value.Decode(&s.Run)
+			err = value.Decode(&repo.run)
 		case "mise":
 			commands++
-			s.Mise, s.Run, err = decodeMise(resolve(value))
+			repo.mise, repo.run, err = decodeMise(resolve(value))
 		case "use":
 			commands++
-			err = value.Decode(&s.Use)
+			err = value.Decode(&use)
 		case "on":
-			err = value.Decode(&s.On)
+			err = value.Decode(&on)
 		case "files":
-			if err = value.Decode(&s.Files); err == nil && len(s.Files) == 0 {
+			if err = value.Decode(&repo.files); err == nil && len(repo.files) == 0 {
 				err = fmt.Errorf("line %d: files is empty; leave it out if the step needs all of them", key.Line)
 			}
 		case "with":
-			err = value.Decode(&s.With)
+			err = value.Decode(&repo.with)
 		case "secrets":
 			err = value.Decode(&s.Secrets)
 		case "gives":
@@ -90,27 +120,28 @@ func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 	if commands > 1 {
 		return fmt.Errorf("line %d: specify only one of run, mise and use per step", node.Line)
 	}
-	if s.On == "" {
-		s.On = OnWorker
-		if s.Use != "" {
-			s.On = OnServer
-		}
+	switch {
+	case on != "" && on != "worker" && on != "server":
+		return fmt.Errorf("line %d: can't run on %q: that has to be worker or server", node.Line, on)
+	case use == "" && on == "server":
+		return fmt.Errorf("line %d: can't run a command from the repository on the server, which can push and has every token; install a program there and name it with use", node.Line)
+	case use == "":
+		s.StepCommand = repo
+	case !validName.MatchString(use):
+		return fmt.Errorf("line %d: can't use %q: that must be a name of lowercase letters, digits, - or _", node.Line, use)
+	case len(repo.files) > 0:
+		return fmt.Errorf("line %d: can't have files for an installed program", node.Line)
+	case on == "worker":
+		s.StepCommand = WorkerProgram{name: use, with: repo.with}
+	default:
+		s.StepCommand = ServerProgram{name: use, with: repo.with}
 	}
 	return nil
 }
 
 func (s Step) validate() error {
-	switch {
-	case s.Run == "" && s.Use == "":
+	if s.StepCommand == nil || s.Input().Run == "" {
 		return errors.New("needs a command to run, or the name of an installed program to use")
-	case s.On != OnWorker && s.On != OnServer:
-		return fmt.Errorf("can't run on %q: that has to be worker or server", s.On)
-	case s.On == OnServer && s.Use == "":
-		return errors.New("can't run a command from the repository on the server, which can push and has every token; install a program there and name it with use")
-	case s.Use != "" && !validName.MatchString(s.Use):
-		return fmt.Errorf("can't use %q: that must be a name of lowercase letters, digits, - or _", s.Use)
-	case s.Use != "" && len(s.Files) > 0:
-		return errors.New("can't have files for an installed program")
 	}
 	for i, name := range s.Secrets {
 		if !validVariable.MatchString(name) || slices.Contains(s.Secrets[:i], name) {
@@ -122,7 +153,7 @@ func (s Step) validate() error {
 			return fmt.Errorf("can't give %q: gives lists names of values, each once", name)
 		}
 	}
-	return validPatterns(s.Files)
+	return validPatterns(s.Input().Files)
 }
 
 // Longest is how long the step can take, with all the times that it said that it isn't done yet.
@@ -133,27 +164,20 @@ func (s Step) Longest() time.Duration {
 	return 30 * time.Minute
 }
 
-// Script is what a worker runs: the command, with its parameters in front.
-func (s Step) Script() string {
-	if s.Use != "" {
-		return Check{Run: "exec " + s.Program(), With: s.Params()}.Script()
-	}
-	return Check{Run: s.Run, With: s.With}.Script()
+func (r RepositoryStep) Input() Check {
+	return Check{Run: r.run, With: r.with, Mise: r.mise, Files: r.files}
 }
 
-// Program is what an installed step is called.
-func (s Step) Program() string { return "trib-step-" + s.Use }
+func (RepositoryStep) Given(values map[string]string) Params { return values }
 
-// Params are the parameters by the name of the variable that each one is.
-func (s Step) Params() Params { return s.named(s.With) }
+func (p installedProgram) Program() string { return "trib-step-" + p.name }
+func (p installedProgram) Params() Params  { return p.Given(p.with) }
 
-// Given is that for what other steps gave.
-func (s Step) Given(values map[string]string) Params { return s.named(values) }
+func (p installedProgram) Input() Check {
+	return Check{Run: "exec " + p.Program(), With: p.Params()}
+}
 
-func (s Step) named(values map[string]string) Params {
-	if s.Use == "" {
-		return values
-	}
+func (installedProgram) Given(values map[string]string) Params {
 	named := Params{}
 	for name, value := range values {
 		named[installedParams+name] = value
