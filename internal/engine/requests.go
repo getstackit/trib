@@ -256,6 +256,9 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 // may be replaced, and its branch must never be pushed here.
 func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) error {
 	title := strings.Join(strings.Fields(m.title), " ")
+	for _, proof := range t.localProofs(m.head, target) {
+		trailers = append(trailers, proof+"\n")
+	}
 	// A retry in the same second must not inherit the previous verdict.
 	message := fmt.Sprintf("%s\n\nSubmitted: %d\n%s", title, time.Now().UnixNano(), strings.Join(trailers, ""))
 	by := t.by
