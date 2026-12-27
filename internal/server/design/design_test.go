@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,6 +86,9 @@ func TestPageDesign(t *testing.T) {
 		{"three columns, pressing", "components/whole.html?check&press&state=busy", full},
 		{"a very wide screen, dark", "components/whole.html?check&state=busy&away&theme=dark", size{2560, 1300}},
 		{"work waits long, phone", "components/whole.html?check&state=slow", phone},
+		{"what a commit has passed", "components/whole.html?check&press&state=proven&at=commits/" + strings.Repeat("0001", 10), wide},
+		{"what a commit has passed, dark phone", "components/whole.html?check&state=proven&theme=dark&at=stages/fast", phone},
+		{"what a commit has passed, opened", "components/whole.html?check&state=proven&unfold=checks+fast&at=commits/" + strings.Repeat("0001", 10), full},
 		{"many stages at one commit", "components/whole.html?check&press&state=manyStages", full},
 		{"many stages at one commit, dark phone", "components/whole.html?check&state=manyStages&theme=dark", phone},
 		{"all of them, phone", "components/whole.html?check&state=manyStages&open=labels", phone},

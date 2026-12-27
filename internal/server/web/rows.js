@@ -211,22 +211,29 @@ const named = s => why(s)?.startsWith(`${s.name}: `) ? why(s) : why(s) && `${s.n
 // commit that passed there. Notes are news, and the rest is for people who pick it.
 function tagOf(s, n, data) {
   const e = s.environment, gate = s.name === gateOf(data).name;
-  const clean = s.clean && !s.clean.failed?.length ? `${short(s.clean.commit)} ${s.clean.random?.length ? "was checked" : "also passed"} from nothing, ${age(since(s.clean.time))} ago.` : "";
-  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, checks: s.checks, clean, ...more,
+  // The commit is only named if it is another one than the stage is at.
+  const clean = i => {
+    if (!s.clean || s.clean.failed?.length) return "";
+    const random = s.clean.random?.length, ago = `${age(since(s.clean.time))} ago`;
+    return data.commits[i]?.sha === s.clean.commit ? `${random ? "Was checked" : "Also passed"} from nothing ${ago}.`
+      : `${short(s.clean.commit)} ${random ? "was checked" : "also passed"} from nothing ${ago}.`;
+  };
+  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, checks: s.checks, clean: clean(i), ...more,
     text: text + (i >= data.commits.length && (e ? e.running : s.tagged) ? `, ${plural(i)} back` : "") });
   if (!e) {
     if (!s.tagged) return tag(Infinity, "nothing has passed yet");
     const rest = !gate && s.state !== "passed" ? { checking: ", checking what came after", failed: ", what came after fails" }[s.state] ?? "" : "";
     // How the first stage goes on is said above all commits.
-    return tag(s.behind, `the newest that passed${rest}`, { checks: s.behind && gate ? null : s.checks,
+    return tag(s.behind, `passed${rest}`, { checks: s.behind && gate ? null : s.checks,
       notes: [gate ? "" : named(s), ...(s.clean?.random ?? []).map(r => `${r}.`), ...(s.clean?.failed?.length ? [] : (s.short ?? []).map(lacks))] });
   }
   const ready = e.ready ? `${short(e.ready)} passed ${e.after} and is ${plural(e.newer)} newer.` : "";
   const same = e.same ? `${short(e.same)} needn’t go there, since it only changes files that never need a build.` : "";
   if (!e.running) return tag(Infinity, "isn’t known to be running anything", { more: [ready] });
-  const how = { passed: "which passed", checking: "checking it now", failed: `where ${list(failing(s))} fails`, stuck: "but can’t be checked", quiet: "but the check has gone quiet" }[s.state] ?? "not checked yet";
+  // What it waits for is said below that.
+  const how = s.waiting ? "" : { passed: "which passed", checking: "checking it now", failed: `where ${list(failing(s))} fails`, stuck: "but can’t be checked", quiet: "but the check has gone quiet" }[s.state] ?? "not checked yet";
   const hotfix = runsHotfix(s) ? `runs hotfix ${short(e.running)}` : "";
-  return tag(baseOf(data, s), `${hotfix || `runs ${e.behind >= data.commits.length ? short(e.running) : "this"}`}, ${how}`, { hotfix: Boolean(hotfix), notes: [going(data, s), named(s)],
+  return tag(baseOf(data, s), `${hotfix || `runs ${e.behind >= data.commits.length ? short(e.running) : "this"}`}${how && `, ${how}`}`, { hotfix: Boolean(hotfix), notes: [going(data, s), named(s)],
     more: [s.tagged && s.tagged !== e.running ? `${short(s.tagged)} is the newest that passed.` : "", same, ready], promote: e.deploys || e.ready ? s.name : null });
 }
 

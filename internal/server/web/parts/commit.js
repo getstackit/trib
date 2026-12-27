@@ -5,7 +5,7 @@ import { icon } from "./icon.js";
 
 export function commit(sha, url) {
   if (!isWeb(url)) return el("span", "sha", short(sha));
-  const a = el("a", "sha", short(sha), " ", icon("leaves"));
+  const a = el("a", "sha", short(sha), icon("leaves"));
   a.href = url;
   return a;
 }

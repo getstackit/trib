@@ -30,6 +30,7 @@ function stepsFor() {
   switch (asked.get("state")) {
     case "environments": return environments.candidate;
     case "manyStages": return history.crowded;
+    case "proven": return history.proven;
     case "fourWorkers": return workers.wide;
   }
   const size = matchMedia("(max-width: 899px)").matches ? "phone" : "wide";

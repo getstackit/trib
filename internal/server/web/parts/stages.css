@@ -1,0 +1,21 @@
+/* How far something has got, drawn by stages.js. Names, what is said and what can be pressed are
+   below each other in all lines. */
+.stages { display: grid; grid-template-columns: fit-content(8rem) minmax(0, 1fr); column-gap: var(--between); margin-top: var(--beside); }
+.stages > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; padding: var(--beside) 0; border-top: 1px solid var(--line); }
+.stages .label { justify-self: start; }
+.says > .passed { display: inline-flex; flex-wrap: wrap; align-items: baseline; }
+.stages .acts { grid-column: 2; }
+.says { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--around); }
+.stages .checks { margin: 0; }
+.says > .passed .fold { gap: var(--near); min-height: 24px; color: inherit; }
+.says > .passed .mark { margin-right: var(--near); }
+.says > .passed .detail { margin-left: var(--beside); }
+.proofs { margin-block: var(--near) var(--beside); }
+.proofs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--beside); padding: .125rem 0; }
+.each > span { white-space: nowrap; }
+@container (min-width: 34rem) {
+  .stages { grid-template-columns: fit-content(8rem) minmax(0, 1fr) auto; }
+  .stages .acts { grid-column: 3; }
+  .stages .acts .fold { min-height: 24px; }
+}
+@media (pointer: coarse) { .says > .passed .fold { min-height: 44px; } }

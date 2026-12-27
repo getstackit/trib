@@ -9,6 +9,7 @@
 @import "parts/icon.css";
 @import "parts/line.css";
 @import "parts/pop.css";
+@import "parts/stages.css";
 @import "parts/stats.css";
 :root {
   color-scheme: light dark;
@@ -390,13 +391,14 @@ html:not(.raised) #happened .part { display: none; }
 .row > .why { color: var(--quiet); font-size: var(--small); }
 .row > .why.trouble { color: var(--bad); }
 .row > .detail, .row > .why { margin: -.125rem 0 var(--near); }
-.stage { margin-top: var(--beside); }
+.told { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--around); }
+.told + .told { margin-top: var(--near); }
 h3 { font-size: var(--text); font-weight: 500; }
 .time { flex: none; color: var(--quiet); font-size: var(--small); line-height: 1.6; font-variant-numeric: tabular-nums; }
 .row.bad > .head .title { color: var(--bad); }
 .why { font-size: var(--text); }
 .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--beside); align-items: baseline; }
-.items .detail:not(.by) { grid-column: 1 / -1; margin-bottom: var(--near); }
+.items .told { grid-column: 1 / -1; margin-bottom: var(--near); }
 .items .title[aria-expanded=true] { font-weight: 600; }
 .checks { display: flex; flex-wrap: wrap; gap: 0 var(--around); margin: .125rem 0; }
 .checks .mark { margin-right: var(--near); }

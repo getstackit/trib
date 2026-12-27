@@ -6,6 +6,14 @@ export const wide = [
   ["Close", "#close", () => $("river").hidden],
 ];
 
+// Only where a commit has more checks than are named at first.
+export const proven = [
+  ["its checks", "#rows [data-fold='checks fast']", () => text($("rows").querySelector(".picked")).includes("static-analysis")],
+  ["fewer of them", "#rows [data-fold='checks fast']", () => !text($("rows").querySelector(".picked")).includes("static-analysis")],
+  ["a stage beside them", "#rows .stages [data-show='stage fast']", () => location.pathname === "/stages/fast" && text($("rows").querySelector(".picked")).includes("static-analysis")],
+  ["the same stage closes it", "#rows .stages [data-show='stage fast']", () => !$("rows").querySelector(".picked")],
+];
+
 // Only where more stages are at one commit than fit beside it.
 export const crowded = [
   ["the labels without room", "#log .rest", () => text($("log")).includes("canary") && text($("log").querySelector(".rest")) === "fewer"],
