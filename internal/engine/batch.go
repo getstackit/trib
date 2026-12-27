@@ -98,23 +98,30 @@ func (b *batchPolicy) accept(work []Request) {
 	}
 }
 
-type failureDecision struct {
-	confirm          bool
-	checkEnvironment bool
-}
+type failureDecision uint8
+
+const (
+	splitFirst failureDecision = iota
+	investigateEnvironment
+	confirmThenInvestigate
+)
 
 // afterFailure decides what to investigate once we know which checks also
 // failed without the work. Split a failing batch before blaming the environment
 // unless the branch itself failed. A lone failure is confirmed already if the same checks
 // failed for a batch, on the same files.
 func (b batchPolicy) afterFailure(a *attempt, twice bool) failureDecision {
-	single := len(a.work) == 1
-	broken := len(a.before) > 0
-	again := !slices.ContainsFunc(a.failed, func(c plannedCheck) bool { return !slices.Contains(b.failed, c.key) })
-	return failureDecision{
-		confirm:          single && !broken && !twice && !again,
-		checkEnvironment: single || broken,
+	if len(a.before) > 0 {
+		return investigateEnvironment
 	}
+	if len(a.work) != 1 {
+		return splitFirst
+	}
+	again := !slices.ContainsFunc(a.failed, func(c plannedCheck) bool { return !slices.Contains(b.failed, c.key) })
+	if twice || again {
+		return investigateEnvironment
+	}
+	return confirmThenInvestigate
 }
 
 type landingAction uint8
