@@ -149,6 +149,10 @@ use those instead of new numbers.
 - **Positioning.** What belongs together is closer than what doesn't: `--near`, `--beside`,
   `--between`, `--around`, `--apart` and `--far`. The check finds gaps and colors without a name.
 
+## Add an event or a field
+
+Say in `EVENTS.md` when it is written and what it means. The `events-doc` check fails without that.
+
 ## Add a setting to trib.yaml
 
 List it in `internal/config/settings.go`, and say there whether a version that doesn't know it

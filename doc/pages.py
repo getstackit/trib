@@ -18,6 +18,7 @@ def on_files(files, config):
 
     readme = (ROOT / "README.md").read_text()
     readme = readme.replace("](ADAPTERS.md", "](adapters.md")
+    readme = readme.replace("](EVENTS.md", "](events.md")
     readme = readme.replace("](doc/src/", "](")
     readme = readme.replace("](SECURITY.md)", f"]({config.repo_url}/blob/main/SECURITY.md)")
     readme = readme.replace("](AGENTS.md)", f"]({config.repo_url}/blob/main/AGENTS.md)")
@@ -84,6 +85,9 @@ and `smoke` is three behind. Select a stage label to inspect its history.
     adapters = adapters.replace("](doc/src/", "](")
     adapters = re.sub(r"\]\(README\.md#([^)]+)\)", link, adapters)
     add("adapters", adapters)
+
+    events = (ROOT / "EVENTS.md").read_text()
+    add("events", re.sub(r"\]\(README\.md#([^)]+)\)", link, events))
 
     help_text = subprocess.check_output(["go", "run", "./apps/trib", "help"], cwd=ROOT, text=True)
     add("cli", f"# CLI commands\n\nOutput of `trib help` from this checkout.\n\n```text\n{help_text}\n```")

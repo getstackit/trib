@@ -2161,7 +2161,7 @@ a watcher from any clone, without access to the machine it runs on. A plain
 handed over, held, handed back or landed, checks and searches that started and ended, tags
 that moved, promotions, and times when the line was stopped. `-follow` keeps going, and
 `-json` prints one object per line for programs, which have to put up with kinds that they
-don't know. `trib run` and `trib watch` write these down under `refs/trib/events/`, in order,
+don't know. [EVENTS.md](EVENTS.md) has every kind and field. `trib run` and `trib watch` write these down under `refs/trib/events/`, in order,
 and keep at least the last 5,000. A watcher that starts again finds out what others did in
 the meantime, but not what happened to checks while it wasn't there. The page shows the same
 beside the river.

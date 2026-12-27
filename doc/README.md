@@ -16,7 +16,7 @@ uv run --locked mkdocs build --strict
 Edit the [homepage](src/index.md), [product tour](src/why.md),
 [quickstart](src/quickstart.md), [team adoption guide](src/adopt.md) and the [release](src/releasing.md)
 [pages](src/release-script.md) in `src/`.
-The build reads [README.md](../README.md) and [ADAPTERS.md](../ADAPTERS.md)
+The build reads [README.md](../README.md), [ADAPTERS.md](../ADAPTERS.md) and [EVENTS.md](../EVENTS.md)
 and runs `go run ./apps/trib help` from the repository root. If you change a
 section boundary or a cross-page link, update `pages.py` too. Keep the navigation
 and the sections for `llms.txt` together in `mkdocs.yml`.
