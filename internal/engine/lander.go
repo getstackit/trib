@@ -361,7 +361,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			fmt.Fprintf(l.out, "%d of them can't be to blame for %s, so they go first\n", n, strings.Join(names(a.failed), ", "))
 		}
 	case rejectSingle:
-		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: run.ID}
+		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(run.ID)}
 		if a.probe != nil {
 			l.holdFor(a.probe, v)
 		} else if err := l.refuse(v); err != nil {
@@ -657,7 +657,7 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 			}
 		}
 		for i := range m.conflicts {
-			m.conflicts[i].Run = a.run.ID
+			m.conflicts[i].Run = string(a.run.ID)
 		}
 		a.conflicts = append(a.conflicts, m.conflicts...)
 		merges = m.merges
@@ -1027,7 +1027,7 @@ func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]Check
 	record := func(i int, was, now CheckStatus) {
 		if e, ok := checkEvent(was, now); ok {
 			q := work[0]
-			e.Stage, e.Commit, e.Branch, e.Title, e.Among, e.Run = p.stage.Name, q.SHA, q.Branch, q.Title, len(work), run.ID
+			e.Stage, e.Commit, e.Branch, e.Title, e.Among, e.Run = p.stage.Name, q.SHA, q.Branch, q.Title, len(work), string(run.ID)
 			e.Landing = string(q.id())
 			l.events.landingCheck(e, work, p.checks[i].key)
 		}

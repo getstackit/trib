@@ -39,7 +39,7 @@ func (c landingClock) split(handed, now time.Time, gate time.Duration) (time.Dur
 	return total, LandingPhases{Approval: approval, Queue: before - approval, Verification: verification, Merge: total - before - verification}
 }
 
-func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.CommitID, q Request, together int, run string, trailers []string) (string, error) {
+func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.CommitID, q Request, together int, run RunID, trailers []string) (string, error) {
 	// Main's history says who made each piece of work, without a look at its branch.
 	work, err := l.repo.work(string(head), q.SHA)
 	if err != nil {

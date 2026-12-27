@@ -21,20 +21,20 @@ type groups struct {
 
 	checks      runningChecks
 	running     []*group
-	ready       []string          // tips that passed in a group, or can't be to blame for one that failed
-	passed      map[string]string // the run that each tip last passed in
-	from        map[string]string // the run that failed and has each tip tried again
-	split       []splitPart       // parts of groups that failed, to be tried next
-	alone       []string          // tips that failed by themselves while nothing says that the checks work
-	broken      string            // the newest commit, if checks fail that aren't known to pass there
-	sound       []plannedCheck    // checks that pass on the commit that the newest groups build on
-	on          string            // which is this one
-	ahead       bool              // whether to try work on top of what isn't checked yet
-	landedSizes []int             // successful ordinary batches, oldest first
-	splitSize   int               // size of the original failed batch, before dividing it
-	rejected    bool              // a split proved a request was at fault
-	recovering  bool              // handling an earlier failure
-	recent      []bool            // which of the last batches passed
+	ready       []string         // tips that passed in a group, or can't be to blame for one that failed
+	passed      map[string]RunID // the run that each tip last passed in
+	from        map[string]RunID // the run that failed and has each tip tried again
+	split       []splitPart      // parts of groups that failed, to be tried next
+	alone       []string         // tips that failed by themselves while nothing says that the checks work
+	broken      string           // the newest commit, if checks fail that aren't known to pass there
+	sound       []plannedCheck   // checks that pass on the commit that the newest groups build on
+	on          string           // which is this one
+	ahead       bool             // whether to try work on top of what isn't checked yet
+	landedSizes []int            // successful ordinary batches, oldest first
+	splitSize   int              // size of the original failed batch, before dividing it
+	rejected    bool             // a split proved a request was at fault
+	recovering  bool             // handling an earlier failure
+	recent      []bool           // which of the last batches passed
 }
 
 // A split only investigates the checks that failed. The assembled landing
@@ -119,7 +119,7 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 	for i := range g.split {
 		g.split[i].tips = slices.DeleteFunc(g.split[i].tips, gone)
 	}
-	maps.DeleteFunc(g.passed, func(sha, _ string) bool { return gone(sha) })
+	maps.DeleteFunc(g.passed, func(sha string, _ RunID) bool { return gone(sha) })
 	g.split = slices.DeleteFunc(g.split, func(part splitPart) bool { return len(part.tips) == 0 })
 	if head == g.broken {
 		g.drop()
@@ -311,7 +311,7 @@ func (r Repo) changes(head string, work []Request) (map[string][]string, error) 
 }
 
 // source returns the run that failed and has this work tried again now, if one did.
-func (g *groups) source(work []Request) string {
+func (g *groups) source(work []Request) RunID {
 	for _, q := range work {
 		if from := g.from[q.SHA]; from != "" {
 			return from
@@ -321,9 +321,9 @@ func (g *groups) source(work []Request) string {
 }
 
 // cameFrom remembers that for work that is tried again. It is empty for work that passed.
-func (g *groups) cameFrom(run string, work []Request) {
+func (g *groups) cameFrom(run RunID, work []Request) {
 	if g.from == nil {
-		g.from = map[string]string{}
+		g.from = map[string]RunID{}
 	}
 	for _, q := range work {
 		if g.from[q.SHA] = run; run == "" {
@@ -560,7 +560,7 @@ func (g *groups) take(r *group) error {
 		for _, q := range r.work {
 			g.ready = append(g.ready, q.SHA)
 			if g.passed == nil {
-				g.passed = map[string]string{}
+				g.passed = map[string]RunID{}
 			}
 			g.passed[q.SHA] = r.run.ID
 		}
@@ -622,7 +622,7 @@ func (g *groups) take(r *group) error {
 
 // divide has the work that can be to blame for a failure tried in parts, as many as there
 // is room for. The rest can land.
-func (g *groups) divide(run string, work, suspects []Request, checks []string) {
+func (g *groups) divide(run RunID, work, suspects []Request, checks []string) {
 	if g.splitSize == 0 {
 		g.splitSize = len(work)
 	}
@@ -651,7 +651,7 @@ func (g *groups) blame(r *group) error {
 	r.failed = r.why.checks
 	g.end(r, RunFailed, "", explain(g.branch, r.head, r.why.checks, nil))
 	return g.refuse(Verdict{Request: r.work[0].id(), Time: time.Now(), Why: explain(g.branch, r.head, r.why.checks, nil), Reason: ReasonCheckFailed,
-		Log: tail(r.why.output), Checks: names(r.why.checks), Tests: testsOf(r.why.checks), Run: r.run.ID})
+		Log: tail(r.why.output), Checks: names(r.why.checks), Tests: testsOf(r.why.checks), Run: string(r.run.ID)})
 }
 
 // news rings when there may be something new to land.

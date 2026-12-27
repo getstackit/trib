@@ -71,7 +71,7 @@ func TestWithdrawSelectedPullDefersChangedBranch(t *testing.T) {
 	l := lander{Trib: b.Trib, branch: "main"}
 	l.report.Pulls = &Pulls{}
 	l.submitPulls(t.Context(), "origin/main", &unlanded{}, requests)
-	if got := a.atRemote(requests[0].markerRef); got == "" || got != requests[0].marker {
+	if got := a.atRemote(requests[0].markerRef); got == "" || RequestID(got) != requests[0].marker {
 		t.Fatalf("request changed before the next scan: %q", got)
 	}
 }

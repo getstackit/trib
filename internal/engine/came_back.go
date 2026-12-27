@@ -50,7 +50,7 @@ func (r Repo) cameBack(state *submissionState) ([]cameBack, error) {
 	on, _ := r.commands().CurrentBranch(context.Background()) // none if HEAD is detached
 	var found []cameBack
 	for _, m := range markers {
-		action, ok := actions[RequestID(m.id)]
+		action, ok := actions[m.id]
 		if !ok {
 			continue
 		}
@@ -175,7 +175,7 @@ func (t *Trib) sayQueued(ctx context.Context, target, branch, request string) er
 // handedOverSince says whether newer work with the same commits is in line.
 func (r Repo) handedOverSince(markers []marker, returned map[RequestID]Verdict, was marker) (bool, error) {
 	for _, m := range markers {
-		if _, back := returned[RequestID(m.id)]; back || m.branch != was.branch || m.head == was.head {
+		if _, back := returned[m.id]; back || m.branch != was.branch || m.head == was.head {
 			continue
 		}
 		if on, err := r.contains(m.head, was.head); err != nil || on {

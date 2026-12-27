@@ -295,11 +295,11 @@ func (s *stageHotfixes) landNext(ctx context.Context, config *Config, ref, head 
 		case err != nil:
 			return false, err
 		case a.landed:
-			s.events.record(Event{Kind: HotfixLanded, Landing: string(q.id()), Stage: s.hotfix, Commit: a.commits[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: a.run.ID, Base: a.run.Base})
+			s.events.record(Event{Kind: HotfixLanded, Landing: string(q.id()), Stage: s.hotfix, Commit: a.commits[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: string(a.run.ID), Base: a.run.Base})
 		case len(a.conflicts) > 0:
 			s.handBack(a.conflicts[0])
 		case a.why != "":
-			s.handBack(Verdict{Request: q.id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: a.run.ID})
+			s.handBack(Verdict{Request: q.id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(a.run.ID)})
 		}
 		return true, nil // or the environment changed, and it goes on top of something else
 	}
@@ -309,7 +309,7 @@ func (s *stageHotfixes) landNext(ctx context.Context, config *Config, ref, head 
 // checkAnswers adds the submitted answers to the request and reports missing ones.
 func (s *stageHotfixes) checkAnswers(rules hotfixRules, q *Request) (why string, err error) {
 	if q.marker != "" {
-		message, err := s.repo.git("log", "-1", "--format=%B", q.marker)
+		message, err := s.repo.git("log", "-1", "--format=%B", string(q.marker))
 		if err != nil {
 			return "", err
 		}

@@ -15,7 +15,7 @@ func TestQueueVerdictPrecedence(t *testing.T) {
 		Checking: &Verdict{Request: "first", Time: now},
 		With:     []RequestID{"second", "failed", "held", "child", "refused"},
 	}
-	for id, want := range map[string]QueueState{
+	for id, want := range map[RequestID]QueueState{
 		"first": QueueStateChecking, "second": QueueStateChecking, "failed": QueueStateReturned,
 		"held": QueueStateHeld, "child": QueueStateHeld, "refused": QueueStateReturned, "retry": QueueStateWaiting,
 	} {

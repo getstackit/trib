@@ -69,7 +69,7 @@ func aheadWindows(events []Event) (map[string]time.Time, error) {
 			now := map[string]bool{}
 			for _, g := range groups {
 				if g.Ahead > 0 && g.Run.ID != "" {
-					now[g.Run.ID] = true
+					now[string(g.Run.ID)] = true
 				}
 			}
 			for id := range active[key] {

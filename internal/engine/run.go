@@ -7,13 +7,16 @@ import (
 	"slices"
 )
 
+// RunID identifies one run, which can span several attempts to land.
+type RunID string
+
 // Run is one go at landing some work: that work is merged into Base, checked once, and then
 // it lands or it doesn't. Whatever happens in it says which run that was. It is still the
 // same run if a lone failure is tried again to make sure, or if other work overtakes it.
 type Run struct {
-	ID string `json:"id"`
+	ID RunID `json:"id"`
 	// From is the run that failed and was split into this one and others.
-	From string `json:"from,omitempty"`
+	From RunID  `json:"from,omitempty"`
 	Base string `json:"base"`
 }
 
@@ -27,19 +30,19 @@ const (
 	RunInterrupted = "interrupted" // trib had to stop, or couldn't go on
 )
 
-func (l *lander) newRun(from, base string) Run {
+func (l *lander) newRun(from RunID, base string) Run {
 	if l.nextRunID != nil {
 		return Run{ID: l.nextRunID(l.branch), From: from, Base: base}
 	}
 	id := make([]byte, 6)
 	rand.Read(id)
-	return Run{ID: hex.EncodeToString(id), From: from, Base: base}
+	return Run{ID: RunID(hex.EncodeToString(id)), From: from, Base: base}
 }
 
 // startRun writes down what a run is about, unless that was said already.
 func (l *lander) startRun(run Run, work []Request, checked []string) {
 	first := work[0]
-	e := Event{Kind: RunStarted, Title: first.Title, By: first.Author, Among: len(work), Run: run.ID, From: run.From, Base: run.Base, Checked: checked}
+	e := Event{Kind: RunStarted, Title: first.Title, By: first.Author, Among: len(work), Run: string(run.ID), From: string(run.From), Base: run.Base, Checked: checked}
 	for _, q := range work {
 		e.Branches, e.Commits, e.Landings = append(e.Branches, q.Branch), append(e.Commits, q.SHA), append(e.Landings, string(q.id()))
 	}
@@ -52,8 +55,8 @@ func (l *lander) checkedBefore(work []Request) (runs []string) {
 		return nil
 	}
 	for _, q := range work {
-		if run := l.groups.passed[q.SHA]; run != "" && !slices.Contains(runs, run) {
-			runs = append(runs, run)
+		if run := l.groups.passed[q.SHA]; run != "" && !slices.Contains(runs, string(run)) {
+			runs = append(runs, string(run))
 		}
 	}
 	return runs
@@ -63,7 +66,7 @@ func (l *lander) checkedBefore(work []Request) (runs []string) {
 func (a *attempt) ending() Event {
 	q := a.work[0]
 	return Event{Kind: RunEnded, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author, Landing: string(q.id()), Among: len(a.work),
-		Run: a.run.ID, From: a.run.From, Base: a.run.Base, Checks: names(a.failed), Why: a.why}
+		Run: string(a.run.ID), From: string(a.run.From), Base: a.run.Base, Checks: names(a.failed), Why: a.why}
 }
 
 // endRun writes down why a run didn't land anything. If it did, the commits say so.

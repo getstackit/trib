@@ -63,16 +63,17 @@ type Request struct {
 	Makers
 	Extent
 
-	proofs            []evidence         // carried by the request, separate from branch history
-	reviewRefused     bool               // the refusal may be for an included branch rather than this request
-	autoPull          int                // forge request number, zero for manual submissions
-	handedBy          Makers             // who handed it over
-	handedAs          string             // the name that git has for them
-	asksFirst         *First             // what the request says about its priority
-	marker, markerRef string             // request ref object, separate from the work at SHA, and where it is
-	plan              *adapter.StackPlan // the stack that it was handed over with
-	email             string
-	reverts           string // the commit that this takes out again, if trib made it to do that
+	proofs        []evidence // carried by the request, separate from branch history
+	reviewRefused bool       // the refusal may be for an included branch rather than this request
+	autoPull      int        // forge request number, zero for manual submissions
+	handedBy      Makers     // who handed it over
+	handedAs      string     // the name that git has for them
+	asksFirst     *First     // what the request says about its priority
+	marker        RequestID  // request ref object, separate from the work at SHA
+	markerRef     string
+	plan          *adapter.StackPlan // the stack that it was handed over with
+	email         string
+	reverts       string // the commit that this takes out again, if trib made it to do that
 	// restores are the commits that this puts back, if trib made it to do that.
 	restores []string
 	// mends are the hotfixes that this brings to the branch in some form.
@@ -359,11 +360,11 @@ func (rep *QueueReport) applyVerdict(q *Request) {
 	} else if rep.Checking != nil && (rep.Checking.Request == id || slices.Contains(rep.With, id)) {
 		q.State, q.Since = QueueStateChecking, rep.Checking.Time
 		if rep.Run != nil {
-			q.Run = rep.Run.ID
+			q.Run = string(rep.Run.ID)
 		}
 	} else if i := slices.IndexFunc(rep.Groups, func(t Trial) bool { return slices.Contains(t.Requests, id) }); i >= 0 {
 		q.State, q.Since, q.Among = QueueStateChecking, rep.Groups[i].Since, len(rep.Groups[i].Requests)
-		q.Run, q.Ahead = rep.Groups[i].Run.ID, rep.Groups[i].Ahead
+		q.Run, q.Ahead = string(rep.Groups[i].Run.ID), rep.Groups[i].Ahead
 	}
 }
 

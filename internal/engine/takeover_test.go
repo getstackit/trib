@@ -171,7 +171,7 @@ func TestTakingOverWhileChecksRun(t *testing.T) {
 			}()
 			return func() { cancel(); <-done }
 		}
-		checking := func(run string) (now string) {
+		checking := func(run RunID) (now RunID) {
 			eventually(t, "checking", func() bool {
 				if a.repo.fetch(context.Background(), "main") != nil {
 					return false

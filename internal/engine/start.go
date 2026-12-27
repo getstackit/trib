@@ -230,7 +230,7 @@ func (t *Trib) Drop(ctx context.Context, target string) error {
 		}
 		for _, m := range requests {
 			if m.branch == branch && (m.name == branch || m.name == earlierName(branch, m.head)) {
-				withdraw = append(withdraw, git.RefUpdate{Ref: git.Ref(m.ref), Old: m.id})
+				withdraw = append(withdraw, git.RefUpdate{Ref: git.Ref(m.ref), Old: string(m.id)})
 			}
 		}
 	}
