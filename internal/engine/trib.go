@@ -255,6 +255,8 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, er
 }
 
 func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
+	inputs := t.inputBatch()
+	defer inputs.indexes.close()
 	var checks []plannedCheck
 	rank := slices.IndexFunc(config.Stages, func(s Stage) bool { return s.Name == stage.Name })
 	for _, name := range stage.Checks {
@@ -267,7 +269,7 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 			// the same files.
 			c.all, c.note, c.key = true, "", evidenceKey(commit, c.Command())
 		} else {
-			in, err := t.input(c, commit)
+			in, err := inputs.input(c, commit)
 			if err != nil {
 				return nil, err
 			}

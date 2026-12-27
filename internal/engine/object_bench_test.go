@@ -67,9 +67,9 @@ func BenchmarkReportPack(b *testing.B) {
 			b.ReportAllocs()
 			var size int
 			for b.Loop() {
-				pack := reportBatch{repo: repo}
+				pack := objectBatch{repo: repo}
 				pack.commit(progressSubject, report)
-				size = pack.storage.(*reportPack).data.Len()
+				size = pack.storage.(*objectPack).data.Len()
 			}
 			b.ReportMetric(float64(size), "bytes/pack")
 		})

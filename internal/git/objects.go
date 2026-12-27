@@ -20,25 +20,35 @@ func IsID(id string) bool {
 // TreeEntry looks up one filename in the binary content of a tree. The
 // enclosing tree's hex ID determines the width of each raw object ID.
 func TreeEntry(tree []byte, hexWidth int, name string) (string, bool) {
-	if hexWidth != 40 && hexWidth != 64 {
-		return "", false
-	}
-	size := hexWidth / 2
 	for len(tree) > 0 {
-		entry, after, ok := bytes.Cut(tree, []byte{0})
-		if !ok || len(after) < size {
-			return "", false
-		}
-		_, file, ok := bytes.Cut(entry, []byte(" "))
+		_, file, id, next, ok := NextTreeEntry(tree, hexWidth)
 		if !ok {
 			return "", false
 		}
-		if string(file) == name {
-			return hex.EncodeToString(after[:size]), true
+		if file == name {
+			return hex.EncodeToString(id), true
 		}
-		tree = after[size:]
+		tree = next
 	}
 	return "", false
+}
+
+// NextTreeEntry splits off the first entry, leaving the raw object ID
+// and remaining entries backed by the original tree.
+func NextTreeEntry(tree []byte, hexWidth int) (mode, name string, id, rest []byte, ok bool) {
+	if hexWidth != 40 && hexWidth != 64 {
+		return "", "", nil, nil, false
+	}
+	size := hexWidth / 2
+	entry, after, ok := bytes.Cut(tree, []byte{0})
+	if !ok || len(after) < size {
+		return "", "", nil, nil, false
+	}
+	mode, name, ok = strings.Cut(string(entry), " ")
+	if !ok || name == "" || strings.Contains(name, "/") {
+		return "", "", nil, nil, false
+	}
+	return mode, name, after[:size], after[size:], true
 }
 
 // The inflater has a large sliding window. Reuse it across small objects.
