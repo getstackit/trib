@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -99,4 +100,78 @@ func TestSnapshotLandingsMatchGit(t *testing.T) {
 		tip = makeCommit(tip, message)
 	}
 	check(tip, keepTimings, 1)
+}
+
+// Preserve Git's order for overlapping stacks, including timestamp ties.
+func TestStackLogMatchesGit(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	create := func(parent, subject string, date int) string {
+		t.Helper()
+		env := []string{fmt.Sprintf("GIT_COMMITTER_DATE=@%d +0000", 1800000000+date)}
+		id, err := f.repo.commands().RunEnv(t.Context(), env, "", "commit-tree", base+"^{tree}", "-p", parent, "-m", subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a := create(base, "a", 1)
+	b := create(a, "b", 2)
+	c := create(a, "c", 2)
+	d := create(b, "d", 3)
+	e := create(base, "e", 2)
+	check := func(tips ...string) {
+		t.Helper()
+		args := append([]string{"log", "--topo-order", "--boundary", workFormat, "^" + base}, tips...)
+		want, err := f.repo.run(args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := gitRuns(f.repo.Dir)
+		got, err := f.repo.git(args...)
+		if err != nil || utc(got) != utc(want) || gitRuns(f.repo.Dir) != before {
+			t.Fatalf("tips %v: got %q, want %q (%v)", tips, got, want, err)
+		}
+	}
+	for _, tips := range [][]string{{a, b}, {b, a}, {a, b, c}, {c, b, a}, {b, c, d, e}, {a, e, d, c}, {e, c, b, d}, {a, b, b}, {base, a}} {
+		check(tips...)
+	}
+	other := create(base, "other", 4)
+	merge := f.git("commit-tree", base+"^{tree}", "-p", b, "-p", other, "-m", "merge")
+	marker := create(a, "work\n\nTrib-Start: branch", 2)
+	for _, tips := range [][]string{{merge, b}, {a, marker}, {b, "missing"}} {
+		if _, ok := f.repo.stackLog(base, tips); ok {
+			t.Fatal("expected Git fallback", tips)
+		}
+	}
+}
+
+func BenchmarkStackLog(b *testing.B) {
+	r, tree := selectionTree(b, "sha1")
+	makeCommit := func(args ...string) string {
+		id, err := r.run(append([]string{"commit-tree", tree}, args...)...)
+		if err != nil {
+			b.Fatal(err)
+		}
+		return id
+	}
+	base := makeCommit("-m", "base")
+	parent := makeCommit("-p", base, "-m", "shared")
+	args := []string{"log", "--topo-order", "--boundary", workFormat, "^" + base, parent}
+	for i := range 5 {
+		args = append(args, makeCommit("-p", parent, "-m", fmt.Sprint(i)))
+	}
+	for _, method := range []string{"git", "native"} {
+		b.Run(method, func(b *testing.B) {
+			for b.Loop() {
+				if method == "git" {
+					if _, err := r.run(args...); err != nil {
+						b.Fatal(err)
+					}
+				} else if _, ok := r.localLog(args[1:]); !ok {
+					b.Fatal("unexpected fallback")
+				}
+			}
+		})
+	}
 }
