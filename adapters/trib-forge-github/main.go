@@ -59,7 +59,7 @@ func approves(text string) bool {
 	return word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
 }
 
-func main() { adapter.ForgeWithStatus(pulls, news, status) }
+func main() { adapter.ForgeWithObstacles(pulls, news, status, obstacles) }
 
 func pulls(ctx context.Context, req adapter.PullsRequest) (adapter.PullsAnswer, error) {
 	repo, err := github.Open(ctx, req.Remote)

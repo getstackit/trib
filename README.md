@@ -133,7 +133,9 @@ batching, approvals and retries.
 To preview a project without writing files, use `trib init -dry-run`.
 It also suggests how to integrate with pre-commit, Husky, Lefthook, hk or
 an existing Git hook. `trib doctor` checks local configuration, mise availability,
-hooks and the most recently fetched watcher capabilities without running tasks.
+hooks and the most recently fetched watcher capabilities without running tasks. It also says
+whether the forge would refuse what trib lands, how long the checks take where they run before
+landing, and whether the repository's copy of the skill is out of date.
 
 For a `check` task containing only `depends = ["lint", "test"]`, try
 `trib init -dry-run -split-mise check`. Omit `-dry-run` to write the draft.

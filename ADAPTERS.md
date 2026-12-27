@@ -556,3 +556,19 @@ forge adapter for `status` with version 1, remote, target, commit, state
 (pending, failure, error or success), description and url. Answer
 `{"sent":true}` after delivery. Delivery can repeat on restart and has
 no effect on whether work may land.
+
+A forge adapter can also say what on the forge would keep trib from landing. `trib watch -land` asks
+when it starts and once an hour, or every 10 minutes while something is in the way, with the login
+that it has:
+
+```json
+{"version": 1, "ask": "obstacles", "remote": "origin", "target": "main"}
+```
+
+```json
+{"obstacles": [{"what": "the ruleset \"checks\" requires a pull request for main", "url": "https://example.com/settings/rules/1", "refuses": true}]}
+```
+
+`refuses` means that the forge won't take what trib pushes. Without it, the setting only competes with
+trib, such as merging pull requests by itself. An empty list says that nothing is in the way, so fail
+if you can't tell. `trib doctor` shows the answer, and `trib status` what refuses. It never holds work up.
