@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -24,16 +26,74 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 		here, args := Repo{Dir: cmd.Dir}, cmd.Args[2:]
 		switch cmd.Args[1] {
 		case "fetch":
+			if simulationMirror(cmd.Args) {
+				if remote, ok := plainOrigin(here); ok && transferMirrors(here, remote, cmd.Args, copyLooseHistory) {
+					return nil
+				}
+			}
 			if updates, there, ok := toFetch(here, args); ok && applyTransfer(there, here, updates) {
 				return nil
 			}
 		case "push":
+			if publishFixtureTags(here, args) {
+				return nil
+			}
 			if reports, there, ok := toPush(here, args); ok && applyTransfer(here, there, reports) {
 				return nil
 			}
 		}
 		return run(cmd)
 	}
+}
+
+// Use only bare origins with the unmodified fixture configuration. Tests
+// that install hooks, deny updates or use a transport URL exercise Git.
+func plainOrigin(here Repo) (Repo, bool) {
+	config, _ := here.shared("config")
+	remote := Repo{Dir: fixtureOrigin(config)}
+	if remote.Dir == "" || strings.Contains(config, "pushurl") {
+		return Repo{}, false
+	}
+	_, err := os.Stat(filepath.Join(remote.Dir, "hooks"))
+	if !os.IsNotExist(err) {
+		return Repo{}, false
+	}
+	got, ok := remote.shared("config")
+	want, read := (Repo{Dir: filepath.Join(templates(), "bare")}).shared("config")
+	return remote, ok && read && got == want
+}
+
+// Verification tags point at commits already on the remote. Transfer
+// only the pass history and let Git check all leases in one transaction.
+func publishFixtureTags(here Repo, args []string) bool {
+	tx := pushUpdates(args)
+	if len(tx) == 0 || !strings.HasPrefix(tx[0].Ref.String(), "refs/tags/") {
+		return false
+	}
+	remote, ok := plainOrigin(here)
+	if !ok {
+		return false
+	}
+	for _, u := range tx {
+		if u.Mode != git.WithLease || u.New == "" {
+			return false
+		}
+		name := u.Ref.String()
+		switch {
+		case strings.HasPrefix(name, protocol.Passes):
+			if !copyReport(here, remote, u.New) {
+				return false
+			}
+		case strings.HasPrefix(name, "refs/tags/confidence/"), strings.HasPrefix(name, "refs/tags/env/"):
+			if kind, _, ok := remote.object(u.New); !ok || kind != "commit" {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	_, err := remote.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin")
+	return err == nil
 }
 
 // Exercise the real Git transport in publication tests. Only plain local
@@ -368,5 +428,37 @@ func TestFixtureSnapshotFetch(t *testing.T) {
 	}
 	if _, _, ok := toFetch(b.repo, args); ok {
 		t.Fatal("annotated tags need Git")
+	}
+}
+
+func TestFixtureVerificationTransfer(t *testing.T) {
+	a, b := twoMachines(t)
+	head := a.git("rev-parse", "HEAD")
+	pass, err := a.repo.addPass(t.Context(), head, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag, history := "refs/tags/confidence/fast", protocol.Passes+"fast"
+	args := []string{"--quiet", "--no-verify", "--atomic", "--force-with-lease=" + tag + ":",
+		"--force-with-lease=" + history + ":" + head, "origin", head + ":" + tag, pass + ":" + history}
+	if publishFixtureTags(a.repo, args) || a.remote("tag", "--list") != "" {
+		t.Fatal("a stale lease moved a tag")
+	}
+	args[4] = "--force-with-lease=" + history + ":"
+	if !publishFixtureTags(a.repo, args) {
+		t.Fatal("verification needs no push")
+	}
+	a.push("more")
+	remote, ok := plainOrigin(b.repo)
+	if !ok || !transferMirrors(b.repo, remote, fetchArgs("main", protocol.FetchRefspecs()), copyLooseHistory) {
+		t.Fatal("expected a local mirror transfer")
+	}
+	if b.git("rev-parse", "origin/main") != a.git("rev-parse", "main") || b.git("rev-parse", history) != pass || b.git("rev-parse", tag) != head {
+		t.Fatal("incomplete transfer")
+	}
+	b.git("fsck", "--strict")
+	a.remote("config", "receive.denyDeletes", "true")
+	if _, ok := plainOrigin(a.repo); ok {
+		t.Fatal("custom access controls need Git")
 	}
 }
