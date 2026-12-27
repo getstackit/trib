@@ -220,3 +220,28 @@ func TestBatchCeilingAndRecovery(t *testing.T) {
 		take(want)
 	}
 }
+
+func TestRetryStartsWithAWaitingParent(t *testing.T) {
+	other, root, parent, child := Request{SHA: "other"}, Request{SHA: "root"}, Request{SHA: "parent"}, Request{SHA: "child"}
+	waiting := []Request{other, root, parent, child}
+	below := map[string][]Request{parent.SHA: {root}, child.SHA: {parent, root}}
+	for _, b := range []batchPolicy{
+		{suspects: []string{child.SHA}},
+		{cleared: []string{child.SHA}, suspects: []string{parent.SHA}},
+	} {
+		got := b.choose("head", waiting, below)
+		if len(got) != 1 || got[0].SHA != root.SHA {
+			t.Fatalf("retry must start at the bottom of the stack, got %v", got)
+		}
+		b.accept(got)
+		got = b.choose("next", []Request{other, parent, child}, map[string][]Request{child.SHA: {parent}})
+		if len(got) != 1 || got[0].SHA != parent.SHA {
+			t.Fatalf("retry skipped the remaining parent, got %v", got)
+		}
+		b.accept(got)
+		got = b.choose("last", []Request{other, child}, nil)
+		if len(got) != 1 || got[0].SHA != child.SHA {
+			t.Fatalf("lost the child after landing its parents, got %v", got)
+		}
+	}
+}
