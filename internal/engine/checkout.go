@@ -34,6 +34,14 @@ func (l *Local) checkout(ctx context.Context, dir, commit string) (func(), error
 	if err != nil {
 		return nil, err
 	}
+	if l.populate != nil {
+		if done, err := l.populate(dir, admin, id); err != nil {
+			remove()
+			return nil, err
+		} else if done {
+			return remove, nil
+		}
+	}
 	// The index and worktree are private. Git can populate both without
 	// holding up other jobs, and cancellation can't leave a partial HEAD.
 	var msg bytes.Buffer

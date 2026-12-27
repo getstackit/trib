@@ -16,9 +16,10 @@ import (
 func TestAStoppedJobLeavesNoHalfCheckout(t *testing.T) {
 	f := newFixture(t)
 	job := Job{Check: "good", Command: "true", Commit: f.git("rev-parse", "HEAD")}
+	l := newLocal(f.repo, 1)
 	for after := range 20 {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Duration(after)*time.Millisecond)
-		f.backend.Run(ctx, job, io.Discard)
+		l.Run(ctx, job, io.Discard)
 		cancel()
 		left, err := os.ReadDir(filepath.Join(f.repo.Dir, ".git", "worktrees"))
 		if err != nil && !os.IsNotExist(err) {
@@ -154,9 +155,12 @@ func BenchmarkCleanCheckout(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		l := newLocal(r, 1)
-		for _, name := range []string{"git", "hybrid"} {
+		for _, name := range []string{"git", "hybrid", "fixture"} {
 			b.Run(fmt.Sprintf("%d/%s", files, name), func(b *testing.B) {
+				l := newLocal(r, 1)
+				if name == "fixture" {
+					l = fixtureLocal(r)
+				}
 				checkout := l.checkout
 				if name == "git" {
 					checkout = l.gitCheckout
