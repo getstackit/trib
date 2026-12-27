@@ -65,6 +65,38 @@ func TestPackedRevisionReads(t *testing.T) {
 	}
 }
 
+func TestHistoryOverrideFiles(t *testing.T) {
+	f := newFixture(t)
+	dirs, ok := f.repo.gitDirs()
+	if !ok || !f.repo.plainHistory() {
+		t.Fatal("expected ordinary history")
+	}
+	for _, name := range []string{"shallow", "info/grafts", "refs/replace", "reftable"} {
+		path := filepath.Join(dirs.Common, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if f.repo.plainHistory() != (name == "shallow" || name == "info/grafts") {
+			t.Fatalf("wrong result for empty %s", name)
+		}
+		if err := os.WriteFile(path, []byte("override"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if f.repo.plainHistory() {
+			t.Fatalf("missed %s", name)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if !f.repo.plainHistory() {
+			t.Fatalf("missed removal of %s", name)
+		}
+	}
+}
+
 func TestRepackedReplacementsInvalidateHistory(t *testing.T) {
 	f := newFixture(t)
 	base := f.git("rev-parse", "HEAD")
