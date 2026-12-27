@@ -35,10 +35,10 @@ func TestWorkerHeartbeat(t *testing.T) {
 			if err := a.repo.fetch(context.Background(), "main"); err != nil {
 				return false
 			}
-			w := a.repo.workerStatus("main", &Verdict{Request: "first"})
+			w := a.repo.workerStatus("main", &ActiveBatch{Checking: batchStart{Request: "first"}})
 			return w != nil && strings.Contains(w.ProgressText(), "test running") && strings.Contains(w.ProgressText(), "typically 12s")
 		})
-		if w := a.repo.workerStatus("main", &Verdict{Request: "retry"}); len(w.Checks) > 0 {
+		if w := a.repo.workerStatus("main", &ActiveBatch{Checking: batchStart{Request: "retry"}}); len(w.Checks) > 0 {
 			t.Fatal("retry inherited previous checks")
 		}
 	}, a, b)
@@ -88,7 +88,7 @@ func TestQueueReportOwnsCheckingState(t *testing.T) {
 		report QueueReport
 		state  QueueState
 	}{
-		{"active attempt", QueueReport{Checking: &verdict}, QueueStateChecking},
+		{"active attempt", QueueReport{ActiveBatch: &ActiveBatch{Checking: batchStart{id, started}}}, QueueStateChecking},
 		{"heartbeat only", QueueReport{}, QueueStateWaiting},
 		{"hold", QueueReport{Held: []Verdict{verdict}}, QueueStateHeld},
 		{"return", QueueReport{Returned: []Verdict{verdict}}, QueueStateReturned},
@@ -120,7 +120,7 @@ func TestQueueReportOwnsCheckingState(t *testing.T) {
 func TestWorkerQuietBoundary(t *testing.T) {
 	now := time.Unix(100, 0)
 	worker := Worker{Updated: now, Request: "active", Checks: []CheckStatus{{State: CheckStateRunning}}, Pool: &PoolStatus{}}
-	checking := &Verdict{Request: "active"}
+	checking := &ActiveBatch{Checking: batchStart{Request: "active"}}
 	if got := worker.status(now.Add(quietAfter), checking); got.State != WorkerStateChecking || len(got.Checks) != 1 || got.Pool == nil {
 		t.Fatalf("at boundary: %+v", got)
 	}

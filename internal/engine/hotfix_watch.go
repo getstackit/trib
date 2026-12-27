@@ -147,7 +147,7 @@ func (h *hotfixer) tend(ctx context.Context, config *Config, ref string, stage S
 		head = running
 	}
 	busy, err = s.landNext(ctx, config, ref, head)
-	s.report.Checking, s.report.With, s.report.Run, s.report.Error = nil, nil, nil, ""
+	s.report.ActiveBatch, s.report.Error = nil, ""
 	if ctx.Err() != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

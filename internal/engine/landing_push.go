@@ -59,8 +59,8 @@ func landsOnly(work []Request) bool {
 // An overtaking push leaves the active batch intact. Match the handover
 // because a retry can submit the same commit under a new request ID.
 func (r QueueReport) afterLanding(work []Request) QueueReport {
-	if r.Checking == nil || slices.ContainsFunc(work, func(q Request) bool { return q.id() == r.Checking.Request }) {
-		r.Checking, r.With, r.Run = nil, nil, nil
+	if r.ActiveBatch != nil && slices.ContainsFunc(work, func(q Request) bool { return q.id() == r.Checking.Request }) {
+		r.ActiveBatch = nil
 	}
 	r.Error = ""
 	r.First = r.firstWithout(work)

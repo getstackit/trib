@@ -166,22 +166,22 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 	return func() { cancel(); <-done }
 }
 
-func (r Repo) workerStatus(branch string, checking *Verdict) *Worker {
+func (r Repo) workerStatus(branch string, batch *ActiveBatch) *Worker {
 	w, err := r.readWorker(branch)
 	if err != nil || w.Updated.IsZero() {
 		return nil
 	}
-	return w.status(time.Now(), checking)
+	return w.status(time.Now(), batch)
 }
 
 // status shows progress only for the queue report's current attempt.
-func (w Worker) status(now time.Time, checking *Verdict) *Worker {
+func (w Worker) status(now time.Time, batch *ActiveBatch) *Worker {
 	w.State = WorkerStateOnline
-	if checking == nil || checking.Request != w.Request {
+	if batch == nil || batch.Checking.Request != w.Request {
 		w.Checks = nil
 		w.Request = ""
 	}
-	if checking != nil {
+	if batch != nil {
 		w.State = WorkerStateChecking
 	}
 	if now.Sub(w.Updated) > quietAfter {

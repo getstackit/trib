@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -115,7 +114,7 @@ func progressText(q *queueRead, req Request, i int) (string, string) {
 	case QueueStateWaiting:
 		desc = fmt.Sprintf("%s, %d ahead", desc, i)
 	case QueueStateChecking:
-		if w := q.Worker; w != nil && (req.id() == w.Request || q.report.Checking != nil && q.report.Checking.Request == w.Request && slices.Contains(q.report.With, req.id())) {
+		if w := q.Worker; w != nil && (req.id() == w.Request || q.report.checking(req.id()) && q.report.Checking.Request == w.Request) {
 			var running, reused []string
 			for _, c := range w.Checks {
 				if c.State == CheckStateRunning {

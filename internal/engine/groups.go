@@ -214,11 +214,7 @@ func (r *group) primary() bool {
 func (g *groups) showPrimary() {
 	for _, r := range g.running {
 		if r.primary() {
-			ids := batchIDs(r.work)
-			g.report.Checking = &Verdict{Request: ids[0], Time: r.began}
-			g.report.With = ids[1:]
-			run := r.run
-			g.report.Run = &run
+			g.report.ActiveBatch = checkingBatch(r.work, r.began, r.run)
 			return
 		}
 	}

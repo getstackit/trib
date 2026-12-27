@@ -129,9 +129,9 @@ func (l *lander) next(ctx context.Context, ref string) (busy bool, err error) {
 		l.loaded = true
 	}
 	l.report.Batch = l.batch.ceiling
-	l.report.Checking, l.report.With, l.report.Run = nil, nil, nil
+	l.report.ActiveBatch = nil
 	busy, err = l.step(ctx, ref)
-	l.report.Checking, l.report.With, l.report.Run, l.report.Error = nil, nil, nil, ""
+	l.report.ActiveBatch, l.report.Error = nil, ""
 	if ctx.Err() != nil {
 		// Interrupted, so take back the claim that something is being checked.
 		if l.groups != nil {
@@ -732,11 +732,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		l.reuseGroupPasses(p.checks)
 	}
 	if slices.ContainsFunc(p.checks, func(c plannedCheck) bool { return c.evidence == "" }) {
-		l.report.Checking, l.report.With = &Verdict{Request: a.work[0].id(), Time: time.Now()}, nil
-		for _, q := range a.work[1:] {
-			l.report.With = append(l.report.With, q.id())
-		}
-		l.report.Run = &a.run
+		l.report.ActiveBatch = checkingBatch(a.work, time.Now(), a.run)
 		if err := l.publish(ctx); err != nil {
 			return nil, err
 		}

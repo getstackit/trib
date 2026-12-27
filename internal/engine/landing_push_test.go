@@ -3,10 +3,10 @@ package engine
 import "testing"
 
 func TestReportAfterLanding(t *testing.T) {
-	active := &Verdict{Request: "first"}
+	active := &ActiveBatch{Checking: batchStart{Request: "first"}, With: []RequestID{"second"}, Run: Run{ID: "run"}}
 	for _, tc := range []struct {
 		name     string
-		checking *Verdict
+		checking *ActiveBatch
 		work     []Request
 		preserve bool
 	}{
@@ -17,19 +17,19 @@ func TestReportAfterLanding(t *testing.T) {
 		{"no active batch", nil, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			original := QueueReport{Checking: tc.checking, With: []RequestID{"second"}, Error: "previous error"}
+			original := QueueReport{ActiveBatch: tc.checking, Error: "previous error"}
 			got := original.afterLanding(tc.work)
 			if got.Error != "" {
 				t.Fatal(got.Error)
 			}
 			if tc.preserve {
-				if got.Checking != active || len(got.With) != 1 || got.With[0] != "second" {
+				if got.ActiveBatch != active || len(got.With) != 1 || got.With[0] != "second" {
 					t.Fatalf("lost batch: %+v", got)
 				}
-			} else if got.Checking != nil || got.With != nil {
+			} else if got.ActiveBatch != nil {
 				t.Fatalf("stale batch: %+v", got)
 			}
-			if original.Checking != tc.checking || len(original.With) != 1 || original.Error == "" {
+			if original.ActiveBatch != tc.checking || original.Error == "" {
 				t.Fatal("changed the live report before publishing")
 			}
 		})

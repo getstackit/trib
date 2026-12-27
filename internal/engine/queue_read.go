@@ -53,7 +53,7 @@ func (r Repo) readQueue(branch, head string, scan queueScan) (*queueRead, error)
 			requests[i].First = &f
 		}
 	}
-	worker := r.workerStatus(branch, rep.Checking)
+	worker := r.workerStatus(branch, rep.ActiveBatch)
 	q := &Queue{Worker: worker, Stopped: rep.Stopped, Requests: requests, Error: rep.Error, Together: rep.batchSize(len(requests)), unlanded: u}
 	if q.Pause, err = r.pause(branch); err != nil {
 		return nil, err

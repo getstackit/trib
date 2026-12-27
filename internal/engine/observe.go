@@ -490,23 +490,11 @@ func stageEvents(stage string, was, now *Report) (events []Event) {
 // queueEvents says what happened to the queue between two reports about it. about returns
 // an event with what is known about the work in a request.
 func queueEvents(was, now *QueueReport, about func(kind EventKind, request RequestID) Event) (events []Event) {
-	checking := func(r *QueueReport) []RequestID {
-		if r.Checking == nil {
-			return nil
-		}
-		return append([]RequestID{r.Checking.Request}, r.With...)
-	}
-	trying := checking(now)
-	run := func(r *QueueReport) Run {
-		if r.Run == nil {
-			return Run{} // an older trib said so
-		}
-		return *r.Run
-	}
+	previous, last := was.checkingWork()
+	trying, in := now.checkingWork()
 	// Moving an ahead run into the primary slot continues the same checks.
-	in := run(now)
 	promoted := in.ID != "" && slices.ContainsFunc(was.Groups, func(t Trial) bool { return t.Run.ID == in.ID })
-	if !promoted && (!slices.Equal(checking(was), trying) || in != run(was)) {
+	if !promoted && (!slices.Equal(previous, trying) || in != last) {
 		for _, request := range trying {
 			e := about(WorkChecking, request)
 			e.Among, e.Run, e.From, e.Base = len(trying), string(in.ID), string(in.From), in.Base
