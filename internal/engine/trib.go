@@ -31,6 +31,7 @@ func (f *failure) Unwrap() error { return ErrChecksFailed }
 
 // Trib ties a repository to a backend and somewhere to print.
 type Trib struct {
+	ForgeStatusURL string // optional public link for the forge's commit statuses
 	Reader
 	nextRunID func(branch string) string // simulations supply repeatable IDs
 	limits    limits
@@ -375,6 +376,9 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	// Without landing, whoever sets up workers still has to see whether they are there.
 	if _, pool := t.backend.(*Pool); remote && (land || pool) {
 		defer queue.reportWorker(ctx, land)()
+		if land && t.ForgeStatusURL != "" {
+			defer t.reportToForge(ctx, branch, every)()
+		}
 	}
 	hooks := newHooks(t)
 	defer hooks.wg.Wait()

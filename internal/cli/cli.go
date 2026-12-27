@@ -161,6 +161,7 @@ var commands = []command{
 	{"watch", `  trib watch [-every 10s]                keep doing that as new commits arrive;
                                          takes the same flags as run; without
                                          -stage, it follows every stage
+      -forge-status https://...          publish queue progress with a dashboard link
       -land                              also land the work handed over by trib
                                          land, together if they pass together
       -batch 64                          cap requests per landing (0 for no cap)
