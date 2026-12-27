@@ -42,6 +42,11 @@ func TestPageDesign(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpx.PageHeaders(w.Header(), "'none'")
 		w.Header().Set("Content-Security-Policy", w.Header().Get("Content-Security-Policy")+"; font-src 'self'")
+		// These files stay the same for the whole run. Each browser starts with an empty cache.
+		switch r.Header.Get("Sec-Fetch-Dest") {
+		case "script", "style", "font":
+			w.Header().Set("Cache-Control", "max-age=3600")
+		}
 		mux.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
