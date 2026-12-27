@@ -122,7 +122,7 @@ func pathspecs(patterns []string) (specs []string) {
 func (r Repo) only(tree string, patterns, always []string, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
 	literal := len(always) == 0 && literalPaths(patterns)
 	if literal {
-		if subset, ok, err := r.looseSubset(tree, patterns, cache); ok {
+		if subset, ok, err := r.nativeSubset(tree, patterns, cache); ok {
 			return subset, "", err
 		}
 	}

@@ -13,13 +13,16 @@ import (
 func TestTheCoreNamesNoTool(t *testing.T) {
 	tools := regexp.MustCompile(`(?i)stackit|github|gitlab|railway|octopus|mergiraf|refs/pull/`)
 	allowed := []string{
-		"github.com/getstackit/trib",      // where trib is
-		"ghcr.io/getstackit/trib-worker",  // its image for workers
-		"github.com/BurntSushi/toml",      // a library, by where it is
-		"github.com/charmbracelet/x/ansi", // terminal text, also a library
-		"trib adapter check forge github", // an example of a command
-		"trib-forge-github",               // what that runs
-		`"x-github-event": "push"`,        // what any adapter is tried with
+		"github.com/getstackit/trib",                     // where trib is
+		"ghcr.io/getstackit/trib-worker",                 // its image for workers
+		"github.com/BurntSushi/toml",                     // a library, by where it is
+		"github.com/go-git/go-billy/v6/osfs",             // filesystem for Git objects
+		"github.com/go-git/go-git/v6/plumbing",           // Git object names
+		"github.com/go-git/go-git/v6/storage/filesystem", // Git pack reader
+		"github.com/charmbracelet/x/ansi",                // terminal text, also a library
+		"trib adapter check forge github",                // an example of a command
+		"trib-forge-github",                              // what that runs
+		`"x-github-event": "push"`,                       // what any adapter is tried with
 	}
 	seen := 0
 	for _, dir := range []string{"../internal", "../apps"} {

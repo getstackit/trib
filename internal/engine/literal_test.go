@@ -65,12 +65,12 @@ func selectionTree(t testing.TB, format string) (Repo, string) {
 	return r, run("", "write-tree")
 }
 
-func TestLooseSelectionMatchesGit(t *testing.T) {
+func TestNativeSelectionMatchesGit(t *testing.T) {
 	for _, format := range []string{"sha1", "sha256"} {
 		r, tree := selectionTree(t, format)
 		paths := []string{"src/a", "src/b/link"}
 		before := gitRuns(r.Dir)
-		got, ok, err := r.looseSubset(tree, paths, subsetCache{})
+		got, ok, err := r.nativeSubset(tree, paths, subsetCache{})
 		if !ok || err != nil || gitRuns(r.Dir)-before != 1 {
 			t.Fatalf("%s: expected a single pack, got %q, %v, %v", format, got, ok, err)
 		}
@@ -87,17 +87,28 @@ func TestLooseSelectionMatchesGit(t *testing.T) {
 		if _, err := r.run("repack", "-ad"); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok, _ := r.looseSubset(tree, paths, subsetCache{}); ok {
-			t.Fatal("expected a fallback for packed trees")
+		if _, _, loose := r.object(tree); loose {
+			t.Fatal("test tree still loose")
 		}
-		if got, note, err := r.only(tree, paths, nil, subsetCache{}, nil); err != nil || note != "" || got != want {
-			t.Fatal(got, note, err)
+		if got, ok, err := r.nativeSubset(tree, paths, subsetCache{}); err != nil || !ok || got != want {
+			t.Fatal(format, got, ok, err)
 		}
 	}
 }
 
 func BenchmarkCheckSelection(b *testing.B) {
 	r, tree := selectionTree(b, "sha1")
+	b.Run("loose", func(b *testing.B) { benchmarkSelection(b, r, tree) })
+	if _, err := r.run("update-ref", "refs/tags/source", tree); err != nil {
+		b.Fatal(err)
+	}
+	if _, err := r.run("repack", "-ad"); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("packed", func(b *testing.B) { benchmarkSelection(b, r, tree) })
+}
+
+func benchmarkSelection(b *testing.B, r Repo, tree string) {
 	paths := []string{"src/a", "src/b/link"}
 	want, _, err := r.selectFiles(tree, paths, nil, true, subsetCache{}, nil)
 	if err != nil {

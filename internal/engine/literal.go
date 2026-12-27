@@ -69,17 +69,23 @@ func (r Repo) literalEntries(tree string, patterns []string) (string, string, er
 	return entries, "", nil
 }
 
-// For a recent tree, copy entries in Git's own order and keep the IDs of
+// Copy entries in Git's own order and keep the IDs of
 // unchanged subtrees. All changed directories travel to Git in one pack.
 // If any path is uncertain, use ls-tree for the whole selection instead.
-func (r Repo) looseSubset(tree string, patterns []string, cache subsetCache) (string, bool, error) {
+func (r Repo) nativeSubset(tree string, patterns []string, cache subsetCache) (string, bool, error) {
 	if !isID(tree) || os.Getenv("GIT_ICASE_PATHSPECS") != "" || os.Getenv("GIT_REPLACE_REF_BASE") != "" {
 		return "", false, nil
 	}
 	if refs, ok := (Repo{Dir: r.Dir}).refList("refs/replace/"); !ok || refs != "" {
 		return "", false, nil
 	}
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return "", false, nil
+	}
 	s := treeSelection{batch: objectBatch{repo: r}, paths: map[string]bool{}, dirs: map[string]bool{}}
+	s.reader.Dirs = dirs
+	defer s.reader.Close()
 	for _, p := range patterns {
 		if !fs.ValidPath(p) || p == "." {
 			return "", false, nil
@@ -106,6 +112,7 @@ func (r Repo) looseSubset(tree string, patterns []string, cache subsetCache) (st
 }
 
 type treeSelection struct {
+	reader           git.ObjectReader
 	batch            objectBatch
 	paths            map[string]bool // requested paths and whether each matched
 	dirs             map[string]bool // directories leading to them
@@ -113,12 +120,12 @@ type treeSelection struct {
 }
 
 func (s *treeSelection) filter(tree []byte, prefix string, whole bool) ([]byte, bool) {
-	// Bound speculative loose reads for large directories and mixed packs.
+	// Bound speculative reads for large directories.
 	s.visited++
 	if s.visited > 32 {
 		return nil, false
 	}
-	kind, data, ok := s.batch.repo.object(hex.EncodeToString(tree))
+	kind, data, ok := s.reader.Read(hex.EncodeToString(tree))
 	if !ok || kind != "tree" || len(data) == 0 {
 		return nil, false
 	}
