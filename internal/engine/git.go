@@ -91,6 +91,12 @@ func (r Repo) count(from, to string) (n int, err error) {
 		return 0, nil
 	}
 	if (from == "" || isID(from)) && isID(to) {
+		// Polls commonly see just one new commit. Avoid reading up to
+		// a thousand commits just to count that single step.
+		if _, parents, ok := r.looseLinks(to); ok &&
+			(len(parents) == 0 && from == "" || len(parents) > 0 && parents[0] == from) && r.plainHistory() {
+			return 1, nil
+		}
 		// Whoever asks this tends to want the evidence too, which takes the same history.
 		if past, err := r.past(to); err == nil {
 			parents := firstParents(past)
