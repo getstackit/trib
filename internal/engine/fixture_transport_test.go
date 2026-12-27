@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -35,8 +34,8 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 				return nil
 			}
 		case "push":
-			if publishFixtureTags(here, args) {
-				return nil
+			if handled, err := pushFixture(here, args); handled {
+				return err
 			}
 			if reports, there, ok := toPush(here, args); ok && applyTransfer(here, there, reports) {
 				return nil
@@ -63,37 +62,32 @@ func plainOrigin(here Repo) (Repo, bool) {
 	return remote, ok && read && got == want
 }
 
-// Verification tags point at commits already on the remote. Transfer
-// only the pass history and let Git check all leases in one transaction.
-func publishFixtureTags(here Repo, args []string) bool {
+// Keep simulations on their own transaction writer. For an ordinary
+// fixture Git checks all leases in a single update-ref transaction.
+func pushFixture(here Repo, args []string) (bool, error) {
+	if _, simulated := parties.Load(here.Dir); simulated {
+		return false, nil
+	}
 	tx := pushUpdates(args)
-	if len(tx) == 0 || !strings.HasPrefix(tx[0].Ref.String(), "refs/tags/") {
-		return false
+	if len(tx) == 0 {
+		return false, nil
+	}
+	branch, head := tx[0].Ref.BranchName()
+	if !head && !strings.HasPrefix(tx[0].Ref.String(), "refs/tags/") {
+		return false, nil
 	}
 	remote, ok := plainOrigin(here)
-	if !ok {
-		return false
+	if !ok || !preparePush(here, remote, tx, copyLooseHistory) {
+		return false, nil
 	}
-	for _, u := range tx {
-		if u.Mode != git.WithLease || u.New == "" {
-			return false
-		}
-		name := u.Ref.String()
-		switch {
-		case strings.HasPrefix(name, protocol.Passes):
-			if !copyReport(here, remote, u.New) {
-				return false
-			}
-		case strings.HasPrefix(name, "refs/tags/confidence/"), strings.HasPrefix(name, "refs/tags/env/"):
-			if kind, _, ok := remote.object(u.New); !ok || kind != "commit" {
-				return false
-			}
-		default:
-			return false
-		}
+	if _, err := remote.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin"); err != nil {
+		return false, nil
 	}
-	_, err := remote.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin")
-	return err == nil
+	// Never replay the remote transaction after it succeeded.
+	if head && !setRef(here, remoteBranchRef(branch), tx[0].New) {
+		return true, fmt.Errorf("could not update tracking branch for %s", branch)
+	}
+	return true, nil
 }
 
 // Exercise the real Git transport in publication tests. Only plain local
@@ -431,6 +425,16 @@ func TestFixtureSnapshotFetch(t *testing.T) {
 	}
 }
 
+func TestFixtureWorkTransactions(t *testing.T) {
+	_, f := twoMachines(t)
+	checkWorkTransactions(t, f, func(args []string) bool {
+		cmd := exec.Command("git", append([]string{"push"}, args...)...)
+		cmd.Dir = f.repo.Dir
+		run := fixtureTransport(func(*exec.Cmd) error { return errors.New("Git fallback") })
+		return run(cmd) == nil
+	})
+}
+
 func TestFixtureVerificationTransfer(t *testing.T) {
 	a, b := twoMachines(t)
 	head := a.git("rev-parse", "HEAD")
@@ -441,11 +445,11 @@ func TestFixtureVerificationTransfer(t *testing.T) {
 	tag, history := "refs/tags/confidence/fast", protocol.Passes+"fast"
 	args := []string{"--quiet", "--no-verify", "--atomic", "--force-with-lease=" + tag + ":",
 		"--force-with-lease=" + history + ":" + head, "origin", head + ":" + tag, pass + ":" + history}
-	if publishFixtureTags(a.repo, args) || a.remote("tag", "--list") != "" {
+	if handled, err := pushFixture(a.repo, args); handled || err != nil || a.remote("tag", "--list") != "" {
 		t.Fatal("a stale lease moved a tag")
 	}
 	args[4] = "--force-with-lease=" + history + ":"
-	if !publishFixtureTags(a.repo, args) {
+	if handled, err := pushFixture(a.repo, args); !handled || err != nil {
 		t.Fatal("verification needs no push")
 	}
 	a.push("more")

@@ -83,8 +83,22 @@ func (p *party) pushTransaction(args []string) bool {
 	if !ok {
 		return false
 	}
+	if !preparePush(p.repo, remote, tx, p.copyReachable) {
+		return false
+	}
+	if p.originRefs.update(p, remote.Dir, nil, tx.UpdateRefInput()) != nil {
+		return false
+	}
+	if branch, ok := tx[0].Ref.BranchName(); ok && !setRef(p.repo, remoteBranchRef(branch), tx[0].New) {
+		p.fail("could not update tracking branch for %s", branch)
+	}
+	return true
+}
+
+// preparePush transfers objects before the transaction and converts new
+// or unchanged branch updates to explicit leases against the observed tip.
+func preparePush(here, remote Repo, tx git.Transaction, copyHistory func(Repo, Repo, []string, []string) bool) bool {
 	var tips []string
-	var branch string
 	for i, u := range tx {
 		name := u.Ref.String()
 		b, head := u.Ref.BranchName()
@@ -101,7 +115,6 @@ func (p *party) pushTransaction(args []string) bool {
 				}
 				tx[i].Mode, tx[i].Old = git.WithLease, old
 			}
-			branch = b
 			tips = append(tips, u.New)
 		case strings.HasPrefix(name, protocol.Requests):
 			if u.Mode != git.WithLease || u.New == "" && u.Old == "" {
@@ -111,7 +124,7 @@ func (p *party) pushTransaction(args []string) bool {
 				tips = append(tips, u.New)
 			}
 		case fetchReport(name):
-			if u.New == "" || u.Mode == git.FastForward || !copyReport(p.repo, remote, u.New) {
+			if u.New == "" || u.Mode == git.FastForward || !copyReport(here, remote, u.New) {
 				return false
 			}
 		case strings.HasPrefix(name, "refs/tags/confidence/"), strings.HasPrefix(name, "refs/tags/env/"):
@@ -123,22 +136,16 @@ func (p *party) pushTransaction(args []string) bool {
 		}
 	}
 	if len(tips) > 0 {
-		base, ok := p.repo.singleRef(remoteBranchRef("main"))
+		base, ok := here.singleRef(remoteBranchRef("main"))
 		if !ok || base == "" {
 			return false
 		}
 		if kind, _, ok := remote.object(base); !ok || kind != "commit" {
 			return false
 		}
-		if !p.copyReachable(p.repo, remote, tips, []string{"^" + base}) {
+		if !copyHistory(here, remote, tips, []string{"^" + base}) {
 			return false
 		}
-	}
-	if p.originRefs.update(p, remote.Dir, nil, tx.UpdateRefInput()) != nil {
-		return false
-	}
-	if branch != "" && !setRef(p.repo, remoteBranchRef(branch), tx[0].New) {
-		p.fail("could not update tracking branch for %s", branch)
 	}
 	return true
 }
@@ -161,6 +168,11 @@ func simulationClones(t *testing.T) (*fixture, *fixture, *party) {
 
 func TestSimulationWorkTransactions(t *testing.T) {
 	_, f, p := simulationClones(t)
+	checkWorkTransactions(t, f, p.pushTransaction)
+}
+
+func checkWorkTransactions(t *testing.T, f *fixture, push func([]string) bool) {
+	t.Helper()
 	base := f.git("rev-parse", "main")
 	f.work("topic", "change", "contents")
 	head := f.git("rev-parse", "HEAD")
@@ -171,17 +183,17 @@ func TestSimulationWorkTransactions(t *testing.T) {
 	ref := protocol.RequestPrefix("main") + "topic"
 	submit := []string{"--quiet", "--no-verify", "--atomic", "--force-with-lease=" + ref + ":",
 		"origin", head + ":refs/heads/topic", marker + ":" + ref}
-	if p.pushTransaction(slices.Delete(slices.Clone(submit), 2, 3)) {
+	if push(slices.Delete(slices.Clone(submit), 2, 3)) {
 		t.Fatal("accepted non-atomic push")
 	}
-	if !p.pushTransaction(submit) || f.remote("rev-parse", ref) != marker ||
+	if !push(submit) || f.remote("rev-parse", ref) != marker ||
 		f.remote("rev-parse", "topic") != head || f.git("rev-parse", "origin/topic") != head {
 		t.Fatal("submission did not publish both refs and update tracking")
 	}
 	stale := slices.Clone(submit)
 	stale[3] = "--force-with-lease=" + ref + ":" + marker
 	stale[5] = base + ":refs/heads/topic"
-	if p.pushTransaction(stale) {
+	if push(stale) {
 		t.Fatal("rewind needs Git's fast-forward check")
 	}
 	report, err := f.repo.addReport(t.Context(), "{}")
@@ -202,13 +214,13 @@ func TestSimulationWorkTransactions(t *testing.T) {
 		"--force-with-lease=refs/heads/main:" + base, "--force-with-lease=" + ref + ":" + base,
 		"--force-with-lease=" + events + ":" + parent,
 		"origin", head + ":refs/heads/main", ":" + ref, next + ":" + events, "+" + report + ":" + queue}
-	if p.pushTransaction(land) || f.remote("rev-parse", "main") != base ||
+	if push(land) || f.remote("rev-parse", "main") != base ||
 		f.remote("rev-parse", ref) != marker || f.remote("for-each-ref", queue) != "" ||
 		f.remote("rev-parse", events) != parent || f.git("rev-parse", "origin/main") != base {
 		t.Fatal("stale marker lease allowed a partial landing")
 	}
 	land[4] = "--force-with-lease=" + ref + ":" + marker
-	if !p.pushTransaction(land) || f.remote("rev-parse", "main") != head ||
+	if !push(land) || f.remote("rev-parse", "main") != head ||
 		f.remote("for-each-ref", ref) != "" || f.remote("rev-parse", queue) != report ||
 		f.remote("rev-parse", events) != next || f.git("rev-parse", "origin/main") != head {
 		t.Fatal("landing did not publish all changes")
