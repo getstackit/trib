@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"runtime/trace"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -70,8 +73,40 @@ func (r Repository) Blob(ctx context.Context, id string) (string, error) {
 	return r.output(ctx, nil, "", "cat-file", "blob", id)
 }
 
-func (r Repository) output(ctx context.Context, env []string, input string, args ...string) (string, error) {
+type gitLocation struct {
+	path, executable string
+}
+
+var lastGit atomic.Pointer[gitLocation]
+
+// Stick with the Git we found while PATH is unchanged and it is still
+// executable. Leave searches that depend on the working directory to exec.
+func gitCommand(ctx context.Context, args ...string) *exec.Cmd {
+	if runtime.GOOS == "windows" {
+		return exec.CommandContext(ctx, "git", args...)
+	}
+	path := os.Getenv("PATH")
+	if last := lastGit.Load(); last != nil && path == last.path {
+		if _, err := exec.LookPath(last.executable); err == nil {
+			cmd := exec.CommandContext(ctx, last.executable, args...)
+			cmd.Args[0] = "git"
+			return cmd
+		}
+	}
 	cmd := exec.CommandContext(ctx, "git", args...)
+	if cmd.Err == nil && filepath.IsAbs(cmd.Path) {
+		for _, dir := range filepath.SplitList(path) {
+			if !filepath.IsAbs(dir) {
+				return cmd
+			}
+		}
+		lastGit.Store(&gitLocation{path, cmd.Path})
+	}
+	return cmd
+}
+
+func (r Repository) output(ctx context.Context, env []string, input string, args ...string) (string, error) {
+	cmd := gitCommand(ctx, args...)
 	cmd.Dir = r.Dir
 	if env != nil {
 		cmd.Env = append(os.Environ(), env...)

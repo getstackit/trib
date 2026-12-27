@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -200,5 +201,73 @@ func TestCurrentBranchFollowsHEAD(t *testing.T) {
 	run("switch", "--detach", "-q")
 	if _, err := r.CurrentBranch(ctx); err == nil {
 		t.Fatal("found a branch on detached HEAD")
+	}
+}
+
+func TestGitCommandTracksPath(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	for _, dir := range []string{first, second} {
+		if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var path string
+	repo := Repository{Exec: func(cmd *exec.Cmd) error {
+		path = cmd.Path
+		if cmd.Args[0] != "git" {
+			t.Fatal(cmd.Args)
+		}
+		return cmd.Err
+	}}
+	check := func(dir string) {
+		t.Helper()
+		if _, err := repo.Run(t.Context(), "version"); err != nil || path != filepath.Join(dir, "git") {
+			t.Fatalf("got %q, %v, want git in %q", path, err, dir)
+		}
+	}
+	t.Setenv("PATH", first)
+	check(first)
+	check(first)
+	t.Setenv("PATH", second+string(os.PathListSeparator)+first)
+	check(second)
+	if err := os.Remove(filepath.Join(second, "git")); err != nil {
+		t.Fatal(err)
+	}
+	check(first)
+	t.Setenv("PATH", second)
+	if _, err := repo.Run(t.Context(), "version"); !errors.Is(err, exec.ErrNotFound) {
+		t.Fatalf("missing git: %v", err)
+	}
+}
+
+func TestGitLookupWithRelativePath(t *testing.T) {
+	where, fallback := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(fallback, "git"), []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "."+string(os.PathListSeparator)+fallback)
+	for _, dir := range []string{where, fallback} {
+		t.Chdir(dir)
+		want, err := exec.LookPath("git")
+		cmd := gitCommand(t.Context(), "version")
+		if cmd.Path != want || (cmd.Err == nil) != (err == nil) || errors.Is(cmd.Err, exec.ErrDot) != errors.Is(err, exec.ErrDot) {
+			t.Fatalf("got %q, %v, want %q, %v", cmd.Path, cmd.Err, want, err)
+		}
+	}
+}
+
+func BenchmarkGitCommand(b *testing.B) {
+	// Exercise the setup cost before a fixture intercepts a Git command.
+	git, err := exec.LookPath("git")
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Setenv("PATH", strings.Repeat(b.TempDir()+string(os.PathListSeparator), 16)+filepath.Dir(git))
+	repo := Repository{Exec: func(cmd *exec.Cmd) error { return cmd.Err }}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := repo.Run(b.Context(), "version"); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
