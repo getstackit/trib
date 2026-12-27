@@ -14,7 +14,7 @@ export const view = { show: "", track: "", stage: "", commit: "", find: "", by: 
 export function read() {
   const { show, open = [] } = history.state ?? {};
   Object.assign(view, parse(new URL(location)));
-  for (const key of open) view.open.add(key);
+  for (const key of open) if (layout.includes(key)) view.open.add(key); // an older page may have had more
   view.me ||= localStorage.getItem("me") ?? "";
   view.show ||= show ?? "";
 }

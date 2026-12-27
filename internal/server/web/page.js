@@ -264,7 +264,6 @@ function fill() {
   $("by").value = view.by;
   if ($("by").selectedIndex < 0) $("by").value = view.by = "";
   $("more").open = view.open.has("times");
-  $("key").open = view.open.has("key");
 }
 
 // reveal opens a piece of work in the list, and all that it is in. It says whether it is there.
