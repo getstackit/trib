@@ -235,11 +235,12 @@ looking by itself.
 
 **With GitHub:**
 
-- Install it with `go install github.com/jonnii/trib/adapters/trib-forge-github@latest`.
+- Install it with `go install github.com/getstackit/trib/adapters/trib-forge-github@main`.
 - It goes by the address of the remote, so it also asks a [GitHub Enterprise](README.md#github-enterprise).
 - To hear from GitHub at once, [add a webhook](https://getstackit.github.io/trib/monitoring/#watching-from-a-server).
 - It needs `TRIB_ADAPTER_GITHUB_TOKEN`: a fine-grained token for the repository, with
-  read-only access to pull requests. It never writes.
+  read access to pull requests. To [report queue progress on GitHub](doc/src/adopt.md#submit-from-github),
+  also grant write access to commit statuses. Reporting is off by default.
 - It makes one request for every 100 open pull requests, one for those closed last, two for each branch's reviews
   and comments, and one for each person who approved. GitHub allows 5,000 an hour, which is
   enough for about 35 branches with a pull request.
