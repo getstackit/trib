@@ -35,7 +35,7 @@ def setup(command, cache):
     if command == "start":  # the checks come later, so nobody has to wait for it now
         with (cache.parent / "setup.log").open("w") as log:
             subprocess.Popen([script], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-    elif command in ("commit", "run") and subprocess.run([script]).returncode:
+    elif command in ("check", "commit", "run") and subprocess.run([script]).returncode:
         print("script/cloud-setup failed, so checks may lack their tools", file=sys.stderr)
 
 
@@ -61,7 +61,7 @@ def main():
             if old.is_dir() and not old.is_symlink() and old.stat().st_mtime < cutoff:
                 shutil.rmtree(old, ignore_errors=True)
     setup("".join(sys.argv[1:2]), cache)
-    if len(sys.argv) > 1 and sys.argv[1] in ("commit", "run"):
+    if len(sys.argv) > 1 and sys.argv[1] in ("check", "commit", "run"):
         subprocess.run([sys.executable, Path(__file__).with_name("trim-go-cache")])
     os.environ["PATH"] = os.pathsep.join([str(directory), os.environ["PATH"]])
     if sys.argv[1:2] == ["commit"]:
