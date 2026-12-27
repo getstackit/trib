@@ -65,8 +65,14 @@ func (k *knownWork) take(e Event) {
 	}
 	// Events from before these existed don't say which landing they are about.
 	switch e.Kind {
-	case WorkHandedOver, WorkReleased: // somebody can approve what came back after all
+	case WorkHandedOver:
 		if e.Landing != "" {
+			k.Landings[e.Landing] = openLanding{e.Branch, e.Commit}
+		}
+	case WorkReleased:
+		// Somebody can approve what came back after all. What trib itself puts back can be held
+		// too, but nobody handed that over. Without a request it goes by its commit.
+		if e.Landing != "" && e.Landing != e.Commit {
 			k.Landings[e.Landing] = openLanding{e.Branch, e.Commit}
 		}
 	case WorkLanded, WorkReturned, WorkWithdrawn, WorkDropped, WorkGone:
