@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -53,4 +55,38 @@ func overdue(failed []plannedCheck) string {
 		}
 	}
 	return why.String()
+}
+
+// A configured limit and a reported test failure are both conclusive,
+// even when the worker also says it stopped the command.
+func (c plannedCheck) automaticTimeout() bool {
+	return c.late > 0 && c.Limit == 0 && !c.second && !c.outside && c.rank == 0 && len(c.tests.failed()) == 0
+}
+
+// The first wave has finished, so it no longer competes for worker slots.
+// Keep its passes and retry the slow checks once on the same merge, using
+// fresh checkouts. A second timeout follows normal failure isolation.
+func (t checkRun) retrySlowChecks(ctx context.Context, commit string, checks, failed []plannedCheck, trailers []string, note func(int, func(*CheckStatus))) ([]string, error) {
+	t.retryTimeouts = false
+	var retry []plannedCheck
+	var at []int
+	slow := names(failed)
+	for i, c := range checks {
+		if slices.Contains(slow, c.name) {
+			c.keep = false
+			c.miss = "trying again after the automatic timeout"
+			retry, at = append(retry, c), append(at, i)
+		}
+	}
+	fmt.Fprintf(t.out, "trying %s again after the automatic timeout, before splitting the batch\n", strings.Join(slow, ", "))
+	again, err := t.execute(ctx, commit, retry, func(i int, change func(*CheckStatus)) {
+		note(at[i], change)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for i, j := range at {
+		trailers[j] = again[i]
+	}
+	return trailers, nil
 }
