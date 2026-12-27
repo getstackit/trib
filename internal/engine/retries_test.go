@@ -69,3 +69,40 @@ func TestRetryReportSeparatesReplaysAndUnchangedHandbacks(t *testing.T) {
 		t.Fatal(r.Groups)
 	}
 }
+
+// Each filtered check gets a synthetic commit for its subset of the tree,
+// even when it is comparing with the base. The invocation is shared.
+func TestRetryComparisonsWithFilteredFiles(t *testing.T) {
+	f := newFixture(t)
+	f.write("a", "before")
+	f.write("b", "before")
+	f.write("trib.yaml", `checks:
+  one:
+    files: [a]
+    run: grep before a
+  two:
+    files: [b]
+    run: grep before b
+stages:
+  - name: fast
+    checks: [one, two]
+`)
+	f.git("commit", "-q", "-m", "checks")
+	f.write("a", "changed")
+	f.write("b", "changed")
+	f.refused("both fail")
+	r, err := f.Retries(t.Context(), "main")
+	if err != nil || len(r.Local) != 2 || len(r.Groups) != 1 || len(r.Commit) != 3 {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	for _, h := range r.Local {
+		if len(h.Attempts) != 5 || !h.Attempts[2].Base || !h.Attempts[2].Passed || h.Attempts[3].Base {
+			t.Fatal(h)
+		}
+	}
+	for _, rate := range r.Commit {
+		if rate.Tried != 2 || rate.Recovered != 0 {
+			t.Fatal(rate)
+		}
+	}
+}

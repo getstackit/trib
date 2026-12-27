@@ -34,8 +34,8 @@ type LocalAttempt struct {
 	Output  string    `json:"output,omitempty"`
 }
 
-func (r *LocalRetries) record(commit string, tests *Tests, took time.Duration, passed, late bool, said lastWords) {
-	a := LocalAttempt{Time: time.Now().UTC(), Base: commit == r.Base, Passed: passed, Timeout: late, Seconds: milli(took.Seconds())}
+func (r *LocalRetries) record(base bool, tests *Tests, took time.Duration, passed, late bool, said lastWords) {
+	a := LocalAttempt{Time: time.Now().UTC(), Base: base, Passed: passed, Timeout: late, Seconds: milli(took.Seconds())}
 	if !passed {
 		a.Tests = testNames(tests.failed())
 		a.Output = tail(failureOf(tests, string(said.end)))
