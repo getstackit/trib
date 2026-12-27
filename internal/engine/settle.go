@@ -3,12 +3,14 @@ package engine
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -115,6 +117,7 @@ func (s *settler) merge(r Repo, config *Config, head, work string) (tree string,
 	if len(s.known) >= maxSettled {
 		clear(s.known)
 	}
+	var ids []string
 	for _, c := range conflicts {
 		if merged, ok := s.known[c.key(tool)]; ok {
 			if merged == "" {
@@ -122,22 +125,14 @@ func (s *settler) merge(r Repo, config *Config, head, work string) (tree string,
 			}
 			continue
 		}
-		file := adapter.ConflictFile{Path: c.path}
-		for _, v := range []struct {
-			id   string
-			text *string
-		}{{c.base, &file.Base}, {c.ours, &file.Ours}, {c.theirs, &file.Theirs}} {
-			if *v.text, err = r.commands().Blob(ctx, v.id); err != nil {
-				return "", nil, err
-			}
-			if len(*v.text) > maxConflict || !utf8.ValidString(*v.text) || strings.Contains(*v.text, "\x00") {
-				return "", nil, nil // JSON can't carry it as it is
-			}
-		}
-		question.Files = append(question.Files, file)
+		ids = append(ids, c.base, c.ours, c.theirs)
+		question.Files = append(question.Files, adapter.ConflictFile{Path: c.path})
 		asked[c.path] = c
 	}
 	if len(asked) > 0 {
+		if ok, err := r.conflictContents(ctx, ids, question.Files); err != nil || !ok {
+			return "", nil, err
+		}
 		if err := s.ask(ctx, r, tool, question, asked); err != nil {
 			return "", nil, err
 		}
@@ -159,6 +154,34 @@ func (s *settler) merge(r Repo, config *Config, head, work string) (tree string,
 		return "", nil, err
 	}
 	return tree, files, nil
+}
+
+// Check sizes before buffering every version in one batch. A single
+// oversized or binary file rules out the merge tool for the whole set.
+func (r Repo) conflictContents(ctx context.Context, ids []string, files []adapter.ConflictFile) (bool, error) {
+	sizes, err := r.commands().Input(ctx, strings.Join(ids, "\n")+"\n", "cat-file", "--batch-check=%(objectsize)")
+	if err != nil {
+		return false, err
+	}
+	for size := range strings.Lines(sizes) {
+		n, err := strconv.Atoi(strings.TrimSpace(size))
+		if err != nil || n > maxConflict {
+			return false, err
+		}
+	}
+	data, err := r.commands().Blobs(ctx, ids)
+	if err != nil {
+		return false, err
+	}
+	for _, text := range data {
+		if len(text) > maxConflict || !utf8.ValidString(text) || strings.Contains(text, "\x00") {
+			return false, nil
+		}
+	}
+	for i := range files {
+		files[i].Base, files[i].Ours, files[i].Theirs = data[3*i], data[3*i+1], data[3*i+2]
+	}
+	return true, nil
 }
 
 // ask remembers what the tool makes of some files.
@@ -185,19 +208,21 @@ func (s *settler) ask(ctx context.Context, r Repo, tool string, question adapter
 		fmt.Fprintf(s.out, "can't ask the merge tool: %v\n", err)
 		return err
 	}
-	for _, c := range asked {
-		s.known[c.key(tool)] = ""
-	}
+	batch := objectBatch{repo: r}
+	resolved := map[[32]byte]string{}
 	for _, f := range answer.Files {
 		i := slices.IndexFunc(question.Files, func(q adapter.ConflictFile) bool { return q.Path == f.Path })
 		if q := question.Files[i]; hasMarkers(*f.Merged) && !hasMarkers(q.Ours) && !hasMarkers(q.Theirs) {
 			continue // it says that it is merged, but it isn't
 		}
-		id, err := r.commands().Input(ctx, *f.Merged, "hash-object", "-w", "--stdin")
-		if err != nil {
-			return err
-		}
-		s.known[asked[f.Path].key(tool)] = id
+		resolved[asked[f.Path].key(tool)] = hex.EncodeToString(batch.add(3, "blob", []byte(*f.Merged)))
+	}
+	if err := batch.store(ctx); err != nil {
+		return err
+	}
+	for _, c := range asked {
+		key := c.key(tool)
+		s.known[key] = resolved[key]
 	}
 	return nil
 }

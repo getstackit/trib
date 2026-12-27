@@ -345,7 +345,7 @@ func (r Repo) history(ref string, skip, n int) ([]Commit, error) {
 		if err != nil {
 			return nil, err
 		}
-		c := Commit{SHA: f[0], Author: f[2], Time: when, Title: f[9],
+		c := Commit{SHA: f[0], Author: f[2], Time: when, Title: historyTitle(f[1], f[9], f[10]),
 			Quarantined: strings.Fields(f[5]), Back: strings.Fields(f[6]), Reverts: f[7], Hotfixes: words(f[8:9]),
 			Makers: readMakers(said(f[10], agentTrailer), said(f[10], personTrailer)).or(f[2])}
 		c.parent, _, _ = strings.Cut(f[1], " ")
@@ -354,14 +354,18 @@ func (r Repo) history(ref string, skip, n int) ([]Commit, error) {
 			l.read(f[4])
 			c.Branch, c.Waited, c.Together, c.Run = l.Branch, l.Waited, l.Together, l.Run
 		}
-		if strings.Contains(f[1], " ") {
-			// GitHub and earlier TRIB merges name the branch in the subject
-			// and put the change title in the body.
-			if line, _, _ := strings.Cut(strings.TrimSpace(f[10]), "\n"); line != "" {
-				c.Title = line
-			}
-		}
 		commits = append(commits, c)
 	}
 	return commits, nil
+}
+
+// GitHub and earlier TRIB merges name the branch in the subject
+// and put the change title in the body.
+func historyTitle(parents, subject, body string) string {
+	if strings.Contains(parents, " ") {
+		if line, _, _ := strings.Cut(strings.TrimSpace(body), "\n"); line != "" {
+			return line
+		}
+	}
+	return subject
 }

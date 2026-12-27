@@ -473,36 +473,54 @@ func (t *Trib) tryAll(ctx context.Context, commit, stageName string, want func(p
 // replay makes the same change as a commit on top of another one, and returns the new
 // commit or the files in which that conflicts. A merge's change is all that it merged.
 func (r Repo) replay(ctx context.Context, commit, onto string) (replayed, conflicts string, err error) {
-	// git merge-tree finds what to compare with from the history, so give it one in
-	// which the commit's parent is what both sides have in common.
-	base, err := r.commitTree(ctx, "base", commit+"^1^{tree}")
-	if err != nil {
-		return "", "", err
-	}
-	ours, err := r.commitTree(ctx, "ours", onto+"^{tree}", base)
-	if err != nil {
-		return "", "", err
-	}
-	theirs, err := r.commitTree(ctx, "theirs", commit+"^{tree}", base)
-	if err != nil {
-		return "", "", err
-	}
-	out, err := r.git("merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs)
+	out, err := r.replayTree(ctx, commit, onto)
 	tree, files, _ := strings.Cut(out, "\n")
 	if exitCode(err) == 1 {
 		return "", strings.ReplaceAll(files, "\n", ", "), nil
 	} else if err != nil {
 		return "", "", err
 	}
-	author, err := r.git("log", "-1", "--format=%an%n%ae", commit)
+	details, err := r.git("log", "-1", "--format=%an%n%ae%n%P%n%s%n%b", commit)
 	if err != nil {
 		return "", "", err
 	}
-	name, email, _ := strings.Cut(author, "\n")
-	replayed, err = r.asTrib(ctx, fmt.Sprintf("%s\n\nThis is %s again, which trib had quarantined.\n", r.title(commit), commit),
+	name, rest, _ := strings.Cut(details, "\n")
+	email, rest, _ := strings.Cut(rest, "\n")
+	parents, rest, _ := strings.Cut(rest, "\n")
+	subject, body, _ := strings.Cut(rest, "\n")
+	title := historyTitle(parents, subject, body)
+	replayed, err = r.asTrib(ctx, fmt.Sprintf("%s\n\nThis is %s again, which trib had quarantined.\n", title, commit),
 		"-c", "commit.gpgSign=false", "-c", "author.name="+name, "-c", "author.email="+email,
 		"commit-tree", tree, "-p", onto)
 	return replayed, "", err
+}
+
+// Replay the change against its first parent, even when the target
+// already includes the original commit via a later quarantine.
+func (r Repo) replayTree(ctx context.Context, commit, onto string) (string, error) {
+	out, err := r.commands().Run(ctx, "merge-tree", "--write-tree", "--name-only", "--no-messages", "--merge-base="+commit+"^1", onto, commit)
+	if exitCode(err) != 129 { // earlier Git doesn't know --merge-base
+		return out, err
+	}
+	return r.replayWithCommits(ctx, commit, onto)
+}
+
+func (r Repo) replayWithCommits(ctx context.Context, commit, onto string) (string, error) {
+	// git merge-tree finds what to compare with from the history, so give it one in
+	// which the commit's parent is what both sides have in common.
+	base, err := r.commitTree(ctx, "base", commit+"^1^{tree}")
+	if err != nil {
+		return "", err
+	}
+	ours, err := r.commitTree(ctx, "ours", onto+"^{tree}", base)
+	if err != nil {
+		return "", err
+	}
+	theirs, err := r.commitTree(ctx, "theirs", commit+"^{tree}", base)
+	if err != nil {
+		return "", err
+	}
+	return r.commands().Run(ctx, "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs)
 }
 
 func (r Repo) title(commit string) string {
