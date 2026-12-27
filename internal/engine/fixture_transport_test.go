@@ -30,9 +30,14 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 				return err
 			}
 		case "update-ref":
-			if slices.Equal(args, []string{"--stdin"}) && cmd.Env == nil {
+			if cmd.Env == nil {
 				if s := sessionFor(here); s != nil {
-					return s.update(cmd, run)
+					if slices.Equal(args, []string{"--stdin"}) {
+						return s.update(cmd, run)
+					}
+					if input := singleRefInput(args); input != "" {
+						return s.refs.update(nil, cmd.Dir, nil, input)
+					}
 				}
 			}
 		case "fetch":
