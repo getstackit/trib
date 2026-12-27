@@ -1,15 +1,17 @@
 # Your first verified commit
 
+Already have a project? [Adopt TRIB with your existing checks and Git workflow](adopt.md).
+
 Try TRIB in a new local repository. You'll run one check, inspect its evidence and see the same check skipped when TRIB verifies `main`. You need Go, Git 2.38 or newer with a configured author, and Linux or macOS.
 
 ## Install the CLI
 
 ```sh
-go install github.com/jonnii/trib@latest
+go install github.com/getstackit/trib@main
 trib help
 ```
 
-This installs the latest tagged release. The [CLI reference](cli.md) follows `main`, which may have newer commands. Use `go install github.com/getstackit/trib@main` to follow that version.
+This installs the version on `main`, which the [CLI reference](cli.md) follows. Tagged releases may have fewer commands.
 
 If your shell can't find `trib`, add Go's install directory to your PATH. By default that's `$(go env GOPATH)/bin`.
 
@@ -73,4 +75,4 @@ trib run -local
 
 The new commit has its own evidence, and `confidence/fast` advances to it.
 
-Ready to work with a team? [Configure your own checks](setup.md) and [set up a merge queue](landing.md#landing-work).
+Ready to work with a team? [Try TRIB alongside your existing CI](adopt.md) or [configure your own checks](setup.md).

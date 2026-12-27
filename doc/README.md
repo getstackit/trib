@@ -14,7 +14,7 @@ uv run --locked mkdocs build --strict
 ```
 
 Edit the [homepage](src/index.md), [product tour](src/why.md),
-[quickstart](src/quickstart.md) and the [release](src/releasing.md)
+[quickstart](src/quickstart.md), [team adoption guide](src/adopt.md) and the [release](src/releasing.md)
 [pages](src/release-script.md) in `src/`.
 The build reads [README.md](../README.md) and [ADAPTERS.md](../ADAPTERS.md)
 and runs `go run ./apps/trib help` from the repository root. If you change a

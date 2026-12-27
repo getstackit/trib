@@ -8,7 +8,7 @@
 **Agent-first CI and merge queue for Git. You host it yourself.**
 Open source, under the [MIT license](LICENSE).
 
-[Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
+[Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Adopt TRIB](https://getstackit.github.io/trib/adopt/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/src/assets/demos/dashboard-dark.png">
@@ -43,18 +43,19 @@ TRIB uses its own [queue and checks](trib.yaml) to land changes to this reposito
 ## Use
 
 [Try your first verified commit](doc/src/quickstart.md) without a remote or a server.
+Already have CI? [Adopt TRIB in an existing repository](doc/src/adopt.md)
+with ordinary Git commits, mise tasks and GitHub pull requests.
 
 ### Install the CLI
 
 Use Go on Linux or macOS with Git 2.38 or newer.
 
 ```sh
-go install github.com/jonnii/trib@latest
+go install github.com/getstackit/trib@main
 trib help
 ```
 
-These docs follow `main`. The latest tagged release can have fewer commands.
-To use the version documented here, run `go install github.com/getstackit/trib@main`.
+This installs the version on `main` that these docs follow. Tagged releases can have fewer commands.
 Check `trib help` on the machines running the CLI and the watcher before
 enabling new features.
 
@@ -1552,9 +1553,9 @@ adapters:
 approval: [deploy, "db/migrations"]   # optional
 ```
 
-- **Opening a pull request asks for an approval.** The work still goes through the queue with
-  `trib land`, like any other, but it is held until someone approves. Then it lands by itself.
-  So open the pull request before you hand the work over.
+- **Opening a pull request asks for an approval.** With manual submission, open the pull
+  request before running `trib land`. The queue holds the work until someone approves.
+  With automatic submission, the watcher queues eligible pull requests after approval.
 - **Work without a pull request just lands**, unless it changes one of the files that
   `approval` lists. Those always take one, and so does `trib.yaml` itself. The patterns work
   like `files` above, so `["**"]` means everything. What counts is the list on main, not the
