@@ -58,7 +58,7 @@ func (d *Draft) Add(c Check) {
 
 // skillFiles is where coding agents look for skills: Claude Code in the first, and Codex,
 // Gemini CLI and Copilot in the second.
-var skillFiles = []string{".claude/skills/trib/SKILL.md", ".agents/skills/trib/SKILL.md"}
+var skillFiles = []string{".claude" + skillPath, ".agents" + skillPath}
 
 // ErrNothing means that there was nothing to draft checks from.
 var ErrNothing = errors.New("found no checks to start from")

@@ -172,3 +172,20 @@ func TestPreviewMiseDependencies(t *testing.T) {
 		t.Fatal("split executable task")
 	}
 }
+
+func TestInstallSkillProtectsLinks(t *testing.T) {
+	home := t.TempDir()
+	name := filepath.Join(home, ".codex/skills/trib/SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("mine", name); err != nil {
+		t.Fatal(err)
+	}
+	if err := InstallSkill(home, new(strings.Builder), []string{"codex"}, true); err == nil {
+		t.Fatal("replaced a symlink")
+	}
+	if target, err := os.Readlink(name); err != nil || target != "mine" {
+		t.Fatalf("link now points to %q, %v", target, err)
+	}
+}
