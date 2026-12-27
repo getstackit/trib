@@ -418,7 +418,8 @@ func TestOnlyJobsNeedFilteredCommits(t *testing.T) {
 }
 
 func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
-	for pattern, reads := range map[string]int{"web": 1, "web/**": 3} {
+	for pattern, cost := range map[string]struct{ reads, writes int }{"web": {0, 1}, "web/**": {3, 2}} {
+		reads := cost.reads
 		t.Run(pattern, func(t *testing.T) {
 			f := newFixture(t)
 			f.withParts(parts)
@@ -443,8 +444,8 @@ func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
 				t.Fatalf("got %s in %d commands, want %s in %d reads", tree, runs, original, reads)
 			}
 			f.inputs.since = time.Now().Add(-inputTTL)
-			if tree, runs := selectTree(); tree != original || runs != reads+2 {
-				t.Fatalf("after expiry got %s in %d commands, want %s in %d", tree, runs, original, reads+2)
+			if tree, runs := selectTree(); tree != original || runs != reads+cost.writes {
+				t.Fatalf("after expiry got %s in %d commands, want %s in %d", tree, runs, original, reads+cost.writes)
 			}
 			f.write(".gitattributes", "web/* text")
 			f.git("commit", "-qm", "metadata")

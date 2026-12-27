@@ -15,11 +15,11 @@ import (
 
 // Only simulated clones have a private, fixed object layout. Keep the
 // real pack and Git path for all other tests, including transport tests.
-func simulatedReports(r Repo, newHash func() hash.Hash) reportStorage {
+func simulatedReports(r Repo, newHash func() hash.Hash) objectStorage {
 	if found, ok := parties.Load(r.Dir); ok {
 		return &simReports{party: found.(*party)}
 	}
-	return gitReportStorage(r, newHash)
+	return gitObjectStorage(r, newHash)
 }
 
 type simReports struct {
@@ -89,7 +89,7 @@ func (o simObject) write(dir string) error {
 	return nil
 }
 
-func TestSimulationReportStorage(t *testing.T) {
+func TestSimulationObjectStorage(t *testing.T) {
 	for _, format := range []string{"sha1", "sha256"} {
 		r := Repo{Dir: t.TempDir()}
 		if _, err := r.run("init", "-q", "--object-format="+format); err != nil {
@@ -97,7 +97,7 @@ func TestSimulationReportStorage(t *testing.T) {
 		}
 		p := &party{repo: r}
 		parties.Store(r.Dir, p)
-		batch := reportBatch{repo: r}
+		batch := objectBatch{repo: r}
 		first := batch.commit("first", "one")
 		last := batch.commit("last", "two", first)
 		parties.Delete(r.Dir)
