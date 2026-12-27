@@ -402,8 +402,25 @@ func (l *lander) refuseConflicts(head string, waiting, work []Request) error {
 	if l.fitsOn != head {
 		l.fits, l.fitsOn = map[string]bool{}, head
 	}
+	// These merges are independent. Keep the individual path for conflicts
+	// so Git quotes paths as usual and a configured tool can settle them.
+	var pending []Request
 	for _, q := range waiting {
-		if l.fits[q.SHA] || contains(work, q.SHA) || !l.stands(q, nil) {
+		if !l.fits[q.SHA] && !contains(work, q.SHA) && l.stands(q, nil) {
+			pending = append(pending, q)
+		}
+	}
+	var conflicts [][]string
+	if len(pending) > 1 {
+		pairs := make([][2]string, len(pending))
+		for i, q := range pending {
+			pairs[i] = [2]string{head, q.SHA}
+		}
+		conflicts = l.repo.mergeConflicts(context.Background(), pairs)
+	}
+	for i, q := range pending {
+		if l.fits[q.SHA] || conflicts != nil && len(conflicts[i]) == 0 {
+			l.fits[q.SHA] = true
 			continue
 		}
 		_, why, err := l.repo.merge(head, q.SHA, l.branch)

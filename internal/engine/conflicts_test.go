@@ -161,3 +161,28 @@ func TestBatchConflictWarnings(t *testing.T) {
 		t.Errorf("fallback = %+v", against)
 	}
 }
+
+func TestBatchWaitingMerges(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	a, b := f.more("a"), f.more("b")
+	f.write("c", "work")
+	f.git("commit", "-qm", "add c")
+	c := f.git("rev-parse", "HEAD")
+	f.git("switch", "-qc", "other", base)
+	f.write("c", "collision")
+	f.git("commit", "-qm", "overlap")
+	head := f.git("rev-parse", "HEAD")
+	_, unsupported := f.repo.commands().Input(t.Context(), head+" "+a+"\n", "merge-tree", "--write-tree", "--stdin")
+	l := &lander{Trib: f.Trib, branch: "main"}
+	before := gitRuns(f.repo.Dir)
+	if err := l.refuseConflicts(head, []Request{{SHA: a}, {SHA: c}, {SHA: b}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := gitRuns(f.repo.Dir) - before; unsupported == nil && n != 2 {
+		t.Fatalf("want one batch and one conflict, got %d calls", n)
+	}
+	if !l.fits[a] || !l.fits[b] || l.fits[c] || len(l.report.Returned) != 1 || l.report.Returned[0].Request != RequestID(c) {
+		t.Fatal(l.fits, l.report.Returned)
+	}
+}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/adapter"
 )
 
 const wordsMerged = `{"files": [{"path": "words", "merged": "both\n\n"}]}`
@@ -274,4 +276,32 @@ func TestAQuestionWaitsForAWorker(t *testing.T) {
 	if why := <-merged; why != "" {
 		t.Error(why)
 	}
+}
+
+func TestConflictBlobBatch(t *testing.T) {
+	f := newFixture(t)
+	blob := func(data string) string {
+		t.Helper()
+		id, err := f.repo.commands().Input(t.Context(), data, "hash-object", "-w", "--stdin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a, b, c := blob("a\n\n"), blob("b"), blob("c")
+	files := make([]adapter.ConflictFile, 2)
+	read := func(last string, want bool, calls int) {
+		t.Helper()
+		before := gitRuns(f.repo.Dir)
+		ok, err := f.repo.conflictContents(t.Context(), []string{a, b, c, c, b, last}, files)
+		if n := gitRuns(f.repo.Dir) - before; err != nil || ok != want || n != calls {
+			t.Fatal(ok, err, n)
+		}
+	}
+	read(a, true, 2)
+	if files[0].Base != "a\n\n" || files[0].Ours != "b" || files[0].Theirs != "c" || files[1].Base != "c" || files[1].Theirs != "a\n\n" {
+		t.Fatal(files)
+	}
+	read(blob("x\x00y"), false, 2)
+	read(blob(strings.Repeat("x", maxConflict+1)), false, 1)
 }
