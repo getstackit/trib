@@ -114,6 +114,10 @@ The page of trib host has the same styles, so it opens that too, with what is in
 `internal/server/design/testdata`. The test brings its own font, which is a wide one, so it
 measures the same on every machine.
 
+What the places of work are called, such as “queued” or “handed back”, is said only in
+`internal/engine/places.go`. The page, the commands and the terminal view take it from there. After a
+change, run `go generate ./internal/server`, and add the old address to `Former`.
+
 What the page works out has small tests in `internal/server/*.test.mjs`. `node --test
 internal/server/*.test.mjs` is the quickest way to run them. `test:page` runs them in the browser.
 

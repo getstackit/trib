@@ -1,0 +1,13 @@
+// What the places of work are called, by what the code calls them. go generate writes this from
+// internal/engine/places.go, so change that instead. `one` is said of a single piece of work.
+export const names = {
+  drafts: { name: "in progress", one: "in progress", path: "in-progress", former: [] },
+  back: { name: "handed back", one: "handed back", path: "handed-back", former: [] },
+  review: { name: "to approve", one: "to approve", path: "to-approve", former: [] },
+  line: { name: "queued", one: "queued", path: "queued", former: [] },
+  held: { name: "held", one: "held", path: "", former: [] },
+  aside: { name: "set aside", one: "set aside", path: "set-aside", former: [] },
+  ahead: { name: "checking ahead", one: "checking ahead", path: "checking-ahead", former: [] },
+  recovery: { name: "triaging", one: "triaging", path: "triaging", former: ["finding-the-cause"] },
+  checking: { name: "landing", one: "being checked", path: "landing", former: [] },
+};

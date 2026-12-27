@@ -4,7 +4,7 @@ import { below, root } from "./address.js";
 import { took } from "./dials.js";
 import { more } from "./lists.js";
 import { dot, line } from "./parts/line.js";
-import { clock, day, el, list, madeBy, personOf, plural, short } from "./words.js";
+import { clock, day, el, list, madeBy, personOf, pieceIs, plural, short } from "./words.js";
 
 const minute = 60e3, awayFor = 30 * minute, showFor = 10 * minute, glance = 10e3;
 
@@ -91,7 +91,7 @@ function fixed(a, outages) {
     const some = a.hotfixes.filter(h => h.stage === stage).length;
     said.push(`${some === 1 ? "a hotfix" : `${some} hotfixes`} to ${stage}`);
   }
-  if (n) said.push(a.fixed.every(f => f.conflict) ? plural(n, "conflict") : `${plural(n, "change")} handed back`);
+  if (n) said.push(a.fixed.every(f => f.conflict) ? plural(n, "conflict") : `${plural(n, "change")} ${pieceIs("back")}`);
   if (!said.length) return null;
   const text = list(said);
   return { about: "Fixed", text: `${text[0].toUpperCase()}${text.slice(1)}.` };
@@ -130,7 +130,7 @@ function troubles(a, outages) {
     ...a.paused.map(p => ({ at: p.from, title: `Nothing landed for ${took(length(p))}`, by: `although work was in line, until ${clock(p.to)}` })),
     ...outages.map(o => ({ at: o.began, title: `${o.stage} was broken for ${took(length(o))}`, by: [o.checks?.length ? `${list(o.checks)} failed` : "", o.why].filter(Boolean).join(": ") })),
     ...a.hotfixes.map(h => ({ at: h.time, title: h.title, by: `hotfix, went to ${h.stage}` })),
-    ...a.fixed.map(f => ({ at: f.back, title: f.title, by: [f.by, `${f.conflict ? "conflicted with other work" : "handed back"}${often(f.times)}, landed ${clock(f.landed)}`].filter(Boolean).join(" · ") })),
+    ...a.fixed.map(f => ({ at: f.back, title: f.title, by: [f.by, `${f.conflict ? "conflicted with other work" : pieceIs("back")}${often(f.times)}, landed ${clock(f.landed)}`].filter(Boolean).join(" · ") })),
   ].sort((x, y) => new Date(y.at) - new Date(x.at)).map(t => el("li", "", line("div", { sign: dot("landed"), title: t.title, by: t.by, time: day(t.at), loud: true })));
 }
 

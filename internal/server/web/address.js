@@ -2,6 +2,8 @@
 // such as promote/production/74d9a485df14 or landing. The rest is in the query: a search, how
 // work is grouped, whose stands out, and what is open.
 
+import { names } from "./names.js";
+
 // root is where the page is. The path of the address is below it, so nothing can be asked for
 // relative to that. trib serve puts the version in front of the page's files, see files.go.
 export const root = new URL(import.meta.url.replace(/(\/v\/[0-9a-f]+)?\/[^/]*$/, "/"));
@@ -10,14 +12,14 @@ export const below = path => new URL(path, root);
 // What `show` in the view is, and its path. trib serve has the paths too, in address.go.
 const places = {
   main: "history", events: "events", needs: "needs", groups: "groups", away: "away", environments: "environments", workers: "workers", tests: "tests", quarantine: "quarantine",
-  drafts: "in-progress", back: "handed-back", review: "to-approve", line: "queued", aside: "set-aside",
-  ahead: "checking-ahead", recovery: "triaging", checking: "landing",
+  ...Object.fromEntries(Object.entries(names).filter(([, n]) => n.path).map(([key, n]) => [key, n.path])),
 };
 // The same for one thing of many, whose name follows.
 const kinds = { stage: "stages", commit: "commits", run: "runs", dial: "dials", worker: "workers", output: "output", releases: "releases" };
 const reversed = of => Object.fromEntries(Object.entries(of).map(([key, path]) => [path, key]));
-// Triaging had another path before, and links to that still work.
-const placeAt = { ...reversed(places), "finding-the-cause": "recovery" }, kindAt = reversed(kinds);
+// Links to what a place was called before still work.
+const former = Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key])));
+const placeAt = { ...former, ...reversed(places) }, kindAt = reversed(kinds);
 
 // How much of a hash is in an address.
 const enough = 12;

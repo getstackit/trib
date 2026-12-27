@@ -45,6 +45,7 @@ test("find a person's work by tool and partial session ID", () => {
 
 const { landing, piecesOf, stretches } = await import("./web/work.js");
 const { states } = await import("./web/components/samples.js");
+const { placeHeading } = await import("./web/words.js");
 
 // titles lists the work that is drawn, and folded the lines that open the rest of a stack.
 const all = (node, wanted) => !(node instanceof Node) ? [] : wanted(node) ? [node] : node.children.flatMap(c => all(c, wanted));
@@ -113,7 +114,7 @@ test("a long stack folds up what of it is elsewhere", () => {
 test("one predicted batch has its own progress alongside the landing", () => {
   const data = states.batches(), bands = stretches(data, piecesOf(data));
   const [ahead, recovery, landing] = bands.slice(-3);
-  assert.deepEqual([ahead.name, recovery.name, landing.name], ["Checking ahead", "Triaging", "Landing"]);
+  assert.deepEqual([ahead.name, recovery.name, landing.name], ["ahead", "recovery", "checking"].map(placeHeading));
   assert.deepEqual(ahead.pieces.map(p => p.run), ["mail"]);
   assert.equal(recovery.pieces.length, 0);
   assert.deepEqual(landing.pieces.map(p => p.run), ["land"]);

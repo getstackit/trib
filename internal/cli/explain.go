@@ -32,7 +32,7 @@ func writeExplanation(w io.Writer, e *engine.Explanation, only string, asJSON bo
 }
 
 func writeBreak(out io.Writer, b engine.Break) {
-	what := map[string]string{"broken": "BROKEN", "stuck": "STUCK", "stopped": "STOPPED", "taken-out": "TAKEN OUT", "handed-back": "HANDED BACK", "leftovers": "LEFTOVERS"}[b.Kind]
+	what := map[string]string{"broken": "BROKEN", "stuck": "STUCK", "stopped": "STOPPED", "taken-out": "TAKEN OUT", "handed-back": strings.ToUpper(engine.PlaceReturned.Name), "leftovers": "LEFTOVERS"}[b.Kind]
 	fmt.Fprintf(out, "%s: ", what)
 	if b.Commit != "" && b.Title != "" {
 		fmt.Fprintf(out, "%s %s", short(b.Commit), b.Title)

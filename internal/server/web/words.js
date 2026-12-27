@@ -1,3 +1,5 @@
+import { names } from "./names.js";
+
 // How the page says things. Everything in status.json came from someone's commit, so
 // it only ever goes on the page as text.
 export function el(tag, className, ...children) {
@@ -6,6 +8,13 @@ export function el(tag, className, ...children) {
   node.append(...children.flat().filter(c => c != null && c !== ""));
   return node;
 }
+
+// pieceIs is what is said of a piece of work by its state, and placeHeading is over a list of those in
+// a place. Take the names from here, so that the page and the commands say the same.
+const keys = { draft: "drafts", ready: "line" };
+export const pieceIs = state => names[keys[state] ?? state].one;
+export const placeName = key => names[key].name;
+export const placeHeading = key => placeName(key)[0].toUpperCase() + placeName(key).slice(1);
 
 // personOf is whom work belongs to: the person that an agent works for, or else its author.
 export const personOf = o => o.person || o.author;

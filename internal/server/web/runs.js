@@ -1,6 +1,6 @@
 // Works out what a landing run did from its events, newest first. A run is one go at landing
 // some work: it goes on top of the branch, is checked once, and then it lands or it doesn't.
-import { length, list } from "./words.js";
+import { length, list, pieceIs } from "./words.js";
 
 const ends = { "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
 
@@ -78,8 +78,8 @@ export function headlineOf(run) {
 // outcomeOf says what became of one piece of its work.
 export function outcomeOf(w, run) {
   if (w.how === "landed") return "landed";
-  if (w.how === "returned") return "handed back";
-  if (w.how === "held") return "held";
+  if (w.how === "returned") return pieceIs("back");
+  if (w.how === "held") return pieceIs("held");
   if (run.state === "running") return "";
   if (run.state === "passed") return "passed";
   return w.again ? "tried again" : "went back in the queue";

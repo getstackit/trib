@@ -94,7 +94,7 @@ func (t *Trib) blame(ctx context.Context, branch string, p *plan, failing []plan
 	if len(batch) == 1 {
 		fmt.Fprintf(t.out, "making sure that %s broke it\n", short(p.target))
 	} else {
-		fmt.Fprintf(t.out, "triaging %s\n", commits(len(batch)))
+		fmt.Fprintf(t.out, "%s %s\n", PlaceTriage.Name, commits(len(batch)))
 	}
 	for _, c := range fresh {
 		ctx, cancel := context.WithCancel(ctx)

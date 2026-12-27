@@ -782,7 +782,7 @@ func TestWatchKeepsOneSearchWhileTheCheckStaysBroken(t *testing.T) {
 	})
 	stop()
 	out := b.out.String()
-	if strings.Count(out, "triaging") != 1 || strings.Count(out, "broken by "+short(hold.commit)) != 1 {
+	if strings.Count(out, PlaceTriage.Name) != 1 || strings.Count(out, "broken by "+short(hold.commit)) != 1 {
 		t.Errorf("want one search naming %s:\n%s", short(hold.commit), out)
 	}
 }

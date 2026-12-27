@@ -98,9 +98,9 @@ func (p *landProgress) report(q *Queue, mine *Request, target string, ahead int,
 			}
 		}
 	} else {
-		line = fmt.Sprintf("%s queued, %d ahead", mine.Branch, ahead) + q.otherChecks()
+		line = fmt.Sprintf("%s %s, %d ahead", mine.Branch, PlaceQueued.Name, ahead) + q.otherChecks()
 		if !mine.Time.IsZero() {
-			clock = "queued for " + max(0, now.Sub(mine.Time)).Round(time.Second).String()
+			clock = PlaceQueued.Name + " for " + max(0, now.Sub(mine.Time)).Round(time.Second).String()
 		}
 	}
 	p.display(line, clock, now)
