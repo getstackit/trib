@@ -733,7 +733,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		}
 		a.failed = f.checks
 		decision := l.batch.afterFailure(a, f.twice)
-		if decision.confirm {
+		if decision == confirmThenInvestigate {
 			if time.Since(began) > l.patience && l.canWait(a) {
 				a.failed, a.output = f.checks, tail(f.output)
 				a.why = explain(l.branch, head, f.checks, a.before) + unfinished(f)
@@ -766,7 +766,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 					l.accuse(a, found)
 				}
 			}
-			if l.hotfix == "" && l.report.Stopped == nil && decision.checkEnvironment {
+			if l.hotfix == "" && l.report.Stopped == nil && decision != splitFirst {
 				a.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before)
 				if a.probe != nil && a.work[0].reverts != "" {
 					// Nothing is worth checking before the branch is mended.

@@ -48,12 +48,12 @@ func TestBatchFailureDecision(t *testing.T) {
 		before []string
 		want   failureDecision
 	}{
-		{"possible fluke", 1, "new", false, nil, failureDecision{confirm: true, checkEnvironment: true}},
-		{"already confirmed", 1, "new", true, nil, failureDecision{checkEnvironment: true}},
-		{"failed in earlier batch", 1, "previous", false, nil, failureDecision{checkEnvironment: true}},
-		{"broken branch", 1, "new", false, []string{"build"}, failureDecision{checkEnvironment: true}},
-		{"split batch first", 2, "new", false, nil, failureDecision{}},
-		{"batch on broken branch", 2, "new", false, []string{"build"}, failureDecision{checkEnvironment: true}},
+		{"possible fluke", 1, "new", false, nil, confirmThenInvestigate},
+		{"already confirmed", 1, "new", true, nil, investigateEnvironment},
+		{"failed in earlier batch", 1, "previous", false, nil, investigateEnvironment},
+		{"broken branch", 1, "new", false, []string{"build"}, investigateEnvironment},
+		{"split batch first", 2, "new", false, nil, splitFirst},
+		{"batch on broken branch", 2, "new", false, []string{"build"}, investigateEnvironment},
 	} {
 		a := &attempt{work: make([]Request, test.size), failed: []plannedCheck{{key: test.key}}, before: test.before}
 		if got := b.afterFailure(a, test.twice); got != test.want {
