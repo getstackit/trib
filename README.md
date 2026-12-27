@@ -2765,6 +2765,9 @@ image does so.
 In the image, set `TRIB_PROJECTS` for `trib-start watch` and `trib-start serve`, and they do this and
 `trib host -pages` instead of looking after one project.
 
+To add one more, follow [these steps](doc/src/add-project.md). What to know on Railway is on
+[its own page](doc/src/railway.md).
+
 **The GitHub App of that watcher** takes the place of deploy keys and of `TRIB_ADAPTER_GITHUB_TOKEN`: to
 add a project, install it on one more repository. [Make one](https://github.com/settings/apps/new), or
 do it in your organization's settings, with
