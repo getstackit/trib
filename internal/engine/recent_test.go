@@ -48,6 +48,40 @@ func TestRecentObjectsMatchGit(t *testing.T) {
 	}
 }
 
+func TestRecentTracksMovedBranch(t *testing.T) {
+	f := newFixture(t)
+	r := f.repo
+	ref := remoteBranchRef("main")
+	first := f.git("rev-parse", "HEAD")
+	second := f.more("second")
+	check := func(repo Repo, name, wantID string) {
+		t.Helper()
+		want, err := r.run(recent(wantID)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := gitRuns(r.Dir)
+		got, err := repo.git(recent(name)...)
+		if err != nil || utc(got) != utc(want) || gitRuns(r.Dir) != before {
+			t.Fatalf("history for %s: %q, want %q (%v)", name, got, want, err)
+		}
+	}
+	f.git("update-ref", ref, first)
+	view, ok := r.refs()
+	if !ok {
+		t.Fatal("no snapshot")
+	}
+	f.git("update-ref", ref, second)
+	check(Repo{Dir: r.Dir, view: &view}, ref, first)
+	check(r, ref, second)
+	f.git("update-ref", ref, first)
+	check(r, ref, first)
+	f.git("update-ref", "-d", ref)
+	if _, err := r.git(recent(ref)...); err == nil {
+		t.Fatal("remembered deleted ref")
+	}
+}
+
 func TestRecentExtendsPackedParent(t *testing.T) {
 	f := newFixture(t)
 	base := f.git("rev-parse", "HEAD")
@@ -84,15 +118,25 @@ func BenchmarkRecentObjects(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-	args := recent(id)
-	want, err := r.run(args...)
+	if _, err := r.run("update-ref", remoteBranchRef("main"), id); err != nil {
+		b.Fatal(err)
+	}
+	named := recent(remoteBranchRef("main"))
+	want, err := r.run(named...)
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.Run("git", func(b *testing.B) {
 		for b.Loop() {
-			if got, err := r.run(args...); err != nil || got != want {
+			if got, err := r.run(named...); err != nil || got != want {
 				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("tracking", func(b *testing.B) {
+		for b.Loop() {
+			if got, ok := r.localLog(named[1:]); !ok || utc(got) != utc(want) {
+				b.Fatal("different tracking history")
 			}
 		}
 	})
