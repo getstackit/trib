@@ -41,7 +41,9 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 		if err != nil {
 			return err
 		}
-		mine = slices.DeleteFunc(slices.Clone(mine), func(e Event) bool { return l.written[e.once] })
+		if len(l.written) > 0 {
+			mine = slices.DeleteFunc(slices.Clone(mine), func(e Event) bool { return l.written[e.once] })
+		}
 		p, err := l.preparePublication(ctx, mine, with, reports)
 		if err != nil {
 			return err
@@ -208,10 +210,8 @@ func (l *eventLog) applyPublication(p *publication) error {
 		for _, e := range batch {
 			l.hear(e)
 			l.known.take(e)
-			if e.Kind != Noted {
-				l.events = append(l.events, e.plain())
-			}
 		}
+		l.appendVisible(batch)
 		l.tip, l.last = p.tip, batch[len(batch)-1].N
 		l.since += len(batch)
 	}

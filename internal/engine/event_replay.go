@@ -43,10 +43,12 @@ func (s state) take(e Event) error {
 }
 
 func (l *eventHistory) take(added []Event) error {
-	for _, e := range added {
+	visible := added
+	for i, e := range added {
 		if e.N <= l.last {
 			// The log was cut short, and starts again with what was here already.
 			*l = newEventHistory()
+			visible = added[i:]
 		}
 		if err := l.state.take(e); err != nil {
 			return err
@@ -55,14 +57,31 @@ func (l *eventHistory) take(added []Event) error {
 		l.known.take(e)
 		l.last = e.N
 		l.since++
-		if e.Kind != Noted {
-			l.events = append(l.events, e.plain())
-		}
 	}
+	l.appendVisible(visible)
 	if len(l.events) > 2*keepEvents {
 		l.events = slices.Clone(l.events[len(l.events)-keepEvents:])
 	}
 	return nil
+}
+
+// Both replay and a successful publication can start a history with thousands
+// of events. Allocate the visible ones together without keeping the reports.
+func (l *eventHistory) appendVisible(batch []Event) {
+	if len(batch) > cap(l.events)-len(l.events) {
+		visible := 0
+		for i := range batch {
+			if batch[i].Kind != Noted {
+				visible++
+			}
+		}
+		l.events = slices.Grow(l.events, visible)
+	}
+	for _, e := range batch {
+		if e.Kind != Noted {
+			l.events = append(l.events, e.plain())
+		}
+	}
 }
 
 // plain leaves out what an event changes in the reports.
@@ -95,6 +114,9 @@ func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
 			continue
 		}
 		e.N = l.last + 1 + int64(len(batch))
+		if batch == nil {
+			batch = make([]Event, 0, len(events))
+		}
 		batch = append(batch, e)
 	}
 	return batch, now, nil
