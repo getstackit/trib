@@ -187,7 +187,9 @@ func (f *fixture) write(name, content string) {
 	if err := os.WriteFile(at, []byte(content), 0o644); err != nil {
 		f.t.Fatal(err)
 	}
-	f.git("add", name)
+	if !stageFixture(Repo{Dir: f.repo.Dir}, name) {
+		f.git("add", name)
+	}
 }
 
 func (f *fixture) runs() int {
