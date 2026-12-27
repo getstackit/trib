@@ -91,4 +91,4 @@ and checks run code from the submitted branch. Review the
 giving people or agents access. If you need independent verification of
 every contributor's claims, a commit trailer alone can't provide it.
 
-[Adopt TRIB in your project →](adopt.md){ .md-button .md-button--primary }
+[Adopt TRIB in your project →](adopt.md){ .md-button .md-button--primary data-umami-event="adopt" }

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+{% if config.extra.production %}
+<script defer src="https://umami-production-85f2.up.railway.app/script.js" data-website-id="3e5a8fa5-9dab-42d1-9b42-89f0a6dee2a2"></script>
+{% endif %}
+{% endblock %}
