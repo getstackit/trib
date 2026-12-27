@@ -194,14 +194,20 @@ type stepOutput struct {
 func (t *Trib) tryStep(ctx context.Context, name string, step cfg.Step, commit string, vars []string, given map[string]string, asks bool, say func(string)) (map[string]string, *stepOutput, error) {
 	output := &stepOutput{}
 	out := io.MultiWriter(&output.all, &output.said)
-	run := t.stepOnWorker
-	if step.On == cfg.OnServer {
-		run = t.stepHere
-	}
 	for variable, value := range step.Given(given) {
 		vars = append(vars, variable+"="+value)
 	}
-	res, err := run(ctx, name, step, commit, vars, out, asks, say)
+	job := Job{Check: CheckName(name), Step: true, Secrets: step.Secrets, Gives: step.Gives}
+	var res Result
+	var err error
+	switch command := step.StepCommand.(type) {
+	case cfg.ServerProgram:
+		res, err = t.stepHere(ctx, job, command, vars, out)
+	case cfg.WorkerCommand:
+		res, err = t.stepOnWorker(ctx, job, command, commit, vars, out, asks, say)
+	default:
+		err = fmt.Errorf("step %s has no command", name)
+	}
 	if err == nil && !res.Passed {
 		err = &stepFailed{output.said.String()}
 	}
@@ -221,19 +227,20 @@ func stepEnd(err error) string {
 	return err.Error()
 }
 
-func (t *Trib) stepOnWorker(ctx context.Context, name string, step cfg.Step, commit string, vars []string, out io.Writer, asks bool, say func(string)) (Result, error) {
+func (t *Trib) stepOnWorker(ctx context.Context, job Job, step cfg.WorkerCommand, commit string, vars []string, out io.Writer, asks bool, say func(string)) (Result, error) {
 	with := cfg.Params{}
 	for _, kv := range vars {
 		name, value, _ := strings.Cut(kv, "=")
 		with[name] = value
 	}
-	script := cfg.Check{Run: step.Script(), With: with}.Script()
-	in, err := t.checkInput(plannedCheck{name: name, Run: script, Mise: step.Mise, Files: step.Files}, commit, true)
+	command := step.Input()
+	script := cfg.Check{Run: command.Script(), With: with}.Script()
+	in, err := t.checkInput(plannedCheck{name: string(job.Check), Run: script, Mise: command.Mise, Files: command.Files}, commit, true)
 	if err != nil {
 		return Result{}, err
 	}
-	job := Job{Check: CheckName(name), Command: script, Commit: in.commit, Kind: cfg.ReleaseKind,
-		Rank: 1, Urgent: true, Step: true, Secrets: step.Secrets, Gives: step.Gives, Asks: asks, Waits: say}
+	job.Command, job.Commit, job.Kind = script, in.commit, cfg.ReleaseKind
+	job.Rank, job.Urgent, job.Asks, job.Waits = 1, true, asks, say
 	job.Turn = func(turn Turn) {
 		if turn.Running {
 			say("")
@@ -247,8 +254,7 @@ func (t *Trib) stepOnWorker(ctx context.Context, name string, step cfg.Step, com
 
 // stepHere runs an installed program on this machine. Unlike an adapter it gets only the
 // secrets that it names.
-func (t *Trib) stepHere(ctx context.Context, name string, step cfg.Step, _ string, vars []string, out io.Writer, _ bool, _ func(string)) (res Result, err error) {
-	job := Job{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives}
+func (t *Trib) stepHere(ctx context.Context, job Job, step cfg.ServerProgram, vars []string, out io.Writer) (res Result, err error) {
 	secrets, err := secretEnv(job)
 	if err != nil {
 		return res, err
@@ -271,7 +277,7 @@ func (t *Trib) stepHere(ctx context.Context, name string, step cfg.Step, _ strin
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit) && exit.ExitCode() == untoldStatus:
-		return res, &Untold{Checks: []string{name}}
+		return res, &Untold{Checks: []string{string(job.Check)}}
 	case exit != nil:
 		return res, nil
 	case errors.Is(err, exec.ErrNotFound):

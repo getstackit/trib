@@ -107,11 +107,13 @@ func (m *makers) lately(key EvidenceKey) error {
 // the steps before it gave.
 func (t *Reader) stepKey(plan *Config, name, commit string, given map[string]string) (EvidenceKey, error) {
 	step := plan.Steps[name]
-	in, err := t.input(plannedCheck{name: name, Run: step.Script(), Mise: step.Mise, Files: step.Files}, commit)
+	command := step.Input()
+	script := command.Script()
+	in, err := t.input(plannedCheck{name: name, Run: script, Mise: command.Mise, Files: command.Files}, commit)
 	if err != nil {
 		return "", err
 	}
-	return evidenceKey(in.tree, fmt.Sprintf("step\x00%s\x00%q\x00%q", step.Script(), step.Gives, given)), nil
+	return evidenceKey(in.tree, fmt.Sprintf("step\x00%s\x00%q\x00%q", script, step.Gives, given)), nil
 }
 
 // needsKey stands for everything that a check needs, without knowing what the steps give or

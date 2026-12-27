@@ -26,14 +26,16 @@ func TestSteps(t *testing.T) {
 	if !slices.Equal(qa.Deploy, []string{"release", "fly", "purge"}) || !c.RollsOut(qa) || c.IsStep("fly") {
 		t.Errorf("%+v", qa)
 	}
-	if s := c.Steps["release"]; s.On != OnWorker || s.Script() != "ops/release" {
+	s := c.Steps["release"]
+	if _, ok := s.StepCommand.(RepositoryStep); !ok || s.Input().Script() != "ops/release" {
 		t.Errorf("%+v", s)
 	}
 	purge := c.Steps["purge"]
-	if purge.On != OnServer || purge.Limit != 2*time.Hour || purge.Params()["TRIB_WITH_zone"] != "eu" {
+	program, ok := purge.StepCommand.(ServerProgram)
+	if !ok || purge.Limit != 2*time.Hour || program.Params()["TRIB_WITH_zone"] != "eu" {
 		t.Errorf("%+v", purge)
 	}
-	if purge.Params()["PATH"] != "" {
+	if program.Params()["PATH"] != "" {
 		t.Error("whoever changes trib.yaml can say where an installed program finds others")
 	}
 
@@ -49,6 +51,32 @@ func TestSteps(t *testing.T) {
 	}
 	if c, err := Parse(withSteps("[]", oneStep)); err != nil || c.Stages[1].Deploys() {
 		t.Errorf("deploys with nothing: %v", err)
+	}
+}
+
+func TestStepCommands(t *testing.T) {
+	c, err := Parse(withSteps("[build, publish, purge]", `
+  build: {mise: package, files: [src/**], with: {mode: fast}}
+  publish: {use: upload, on: worker, with: {zone: eu}}
+  purge: {use: cdn, on: server}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	build, ok := c.Steps["build"].StepCommand.(RepositoryStep)
+	if !ok || !slices.Equal(build.Input().Mise, []string{"package"}) || !slices.Equal(build.Input().Files, []string{"src/**"}) || build.Input().With["mode"] != "fast" {
+		t.Fatalf("repository input: %+v", build)
+	}
+	publish, ok := c.Steps["publish"].StepCommand.(WorkerProgram)
+	if !ok || publish.Input().Script() != "export TRIB_WITH_zone='eu'\nexec trib-step-upload" {
+		t.Fatalf("worker input: %+v", publish)
+	}
+	purge := c.Steps["purge"].StepCommand
+	if server, ok := purge.(ServerProgram); !ok || server.Program() != "trib-step-cdn" {
+		t.Fatalf("server input: %+v", purge)
+	}
+	if _, ok := purge.(WorkerCommand); ok {
+		t.Fatal("a server program can be sent to a worker")
 	}
 }
 
@@ -76,6 +104,7 @@ func TestStepsThatNeedOthers(t *testing.T) {
 
 func TestStepsThatCannotBe(t *testing.T) {
 	for steps, why := range map[string]string{
+		"  release: {on: server, mise: package}\n":                           "can't run a command from the repository on the server",
 		"  release: {on: server, run: ops/release}\n":                        "can't run a command from the repository on the server",
 		"  release: {on: moon, use: release}\n":                              "worker or server",
 		"  release: {run: a, use: b}\n":                                      "only one of",
@@ -106,6 +135,7 @@ func TestStepsThatCannotBe(t *testing.T) {
 func TestAStepForTheEnvironment(t *testing.T) {
 	const package1 = "  package: {run: a, gives: [version]}\n  release: {run: a, needs: [package]}\n"
 	for steps, why := range map[string]string{
+		"  release: {on: server, mise: package}\n":                              "can't run a command from the repository on the server",
 		"  live: {run: a, gives: [commit]}\n":                                   "",
 		package1 + "  live: {use: a, gives: [package_version]}\n":               "",
 		"  other: {run: a}\n":                                                   "neither a URL nor a step",
