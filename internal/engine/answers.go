@@ -193,18 +193,24 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if !found {
 		return "", false
 	}
+	if command == "rev-parse" || command == "cat-file" {
+		// Replacements can change the tree or its contents without
+		// moving the named commit. Leave these repositories to Git.
+		return said.String(), r.plainHistory()
+	}
 	// This says where a history ends that wasn't fetched in full, and that can change.
 	shallow, ok := r.shared("shallow")
 	return said.String() + "\x00\x00" + shallow, ok
 }
 
-// read answers some git commands from the files that git keeps new objects in, which is
-// where what was just fetched is. Those are asked for all the time: what a commit's
-// configuration is, or a report, and which files a commit has. It reports false for
-// anything else, and for objects that are in a pack.
+// Read simple revisions and root files directly. Reuse the same pack
+// indexes for the commit, its tree and the requested blob.
 func (r Repo) read(args []string) (string, bool) {
 	if len(args) == 5 && args[0] == "for-each-ref" && args[1] == "--sort=-committerdate" && args[2] == markerFormat {
 		return r.readMarkers(args[3:]...)
+	}
+	if args[0] != "rev-parse" && args[0] != "cat-file" {
+		return "", false
 	}
 	rev := args[len(args)-1]
 	i := strings.IndexAny(rev, ":^~")
@@ -215,7 +221,24 @@ func (r Repo) read(args []string) (string, bool) {
 	if !isID(name) {
 		_, name = r.resolve(name)
 	}
-	kind, content, ok := r.object(name)
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return "", false
+	}
+	reader := git.ObjectReader{Dirs: dirs}
+	defer reader.Close()
+	kind, content, ok := reader.Read(name)
+	if args[0] == "rev-parse" && strings.HasPrefix(rest, "^1^") && kind == "commit" {
+		_, parents, ok := commitLinks(content)
+		if !ok || len(parents) == 0 {
+			return "", false
+		}
+		name, rest = parents[0], rest[2:]
+		kind, content, ok = reader.Read(name)
+		if !ok || kind != "commit" {
+			return "", false
+		}
+	}
 	if !ok {
 		return "", false
 	}
@@ -235,14 +258,14 @@ func (r Repo) read(args []string) (string, bool) {
 	case args[0] != "cat-file" || !ok || path == "" || strings.Contains(path, "/"):
 		return "", false
 	}
-	if _, content, ok = r.object(tree); !ok {
+	if _, content, ok = reader.Read(tree); !ok {
 		return "", false
 	}
 	id, ok := git.TreeEntry(content, len(tree), path)
 	if !ok {
 		return "", false
 	}
-	kind, content, ok = r.object(id)
+	kind, content, ok = reader.Read(id)
 	return strings.TrimRight(string(content), "\n"), ok && kind == "blob"
 }
 
