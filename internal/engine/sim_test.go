@@ -123,6 +123,7 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 			defer seedCosts.Delete(dir)
 		}
 		defer w.originRefs.close()
+		w.originView = new(simRefView)
 		if o.production {
 			w.staging, w.live = w.site("staging"), w.site("production")
 			defer w.staging.close()

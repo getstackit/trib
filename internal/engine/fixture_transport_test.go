@@ -354,12 +354,19 @@ func planFetch(r Repo, args []string, mirror bool) (updates map[string]string, r
 			local = append(local, strings.TrimSuffix(to, "*"))
 		}
 	}
-	here, ok := r.refs(local...)
+	remote = Repo{Dir: url}
+	var localView, originView *simRefView
+	if value, found := parties.Load(r.Dir); mirror && found {
+		p := value.(*party)
+		if p.world != nil && p.originView != nil && remote.Dir == filepath.Join(p.dir, "remote.git") {
+			localView, originView = &p.localView, p.originView
+		}
+	}
+	here, ok := localView.read(r, local...)
 	if !ok {
 		return nil, remote, false
 	}
-	remote = Repo{Dir: url}
-	there, ok := fixtureRefs(remote, source...)
+	there, ok := originView.read(remote, source...)
 	if !ok {
 		return nil, remote, false
 	}
