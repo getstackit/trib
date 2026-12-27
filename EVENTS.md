@@ -6,7 +6,10 @@ page has every kind of event and every field. For how to look at them, see
 [Seeing what's happening](README.md#seeing-whats-happening).
 
 ```sh
-trib events                         # one line for each
+trib events                         # last 50, oldest first
+trib events -work feat/totals        # events naming this branch
+trib events -stage soak -failed -since 2h
+trib events -run c0e2b8b19b51
 trib events -follow -json -n 5000   # one JSON object per line, and new ones as they come
 ```
 
@@ -20,6 +23,15 @@ trib events -follow -json -n 5000   # one JSON object per line, and new ones as 
 - An empty field is left out. So a program that reads events should treat a missing field as
   empty, not as an error, and put up with kinds and fields that it doesn't know.
 - Older events lack fields that came later.
+
+Filters combine. The CLI matches exact field values before applying `-n`, and keeps filtering
+with `-follow`. Use `-kind`, `-by`, `-reason` or `-landing` too. A batch names all its branches
+and landings at the start. Use its run ID for the checks shared by the batch.
+
+In the page’s search box, try `stage:soak kind:check-failed`, `branch:feat/totals`,
+`reason:lost-worker`, `by:dana`, `check:format`, `worker:worker-7`, `run:c0e2b8b19b51`,
+`landing:5d0c1f` (use the full ID) or `n:13608`. Field searches ignore case. To share
+one event, copy the address after searching by its number.
 
 Every event has `n`, `time` and `kind`. The tables below say what else each kind has. Any event can
 also have `changes` and `writers`, see [What an event changes](#what-an-event-changes).

@@ -10,8 +10,6 @@ import { el, length, list } from "./words.js";
 let events = null, more = false, asked = 0, problem = "", complete = false;
 let find = "", about = {};
 
-const wordsOf = text => text.toLowerCase().split(/\s+/).filter(Boolean);
-
 // things says the same as wanted.about in live.go: what the work, commit or run was a step of.
 function things(all) {
   if (about.run) return new Set(around(about.run, all).map(id => `run ${id}`));
@@ -24,8 +22,8 @@ function things(all) {
 
 // matching says the same as wanted.has there. It goes by all events that this page knows.
 function matching(all) {
-  const of = things(all), words = wordsOf(find);
-  return e => words.every(w => `${e.text} ${e.by ?? ""} ${e.commit ?? ""}`.toLowerCase().includes(w)) && ((e.of ?? []).some(thing => of.has(thing))
+  const of = things(all);
+  return e => ((e.of ?? []).some(thing => of.has(thing))
     || !about.run && (!about.work || e.branch === about.work) && (!about.stage || e.stage === about.stage)
       && (!about.commit || e.commit === about.commit || (e.commits ?? []).includes(about.commit)));
 }
@@ -57,7 +55,7 @@ export function look(picked, changed) {
   if (asked && find === view.find && JSON.stringify(about) === JSON.stringify(picked)) return;
   find = view.find;
   about = picked;
-  events = events?.filter(matching(events)) ?? null;
+  events = find ? null : events?.filter(matching(events)) ?? null;
   more = complete = false;
   fetchSome(changed);
 }
@@ -79,7 +77,9 @@ export const again = changed => fetchSome(changed);
 
 // happened takes in new events, newest first. Some that are here may be among them, because
 // it turned out what they are a step of.
-export function happened(some) {
+export function happened(some, changed) {
+  // The server matches field searches, both initially and when new events arrive.
+  if (find && changed) return void fresh(changed);
   if (!events) return;
   const last = events[0]?.n ?? 0, again = new Map(some.map(e => [e.n, e])), matches = matching([...some, ...events]);
   events = [...some.filter(e => e.n > last && matches(e)), ...events.map(e => again.get(e.n) ?? e)];
@@ -92,7 +92,9 @@ export async function fresh(changed) {
   try {
     const reply = await fetch(below(`events.json?${query()}`), { signal: AbortSignal.timeout(60_000) });
     if (!reply.ok || mine !== asked) return;
-    happened((await reply.json()).events);
+    const some = await reply.json();
+    if (mine !== asked) return;
+    happened(some.events);
     changed();
   } catch { /* it is asked again soon */ }
 }

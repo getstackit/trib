@@ -583,7 +583,7 @@ function listen() {
     draw();
   });
   on("status", text => { data = JSON.parse(text); });
-  on("happened", text => events.happened(JSON.parse(text)));
+  on("happened", text => events.happened(JSON.parse(text), draw));
   on("ping");
   live.addEventListener("open", () => events.fresh(draw));
   live.addEventListener("error", () => {

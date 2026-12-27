@@ -439,7 +439,7 @@ func (w wanted) about(events []engine.Event, of [][]string) map[string]bool {
 	return things
 }
 
-// has says the same as matches in web/events.js.
+// has also tests the search terms for events in related runs.
 func (w wanted) has(e pageEvent) bool {
 	if slices.ContainsFunc(e.Of, func(thing string) bool { return w.things[thing] }) {
 		return w.finds(e)
@@ -452,9 +452,44 @@ func (w wanted) has(e pageEvent) bool {
 }
 
 func (w wanted) finds(e pageEvent) bool {
-	in := strings.ToLower(e.Text + " " + e.By + " " + e.Commit)
+	if len(w.words) == 0 {
+		return true
+	}
+	in := strings.ToLower(strings.Join([]string{e.Text, e.By, e.Actor, e.Commit, e.Branch, e.Run, e.Landing, string(e.Kind), string(e.Reason), e.Worker, strings.Join(e.Branches, " "), strings.Join(e.Landings, " ")}, " "))
 	for _, word := range w.words {
-		if !strings.Contains(in, word) {
+		field, value, ok := strings.Cut(word, ":")
+		if !ok || value == "" {
+			if !strings.Contains(in, word) {
+				return false
+			}
+			continue
+		}
+		equal := func(s string) bool { return strings.EqualFold(value, s) }
+		switch field {
+		case "kind":
+			ok = equal(string(e.Kind))
+		case "stage":
+			ok = equal(e.Stage)
+		case "branch":
+			ok = equal(e.Branch) || slices.ContainsFunc(e.Branches, equal)
+		case "run":
+			ok = equal(e.Run)
+		case "landing":
+			ok = equal(e.Landing) || slices.ContainsFunc(e.Landings, equal)
+		case "by":
+			ok = equal(e.By) || equal(e.Actor)
+		case "reason":
+			ok = equal(string(e.Reason))
+		case "check":
+			ok = equal(e.Check) || slices.ContainsFunc(e.Checks, equal)
+		case "worker":
+			ok = equal(e.Worker)
+		case "n":
+			ok = equal(strconv.FormatInt(e.N, 10))
+		default:
+			ok = strings.Contains(in, word)
+		}
+		if !ok {
 			return false
 		}
 	}
