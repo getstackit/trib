@@ -1,10 +1,12 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
 import { more, runLink } from "./lists.js";
+import { messageOf } from "./message.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
-import { stagesOf } from "./parts/stages.js";
+import { message } from "./parts/message.js";
+import { proven, stagesOf } from "./parts/stages.js";
 import { view } from "./view.js";
 import { age, clock, el, isWeb, length, personOf, plural, short, since } from "./words.js";
 
@@ -100,11 +102,16 @@ function stageLabel(s) {
 
 const linkTo = data => sha => commitURL(data.queue?.forge?.commit_url, sha);
 
-// about says who made a commit and how it landed, with what can be opened of it. Shown is the time
-// that its line has already.
-const about = (data, c, shown, said) => el("div", "told",
-  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · ")),
-  el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null));
+// about says who made a commit and how it landed, with what can be opened of it, and what it says
+// itself. Its line has the title and the time that are shown already. Evidence is only said here if
+// none of its stages says it.
+function about(data, c, shown, said, stages = []) {
+  const says = messageOf(c.sha), checks = Array.isArray(says) ? new Set(says.flatMap(m => m.evidence ?? [])).size : 0;
+  return [el("div", "told",
+  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown.time ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "),
+    checks && !stages.some(s => s.checks?.some(k => k.evidence)) ? [" · ", proven(`evidence for ${plural(checks, "check")}`)] : null),
+  el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null)), says ? message(says, shown.title) : null];
+}
 
 // reached draws how far a commit has got. The stage that somebody picked shows all of its checks.
 const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), state: s.state, text: s.text, bad: s.bad, checks: s.checks, proof: s.clean, whole: view.show === `stage ${s.name}`,
@@ -128,9 +135,9 @@ export function row(data, r) {
     ...r.meta.filter(Boolean).map(m => el("p", "detail", m)),
     r.why ? el("p", "why", r.why) : null,
     ...open ? [] : stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
-    open && first && !several ? about(data, first, r.time, r.said) : null,
+    ...open && first && !several ? about(data, first, r, r.said, stages) : [],
     open && stages.length ? reached(data, stages) : null,
-    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), c === commit ? about(data, c, r.time) : null))) : null,
+    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? about(data, c, { ...c, time: r.time }) : []))) : null,
     checksOf(r.checks),
     r.output ? more(`${r.key} output`, "Output", el("pre", "", r.output)) : null,
     r.unfold ? button("Show what happened", r.unfold) : null,

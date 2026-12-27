@@ -31,6 +31,13 @@ function count(sum, { key, open, whole }) {
   return b;
 }
 
+// proven says how many of them passed before, on the work itself, and have evidence of that.
+export const proven = text => el("span", "proven detail", icon("evidence"), text);
+const provenOf = sum => {
+  const n = sum.from.reduce((n, f) => n + f.names.length, 0);
+  return n ? proven(n < sum.passed.length ? `${n} with evidence` : "evidence") : null;
+};
+
 const marks = { passed: "passed", checking: "running", waiting: "waiting" };
 
 // stagesOf takes for each stage its label, how it is, what it says and its checks. Notes are news about
@@ -39,7 +46,7 @@ const marks = { passed: "passed", checking: "running", waiting: "waiting" };
 export const stagesOf = (stages, linkOf) => el("ul", "stages", ...stages.map(s => {
   const sum = sumOf(s.checks ?? []), state = marks[s.state] ?? "failed";
   return el("li", s.bad ? "bad" : "", s.label,
-    el("div", "", el("div", `says ${state}`, el("span", "", mark(state), s.text), sum.passed.length ? count(sum, s) : null),
+    el("div", "", el("div", `says ${state}`, el("span", "", mark(state), s.text), sum.passed.length ? count(sum, s) : null, provenOf(sum)),
       sum.loud.length ? el("ul", "checks", ...sum.loud.map(c => check(c))) : null,
       ...s.notes.map(n => el("p", s.bad ? "why trouble" : "detail", n)),
       sum.passed.length && (s.whole || s.open) ? [proofs(sum, linkOf), s.proof ? el("p", "detail", s.proof) : null] : null));

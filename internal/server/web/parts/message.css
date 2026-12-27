@@ -1,0 +1,6 @@
+/* What a commit says, drawn by message.js. */
+.message { grid-column: 1 / -1; max-width: 72ch; margin-block: var(--near) var(--beside); color: var(--quiet); font-size: var(--small); }
+.message > div + div, .message p + p { margin-top: var(--beside); }
+.message p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message .about-it { color: var(--ink); font-size: var(--text); }
+.message .about-it + p { margin-top: 0; }

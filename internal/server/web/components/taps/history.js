@@ -8,6 +8,7 @@ export const wide = [
 
 // Only where a commit has more checks than are named at first.
 export const proven = [
+  ["what the commit says", () => {}, () => text($("rows").querySelector(".picked .message")).includes("People asked")],
   ["its checks", "#rows [data-fold='checks fast']", () => text($("rows").querySelector(".picked")).includes("static-analysis")],
   ["fewer of them", "#rows [data-fold='checks fast']", () => !text($("rows").querySelector(".picked")).includes("static-analysis")],
   ["a stage beside them", "#rows .stages [data-show='stage fast']", () => location.pathname === "/stages/fast" && text($("rows").querySelector(".picked")).includes("static-analysis")],

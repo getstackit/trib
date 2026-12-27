@@ -16,6 +16,7 @@ import * as groups from "./groups.js";
 import { dialsOf } from "./dials.js";
 import { dials as drawDials, explain } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
+import * as message from "./message.js";
 import { askedShort, asks, offered, offeredShort, put, row, times } from "./parts.js";
 import { drawStream, tipOf, upperOf } from "./stream.js";
 import { explain as explainPlace, workerOf } from "./workers.js";
@@ -177,6 +178,8 @@ function drawWork(bad, measured) {
   drawn = history ? rows(data, view.unfold) : [];
   if (!history) return;
   $("river").classList.toggle("beside", drawn.some(r => r.lane > 0 || r.shape === "quarantine"));
+  const picked = drawn[pickedRow()]?.commits;
+  message.follow(view.show.startsWith("commit ") ? view.show.slice(7) : picked?.length === 1 ? picked[0].sha : "", draw);
   put($("rows"), drawn.map(r => row(data, r)));
   drawRiver($("water"), $("rows"), drawn);
 }
@@ -280,9 +283,10 @@ function reveal(name, remember = true) {
   return piece != null;
 }
 
+const pickedRow = () => drawn.findIndex(r => r.stages?.some(s => `stage ${s.name}` === view.show) || r.commits?.some(c => `commit ${c.sha}` === view.show));
+
 function revealRow() {
-  const at = drawn.findIndex(r => r.stages?.some(s => `stage ${s.name}` === view.show) || r.commits?.some(c => `commit ${c.sha}` === view.show));
-  $("rows").children[at]?.scrollIntoView({ block: "nearest" });
+  $("rows").children[pickedRow()]?.scrollIntoView({ block: "nearest" });
 }
 
 // show lists another stretch, and one piece of work in it if that is given.
