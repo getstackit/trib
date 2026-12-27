@@ -49,6 +49,16 @@ func (r Repo) answers() *answers {
 	return a.(*answers)
 }
 
+func (a *answers) remember(key string, said answer) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.size += len(key) + len(said.out); a.size > maxAnswers {
+		clear(a.known)
+		a.size = len(key) + len(said.out)
+	}
+	a.known[key] = said
+}
+
 // ask runs a git command, unless it is known what it would say.
 func (r Repo) ask(args []string) (string, error) {
 	about, ok := r.about(args)
@@ -72,13 +82,7 @@ func (r Repo) ask(args []string) (string, error) {
 	// A snapshot may still have the old name after Git read a new one.
 	// Only the live refs can validate an entry for the shared answer cache.
 	if now, ok := (Repo{Dir: r.Dir}).about(args); ok && now == about {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if a.size += len(key) + len(said.out); a.size > maxAnswers {
-			clear(a.known)
-			a.size = len(key) + len(said.out)
-		}
-		a.known[key] = said
+		a.remember(key, said)
 	}
 	return said.out, said.err
 }

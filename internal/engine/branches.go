@@ -200,14 +200,62 @@ func (u *unlanded) pendingBranches(keep func(branch string) bool) []Branch {
 	return found
 }
 
+const extentFormat = "--format=%x01%H%x02%(trailers:key=" + trailerName + ",separator=%x0A)%x02"
+
+// The queue scan has already selected the commits. Read stats for just
+// the misses, in one call, and keep a commit's diff and evidence together
+// as other branches join or leave the queue. Scope reuse to one target
+// and repository config. Large queues still fit on stdin via log.
+func (r Repo) extentLog(head string, u *unlanded) (string, error) {
+	config, ok := r.shared("config")
+	if !ok || !isID(head) || len(u.work) >= 1000 || !r.plainHistory() {
+		return r.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat", extentFormat)
+	}
+	prefix := "extent\x00" + head + "\x00" + config + "\x00"
+	a := r.answers()
+	var out strings.Builder
+	var missing []string
+	a.mu.Lock()
+	for _, c := range u.work {
+		if cached, ok := a.known[prefix+c.sha]; ok {
+			out.WriteString(cached.out)
+		} else {
+			missing = append(missing, c.sha)
+		}
+	}
+	a.mu.Unlock()
+	if len(missing) == 0 {
+		return out.String(), nil
+	}
+	args := []string{"log", "--no-walk=unsorted", "-z", "--numstat", extentFormat}
+	stats, err := r.run(append(args, missing...)...)
+	if err != nil {
+		return "", err
+	}
+	// Only split a complete response, with one record per requested
+	// commit. A path or trailer may itself contain the separator.
+	entries := strings.Split(strings.TrimPrefix(stats, "\x01"), "\x01")
+	if now, ok := r.shared("config"); ok && now == config && len(entries) == len(missing) && r.plainHistory() {
+		for i, entry := range entries {
+			if strings.HasPrefix(entry, missing[i]+"\x02") {
+				a.remember(prefix+missing[i], answer{out: "\x01" + entry})
+			}
+		}
+	}
+	if out.Len() == 0 {
+		return stats, nil
+	}
+	out.WriteString(stats)
+	return out.String(), nil
+}
+
 // extents fills in the extent of the work in a queue. Checks are those of the first stage.
 func (t *Trib) extents(head string, config *Config, q *Queue) error {
 	u := q.unlanded
 	if len(u.work) == 0 {
 		return nil
 	}
-	out, err := t.repo.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat",
-		"--format=%x01%H%x02%(trailers:key="+trailerName+",separator=%x0A)%x02")
+	out, err := t.repo.extentLog(head, u)
 	if err != nil {
 		return err
 	}
