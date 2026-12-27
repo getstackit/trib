@@ -218,7 +218,7 @@ function tagOf(s, n, data) {
     return data.commits[i]?.sha === s.clean.commit ? `${random ? "Was checked" : "Also passed"} from nothing ${ago}.`
       : `${short(s.clean.commit)} ${random ? "was checked" : "also passed"} from nothing ${ago}.`;
   };
-  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, checks: s.checks, clean: clean(i), ...more,
+  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, state: "passed", checks: s.checks, clean: clean(i), ...more,
     text: text + (i >= data.commits.length && (e ? e.running : s.tagged) ? `, ${plural(i)} back` : "") });
   if (!e) {
     if (!s.tagged) return tag(Infinity, "nothing has passed yet");
@@ -227,14 +227,14 @@ function tagOf(s, n, data) {
     return tag(s.behind, `passed${rest}`, { checks: s.behind && gate ? null : s.checks,
       notes: [gate ? "" : named(s), ...(s.clean?.random ?? []).map(r => `${r}.`), ...(s.clean?.failed?.length ? [] : (s.short ?? []).map(lacks))] });
   }
-  const ready = e.ready ? `${short(e.ready)} passed ${e.after} and is ${plural(e.newer)} newer.` : "";
-  const same = e.same ? `${short(e.same)} needn’t go there, since it only changes files that never need a build.` : "";
-  if (!e.running) return tag(Infinity, "isn’t known to be running anything", { more: [ready] });
+  if (!e.running) return tag(Infinity, "isn’t known to be running anything");
   // What it waits for is said below that.
-  const how = s.waiting ? "" : { passed: "which passed", checking: "checking it now", failed: `where ${list(failing(s))} fails`, stuck: "but can’t be checked", quiet: "but the check has gone quiet" }[s.state] ?? "not checked yet";
+  const how = s.waiting ? "" : { passed: "", checking: "checking it now", failed: `but ${list(failing(s))} ${failing(s).length > 1 ? "fail" : "fails"}`, stuck: "but can’t be checked", quiet: "but the check has gone quiet" }[s.state] ?? "not checked yet";
   const hotfix = runsHotfix(s) ? `runs hotfix ${short(e.running)}` : "";
-  return tag(baseOf(data, s), `${hotfix || `runs ${e.behind >= data.commits.length ? short(e.running) : "this"}`}${how && `, ${how}`}`, { hotfix: Boolean(hotfix), notes: [going(data, s), named(s)],
-    more: [s.tagged && s.tagged !== e.running ? `${short(s.tagged)} is the newest that passed.` : "", same, ready], promote: e.deploys || e.ready ? s.name : null });
+  const there = e.behind >= data.commits.length ? ` ${short(e.running)}` : "";
+  // What else passed or could go there is said where people promote.
+  return tag(baseOf(data, s), `${hotfix || `running${there}`}${how && `, ${how}`}`, { state: s.state, hotfix: Boolean(hotfix),
+    notes: [going(data, s), named(s)?.replace(`it is running ${short(e.running)}, which `, "it ")] });
 }
 
 // quarantines moves what was quarantined to its own lane.

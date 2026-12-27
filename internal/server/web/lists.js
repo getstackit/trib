@@ -66,7 +66,7 @@ function brief(p, step) {
 
 // runLink opens a landing run among the events. Older versions of trib don't say which it was.
 export function runLink(run, from) {
-  const b = el("button", "fold", "See this run of the checks");
+  const b = el("button", "fold", "View run");
   b.type = "button";
   b.dataset.show = `run ${run}`;
   b.dataset.key = `run ${run} of ${from}`;

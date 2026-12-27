@@ -1,6 +1,6 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
-import { more, releasesButton, runLink } from "./lists.js";
+import { more, runLink } from "./lists.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
@@ -81,15 +81,6 @@ export function offeredShort(o) {
     o.from.length && o.rest ? el("p", "detail newer", o.rest) : null);
 }
 
-function promoteButton(data, stage) {
-  const env = data.stages.find(s => s.name === stage).environment;
-  const b = el("button", "fold", env.ready ? `Review ${plural(env.newer, "change")}` : "Other versions");
-  b.type = "button";
-  b.dataset.promote = stage;
-  b.dataset.key = `look ${stage}`;
-  return b;
-}
-
 // checksOf draws checks beside each other, because most of them only passed.
 export const checksOf = checks => checks?.length ? el("ul", "checks", ...checks.map(c => check(c))) : null;
 
@@ -112,14 +103,13 @@ const linkTo = data => sha => commitURL(data.queue?.forge?.commit_url, sha);
 // about says who made a commit and how it landed, with what can be opened of it. Shown is the time
 // that its line has already.
 const about = (data, c, shown, said) => el("div", "told",
-  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown ? "" : clock(c.time), c.waited != null ? `waited ${length(c.waited)} to land` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · ")),
+  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · ")),
   el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null));
 
 // reached draws how far a commit has got. The stage that somebody picked shows all of its checks.
-const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), text: s.text, bad: s.bad, checks: s.checks, whole: view.show === `stage ${s.name}`,
+const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), state: s.state, text: s.text, bad: s.bad, checks: s.checks, proof: s.clean, whole: view.show === `stage ${s.name}`,
   key: `checks ${s.name}`, open: view.unfold.has(`checks ${s.name}`),
-  notes: [...(s.notes ?? []).map(n => n?.startsWith(`${s.name}: `) ? n.slice(s.name.length + 2) : n).map(text => ({ text, bad: s.bad })), ...[s.clean, ...s.more ?? []].map(text => ({ text }))].filter(n => n.text),
-  acts: s.promote ? [promoteButton(data, s.promote), releasesButton(s.promote)] : [] })), linkTo(data));
+  notes: (s.notes ?? []).filter(Boolean).map(n => n.startsWith(`${s.name}: `) ? n.slice(s.name.length + 2) : n) })), linkTo(data));
 
 // row draws a line for something that happened, and what there is to know about it if people
 // picked it or a stage that is there.
