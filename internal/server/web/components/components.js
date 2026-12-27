@@ -408,7 +408,7 @@ function gaps(box) {
 
 function sizes(box) {
   const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["h2", el("h2", "", "Needs attention")], ["--text", el("h3", "", "Show delivery dates in the basket")],
-    ["--small", el("span", "detail", "waited 2m 30s to land")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
+    ["--small", el("span", "detail", "landed in 2m 30s")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
     const li = el("li", "", el("code", "", name), node);
     Object.assign(li.style, { display: "flex", alignItems: "baseline", gap: "1.5rem", padding: ".5rem 0" });
     Object.assign(li.firstChild.style, { flex: "none", width: "9rem", color: "var(--quiet)" });
