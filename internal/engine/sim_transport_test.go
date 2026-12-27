@@ -155,6 +155,7 @@ func simulationClones(t *testing.T) (*fixture, *fixture, *party) {
 	a, b := twoMachines(t)
 	dir := t.TempDir()
 	url := filepath.Join(dir, "remote.git")
+	forgetAfterTest(t, url)
 	if err := os.Rename(a.git("remote", "get-url", "origin"), url); err != nil {
 		t.Fatal(err)
 	}

@@ -105,10 +105,13 @@ func (o simOptions) has(option string) bool {
 
 // simulate runs one, and returns what happened and what went wrong.
 func simulate(t *testing.T, o simOptions) (w *world) {
-	dir := t.TempDir()
 	var minutes atomic.Int64 // that the clock in there has moved on
 	defer notice(o.seed, &minutes)()
 	synctest.Test(t, func(t *testing.T) {
+		// A soak runs many seeds on the same outer test. Keep the clones
+		// and their caches only for the lifetime of this simulation.
+		dir := t.TempDir()
+		forgetAfterTest(t, filepath.Join(dir, "remote.git"))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		w = &world{simOptions: o, t: t, minutes: &minutes, ctx: ctx, dir: dir, start: time.Now(),
@@ -207,13 +210,6 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		if !w.cut {
 			w.verdict(clients, why == "")
 		}
-	})
-	parties.Range(func(at, _ any) bool {
-		if strings.HasPrefix(at.(string), dir+"/") {
-			parties.Delete(at)
-			repositories.Delete(at)
-		}
-		return true
 	})
 	return w
 }
