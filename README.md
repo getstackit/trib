@@ -2231,6 +2231,11 @@ landing Round totals (cart/total): test started
 
 A worker that goes quiet has often run out of memory.
 
+Every `check-started` has an end, which is `check-passed`, `check-failed`, `check-interrupted` or
+`check-stopped`. The last one says that the check doesn't go on, for example because another one
+failed. `try` in these events counts how often the check started, for a landing run or for a
+stage and its commit. Only a watcher that is killed can't write down the end.
+
 ### Finding what to speed up
 
 `trib times` has single runs. `trib bottlenecks` says where to spend your time if landing takes

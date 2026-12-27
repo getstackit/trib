@@ -59,8 +59,10 @@ func TestCheckEvents(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	// Something else failed, so it doesn't run again.
-	if got, ok := checkEvent(ran, CheckStatus{Name: "test", State: "waiting"}); ok {
-		t.Errorf("a check that was stopped for good says %+v", got)
+	got, _ = checkEvent(ran, CheckStatus{Name: "test", State: "waiting", why: "vet failed"})
+	got.Stage = "fast"
+	if got, want := got.String(), "fast: test was stopped after 5m0s: vet failed"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 	if got := (Event{Kind: CheckSkipped, Stage: "fast", Check: "vet"}).String(); got != "fast: vet skipped, it passed on the same files before" {
 		t.Error(got)

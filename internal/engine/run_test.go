@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -108,7 +109,22 @@ func (f *fixture) openRuns() string {
 		f.t.Fatal(err)
 	}
 	seen, ended, from := map[string]bool{}, map[string]int{}, map[string]string{}
+	open := map[string]int{} // tries of checks
 	for _, e := range events {
+		switch try := e.Run + " " + e.Check; e.Kind {
+		case CheckStarted:
+			if open[try] != 0 || e.Try == 0 {
+				return fmt.Sprintf("%s, though try %d goes on", e, open[try])
+			}
+			open[try] = e.Try
+		case CheckPassed, CheckFailed, CheckInterrupted, CheckStopped:
+			if e.Run != "" && open[try] != e.Try {
+				return fmt.Sprintf("%s ends try %d, not %d", e, e.Try, open[try])
+			}
+			delete(open, try)
+		case CheckSkipped:
+			delete(open, try)
+		}
 		switch e.Kind {
 		case WorkChecking, CheckStarted, WorkReturned, WorkLanded, RunEnded:
 			if e.Branch == "" {
@@ -124,6 +140,11 @@ func (f *fixture) openRuns() string {
 			if e.Kind == RunEnded || e.Kind == WorkLanded && ended[e.Run] == 0 {
 				ended[e.Run]++
 			}
+		}
+	}
+	for try := range open {
+		if run, _, _ := strings.Cut(try, " "); run != "" {
+			return "nothing says how a check ended: " + try
 		}
 	}
 	for run := range seen {
