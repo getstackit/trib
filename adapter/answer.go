@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Answer is what an adapter can say. Each kind has a field that has to be there, because
@@ -98,8 +99,13 @@ func (a PullsAnswer) check() error {
 	if err := checkPulls(a.Pulls, false); err != nil {
 		return err
 	}
+	if u := a.CommitURL; u != "" && (!webAddress.MatchString(u) || !strings.Contains(u, CommitMark)) {
+		return fmt.Errorf("commit_url %q isn't a web address with %s in it", u, CommitMark)
+	}
 	return checkPulls(a.Closed, true)
 }
+
+var webAddress = regexp.MustCompile(`^https?://[^/]`)
 
 var fullHash = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 

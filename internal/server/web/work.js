@@ -5,6 +5,7 @@
 // back, review, held, ready, checking, aside if it failed while it isn't known yet whether
 // something else is to blame or if trib gets no answer about it, or closed if only its branch is left. That last kind
 // isn't on its way, so it isn't in the river.
+import { commitURL } from "./parts/commit.js";
 import { age, placeHeading, length, list, placeName, pieceIs, plural, since } from "./words.js";
 
 // Work that was handed back is for whoever made it, until nobody has touched it this long.
@@ -42,7 +43,7 @@ export function piecesOf(data) {
   const pieces = (q.requests ?? []).map(r => {
     // Work whose checks failed is held until trib knows that nothing else is to blame.
     const state = r.state === "held" && (r.checks?.length || r.tries) ? "aside" : r.state === "returned" && r.pull?.state === "closed" ? "closed" : r.state === "held" && asks(r.pull) && aboutPull(r) ? "review" : { returned: "back", held: "held", checking: "checking" }[r.state] ?? "ready";
-    return { ...r, state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: aboutPull(r) && !r.combines ? "" : r.why };
+    return { ...r, url: commitURL(q.forge?.commit_url, r.sha), state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: aboutPull(r) && !r.combines ? "" : r.why };
   });
   // A verified consolidation has one review decision. Keep the member
   // links on that request, and keep any independently changed branch visible.
@@ -56,7 +57,7 @@ export function piecesOf(data) {
   for (const b of q.branches ?? []) {
     const member = included.get(b.name);
     if (member && member.sha === b.sha && member.pr === b.pull?.number) continue;
-    pieces.push({ ...b, state: b.pull?.ended ? "closed" : asks(b.pull) ? "review" : "draft", title: asks(b.pull) || b.pull?.ended ? b.pull.title : b.title, at: b.pull?.ended ?? b.time,
+    pieces.push({ ...b, url: commitURL(q.forge?.commit_url, b.sha), state: b.pull?.ended ? "closed" : asks(b.pull) ? "review" : "draft", title: asks(b.pull) || b.pull?.ended ? b.pull.title : b.title, at: b.pull?.ended ?? b.time,
       dormant: b.state === "dormant", quiet: b.state === "quiet" });
   }
   const checks = data.stages.find(s => !s.environment)?.checks.length ?? 0, landingCount = tried(pieces).filter(p => !beside(p)).length;

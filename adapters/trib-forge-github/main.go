@@ -70,6 +70,9 @@ func pulls(ctx context.Context, req adapter.PullsRequest) (adapter.PullsAnswer, 
 }
 
 func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a adapter.PullsAnswer, err error) {
+	if repo.Web != "" {
+		a.CommitURL = repo.Web + "/commit/" + adapter.CommitMark
+	}
 	open, err := repo.OpenPulls(ctx)
 	if err != nil {
 		return a, err

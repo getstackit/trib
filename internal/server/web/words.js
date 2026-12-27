@@ -21,6 +21,9 @@ export const personOf = o => o.person || o.author;
 // An agent that commits under its own name needn't be said twice.
 export const madeBy = o => o.agents?.[0] && !o.agents[0].name.startsWith(personOf(o).toLowerCase()) ? `${personOf(o)} with ${o.agents[0].name}` : personOf(o);
 
+// An address can come from an adapter, so it is only a link if it leads to the web.
+export const isWeb = url => /^https?:\/\//.test(url);
+
 export const short = sha => sha.slice(0, 8);
 export const plural = (n, what = "commit") => n === 1 ? `1 ${what}` : `${n} ${what}s`;
 export const since = time => (Date.now() - new Date(time)) / 1000;

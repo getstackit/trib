@@ -1,10 +1,11 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
-import { isWeb, more, releasesButton, runLink } from "./lists.js";
+import { more, releasesButton, runLink } from "./lists.js";
+import { commit as commitLink, commitURL } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
 import { view } from "./view.js";
-import { age, clock, el, length, personOf, plural, short, since } from "./words.js";
+import { age, clock, el, isWeb, length, personOf, plural, short, since } from "./words.js";
 
 function check(c) {
   let note = c.state;
@@ -104,7 +105,7 @@ function stageLabel(s) {
 }
 
 // about says who made a commit and how it landed.
-const about = (c, said) => el("p", "detail", el("span", "sha", short(c.sha)), [` · ${c.author}`, clock(c.time), c.waited != null ? `waited ${length(c.waited)} to land` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "));
+const about = (data, c, said) => el("p", "detail", commitLink(c.sha, commitURL(data.queue?.forge?.commit_url, c.sha)), [` · ${c.author}`, clock(c.time), c.waited != null ? `waited ${length(c.waited)} to land` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "));
 
 // row draws a line for something that happened, and what there is to know about it if people
 // picked it or a stage that is there.
@@ -121,10 +122,10 @@ export function row(data, r) {
     ...r.meta.filter(Boolean).map(m => el("p", "detail", m)),
     r.why ? el("p", "why", r.why) : null,
     ...stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
-    ...commit && !several ? [about(commit, r.said), commit.run ? runLink(commit.run, commit.sha) : null] : [],
+    ...commit && !several ? [about(data, commit, r.said), commit.run ? runLink(commit.run, commit.sha) : null] : [],
     ...stages.filter(s => s === stage || commit && !several).map(s => el("div", "stage", el("p", "", el("b", "", s.name), el("span", "detail", ` ${s.text}`)), checksOf(s.checks),
       ...[s.clean, ...s.more ?? []].filter(Boolean).map(n => el("p", "detail", n)), s.promote ? el("p", "acts", promoteButton(data, s.promote), releasesButton(s.promote)) : null)),
-    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? [about(c), c.run ? runLink(c.run, c.sha) : null] : []))) : null,
+    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? [about(data, c), c.run ? runLink(c.run, c.sha) : null] : []))) : null,
     checksOf(r.checks),
     r.output ? more(`${r.key} output`, "Output", el("pre", "", r.output)) : null,
     r.unfold ? button("Show what happened", r.unfold) : null,

@@ -69,7 +69,12 @@ type PullsAnswer struct {
 	// Closed has the newest pull request of branches without an open one, as far as that is
 	// easy to find out. Unless it was merged, trib doesn't land its commits.
 	Closed []Pull `json:"closed,omitempty"`
+	// CommitURL is where people can look at a commit, with CommitMark in place of its full hash.
+	CommitURL string `json:"commit_url,omitempty"`
 }
+
+// CommitMark is where the hash of a commit goes in an address.
+const CommitMark = "{commit}"
 
 // Pull is a pull request, or whatever the forge calls that.
 type Pull struct {

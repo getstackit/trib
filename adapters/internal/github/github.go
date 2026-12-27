@@ -37,6 +37,7 @@ var ErrNotFound = errors.New("not found")
 // Repo is a repository on GitHub.
 type Repo struct {
 	API   string // where the API describes it
+	Web   string // where people see it
 	Token string // may be empty for a public one
 }
 
@@ -82,12 +83,12 @@ func Open(ctx context.Context, remote string) (Repo, error) {
 			return Repo{}, err
 		}
 	}
-	api, err := apiURL(name)
+	api, web, err := addresses(name)
 	if file := os.Getenv(TokenFileVariable); file != "" && err == nil {
 		token, err := os.ReadFile(file)
-		return Repo{API: api, Token: strings.TrimSpace(string(token))}, err
+		return Repo{API: api, Web: web, Token: strings.TrimSpace(string(token))}, err
 	}
-	return Repo{API: api, Token: cmp.Or(os.Getenv(adapter.PrivatePrefix+"GITHUB_TOKEN"), os.Getenv("GH_TOKEN"), os.Getenv("GITHUB_TOKEN"))}, err
+	return Repo{API: api, Web: web, Token: cmp.Or(os.Getenv(adapter.PrivatePrefix+"GITHUB_TOKEN"), os.Getenv("GH_TOKEN"), os.Getenv("GITHUB_TOKEN"))}, err
 }
 
 // parseRemote returns the repository that a git URL leads to, as HOST/OWNER/REPO.
@@ -105,16 +106,17 @@ func parseRemote(remote string) (string, error) {
 	return host + "/" + path, nil
 }
 
-// apiURL returns where the API describes a repository.
-func apiURL(repo string) (string, error) {
+// addresses returns where the API describes a repository, and where people see it.
+func addresses(repo string) (api, web string, err error) {
 	parts := strings.Split(repo, "/")
 	if len(parts) == 2 {
 		parts = slices.Insert(parts, 0, "github.com")
 	}
 	if len(parts) != 3 || slices.Contains(parts, "") {
-		return "", fmt.Errorf("%q isn't a repository, as [HOST/]OWNER/REPO", repo)
+		return "", "", fmt.Errorf("%q isn't a repository, as [HOST/]OWNER/REPO", repo)
 	}
-	return At(parts[0]).API + "/repos/" + url.PathEscape(parts[1]) + "/" + url.PathEscape(parts[2]), nil
+	site, name := At(parts[0]), url.PathEscape(parts[1])+"/"+url.PathEscape(parts[2])
+	return site.API + "/repos/" + name, site.Web + "/" + name, nil
 }
 
 // Of returns the pull requests from a branch of the repository itself. A fork can have a
