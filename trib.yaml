@@ -10,18 +10,17 @@ optional: [checks.anywhere, checks.tests]
 # landing reuses comes from agents' machines, which needn't run Linux. The page check leaves it
 # out, since browsers differ, and hardly any of its passes come from there.
 checks:
-  # Go needs one of the page's files, because it builds the folder in, but not what is in them.
-  # That is favicon.svg, which hardly ever changes. So a change to only the page skips format,
-  # static analysis and the engine tests.
   format:
     mise: fmt:check
     anywhere: true
-    files: &go ["!*.md", "!doc", "!.github", "!internal/server/*.mjs", "!internal/server/design/testdata", "!internal/server/web/*.js", "!internal/server/web/*.css", "!internal/server/web/*.html", "!internal/server/web/*.png", "!internal/server/web/views", "!internal/server/web/components", "!internal/server/web/parts"]
-  # In the same checkout, lint can reuse packages built by vet.
+    files: [mise.toml, "**/*.go"]
+  # In the same checkout, lint can reuse packages built by vet. Go also needs a file of each
+  # folder that it builds in, but not what is in them, so these are ones that hardly ever change.
+  # Without one for a new go:embed, vet fails here.
   static-analysis:
     mise: [vet, lint]
     anywhere: true
-    files: *go
+    files: [go.mod, go.sum, mise.toml, script/lint, script/lint.yml, script/with-engine, "**/*.go", internal/host/web/host.css, internal/server/web/favicon.svg, skills/trib/SKILL.md]
   # Engine tests use the server in external tests and exercise the Stackit
   # adapter when installed. Keep all four pieces on the same set of inputs. They ask the
   # server only for data, never for the page's own files.
