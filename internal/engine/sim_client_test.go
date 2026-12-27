@@ -470,7 +470,10 @@ func (c *client) pushBranch(w *work) bool {
 // handOver hands work over without waiting for what becomes of it.
 func (c *client) handOver(w *work) {
 	for c.ctx.Err() == nil {
-		if _, err := c.land(w, false, 0); err == nil || errors.Is(err, ErrReturned) {
+		// Retrying an unchanged tip cannot resolve a conflict. Let
+		// deliver mend it after the branches below it have landed.
+		_, err := c.land(w, false, 0)
+		if err == nil || errors.Is(err, ErrReturned) || errors.Is(err, ErrConflicts) {
 			return
 		}
 		c.sleep(10*time.Second, c.name)
