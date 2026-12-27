@@ -392,7 +392,7 @@ export const events = {
     event("check-passed", 10, "test passed", { check: "test", run: "two", seconds: 81 }),
     event("work-landed", 9, "landed: Round totals", { branch: "cart/total", title: "Round totals", by: "sam", landing: "a", run: "two", seconds: 420, commit: landed }),
     event("branches-deleted", 5, "deleted 2 landed branches", { branches: ["cart/total", "help/page"], commits: [landed, landed] }),
-    event("promotion-changed", 1, "production: promotion refused", { stage: "production", state: "refused", url: "https://example.org/deploy" })]),
+    event("promotion-changed", 1, "production: promotion refused", { stage: "production", state: "refused", url: "https://example.org/deploy" })].map(e => e.run ? { ...e, of: ["run " + e.run] } : e)),
   outcomes: newest([
     event("run-ended", 12, "didn’t land, waiting to retry", { state: "postponed" }),
     event("run-ended", 9, "didn’t land, interrupted", { state: "interrupted" }),
