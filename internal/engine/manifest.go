@@ -203,6 +203,11 @@ func (t *Trib) Manifest(ref, stageName, commit string) (*Manifest, error) {
 			if fix {
 				f.In, f.How = "", ""
 			}
+			if f.How == "merged" {
+				if f.Lost, err = t.repo.leftOut(f.SHA, fixes.Base, fixes.Tip, f.In, to); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	if start := slices.Index(line, passed); start >= 0 {

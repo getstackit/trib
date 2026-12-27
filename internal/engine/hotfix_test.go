@@ -228,6 +228,91 @@ func TestHotfixMergedByHand(t *testing.T) {
 	}
 }
 
+func TestPromotingWarnsOfAHotfixLostInAMerge(t *testing.T) {
+	a, _, staging, production, first, _ := inAHurry(t)
+	a.write("code", "two\n")
+	a.git("commit", "-q", "-m", "change the code")
+	a.git("push", "-q", "origin", "main")
+	a.hotfix("fix/code", "code", "one, mended\n")
+	if err := a.landHotfix(); err != nil {
+		t.Fatalf("%v\n%s", err, a.out)
+	}
+	fix := a.hotfixTip()
+	a.ship(production, first, fix)
+	eventually(t, "it is handed back", func() bool { l := a.lineOf(); return l != nil && l.Merge != nil && l.Merge.State == "returned" })
+	a.git("switch", "-q", "-c", "by-hand", "main")
+	a.git("merge", "-q", "-s", "ours", "-m", "merge the hotfix", fix)
+	if err := a.land(); err != nil {
+		t.Fatalf("%v\n%s", err, a.out)
+	}
+	merged := a.remoteMain()
+	staging.running.Store(merged)
+	eventually(t, "staging passes", func() bool { return a.shared("confidence/staging") == merged })
+	m := a.preview(merged)
+	if want := "It may undo the hotfix " + short(fix) + " (mend code). That was merged in " + short(merged) + ", but lines that it added to code aren't there."; !slices.Contains(m.Look, want) {
+		t.Errorf("look has %q, want %q", m.Look, want)
+	}
+	if m.Refused != "" || !m.Candidate {
+		t.Errorf("it can't go ahead: %q", m.Refused)
+	}
+	a.ship(production, fix, merged)
+}
+
+func TestWhatAMergeLostOfAHotfix(t *testing.T) {
+	const old, fixed = "start\n\nstop\n", "start\n\tif  a[0] == (b*c) {\n\t\twait()\n\t}\nstop\n"
+	for _, tt := range []struct {
+		name, merged string // what the merge has of the file
+		then         func(f *fixture, fix string)
+		want         string
+	}{
+		{name: "all there", merged: fixed},
+		{name: "indented otherwise", merged: "start\n  if a[0] ==  (b*c) {\nstop\n"},
+		{name: "adapted", merged: "start\nif other {\nwait()\n}\nstop\n"},
+		{name: "left out", merged: old, want: "a file.go"},
+		{name: "only a brace is left", merged: "start\n}\nstop\n", want: "a file.go"},
+		{name: "moved", merged: old, then: func(f *fixture, _ string) {
+			f.write("sub/other.go", "wait()\n")
+			f.git("commit", "-q", "--amend", "--no-edit")
+		}},
+		{name: "added again", merged: old, then: func(f *fixture, _ string) {
+			f.write("a file.go", fixed)
+			f.git("commit", "-q", "-m", "add it again")
+		}},
+		{name: "taken out later", merged: fixed, then: func(f *fixture, _ string) {
+			f.write("a file.go", old)
+			f.git("commit", "-q", "-m", "it isn't needed any more")
+		}},
+		{name: "on purpose", merged: old, then: func(f *fixture, fix string) {
+			f.git("commit", "-q", "--allow-empty", "-m", "it is fixed elsewhere\n\nTrib-Hotfix: "+fix)
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.write("a file.go", old)
+			f.git("commit", "-q", "-m", "start")
+			base := f.git("rev-parse", "HEAD")
+			f.git("switch", "-q", "-c", "line")
+			f.write("a file.go", fixed)
+			f.git("commit", "-q", "-m", "mend it")
+			fix := f.git("rev-parse", "HEAD")
+			f.git("switch", "-q", "main")
+			f.git("merge", "-q", "--no-ff", "--no-commit", "line")
+			f.write("a file.go", tt.merged)
+			f.git("commit", "-q", "-m", "merge it")
+			if tt.then != nil {
+				tt.then(f, fix)
+			}
+			in, how, err := f.repo.mended(fix, base, "main")
+			if err != nil || how != "merged" {
+				t.Fatalf("%s, %v", how, err)
+			}
+			if got, err := f.repo.leftOut(fix, base, fix, in, "main"); err != nil || got != tt.want {
+				t.Errorf("left out = %q, %v, want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestHotfixGetsToMainOnceThatWorks(t *testing.T) {
 	a, _, _, _, _, _ := inAHurry(t)
 	a.push("broken")
