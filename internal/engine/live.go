@@ -62,7 +62,7 @@ func (s *CheckStatus) stop(reason Reason, why string) {
 type CheckStatus struct {
 	why            string     // passed to the event recorder only
 	reason         Reason     // the same, for a check that doesn't go on
-	lost           Turn       // the same, for a check that ran and has to wait again
+	lost           Turn       // last worker turn, including a move back to waiting
 	TypicalSeconds float64    `json:"typical_seconds,omitempty"`
 	Name           string     `json:"name"`
 	State          CheckState `json:"state"`              // waiting, running, passed or failed

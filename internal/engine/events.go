@@ -41,7 +41,7 @@ type Event struct {
 	Evidence string   `json:"evidence,omitempty"` // the commit that proves a skipped check, if one does yet
 	Why      string   `json:"why,omitempty"`
 	Reason   Reason   `json:"reason,omitempty"` // the same for programs, where Why has one
-	Worker   string   `json:"worker,omitempty"` // the one that a check was interrupted on
+	Worker   string   `json:"worker,omitempty"` // the worker for this attempt, if known
 	Seconds  float64  `json:"seconds,omitempty"`
 	Try      int      `json:"try,omitempty"`     // which run of the check it is, for that landing run or for the stage and its commit
 	Memory   Memory   `json:"memory,omitempty"`  // the most that a check needed
@@ -51,6 +51,9 @@ type Event struct {
 	ID       string   `json:"id,omitempty"` // of a promotion, pull request or landing request
 	State    string   `json:"state,omitempty"`
 	URL      string   `json:"url,omitempty"`
+
+	StageAttempt int64 `json:"stage_attempt,omitempty"` // n of the stage-checking event
+	Automatic    bool  `json:"automatic,omitempty"`     // known to be automatic, see EVENTS.md
 	// Landing is the landing that work is on: all from being handed over once until it lands, comes
 	// back or is withdrawn. Landings has those of all the work in a run.
 	Landing  string   `json:"landing,omitempty"`

@@ -524,3 +524,54 @@ func TestLocalMirrors(t *testing.T) {
 		t.Errorf("local mirrors = %q", got)
 	}
 }
+
+func TestStageAttemptAndWorkerInVisibleEvents(t *testing.T) {
+	log := newEventLog(Repo{}, "main")
+	start := Event{Kind: StageChecking, Stage: "soak", Commit: "abc"}
+	running := CheckStatus{Name: "test", State: CheckStateRunning, lost: Turn{Running: true, Worker: "worker-7"}}
+	report := Report{Target: "abc", State: "checking", Checks: []CheckStatus{running}}
+	events := stageEvents("soak", &Report{}, &report)
+	events = append(events, stageEvents("soak", &report, &Report{Target: "abc", State: "failed", Checks: []CheckStatus{{Name: "test", State: CheckStateFailed}}})...)
+	publish := func(events []Event) []Event {
+		t.Helper()
+		batch, _, err := log.batch(events)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(batch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := parseEvents([]string{string(data)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := log.take(decoded); err != nil {
+			t.Fatal(err)
+		}
+		return log.events
+	}
+	first := publish(events)
+	if len(first) != 4 || first[1].Worker != "worker-7" || first[2].Worker != "worker-7" || first[3].StageAttempt != 1 {
+		t.Fatalf("%+v", first)
+	}
+	got := publish([]Event{start, {Kind: CheckStarted, Stage: "soak", Commit: "abc", Try: 2}})
+	if got[4].StageAttempt != 5 || got[5].StageAttempt != 5 || !got[5].Automatic {
+		t.Fatal(got)
+	}
+	got = publish([]Event{{Kind: StagePassed, Stage: "soak", Commit: "abc"}, {Kind: CheckStarted, Stage: "soak", Commit: "abc", Run: "r"}})
+	if got[6].StageAttempt != 5 || got[7].StageAttempt != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestInterruptedAndPostponedRunReasons(t *testing.T) {
+	l := &lander{Trib: &Trib{events: newRecorder(Repo{}, "main")}}
+	a := attempt{run: Run{ID: "r"}, work: []Request{{Branch: "topic", marker: "letter"}}, later: "the base moved"}
+	l.endRun(t.Context(), &a, nil)
+	l.endRun(t.Context(), &a, fmt.Errorf("worker unavailable"))
+	got := l.events.pending
+	if len(got) != 2 || got[0].Reason != ReasonBaseChanged || got[0].Landing != "letter" || got[1].Reason != ReasonRunError {
+		t.Fatal(got)
+	}
+}
