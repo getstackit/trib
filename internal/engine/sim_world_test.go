@@ -72,6 +72,7 @@ type world struct {
 	cut      bool          // it was given up, because the real time for it was over
 
 	originRefs simRefWriter
+	initial    string // main in the immutable starting checkout
 
 	mu            sync.Mutex
 	histories     map[string]string
@@ -321,6 +322,11 @@ func (p *party) arrived(kind string, refs []pushed) {
 
 // start runs git, if it takes git to do that.
 func (p *party) start(cmd *exec.Cmd) error {
+	if cmd.Args[1] == "-c" {
+		if handled, err := p.commitTree(cmd); handled {
+			return err
+		}
+	}
 	// Plan a mirror just once. The generic fixture would read both
 	// repositories before finding it needs a prune or a new commit.
 	if cmd.Args[1] == "fetch" && simulationMirror(cmd.Args[1:]) {
@@ -392,6 +398,11 @@ func (p *party) kind(ref, commit string) string {
 }
 
 func (p *party) message(commit string) string {
+	if kind, data, ok := p.repo.object(commit); ok && kind == "commit" {
+		if _, message, ok := strings.Cut(string(data), "\n\n"); ok {
+			return message
+		}
+	}
 	cmd := exec.Command("git", "log", "-1", "--format=%B", commit)
 	cmd.Dir = p.repo.Dir
 	out, err := cmd.Output()
@@ -427,12 +438,19 @@ func (p *party) moved(kind, ref, commit string) {
 
 // look takes in what the watcher says.
 func (p *party) look(ref, commit string) {
-	cmd := exec.Command("git", "cat-file", "blob", commit+":"+reportFile)
-	cmd.Dir = p.repo.Dir
-	out, err := cmd.Output()
+	// This inspects a completed push even if the party has just died.
+	out, ok := p.repo.read([]string{"cat-file", "blob", commit + ":" + reportFile})
+	var err error
+	if !ok {
+		cmd := exec.Command("git", "cat-file", "blob", commit+":"+reportFile)
+		cmd.Dir = p.repo.Dir
+		var data []byte
+		data, err = cmd.Output()
+		out = string(data)
+	}
 	var rep QueueReport
 	if err == nil {
-		err = json.Unmarshal(out, &rep)
+		err = json.Unmarshal([]byte(out), &rep)
 	}
 	if err != nil {
 		p.fail("reading the queue: %v", err)
@@ -535,12 +553,31 @@ func (w *world) sleepContext(ctx context.Context, d time.Duration, who string) b
 	}
 }
 
+// All initial clients see the same repository. Save it before anyone
+// starts work, with loose objects so the first transfers need no unpack.
+func (w *world) saveInitial(here string) {
+	w.initial = w.setUp(here, "rev-parse", "HEAD")
+	dir := filepath.Join(w.dir, "initial")
+	if err := os.CopyFS(dir, os.DirFS(here)); err != nil {
+		w.t.Fatal(err)
+	}
+	w.setUp(dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+}
+
 // join gives somebody a clone.
 func (w *world) join(name string) *party {
 	p := &party{world: w, name: name, repo: Repo{Dir: filepath.Join(w.dir, name)}}
-	// A concurrent push can remove its temporary object directory while a
-	// local clone copies it. Fetch from advertised refs as a remote client would.
-	w.setUp(w.dir, "clone", "--no-local", "--quiet", "remote.git", name)
+	origin := Repo{Dir: filepath.Join(w.dir, "remote.git")}
+	refs, ok := origin.refList("refs/heads/", "refs/tags/")
+	if w.initial != "" && ok && refs == w.initial+" refs/heads/main\n" {
+		if err := os.CopyFS(p.repo.Dir, os.DirFS(filepath.Join(w.dir, "initial"))); err != nil {
+			w.t.Fatal(err)
+		}
+	} else {
+		// Later arrivals need the current advertised refs. A concurrent
+		// push can remove temporary objects during a local clone.
+		w.setUp(w.dir, "clone", "--no-local", "--quiet", "remote.git", name)
+	}
 	parties.Store(p.repo.Dir, p)
 	return p
 }
@@ -565,6 +602,20 @@ func (p *party) read(commit string) code {
 	if c != nil {
 		return c
 	}
+	if native, ok := p.repo.simCode(commit); ok {
+		c = native
+	} else {
+		c = p.archive(commit)
+	}
+	if isID(commit) {
+		p.mu.Lock()
+		p.codes[commit] = c
+		p.mu.Unlock()
+	}
+	return c
+}
+
+func (p *party) archive(commit string) code {
 	cmd := exec.Command("git", "archive", "--format=tar", commit)
 	cmd.Dir = p.repo.Dir
 	out, err := cmd.Output()
@@ -572,7 +623,7 @@ func (p *party) read(commit string) code {
 		p.fail("reading %s: %v", commit, err)
 		return code{}
 	}
-	c = code{}
+	c := code{}
 	for in := tar.NewReader(bytes.NewReader(out)); ; {
 		h, err := in.Next()
 		if err != nil {
@@ -582,11 +633,6 @@ func (p *party) read(commit string) code {
 			data, _ := io.ReadAll(in)
 			c[h.Name] = strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 		}
-	}
-	if len(commit) == 40 { // and not the name of something that moves
-		p.mu.Lock()
-		p.codes[commit] = c
-		p.mu.Unlock()
 	}
 	return c
 }

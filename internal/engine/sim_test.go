@@ -142,10 +142,10 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		w.setUp(here, "add", "--all")
 		w.setUp(here, "commit", "--quiet", "-m", "Start")
 		w.setUp(here, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+		w.saveInitial(here)
 		if o.production {
-			first := w.setUp(here, "rev-parse", "HEAD")
-			w.staging.deploy(first, 0)
-			w.live.deploy(first, 0)
+			w.staging.deploy(w.initial, 0)
+			w.live.deploy(w.initial, 0)
 		}
 		w.join("racer")
 
