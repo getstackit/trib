@@ -87,13 +87,19 @@ func (c *client) files() code {
 	return now
 }
 
+func (c *client) stageFiles() {
+	if !stageFixture(c.repo, "") {
+		c.must("add", "--all")
+	}
+}
+
 // save writes code to the checkout and commits it, if that changes anything or
 // finishes a merge.
 func (c *client) save(files code, title string) {
 	if err := files.write(c.repo.Dir); err != nil {
 		c.fail("%v", err)
 	}
-	c.must("add", "--all")
+	c.stageFiles()
 	merging := c.repo.mergeHead() != ""
 	if _, err := c.repo.git("diff", "--cached", "--quiet"); err == nil && !merging {
 		return
@@ -366,7 +372,7 @@ func (c *client) push(ids ...string) {
 			if err := now.write(c.repo.Dir); err != nil {
 				c.fail("%v", err)
 			}
-			c.must("add", "--all")
+			c.stageFiles()
 			c.must("commit", "--quiet", "-m", "Push "+id)
 			w.commit = c.mustCommit("HEAD")
 			all = append(all, w)
@@ -465,7 +471,7 @@ func (c *client) branches(id string) {
 			if err := files.write(c.repo.Dir); err != nil {
 				c.fail("%v", err)
 			}
-			c.must("add", "--all")
+			c.stageFiles()
 			c.must("commit", "--quiet", "--amend", "-m", "Add "+w.id+" and more")
 			for !c.pushBranch(w) && c.sleep(10*time.Second, c.name) {
 			}

@@ -6,8 +6,10 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,15 +25,10 @@ func firstCheckout(ctx context.Context, r Repo, settings []byte) error {
 	if err := os.WriteFile(filepath.Join(r.Dir, name), settings, 0644); err != nil {
 		return err
 	}
-	config, ok := r.shared("config")
+	batch, ok := checkoutBatch(r)
 	if !ok {
 		return fmt.Errorf("cannot read fixture config")
 	}
-	newHash := sha1.New
-	if usesSHA256.MatchString(config) {
-		newHash = sha256.New
-	}
-	batch := objectBatch{repo: r, newHash: newHash, storage: &simReports{repo: r}}
 	blob := batch.add(3, "blob", settings)
 	tree := batch.add(2, "tree", append([]byte("100644 "+name+"\x00"), blob...))
 	now := time.Now()
@@ -43,7 +40,7 @@ func firstCheckout(ctx context.Context, r Repo, settings []byte) error {
 	var data bytes.Buffer
 	id, _ := plumbing.FromBytes(blob)
 	entry := &index.Entry{Name: name, Hash: id, Mode: filemode.Regular, Size: uint32(len(settings))}
-	if err := index.NewEncoder(&data, newHash()).Encode(&index.Index{Version: 2, Entries: []*index.Entry{entry}}); err != nil {
+	if err := index.NewEncoder(&data, batch.newHash()).Encode(&index.Index{Version: 2, Entries: []*index.Entry{entry}}); err != nil {
 		return err
 	}
 	dir := filepath.Join(r.Dir, ".git")
@@ -51,6 +48,108 @@ func firstCheckout(ctx context.Context, r Repo, settings []byte) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "refs", "heads", "main"), fmt.Appendf(nil, "%x\n", commit), 0644)
+}
+
+func checkoutBatch(r Repo) (objectBatch, bool) {
+	config, ok := r.shared("config")
+	newHash := sha1.New
+	if usesSHA256.MatchString(config) {
+		newHash = sha256.New
+	}
+	return objectBatch{repo: r, newHash: newHash, storage: &simReports{repo: r}}, ok
+}
+
+// stageFixture replaces a single root file in a plain fixture's index.
+// In simulated clones (name == "") the client owns the whole checkout:
+// stage its regular files and drop deleted ones in the same index write.
+// Leave merges, attributes, ignored paths and unusual indexes to Git.
+func stageFixture(r Repo, name string) bool {
+	if name != "" && (!filepath.IsLocal(name) || filepath.Base(name) != name) || os.Getenv("GIT_INDEX_FILE") != "" {
+		return false
+	}
+	batch, ok := checkoutBatch(r)
+	if !ok {
+		return false
+	}
+	for _, special := range []string{".gitignore", ".gitattributes", ".git/info/attributes", ".git/info/exclude", ".git/MERGE_HEAD"} {
+		if _, err := os.Lstat(filepath.Join(r.Dir, special)); !os.IsNotExist(err) {
+			return false
+		}
+	}
+	path := filepath.Join(r.Dir, ".git", "index")
+	lock, err := os.OpenFile(path+".lock", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return false
+	}
+	published := false
+	defer func() {
+		if !published {
+			lock.Close()
+			os.Remove(lock.Name())
+		}
+	}()
+	data, err := os.ReadFile(path)
+	var idx index.Index
+	if err != nil || index.NewDecoder(bytes.NewReader(data), batch.newHash()).Decode(&idx) != nil ||
+		idx.Version != 2 || idx.ResolveUndo != nil {
+		return false
+	}
+	for _, e := range idx.Entries {
+		if e.Stage != 0 || e.IntentToAdd || e.SkipWorktree || strings.HasPrefix(e.Name, name+"/") {
+			return false
+		}
+	}
+	add := func(file string) error {
+		at := filepath.Join(r.Dir, file)
+		info, err := os.Lstat(at)
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&0111 != 0 {
+			return fs.ErrInvalid
+		}
+		data, err := os.ReadFile(at)
+		if err != nil {
+			return err
+		}
+		e, err := idx.Add(file)
+		if err != nil {
+			return err
+		}
+		e.Hash, _ = plumbing.FromBytes(batch.add(3, "blob", data))
+		e.Mode, e.Size = filemode.Regular, uint32(len(data))
+		return nil
+	}
+	if name != "" {
+		idx.Remove(name)
+		err = add(name)
+	} else {
+		idx.Entries = nil
+		err = filepath.WalkDir(r.Dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if path == filepath.Join(r.Dir, ".git") {
+				return fs.SkipDir
+			}
+			if d.IsDir() {
+				return nil
+			}
+			if d.Name() == ".gitignore" || d.Name() == ".gitattributes" {
+				return fs.ErrInvalid
+			}
+			return add(strings.TrimPrefix(path, r.Dir+string(filepath.Separator)))
+		})
+	}
+	if err != nil || batch.store(context.Background()) != nil {
+		return false
+	}
+	var buf bytes.Buffer
+	if index.NewEncoder(&buf, batch.newHash()).Encode(&idx) != nil {
+		return false
+	}
+	if _, err := lock.Write(buf.Bytes()); err != nil || lock.Close() != nil {
+		return false
+	}
+	published = os.Rename(lock.Name(), path) == nil
+	return published
 }
 
 func TestFirstCheckoutMatchesGit(t *testing.T) {
@@ -109,6 +208,79 @@ func BenchmarkFirstCheckout(b *testing.B) {
 					if _, err := r.run("commit", "-qm", "first"); err != nil {
 						b.Fatal(err)
 					}
+				}
+			}
+		})
+	}
+}
+
+func TestFixtureStagingMatchesGit(t *testing.T) {
+	f := newFixture(t)
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(f.repo.Dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, args ...string) {
+		t.Helper()
+		other := f.again()
+		if !stageFixture(f.repo, name) {
+			t.Fatal("unexpected fallback", name)
+		}
+		other.git(append([]string{"add"}, args...)...)
+		if got, want := f.git("write-tree"), other.git("write-tree"); got != want {
+			t.Fatalf("staging %q gave %s, want %s", name, got, want)
+		}
+	}
+	write("trib.yaml", "unstaged\n")
+	write("src/a", "nested\n")
+	write("one", "first\n")
+	check("one", "one")
+	write("one", "second\n")
+	check("one", "one")
+	check("", "--all")
+	if err := os.Remove(filepath.Join(f.repo.Dir, "one")); err != nil {
+		t.Fatal(err)
+	}
+	check("", "--all")
+	write(".git/index.lock", "busy")
+	if stageFixture(f.repo, "") {
+		t.Fatal("ignored another writer")
+	}
+	if err := os.Remove(filepath.Join(f.repo.Dir, ".git/index.lock")); err != nil {
+		t.Fatal(err)
+	}
+	write(".gitattributes", "* text\n")
+	if stageFixture(f.repo, "trib.yaml") {
+		t.Fatal("ignored attributes")
+	}
+}
+
+func BenchmarkFixtureStaging(b *testing.B) {
+	for _, method := range []string{"git", "native"} {
+		b.Run(method, func(b *testing.B) {
+			r := Repo{Dir: b.TempDir()}
+			if err := os.CopyFS(r.Dir, os.DirFS(filepath.Join(templates(), "work"))); err != nil {
+				b.Fatal(err)
+			}
+			if err := firstCheckout(b.Context(), r, []byte("settings")); err != nil {
+				b.Fatal(err)
+			}
+			for i := 0; b.Loop(); i++ {
+				if err := os.WriteFile(filepath.Join(r.Dir, "file"), fmt.Appendf(nil, "change %d\n", i), 0644); err != nil {
+					b.Fatal(err)
+				}
+				if method == "git" {
+					if _, err := r.run("add", "file"); err != nil {
+						b.Fatal(err)
+					}
+				} else if !stageFixture(r, "file") {
+					b.Fatal("staging failed")
 				}
 			}
 		})
