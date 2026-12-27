@@ -33,7 +33,7 @@ func TestLocalLogMatchesGit(t *testing.T) {
 	}
 	work(true, base, two)
 	work(true, one, one)
-	check(true, "log", "-z", "--format=%H %P%n%B", "^"+base, two)
+	check(true, "log", "--topo-order", "-z", mendFormat, "^"+base, two)
 	check(true, "log", "-1", "--format=%B", two)
 	work(true, two, one)
 	for _, msg := range []string{"one\ntwo", "topic\n\nTrIb-StArT: topic", "work\n\nTrib-Agent: name\n session=1"} {
@@ -131,6 +131,14 @@ func TestStackLogMatchesGit(t *testing.T) {
 		got, err := f.repo.git(args...)
 		if err != nil || utc(got) != utc(want) || gitRuns(f.repo.Dir) != before {
 			t.Fatalf("tips %v: got %q, want %q (%v)", tips, got, want, err)
+		}
+		args[2], args[3] = "-z", mendFormat
+		want, err = f.repo.run(args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := f.repo.localLog(args[1:]); !ok || got != want {
+			t.Fatalf("hotfix tips %v: got %q, want %q", tips, got, want)
 		}
 	}
 	for _, tips := range [][]string{{a, b}, {b, a}, {a, b, c}, {c, b, a}, {b, c, d, e}, {a, e, d, c}, {e, c, b, d}, {a, b, b}, {base, a}} {

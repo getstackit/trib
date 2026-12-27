@@ -316,6 +316,8 @@ func (r Repo) isHotfix(commit string) (bool, error) {
 	return false, nil
 }
 
+const mendFormat = "--format=%H %P%n%B"
+
 // batchMends checks the union once. Only when a commit names a fix
 // do we need to know which of the incoming tips can reach it.
 func (r Repo) batchMends(head string, work []Request) (map[string][]string, error) {
@@ -328,7 +330,7 @@ func (r Repo) batchMends(head string, work []Request) (map[string][]string, erro
 	if len(tips) == 0 {
 		return nil, nil
 	}
-	out, err := r.log(head, tips, "-z", "--format=%H %P%n%B")
+	out, err := r.log(head, tips, "--topo-order", "-z", mendFormat)
 	if err != nil || !strings.Contains(out, hotfixTrailer+":") {
 		return nil, err
 	}

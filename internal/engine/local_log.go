@@ -11,14 +11,13 @@ import (
 // checks plainHistory for these formats, even on a hit.
 func localLogFormat(args []string) bool {
 	if len(args) >= 5 && len(args) <= 4+shortWalk && args[0] == "--topo-order" {
-		return args[1] == "--boundary" && args[2] == workFormat && strings.HasPrefix(args[3], "^")
+		return strings.HasPrefix(args[3], "^") && (args[1] == "--boundary" && args[2] == workFormat ||
+			args[1] == "-z" && args[2] == mendFormat)
 	}
 	switch len(args) {
 	case 3:
 		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "-1" && args[1] == "--format=%B" ||
 			args[0] == "--first-parent" && (args[1] == "--format=%s" || args[1] == cleanupFormat)
-	case 4:
-		return args[0] == "-z" && args[1] == "--format=%H %P%n%B" && strings.HasPrefix(args[2], "^")
 	case 6:
 		return args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
 			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat
@@ -52,21 +51,16 @@ func (r Repo) localLog(args []string) (string, bool) {
 			return r.firstParents(id, 0, shortWalk+1, true)
 		}
 		return r.passSubjects(id)
-	case "--topo-order", "-z":
-		work := args[0] == "--topo-order"
-		exclude := 2
-		if work {
-			exclude = 3
-		}
-		base := args[exclude][1:]
+	case "--topo-order":
+		base := args[3][1:]
 		if strings.HasPrefix(base, "refs/") {
 			_, base = r.resolve(base)
 		}
-		tips := args[exclude+1:]
+		tips := args[4:]
 		if len(tips) == 1 {
 			tips = []string{id}
 		}
-		return r.stackLog(base, tips, work)
+		return r.stackLog(base, tips, args[1] == "--boundary")
 	default:
 		return r.recentObjects(id)
 	}
@@ -157,7 +151,7 @@ func (r Repo) stackCommits(base string, tips []string) (map[string]localCommit, 
 // With no incoming merges, --topo-order starts with the newest tip
 // (argument order for ties), then follows its parents until a parent
 // still has another child. Leave multiple boundary ordering to Git.
-// The raw message format is only requested for a single linear tip.
+// The hotfix scan needs the same commits but no boundary records.
 func (r Repo) stackLog(base string, tips []string, work bool) (string, bool) {
 	commits, excluded, ok := r.stackCommits(base, tips)
 	if !ok {
@@ -188,7 +182,7 @@ func (r Repo) stackLog(base string, tips []string, work bool) (string, bool) {
 				return "", false
 			}
 			if excluded[parent] {
-				if boundary != "" && boundary != parent {
+				if work && boundary != "" && boundary != parent {
 					return "", false
 				}
 				boundary = parent
