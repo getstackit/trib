@@ -186,3 +186,16 @@ func shorts(ids []string) string {
 	}
 	return strings.Join(all, ", ")
 }
+
+// Failed reports a recorded failure, including one that a later retry resolved.
+func (e Event) Failed() bool {
+	switch e.Kind {
+	case CheckFailed, StageFailed, StageStuck, LandingStuck, LineStopped, WorkReturned, EvidenceDisproved, CommitReverted, CommitsQuarantined:
+		return true
+	case RunEnded:
+		return failedRun(e.State) || e.State == RunStopped
+	case PromotionChanged:
+		return e.State == "failed" || e.State == "refused"
+	}
+	return false
+}

@@ -220,7 +220,13 @@ var commands = []command{
 `, cleanupCommand},
 	{"events", `  trib events [-ref main] [-json]        show what happened, oldest first: work, checks,
                                          landings, tags and promotions
-      -n 50                              how many of the last ones
+      -work branch, -stage name          only events naming this work or stage
+      -run id, -landing id               only events naming this run or landing
+      -kind kind, -reason reason         match the names in EVENTS.md
+      -by name                           author or actor
+      -failed                            only failures and work handed back
+      -since 2h                          start this far back
+      -n 50                              how many of the last matching events
       -follow                            keep showing them as they happen; with the page's
                                          address in TRIB_PAGE, it listens there
 `, inspectCommand},

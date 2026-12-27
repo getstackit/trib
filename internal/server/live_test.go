@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -169,4 +170,17 @@ func TestPageKeepsUpWhileNobodyLooks(t *testing.T) {
 		stop()
 		synctest.Wait()
 	})
+}
+
+func TestSearchEventFields(t *testing.T) {
+	var e pageEvent
+	e.Event = engine.Event{N: 23, Kind: engine.CheckInterrupted, Stage: "fast", Branch: "fix/cart", Run: "def123", Landing: "abcd", Actor: "Sam", Reason: engine.ReasonLostWorker}
+	for _, q := range []string{"kind:check-interrupted stage:fast branch:fix/cart", "n:23 by:sam", "run:def123 landing:abcd reason:lost-worker", "def123"} {
+		if !(wanted{words: strings.Fields(q)}).finds(e) {
+			t.Error(q)
+		}
+	}
+	if (wanted{words: []string{"branch:fix"}}).finds(e) {
+		t.Error("partial branch matched")
+	}
 }

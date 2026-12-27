@@ -17,6 +17,8 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	var addr, only, people string
 	var asJSON, follow, hosted bool
 	var last int
+	var filter eventFilter
+	var since time.Duration
 	switch flags.Name() {
 	case "serve":
 		flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
@@ -26,6 +28,15 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		flags.BoolVar(&asJSON, "json", false, "")
 		flags.BoolVar(&follow, "follow", false, "")
 		flags.IntVar(&last, "n", 50, "")
+		flags.StringVar(&filter.work, "work", "", "")
+		flags.StringVar(&filter.run, "run", "", "")
+		flags.StringVar(&filter.stage, "stage", "", "")
+		flags.StringVar(&filter.kind, "kind", "", "")
+		flags.StringVar(&filter.reason, "reason", "", "")
+		flags.StringVar(&filter.by, "by", "", "")
+		flags.StringVar(&filter.landing, "landing", "", "")
+		flags.BoolVar(&filter.failed, "failed", false, "")
+		flags.DurationVar(&since, "since", 0, "")
 	case "status", "conflicts", "explain":
 		flags.BoolVar(&asJSON, "json", false, "")
 		if flags.Name() == "explain" {
@@ -41,6 +52,12 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	}
 	if last < 0 {
 		return errors.New("-n can't be less than zero")
+	}
+	if since < 0 {
+		return errors.New("-since can't be less than zero")
+	}
+	if since > 0 {
+		filter.from = time.Now().Add(-since)
 	}
 	t, err := repo.open()
 	if err != nil {
@@ -65,7 +82,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 			every = 3 * time.Second
 		}
 		t.NewsFrom(os.Getenv(engine.PageVariable), os.Getenv(engine.NewsTokenVariable))
-		return t.StreamEvents(ctx, repo.ref, every, eventPrinter(os.Stdout, repo.ref, last, asJSON, follow))
+		return t.StreamEvents(ctx, repo.ref, every, filter.printer(os.Stdout, repo.ref, last, asJSON, follow))
 	case "serve":
 		defer offerProfiles(t, "serve", os.Stdout)()
 		return server.Serve(ctx, t, os.Stdout, repo.ref, addr, os.Getenv(engine.PasswordVariable), people, hosted)
