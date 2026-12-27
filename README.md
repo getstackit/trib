@@ -800,6 +800,41 @@ mismatch rules out savings unless the check allows any platform. A match on an a
 reused pass saves nothing more. These estimates cover completed landings and
 exclude abandoned commits, failures and any change in queue timing.
 
+### Trying one check on the predicted merge
+
+Only enable this in a clone where you trust the people and agents who push
+to the repository. The selected check can run their queued code on your
+machine with the same access as your own checks. The setting applies to
+all worktrees of the clone. To try `static-analysis`, use
+
+```sh
+git config --local trib.predict static-analysis
+```
+
+`trib commit -shadow` still checks the staged files first. After the selected
+check passes locally, it can run once more in a fresh checkout of the
+predicted merge while other checks finish. The experiment requires
+
+- a first-stage check with `anywhere: true` and no prerequisite steps
+- changed inputs, with fewer than four queued changes affecting that check
+- a fresh local pass under 30 seconds and faster than half the median of the
+  last 20 available landing times for that check, with at least three observations
+- a spare local slot and no waiting work in the shared budget
+
+The extra run stops when the regular checks finish, after half the median,
+or after 30 seconds, whichever comes first. It cannot fail the commit. A
+pass adds a second `Trib-Evidence` trailer for the exact inputs it checked.
+The landing applies the usual evidence rules. A `Trib-Predicted` trailer
+records the outcome and time even if the extra check fails or stops.
+
+`trib evidence -stats` reports these attempts separately from the estimates.
+Agent time sums the extra command durations on sampled tips. Mean landing
+wait runs from handover to landing, so it excludes time spent committing.
+A matching pass with no rerun can also have been covered by other evidence.
+
+Use `-shadow=false` to skip both prediction and sampling on a new commit.
+To return this clone to sampling alone, use `git config --local --unset trib.predict`.
+
 ### Showing the evidence to other tools
 
 `trib evidence` lists each check that a commit had to pass, and what says that it did. It only

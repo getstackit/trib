@@ -48,6 +48,7 @@ type EvidenceCounts struct {
 	ElsewhereSeconds float64 `json:"elsewhere_seconds"`
 	WithoutSeconds   float64 `json:"without_seconds"`
 
+	Trials *TrialCounts                 `json:"trials,omitempty"`
 	Shadow map[string]*PredictionCounts `json:"shadow,omitempty"`
 
 	times       []time.Duration
@@ -165,6 +166,8 @@ type tipEvidence struct {
 	passed      passes
 	predictions map[string]prediction
 	tipPasses   []evidence
+	trial       predictionResult
+	waited      float64
 	coverage    *TipCoverage
 	skipped     []string
 }
@@ -198,6 +201,7 @@ func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []
 		tip := tipEvidence{sha: sha, passed: passes{}, coverage: s.Agents[m.agent], skipped: words(said(past[0].message, skipTrailer))}
 		tip.predictions = readPredictions(past[0].message)
 		tip.tipPasses = past[0].proofs
+		tip.trial, tip.waited = readTrial(past[0].message), m.Waited
 		tip.coverage.Tips++
 		for _, commit := range past {
 			for _, proof := range commit.proofs {
@@ -265,6 +269,7 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 	}
 	same, known, elsewhere, skipped := false, false, false, false
 	var predictions []predictionSample
+	matched := false
 	var closest []string
 	possible := false
 	for _, tip := range tips {
@@ -285,6 +290,11 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 				if pass.check == c.name && pass.key == key {
 					different := !c.Anywhere && pass.on != "" && proof.on != "" && pass.on != proof.on
 					predictions = append(predictions, predictionSample{p, pass.run.Seconds(), different})
+					if tip.trial.name == c.name && tip.trial.key == p.Queue && p.Queue != key {
+						if counts.observe(tip, proof.key == "" && landed.key(c) == p.Queue && !matched) {
+							matched = true
+						}
+					}
 					break
 				}
 			}
@@ -411,4 +421,59 @@ func (c *EvidenceCounts) score(samples []predictionSample, actual EvidenceKey, r
 			}
 		}
 	}
+}
+
+// TrialCounts measures extra local work on submitted tips. A matching
+// pass with no recorded rerun is consistent with reuse, though another
+// tip or the watcher's cache may also have supplied that pass.
+type TrialCounts struct {
+	Attempts      int     `json:"attempts"`
+	Passed        int     `json:"passed"`
+	Stopped       int     `json:"stopped"`
+	Matched       int     `json:"matched"`
+	Seconds       float64 `json:"seconds"`
+	WaitedSeconds float64 `json:"waited_seconds"`
+}
+
+func readTrial(message string) predictionResult {
+	lines := said(message, predictedTrailer)
+	if len(lines) != 1 {
+		return predictionResult{}
+	}
+	f := strings.Fields(lines[0])
+	if len(f) != 4 || (f[2] != "passed" && f[2] != "failed" && f[2] != "stopped") {
+		return predictionResult{}
+	}
+	d, err := time.ParseDuration(f[3])
+	if err != nil || d < 0 {
+		return predictionResult{}
+	}
+	return predictionResult{name: f[0], key: EvidenceKey(f[1]), state: f[2], run: d}
+}
+
+func (c *EvidenceCounts) observe(tip tipEvidence, matches bool) bool {
+	r := tip.trial
+	if r.state == "passed" && !slices.ContainsFunc(tip.tipPasses, func(e evidence) bool {
+		return e.check == r.name && e.key == r.key && e.run == r.run
+	}) {
+		return false
+	}
+	if c.Trials == nil {
+		c.Trials = &TrialCounts{}
+	}
+	a := c.Trials
+	a.Attempts++
+	a.Seconds += r.run.Seconds()
+	a.WaitedSeconds += tip.waited
+	switch r.state {
+	case "stopped":
+		a.Stopped++
+	case "passed":
+		a.Passed++
+		if matches {
+			a.Matched++
+			return true
+		}
+	}
+	return false
 }

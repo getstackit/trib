@@ -165,6 +165,12 @@ func (t *Trib) CheckStaged(ctx context.Context, opts CommitOptions) error {
 			}
 		}
 	}()
+	// Running queued code locally needs an explicit choice in this clone.
+	if opts.Shadow && !t.clean && s.target != "" && len(s.skip) == 0 && s.stage.Name == s.config.Stages[0].Name {
+		if name, err := t.repo.git("config", "--local", "--get", "trib.predict"); err == nil {
+			s.predict = name
+		}
+	}
 	onFailure := func(check string, sure bool) { out.Encode(progress{Failed: check, Sure: sure}) }
 	trailers, err := t.checkStaged(ctx, s, logged{out}, onFailure)
 	last := progress{Done: true, Trailers: trailers}
@@ -225,7 +231,7 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 		if opts.Target != "" {
 			predictions = t.warnBeforeCommit(ctx, s, opts.Target, opts.Shadow)
 			if len(predictions) > 0 {
-				at.savePredictions(id, opts.Target, predictions)
+				at.savePredictions(id, opts.Target, s.preview, predictions)
 			}
 		}
 	}
@@ -274,7 +280,7 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 	}
 	if opts.Shadow {
 		if again {
-			predictions = at.loadPredictions(id, opts.Target)
+			predictions = at.loadPredictions(id, opts.Target).Checks
 		}
 		last.Trailers = appendPredictions(last.Trailers, predictions)
 	}

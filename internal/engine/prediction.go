@@ -72,6 +72,7 @@ func (t *Trib) predict(ctx context.Context, s *staged, target string, q *Queue, 
 			p.Queue = key
 			out[name] = p
 		}
+		s.preview = tree
 		return ctx.Err() == nil
 	}
 	if !record(merge(target, head), false) {
@@ -98,24 +99,24 @@ func (t *Trib) predict(ctx context.Context, s *staged, target string, q *Queue, 
 // Preserve the original snapshot across -wait, even if main has moved by
 // the time the commit resumes. Missing diagnostics never block a commit.
 type predictionLog struct {
-	ID, Target string
-	Checks     map[string]prediction
+	ID, Target, Tree string
+	Checks           map[string]prediction
 }
 
-func (s steps) savePredictions(id, target string, checks map[string]prediction) {
-	data, err := json.Marshal(predictionLog{id, target, checks})
+func (s steps) savePredictions(id, target, tree string, checks map[string]prediction) {
+	data, err := json.Marshal(predictionLog{id, target, tree, checks})
 	if err == nil {
 		_ = os.WriteFile(s.log+".shadow", data, 0o600)
 	}
 }
 
-func (s steps) loadPredictions(id, target string) map[string]prediction {
+func (s steps) loadPredictions(id, target string) predictionLog {
 	data, err := os.ReadFile(s.log + ".shadow")
 	var log predictionLog
 	if err != nil || json.Unmarshal(data, &log) != nil || log.ID != id || log.Target != target {
-		return nil
+		return predictionLog{}
 	}
-	return log.Checks
+	return log
 }
 
 func (p prediction) valid() bool {

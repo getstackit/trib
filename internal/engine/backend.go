@@ -165,20 +165,38 @@ func (a *account) give(dir string) error {
 	return os.Lchown(dir, a.uid, a.gid)
 }
 
-func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
+func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (Result, error) {
+	return l.run(ctx, job, out, false)
+}
+
+// A speculative run only takes an idle slot. It never queues behind required work.
+func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (res Result, err error) {
 	if l.first != nil {
 		defer l.first.add()()
 	}
 	res.on = thisPlatform
 	start := time.Now()
-	select {
-	case l.slots <- struct{}{}:
-		defer func() { <-l.slots }()
-	case <-ctx.Done():
-		return res, ctx.Err()
+	if spare {
+		select {
+		case l.slots <- struct{}{}:
+		default:
+			return res, errBusy
+		}
+	} else {
+		select {
+		case l.slots <- struct{}{}:
+		case <-ctx.Done():
+			return res, ctx.Err()
+		}
 	}
+	defer func() { <-l.slots }()
 	if l.budget != nil {
-		slot, err := l.budget.acquire(ctx)
+		var slot *os.File
+		if spare {
+			slot, err = l.budget.spareSlot()
+		} else {
+			slot, err = l.budget.acquire(ctx)
+		}
 		if err != nil {
 			return res, err
 		}

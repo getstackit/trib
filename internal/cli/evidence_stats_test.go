@@ -31,11 +31,15 @@ func TestEvidenceStats(t *testing.T) {
 	s.Checks["test"].Shadow = map[string]*engine.PredictionCounts{
 		"queue<4": {Samples: 3, Changed: 2, Matches: 1, Covered: 1, AgentSeconds: 34, MissedSeconds: 14, WorkerSeconds: 33},
 	}
+	s.Checks["test"].Trials = &engine.TrialCounts{Attempts: 4, Passed: 2, Stopped: 1, Matched: 1, Seconds: 42, WaitedSeconds: 60}
 	out.Reset()
 	if err := writeEvidenceStats(&out, s, "main", nil); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "test queue<4 3 2 1 1 34s 14s 33s") {
+		t.Fatal(out.String())
+	}
+	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "test 4 2 1 1 1 42s 15s") {
 		t.Fatal(out.String())
 	}
 	for _, args := range []string{"-stats -in-toto", "-stats HEAD", "-stats -since -1m", "-json", "-n 100", "-without *.txt"} {

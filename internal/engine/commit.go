@@ -44,6 +44,8 @@ type CommitOptions struct {
 // staged is what is about to be committed, and the stage it has to pass.
 type staged struct {
 	tree, head string
+	preview    string // final tree calculated during conflict warnings
+	predict    string // one check enabled in this clone
 	config     *Config
 	stage      Stage
 	skip       []string
@@ -144,7 +146,7 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	t.live = &reporter{wake: make(chan struct{}, 1)}
 	t.live.open(t.repo, s.stage.Name, false)
 	// Checks whose files haven't changed since they last passed have nothing to add.
-	found, _, err := t.evidenceBeyond(s.head, cmp.Or(s.target, "main"))
+	found, timings, err := t.evidenceBeyond(s.head, cmp.Or(s.target, "main"))
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +161,12 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 		}
 	}
 	run := checkRun{Trib: t, persist: true, onFailure: onFailure, base: s.head}
+	var trial predictedCheck
+	if s.predict != "" {
+		trial.watch(ctx, &run, s, found, timings)
+	}
 	trailers, err := run.execute(ctx, candidate, checks, nil)
+	trailers = trial.finish(t.out, trailers, err)
 	if ctx.Err() != nil {
 		return nil, errors.New("stopped before every check had an answer, so nothing was committed; run it again to go on with the rest")
 	}

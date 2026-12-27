@@ -80,11 +80,11 @@ func TestShadowResumeAndInvalidPredictions(t *testing.T) {
 	at := steps{log: t.TempDir() + "/commit.log"}
 	a, b := evidenceKey("a", "cmd"), evidenceKey("b", "cmd")
 	p := prediction{a, a, b, 1}
-	at.savePredictions("id", "main", map[string]prediction{"test": p})
-	if at.loadPredictions("other", "main") != nil || at.loadPredictions("id", "else") != nil {
+	at.savePredictions("id", "main", "tree", map[string]prediction{"test": p})
+	if at.loadPredictions("other", "main").Checks != nil || at.loadPredictions("id", "else").Checks != nil {
 		t.Fatal("resumed a different attempt")
 	}
-	checks := at.loadPredictions("id", "main")
+	checks := at.loadPredictions("id", "main").Checks
 	trailers := appendPredictions([]string{trailer("test", a, time.Second, thisPlatform)}, checks)
 	if len(trailers) != 2 || readPredictions(trailers[1])["test"] != p || len(parseTrailers(trailers[1])) != 0 {
 		t.Fatal(trailers)
