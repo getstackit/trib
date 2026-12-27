@@ -618,7 +618,7 @@ func (l *lander) planLanding(head string, work []Request, a *attempt) (*landingP
 	if stage.Environment != "" {
 		return nil, fmt.Errorf("%s checks what is running, so it can't check work before it lands", stage.Name)
 	}
-	p, err := l.planCommit(tip, config, stage)
+	p, err := l.planCommit(tip, config, stage, a.work...)
 	if err != nil {
 		return nil, err
 	}

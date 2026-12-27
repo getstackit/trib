@@ -54,12 +54,13 @@ func afterMuted(trailer string, muted []string) string {
 
 // evidence is what one trailer says.
 type evidence struct {
-	check  string
-	key    EvidenceKey
-	run    time.Duration // zero if the trailer doesn't say
-	failed int           // how often it failed before that
-	on     Platform      // empty if the trailer doesn't say, as from an older trib
-	muted  []string      // tests that failed, so that this only counts while they are muted
+	check   string
+	request bool
+	key     EvidenceKey
+	run     time.Duration // zero if the trailer doesn't say
+	failed  int           // how often it failed before that
+	on      Platform      // empty if the trailer doesn't say, as from an older trib
+	muted   []string      // tests that failed, so that this only counts while they are muted
 }
 
 // parseTrailers returns the passing evidence in a commit message.
@@ -79,6 +80,8 @@ func parseTrailers(message string) []evidence {
 		e := evidence{check: fields[0]}
 		for _, f := range fields[2:] {
 			switch name, value, _ := strings.Cut(f, "="); name {
+			case "via":
+				e.request = value == "request"
 			case "key":
 				e.key = EvidenceKey(value)
 			case "run":
@@ -354,4 +357,27 @@ func round(d time.Duration) time.Duration {
 		return d.Round(time.Millisecond)
 	}
 	return d.Round(10 * time.Millisecond)
+}
+
+// requestProof applies the same check key, platform, mute and disproof rules
+// as for commit evidence. Only a pass the merge actually uses is copied to it.
+func (t *Trib) requestProof(c *plannedCheck, work []Request) {
+	if c.evidence != "" {
+		return
+	}
+	for _, q := range work {
+		for _, e := range q.proofs {
+			if e.check != c.name || e.key != c.key || e.on == "" {
+				continue
+			}
+			found := passes{}
+			found.add(e, q.marker)
+			if t.proof(*c, found) == "" || t.disproved(c.kind, c.key) {
+				continue
+			}
+			c.evidence = q.marker
+			c.carried = afterMuted(afterFailures(trailer(c.name, c.key, e.run, e.on), e.failed), e.muted) + " via=request"
+			return
+		}
+	}
 }

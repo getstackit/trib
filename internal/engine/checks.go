@@ -152,6 +152,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		seen = seen && t.muted(c.name, last.muted)
 		// Unless it turned out that this check can pass when it shouldn't.
 		distrusted := t.doubts(c)
+		if c.evidence != "" && !distrusted {
+			trailers[i] = c.carried
+		}
 		if seen && !distrusted {
 			note(i, func(s *CheckStatus) { s.State, s.Reused = CheckStatePassed, true })
 			if c.evidence == "" {

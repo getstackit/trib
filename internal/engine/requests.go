@@ -32,6 +32,7 @@ func (q Request) id() RequestID {
 }
 
 type marker struct {
+	proofs          []evidence
 	id, head, title string
 	notice          *announcement // consumed atomically when handing over this branch
 	branch          string        // the work it hands over
@@ -71,7 +72,7 @@ func (r Repo) markers(target string) ([]marker, error) {
 		if err != nil {
 			return nil, err
 		}
-		m := marker{id: f[1], head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
+		m := marker{proofs: parseTrailers(f[5]), id: f[1], head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
 			by: readMakers(said(f[5], agentTrailer), said(f[5], personTrailer))}
 		if branch, ok := strings.CutPrefix(f[0], branches); ok {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(f[0], protocol.Branches)
@@ -362,7 +363,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		}
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
-			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref,
+			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
 			handedBy: m.by, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
 		if !contains(found, q.SHA) {
 			found = append(found, q)
