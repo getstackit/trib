@@ -78,6 +78,8 @@ announcement that the general skill describes as optional.
 - Stage only your changes with `git add`, then run
   `script/trib commit -wait 90s -m "Describe the change"` to check and commit
   them with evidence. Use this for follow-up commits too.
+- In Claude's cloud sessions `script/trib` installs mise and the pinned tools by itself. In other
+  cloud containers, or to run `mise` before the first commit, run `script/cloud-setup`.
 - Before submitting, check that every ancestor is ready and in scope.
   Landing a branch can include unsubmitted ancestors. Use
   `script/trib land -wait 90s` when you need to confirm the final result.

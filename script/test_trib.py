@@ -13,6 +13,7 @@ class LauncherTest(unittest.TestCase):
             other = root / "other"
             launcher = Path(__file__).resolve().with_name("trib")
             env = dict(os.environ, XDG_CACHE_HOME=tmp, PATH=tmp + ":" + os.environ["PATH"])
+            env.pop("CLAUDE_CODE_REMOTE", None)
 
             def git(*args):
                 return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
@@ -51,6 +52,23 @@ chmod +x "$2"/*
             (artifacts / "README").write_text("This directory holds cached build artifacts from the Go build system.")
             subprocess.check_output([launcher, "run"], cwd=other, env=env)
             self.assertTrue((artifacts / ".trib-trim").exists())
+
+
+class SetupTest(unittest.TestCase):
+    def test_only_in_the_cloud_and_only_before_checks(self):
+        import runpy
+        from unittest import mock
+        setup = runpy.run_path(str(Path(__file__).with_name("trib")))["setup"]
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "bin"
+            for remote, command, waits, beside in [("", "commit", 0, 0), ("true", "commit", 1, 0), ("true", "run", 1, 0),
+                                                   ("true", "start", 0, 1), ("true", "status", 0, 0), ("true", "", 0, 0)]:
+                with self.subTest(remote=remote, command=command), \
+                        mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE=remote), \
+                        mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
+                    run.return_value.returncode = 0
+                    setup(command, cache)
+                    self.assertEqual((run.call_count, popen.call_count), (waits, beside))
 
 
 class GoCacheTest(unittest.TestCase):

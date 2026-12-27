@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Installs what the checks need in a cloud container: mise, and the versions of Go and
+# golangci-lint in mise.toml. Those containers often can't reach mise.run or the files of
+# GitHub releases, so all of it comes from npm and Go's module proxy. What is there already
+# is kept. script/trib runs this in Claude's cloud sessions.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/trib"
+mkdir -p "$cache"
+exec 9>"$cache/.setup.lock"
+flock 9 # script/trib start may be at it already
+
+pinned() { sed -n "/^\[tools\]/,/^\$/s/^$1 = \"\(.*\)\"\$/\1/p" mise.toml; }
+has() { mise where "$1" >/dev/null 2>&1; }
+
+if ! command -v mise >/dev/null; then
+  # The same version as in deploy/Dockerfile.
+  version=$(sed -n 's/.*jdxcode\/mise:\([^ ]*\).*/\1/p' deploy/Dockerfile)
+  echo "installing mise $version" >&2
+  npm install --global --silent --no-fund --no-audit "@jdxcode/mise@${version:?}" >&2
+  hash -r
+fi
+mise trust --quiet mise.toml
+
+go=$(pinned go)
+if ! has "go@${go:?}"; then
+  echo "setting up go $go" >&2
+  # Go gets another version of itself if this isn't the one.
+  mise link --quiet "go@$go" "$(GOTOOLCHAIN="go$go" go env GOROOT)"
+fi
+lint=$(pinned golangci-lint)
+if ! has "golangci-lint@${lint:?}"; then
+  echo "building golangci-lint $lint" >&2
+  dir="$cache/golangci-lint-$lint"
+  # Go lists some 200 downloads, which only matter if it fails.
+  GOTOOLCHAIN="go$go" GOBIN="$dir/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$lint" 9>&- 2>"$cache/golangci-lint.log" ||
+    { tail -n 20 "$cache/golangci-lint.log" >&2; exit 1; }
+  mise link --quiet "golangci-lint@$lint" "$dir"
+fi
