@@ -852,8 +852,8 @@ landing or a tip with evidence, whichever is closest. A single such run isn't sh
 inputs each first-stage check will see at landing. It runs the usual checks
 on the staged files. It records input keys and the number of queued changes
 affecting each check in separate `Trib-Shadow` trailers. These cannot satisfy
-a check. This repository's `script/trib commit` enables sampling by default.
-Use `-shadow=false` or `TRIB_SHADOW=0` to turn it off.
+a check. Sampling is off by default, including in this repository.
+Use `-shadow` for one commit or set `TRIB_SHADOW=1` to sample by default.
 
 `trib evidence -stats` compares those keys with actual landings. It samples
 passes recorded on submitted tips whose inputs still match the original
@@ -907,7 +907,7 @@ wait runs from handover to landing, so it excludes time spent committing.
 A matching pass with no rerun can also have been covered by other evidence.
 
 Use `-shadow=false` to skip both prediction and sampling on a new commit.
-To return this clone to sampling alone, use `git config --local --unset trib.predict`.
+To stop running extra checks when sampling, use `git config --local --unset trib.predict`.
 
 ### Showing the evidence to other tools
 
