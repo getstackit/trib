@@ -111,9 +111,9 @@ func TestConflictsThatStay(t *testing.T) {
 			b.answers("merge", c.answer)
 			b.repo.settler = newSettler("main", "", b.out)
 			for range 2 {
-				tree, why, err := b.repo.merge("origin/main", "origin/work", "main")
-				if err != nil || tree != "" || !strings.Contains(why, "conflicts with main") || !strings.Contains(why, c.why) || c.why == "" && strings.Contains(why, "merge tool") {
-					t.Errorf("tree %q, why %q, %v", tree, why, err)
+				tree, err := b.repo.merge("origin/main", "origin/work", "main")
+				if !isMergeConflict(err) || tree != "" || !strings.Contains(err.Error(), "conflicts with main") || !strings.Contains(err.Error(), c.why) || c.why == "" && strings.Contains(err.Error(), "merge tool") {
+					t.Errorf("tree %q, %v", tree, err)
 				}
 			}
 			asks, _ := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "asks"))
@@ -134,8 +134,8 @@ func TestAMergeToolOnlyGetsFilesThatBothSidesChanged(t *testing.T) {
 	a.git("push", "-q", "origin", "work")
 	b.git("fetch", "-q", "origin")
 	b.repo.settler = newSettler("main", "", b.out)
-	if _, why, err := b.repo.merge("origin/main", "origin/work", "main"); why == "" || err != nil {
-		t.Errorf("why = %q, %v", why, err)
+	if _, err := b.repo.merge("origin/main", "origin/work", "main"); !isMergeConflict(err) {
+		t.Errorf("merge: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(b.repo.Dir, ".git", "asks")); err == nil {
 		t.Error("asked about a file that is gone")
@@ -147,18 +147,18 @@ func TestAMergeToolIsAskedAgainAfterARest(t *testing.T) {
 	_, b := conflicting(t, "adapters: {merge: "+name+"}\n")
 	b.answers("merge", `{}`)
 	b.repo.settler = newSettler("main", "", b.out)
-	if _, why, _ := b.repo.merge("origin/main", "origin/work", "main"); why == "" {
+	if _, err := b.repo.merge("origin/main", "origin/work", "main"); !isMergeConflict(err) {
 		t.Fatal("merged without an answer")
 	}
 	b.answers("merge", wordsMerged)
-	if _, why, _ := b.repo.merge("origin/main", "origin/work", "main"); why == "" {
+	if _, err := b.repo.merge("origin/main", "origin/work", "main"); !isMergeConflict(err) {
 		t.Fatal("asked again right away")
 	}
 	b.repo.settler.rest = time.Now()
-	if tree, why, err := b.repo.merge("origin/main", "origin/work", "main"); why != "" || tree == "" || err != nil {
-		t.Errorf("why = %q, %v", why, err)
+	if tree, err := b.repo.merge("origin/main", "origin/work", "main"); tree == "" || err != nil {
+		t.Errorf("merge: %v", err)
 	}
-	if tree, _, _ := b.repo.merge("origin/main", "origin/work", "other"); tree != "" {
+	if tree, _ := b.repo.merge("origin/main", "origin/work", "other"); tree != "" {
 		t.Error("used it for another branch")
 	}
 }
@@ -216,8 +216,8 @@ func TestABusyWorkerStillMerges(t *testing.T) {
 	go p.Run(ctx, b.unpushed("touch "+started+"; sleep 60", "fast"), io.Discard)
 	eventually(t, "the check runs", func() bool { _, err := os.Stat(started); return err == nil })
 	settledBy(b, p)
-	if tree, why, err := b.repo.merge("origin/main", "origin/work", "main"); tree == "" || why != "" || err != nil {
-		t.Errorf("tree %q, why %q, %v", tree, why, err)
+	if tree, err := b.repo.merge("origin/main", "origin/work", "main"); tree == "" || err != nil {
+		t.Errorf("tree %q, %v", tree, err)
 	}
 	if s := p.status(); len(s.Workers) != 1 || s.Workers[0].Running["fast"] != 1 {
 		t.Errorf("the check stopped: %+v", s)
@@ -231,8 +231,8 @@ func TestWhyAWorkerCouldntMerge(t *testing.T) {
 	merge := func(want string) {
 		t.Helper()
 		settledBy(b, p)
-		if tree, why, err := b.repo.merge("origin/main", "origin/work", "main"); tree != "" || err != nil || !strings.Contains(why, want) {
-			t.Errorf("tree %q, why %q, %v, want %q", tree, why, err, want)
+		if tree, err := b.repo.merge("origin/main", "origin/work", "main"); tree != "" || !isMergeConflict(err) || !strings.Contains(err.Error(), want) {
+			t.Errorf("tree %q, %v, want %q", tree, err, want)
 		}
 	}
 	install(t, "trib-merge-"+name, "#!/bin/sh\ncat > /dev/null; echo 'no licence' >&2; exit 1\n")
@@ -266,15 +266,15 @@ func TestAQuestionWaitsForAWorker(t *testing.T) {
 	install(t, "trib-merge-"+name, "#!/bin/sh\ncat > /dev/null; printf '%s' '"+wordsMerged+"'\n")
 	p, address := pooled(t, b)
 	settledBy(b, p)
-	merged := make(chan string, 1)
+	merged := make(chan error, 1)
 	go func() {
-		_, why, _ := b.repo.merge("origin/main", "origin/work", "main")
-		merged <- why
+		_, err := b.repo.merge("origin/main", "origin/work", "main")
+		merged <- err
 	}()
 	eventually(t, "it is asked", func() bool { p.mu.Lock(); defer p.mu.Unlock(); return len(p.questions) == 1 })
 	worker(t, a, address, "fast=1", 1)
-	if why := <-merged; why != "" {
-		t.Error(why)
+	if err := <-merged; err != nil {
+		t.Error(err)
 	}
 }
 

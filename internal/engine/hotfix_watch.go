@@ -354,13 +354,14 @@ func (l *lander) retryHotfix(head string, requests []Request) error {
 		if len(v.Checks) > 0 && !strings.Contains(v.Why, brokenAnyway) {
 			continue // it is the hotfix that fails
 		}
-		_, why, err := l.repo.merge(head, q.SHA, l.branch)
+		_, err := l.repo.merge(head, q.SHA, l.branch)
+		if isMergeConflict(err) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
-		if why == "" {
-			l.report.Returned = slices.DeleteFunc(l.report.Returned, func(o Verdict) bool { return o.Request == q.id() })
-		}
+		l.report.Returned = slices.DeleteFunc(l.report.Returned, func(o Verdict) bool { return o.Request == q.id() })
 	}
 	return nil
 }

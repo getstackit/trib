@@ -426,15 +426,15 @@ func (l *lander) refuseConflicts(head string, waiting, work []Request) error {
 			l.fits[q.SHA] = true
 			continue
 		}
-		_, why, err := l.repo.merge(head, q.SHA, l.branch)
-		if err != nil {
+		_, err := l.repo.merge(head, q.SHA, l.branch)
+		if err != nil && !isMergeConflict(err) {
 			fmt.Fprintf(l.out, "can't tell whether %s conflicts with %s: %v\n", short(q.SHA), l.branch, err)
 			l.noAnswer(q, head, err) // the others don't have to wait for that
 			continue
 		}
-		if why == "" {
+		if err == nil {
 			l.fits[q.SHA] = true
-		} else if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: why + l.restack(q), Reason: ReasonConflict}); err != nil {
+		} else if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: err.Error() + l.restack(q), Reason: ReasonConflict}); err != nil {
 			return err
 		}
 	}
@@ -651,25 +651,23 @@ func (m *merging) add(q Request) error {
 	if len(m.merges) > 0 {
 		tip = m.merges.tip()
 	}
-	tree, why, err := m.repo.merge(tip, q.SHA, m.branch)
-	if err == nil && why != "" && tip != m.head {
-		// It may be at odds with work that won't land, so it waits its turn.
-		if _, why, err = m.repo.merge(m.head, q.SHA, m.branch); why == "" && err == nil {
+	tree, err := m.repo.merge(tip, q.SHA, m.branch)
+	if err != nil {
+		if isMergeConflict(err) && tip != m.head {
+			// It may be at odds with work that won't land, so it waits its turn.
+			_, err = m.repo.merge(m.head, q.SHA, m.branch)
+		}
+		if isMergeConflict(err) {
+			m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: err.Error() + m.restack(q), Reason: ReasonConflict})
 			return nil
 		}
+		return err
 	}
+	commit, err := m.repo.commitLanding(tree, git.CommitID(tip), q, 0, nil)
 	if err != nil {
 		return err
 	}
-	if why != "" {
-		m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: why + m.restack(q), Reason: ReasonConflict})
-		return nil
-	}
-	commit, err := m.repo.commitLanding(tree, tip, q, 0, nil)
-	if err != nil {
-		return err
-	}
-	m.merges = append(m.merges, mergedRequest{request: q, tree: git.TreeID(tree), commit: git.CommitID(commit)})
+	m.merges = append(m.merges, mergedRequest{request: q, tree: tree, commit: git.CommitID(commit)})
 	return nil
 }
 

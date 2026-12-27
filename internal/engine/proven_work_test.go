@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
 func TestWorkWithoutEvidence(t *testing.T) {
@@ -30,7 +32,7 @@ func TestWorkWithoutEvidence(t *testing.T) {
 		work()
 		tip := f.git("rev-parse", "HEAD")
 		tree := f.git("merge-tree", "--write-tree", head, tip)
-		merge, err := f.repo.makeLanding(tree, head, Request{Branch: "work", Title: "work", SHA: tip}, 1, nil, time.Second, " run=r")
+		merge, err := f.repo.makeLanding(git.TreeID(tree), git.CommitID(head), Request{Branch: "work", Title: "work", SHA: tip}, 1, nil, time.Second, " run=r")
 		if err != nil {
 			t.Fatal(err)
 		}
