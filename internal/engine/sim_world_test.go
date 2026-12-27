@@ -938,18 +938,18 @@ func readCode(dir string) (code, error) {
 
 // The run ID goes into the landing commit, whose ID determines later
 // check durations and failures. Keep each watcher's queues independent.
-func (p *party) nextRunID(branch string) string {
+func (p *party) nextRunID(branch string) RunID {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	key := fmt.Sprintf("run %d %s", p.number, branch)
 	p.nth[key]++
-	return fmt.Sprintf("%012x", pick(p.seed, key, " ", p.nth[key])&0xffffffffffff)
+	return RunID(fmt.Sprintf("%012x", pick(p.seed, key, " ", p.nth[key])&0xffffffffffff))
 }
 
 func TestSimulationRunIDs(t *testing.T) {
-	replay := func(extra bool) []string {
+	replay := func(extra bool) []RunID {
 		w := &world{simOptions: simulation(2), nth: map[string]int{}}
-		var ids []string
+		var ids []RunID
 		for n := range 2 {
 			p := &party{world: w, number: n}
 			watcher := &Trib{nextRunID: p.nextRunID}

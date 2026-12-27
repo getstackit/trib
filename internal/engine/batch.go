@@ -14,7 +14,7 @@ type batchPolicy struct {
 	cleared    []string      // tips that failed with those, but can't be to blame
 	failed     []EvidenceKey // what the checks that failed for those had seen, as evidence keys
 	brokenHead string        // isolate fixes while this commit is the target
-	from       string        // the run that failed and led to any of this
+	from       RunID         // the run that failed and led to any of this
 	narrowed   bool          // the suspects were found with a quick check, so failures are cheap
 }
 
@@ -83,7 +83,7 @@ func (b batchPolicy) choose(head string, waiting []Request, below map[string][]R
 }
 
 // source returns the run that failed and has this work tried by itself now, if one did.
-func (b batchPolicy) source(head string, work []Request) string {
+func (b batchPolicy) source(head string, work []Request) RunID {
 	if b.brokenHead == head || b.searching(work) {
 		return b.from
 	}

@@ -417,7 +417,7 @@ func (t *Trib) finishStack(ctx context.Context, target, local string, s localSta
 				}
 				continue
 			}
-			tx := git.Transaction{{Ref: git.Ref(m.ref), Old: m.id}}
+			tx := git.Transaction{{Ref: git.Ref(m.ref), Old: string(m.id)}}
 			if err := t.repo.commands().Push(ctx, remoteName, tx); err != nil {
 				if s.Plan.Combines {
 					return err

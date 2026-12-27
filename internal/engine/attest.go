@@ -105,7 +105,7 @@ func (t *Trib) attest(target, branch, head, stage string, questions, answers []s
 	}
 	var before *Attestation
 	if m, ok := requestFor(markers, branch, head); ok {
-		message, err := t.repo.git("log", "-1", "--format=%B", m.id)
+		message, err := t.repo.git("log", "-1", "--format=%B", string(m.id))
 		if err != nil {
 			return nil, false, err
 		}

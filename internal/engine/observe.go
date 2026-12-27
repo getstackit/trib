@@ -341,7 +341,7 @@ func (o *observer) changed(before, handed map[string]string, open map[string]ope
 		}
 		switch c := u.commits[tip.sha]; {
 		case asked:
-			e.Kind, e.ID, e.Title, e.Landing = WorkHandedOver, q.marker, q.Title, string(q.id())
+			e.Kind, e.ID, e.Title, e.Landing = WorkHandedOver, string(q.marker), q.Title, string(q.id())
 			e.did(q.handedBy, q.handedAs)
 			if first {
 				e.Time = q.Time
@@ -509,7 +509,7 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 	if !promoted && (!slices.Equal(checking(was), trying) || in != run(was)) {
 		for _, request := range trying {
 			e := about(WorkChecking, request)
-			e.Among, e.Run, e.From, e.Base = len(trying), in.ID, in.From, in.Base
+			e.Among, e.Run, e.From, e.Base = len(trying), string(in.ID), string(in.From), in.Base
 			events = append(events, e)
 		}
 	}
@@ -519,7 +519,7 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 		}
 		for _, request := range t.Requests {
 			e := about(WorkChecking, request)
-			e.Among, e.Run, e.From, e.Base = len(t.Requests), t.Run.ID, t.Run.From, t.Run.Base
+			e.Among, e.Run, e.From, e.Base = len(t.Requests), string(t.Run.ID), string(t.Run.From), t.Run.Base
 			events = append(events, e)
 		}
 	}

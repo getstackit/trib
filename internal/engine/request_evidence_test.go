@@ -58,7 +58,7 @@ func TestRequestEvidenceMatchesMerge(t *testing.T) {
 		{key: c.key, check: c.name, on: thisPlatform, muted: []string{"expired"}},
 		{key: c.key, check: c.name},
 	} {
-		b.requestProof(&c, []Request{{marker: head, proofs: []evidence{e}}})
+		b.requestProof(&c, []Request{{marker: RequestID(head), proofs: []evidence{e}}})
 		if c.evidence != "" {
 			t.Fatal("accepted", e)
 		}

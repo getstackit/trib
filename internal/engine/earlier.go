@@ -175,7 +175,7 @@ func (r Repo) staysInLine(state *submissionState, branch, head, ref string) (sta
 		return nil, nil // people approve all of it
 	}
 	for _, m := range markers {
-		if m.branch != branch || m.head == head || m.stack != nil || rep.returned(RequestID(m.id)) != nil {
+		if m.branch != branch || m.head == head || m.stack != nil || rep.returned(m.id) != nil {
 			continue
 		}
 		if on, err := r.wentOn(branch, m.head, head, ref); err != nil {

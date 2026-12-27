@@ -373,11 +373,11 @@ func (t *Trib) requestProof(c *plannedCheck, work []Request) {
 				continue
 			}
 			found := passes{}
-			found.add(e, q.marker)
+			found.add(e, string(q.marker))
 			if t.proof(*c, found) == "" || t.disproved(c.kind, c.key) {
 				continue
 			}
-			c.evidence = q.marker
+			c.evidence = string(q.marker)
 			c.carried = afterMuted(afterFailures(afterMemory(trailer(c.name, c.key, e.run, e.on), e.memory), e.failed), e.muted) + " via=request"
 			return
 		}

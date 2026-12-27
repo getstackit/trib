@@ -341,9 +341,9 @@ func (l *lander) giveWay(ctx context.Context, head string, work []Request) (chec
 	if l.hotfix != "" || slices.ContainsFunc(work, Request.special) {
 		return checks, func() string { cancel(); return "" }
 	}
-	known := map[string]bool{} // the others were there when this was chosen
+	known := map[RequestID]bool{} // the others were there when this was chosen
 	for id := range l.about {
-		known[string(id)] = true
+		known[id] = true
 	}
 	mine := slices.DeleteFunc(slices.Clone(work), func(q Request) bool { _, ok := l.first[q.Branch]; return ok })
 	done, first := make(chan struct{}), ""
