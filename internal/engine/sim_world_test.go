@@ -612,7 +612,9 @@ func (w *world) join(name string) *party {
 	} else {
 		// Later arrivals need the current advertised refs. A concurrent
 		// push can remove temporary objects during a local clone.
-		w.setUp(w.dir, "clone", "--no-local", "--quiet", "remote.git", name)
+		// The default template can install hooks or an info/exclude
+		// file. Keep the same plain layout as the simulated origin.
+		w.setUp(w.dir, "clone", "--template=", "--no-local", "--quiet", "remote.git", name)
 	}
 	parties.Store(p.repo.Dir, p)
 	return p

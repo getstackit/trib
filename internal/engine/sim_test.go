@@ -140,7 +140,9 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		if err := os.WriteFile(filepath.Join(here, cfg.File), []byte(w.config()), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		w.setUp(here, "add", "--all")
+		if !stageFixture(w.judge.repo, "") {
+			w.setUp(here, "add", "--all")
+		}
 		w.setUp(here, "commit", "--quiet", "-m", "Start")
 		w.setUp(here, "push", "--quiet", "origin", "HEAD:refs/heads/main")
 		w.saveInitial(here)
