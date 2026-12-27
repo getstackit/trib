@@ -121,7 +121,7 @@ func (t *Trib) uncertain(c plannedCheck, n *tries) bool {
 
 // failsAgain runs a check some more that failed twice with the staged files and passes without
 // them. If it passes after all, that is the result, with how often it failed noted for the evidence.
-func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first Result) (Result, []Result, string, error) {
+func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job CheckJob, first Result) (Result, []Result, string, error) {
 	n := &tries{}
 	n.add(false, first.Before)
 	n.add(false, first.Tests)

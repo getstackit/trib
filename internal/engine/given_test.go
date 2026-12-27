@@ -68,7 +68,7 @@ func TestAPackageIsMadeOnce(t *testing.T) {
 
 func TestWhatAStepGives(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "gives")
-	job := Job{Step: true, Gives: []string{"version", "digest"}, Secrets: []string{"KEY"}}
+	job := StepJob{Gives: []string{"version", "digest"}, Secrets: []string{"KEY"}}
 	for left, want := range map[string]string{
 		"version=1.4\nother=x\ndigest=a=b\n":              "",
 		"version=1.4\n":                                   "left no digest",

@@ -707,10 +707,11 @@ type simBackend struct {
 	slow func() int // how many times longer it takes, or nil
 }
 
-func (b simBackend) Run(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
-	if job.Step {
-		return b.step(ctx, job, out)
+func (b simBackend) Run(ctx context.Context, scheduled Job, out io.Writer) (res Result, err error) {
+	if step, ok := scheduled.step(); ok {
+		return b.step(ctx, step, out)
 	}
+	job, _ := scheduled.check()
 	if b.odd && b.name != "judge" && !strings.HasPrefix(b.name, "client") && time.Since(b.world.start) < 20*time.Minute && b.read(job.Commit).odd(b.seed) {
 		b.count("checks without an answer")
 		if b.untold {

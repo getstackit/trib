@@ -137,7 +137,7 @@ func TestAFailureKeepsWhatWasBuilt(t *testing.T) {
 
 func TestNothingIsKeptFromAnInterruptedRun(t *testing.T) {
 	f := newFixture(t)
-	job := Job{Check: "a", Command: "ls; touch built; test ! -e slow || sleep 60", Commit: f.git("rev-parse", "main"), Keep: true}
+	job := CheckJob{Check: "a", Command: "ls; touch built; test ! -e slow || sleep 60", Commit: f.git("rev-parse", "main"), Keep: true}.scheduled()
 	run := func(ctx context.Context) string {
 		var out bytes.Buffer
 		if _, err := f.backend.Run(ctx, job, &out); err != nil && ctx.Err() == nil {
@@ -169,7 +169,7 @@ func TestNothingIsKeptFromAnInterruptedRun(t *testing.T) {
 
 func TestRunsOfOneCheckDontShareACheckout(t *testing.T) {
 	f := newFixture(t)
-	job := Job{Check: "a", Command: "test ! -e busy && touch busy && sleep 0.5 && rm busy", Commit: f.git("rev-parse", "main"), Keep: true}
+	job := CheckJob{Check: "a", Command: "test ! -e busy && touch busy && sleep 0.5 && rm busy", Commit: f.git("rev-parse", "main"), Keep: true}.scheduled()
 	done := make(chan Result)
 	for range 2 {
 		go func() {
@@ -195,7 +195,7 @@ func TestKeepingWorksInAShallowClone(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "clone")
 	f.git("clone", "-q", "--depth=1", "file://"+f.repo.Dir, dir)
 	repo := Repo{Dir: dir}
-	job := Job{Check: "a", Command: "git log --oneline | wc -l; git config remote.origin.url", Commit: f.git("rev-parse", "main"), Keep: true}
+	job := CheckJob{Check: "a", Command: "git log --oneline | wc -l; git config remote.origin.url", Commit: f.git("rev-parse", "main"), Keep: true}.scheduled()
 	var out bytes.Buffer
 	res, err := newLocal(repo, 1).Run(context.Background(), job, &out)
 	if err != nil {
@@ -229,7 +229,7 @@ func TestACleanCheckCatchesAPassThatOnlyKeptFilesExplain(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Something was built on the other machine too.
-		if res, err := a.backend.Run(context.Background(), Job{Check: "good", Command: a.command(), Commit: "main", Keep: true}, discard{}); err != nil || !res.Passed {
+		if res, err := a.backend.Run(context.Background(), CheckJob{Check: "good", Command: a.command(), Commit: "main", Keep: true}.scheduled(), discard{}); err != nil || !res.Passed {
 			t.Fatal(res, err)
 		}
 		a.push("broken")
@@ -371,7 +371,7 @@ func TestKeptFilesCantGetACommitReverted(t *testing.T) {
 func TestKeptOrigin(t *testing.T) {
 	f := newFixture(t)
 	l := newLocal(f.repo, 1)
-	job := Job{Check: "origin", Command: "true", Commit: f.git("rev-parse", "HEAD")}
+	job := CheckJob{Check: "origin", Command: "true", Commit: f.git("rev-parse", "HEAD")}
 	keep := func(fresh bool, url string) {
 		t.Helper()
 		k, err := l.keep(t.Context(), job)
@@ -408,7 +408,7 @@ func TestReuseRestoresCheckout(t *testing.T) {
 	f.write(".gitignore", "built\n")
 	f.git("commit", "-qm", "files")
 	f.git("config", "remote.origin.url", "file:///origin")
-	job := Job{Check: "reuse", Command: "true", Commit: f.git("rev-parse", "HEAD")}
+	job := CheckJob{Check: "reuse", Command: "true", Commit: f.git("rev-parse", "HEAD")}
 	l := newLocal(f.repo, 1)
 	k, err := l.keep(t.Context(), job)
 	if err != nil {

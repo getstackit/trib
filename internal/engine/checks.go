@@ -146,7 +146,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 	}
 	for _, i := range order {
 		c := checks[i]
-		logger := jobLogger(t.logger, c.jobFor(commit))
+		logger := jobLogger(t.logger, c.jobFor(commit).scheduled())
 		// A pass is remembered so that retrying a refused push doesn't repeat it.
 		mu.Lock()
 		last, seen := t.history.passed[c.key]
@@ -255,7 +255,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			doubted := false
 			job.Sure = t.persist // so that nobody looks into a fluke
-			if t.persist && !c.outside && !job.Step {
+			if t.persist && !c.outside {
 				attempts := &LocalRetries{Time: started.UTC(), Check: c.name, Key: c.key, Candidate: commit, Base: t.base, On: thisPlatform, Target: t.mutes.target()}
 				job.attempts = attempts
 				defer func() {
@@ -288,7 +288,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					// Nothing else waits, so a moment more is better than no commit.
 					res, err = persevere(ctx, func() (Result, error) {
 						output.Reset()
-						return t.backend.Run(ctx, job, &output)
+						return t.backend.Run(ctx, job.scheduled(), &output)
 					}, func(u *Untold, wait time.Duration) {
 						mu.Lock()
 						defer mu.Unlock()
@@ -298,9 +298,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				} else if t.shared != nil && !c.outside && !job.Forget && job.Hurry == nil {
 					res, err = t.shared.run(ctx, t.backend, queue, job, &output, queued)
 				} else if queued != nil {
-					res, err = queue.runQueued(ctx, job, &output, queued)
+					res, err = queue.runQueued(ctx, job.scheduled(), &output, queued)
 				} else {
-					res, err = t.backend.Run(ctx, job, &output)
+					res, err = t.backend.Run(ctx, job.scheduled(), &output)
 				}
 			} else if queued != nil {
 				close(queued)

@@ -233,7 +233,7 @@ func TestAStepGoesWhereItsSecretsAre(t *testing.T) {
 	eventually(t, "it says what is missing", func() bool {
 		return a.promoted().Why == "release waits, because no worker takes release and has KEY, ELSEWHERE"
 	})
-	job := Job{Step: true, Secrets: []string{"KEY", "ELSEWHERE"}}
+	job := StepJob{Secrets: []string{"KEY", "ELSEWHERE"}}.scheduled()
 	for i, tt := range []struct {
 		offer Offer
 		job   Job
@@ -241,8 +241,8 @@ func TestAStepGoesWhereItsSecretsAre(t *testing.T) {
 	}{
 		{Offer{Steps: true, Secrets: []string{"ELSEWHERE", "KEY"}}, job, true},
 		{Offer{Steps: true, Secrets: []string{"KEY"}}, job, false},
-		{Offer{Steps: true}, Job{Step: true}, true},
-		{Offer{}, Job{Step: true}, false}, // an older one, which would run it twice
+		{Offer{Steps: true}, StepJob{}.scheduled(), true},
+		{Offer{}, StepJob{}.scheduled(), false}, // an older one, which would run it twice
 		{Offer{}, Job{}, true},
 	} {
 		if tt.offer.trusted(tt.job) != tt.want {
@@ -278,7 +278,7 @@ func TestAPromotionWaitsForTheStepBeforeIt(t *testing.T) {
 }
 
 func TestSecretsAreHidden(t *testing.T) {
-	job := Job{Step: true, Secrets: []string{"LINES", "LONGER"}}
+	job := StepJob{Secrets: []string{"LINES", "LONGER"}}
 	for _, chunk := range []int{1, 3, 7, 1000, 1 << 20} {
 		var out bytes.Buffer
 		m := maskFor(job, &out)

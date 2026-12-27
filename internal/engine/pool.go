@@ -91,7 +91,7 @@ func (p *Pool) Run(ctx context.Context, job Job, out io.Writer) (res Result, err
 func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued chan<- struct{}) (res Result, err error) {
 	t := &task{job: job, ctx: ctx, ended: make(chan outcome, 1), came: time.Now(), queued: time.Now()}
 	p.mu.Lock()
-	if job.Forget {
+	if check, ok := job.check(); ok && check.Forget {
 		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
 	}
 	p.put(t)
@@ -175,7 +175,7 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 		return
 	}
 	name := t.worker.Name
-	if t.job.Step {
+	if t.job.isStep() {
 		p.free(t)
 		t.ended <- outcome{err: fmt.Errorf("nobody can tell how it ended: worker %s had it, and %s", name, why)}
 		return

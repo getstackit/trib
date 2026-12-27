@@ -38,7 +38,7 @@ func secretNames() (names []string) {
 }
 
 // secretEnv is what a step gets of this machine's secrets.
-func secretEnv(job Job) (env []string, err error) {
+func secretEnv(job StepJob) (env []string, err error) {
 	for _, name := range job.Secrets {
 		value := os.Getenv(secretPrefix + name)
 		if value == "" {
@@ -51,11 +51,12 @@ func secretEnv(job Job) (env []string, err error) {
 
 // trusted says whether a worker may have a job. An older one would run a step that failed again.
 func (o Offer) trusted(job Job) bool {
-	return !job.Step || o.Steps && !slices.ContainsFunc(job.Secrets, func(name string) bool { return !slices.Contains(o.Secrets, name) })
+	step, ok := job.step()
+	return !ok || o.Steps && !slices.ContainsFunc(step.Secrets, func(name string) bool { return !slices.Contains(o.Secrets, name) })
 }
 
 // readGiven reads what a step left in its file, as lines of name=value.
-func readGiven(path string, job Job) (map[string]string, error) {
+func readGiven(path string, job StepJob) (map[string]string, error) {
 	if len(job.Gives) == 0 {
 		return nil, nil
 	}
@@ -100,7 +101,8 @@ func gaveAll(given map[string]string, names []string) error {
 	return nil
 }
 
-func wants(job Job) string {
+func wants(j Job) string {
+	job, _ := j.step()
 	if len(job.Secrets) == 0 {
 		return ""
 	}
@@ -115,7 +117,7 @@ type mask struct {
 	held    []byte
 }
 
-func maskFor(job Job, out io.Writer) *mask {
+func maskFor(job StepJob, out io.Writer) *mask {
 	m := &mask{out: out}
 	for _, name := range job.Secrets {
 		// A key can have several lines, and a program may print only one of them.
@@ -197,7 +199,7 @@ func (t *Trib) tryStep(ctx context.Context, name string, step cfg.Step, commit s
 	for variable, value := range step.Given(given) {
 		vars = append(vars, variable+"="+value)
 	}
-	job := Job{Check: CheckName(name), Step: true, Secrets: step.Secrets, Gives: step.Gives}
+	job := StepJob{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives}
 	var res Result
 	var err error
 	switch command := step.StepCommand.(type) {
@@ -227,7 +229,7 @@ func stepEnd(err error) string {
 	return err.Error()
 }
 
-func (t *Trib) stepOnWorker(ctx context.Context, job Job, step cfg.WorkerCommand, commit string, vars []string, out io.Writer, asks bool, say func(string)) (Result, error) {
+func (t *Trib) stepOnWorker(ctx context.Context, job StepJob, step cfg.WorkerCommand, commit string, vars []string, out io.Writer, asks bool, say func(string)) (Result, error) {
 	with := cfg.Params{}
 	for _, kv := range vars {
 		name, value, _ := strings.Cut(kv, "=")
@@ -247,14 +249,14 @@ func (t *Trib) stepOnWorker(ctx context.Context, job Job, step cfg.WorkerCommand
 		}
 	}
 	if t.makers.backend != nil {
-		return t.makers.backend.Run(ctx, job, out)
+		return t.makers.backend.Run(ctx, job.scheduled(), out)
 	}
-	return t.backend.Run(ctx, job, out)
+	return t.backend.Run(ctx, job.scheduled(), out)
 }
 
 // stepHere runs an installed program on this machine. Unlike an adapter it gets only the
 // secrets that it names.
-func (t *Trib) stepHere(ctx context.Context, job Job, step cfg.ServerProgram, vars []string, out io.Writer) (res Result, err error) {
+func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram, vars []string, out io.Writer) (res Result, err error) {
 	secrets, err := secretEnv(job)
 	if err != nil {
 		return res, err

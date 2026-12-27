@@ -281,7 +281,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 
 	lane, _ := w.offer.lane(StageName(job.Kind))
 	patience := w.beat
-	if job.Step {
+	if job.isStep() {
 		patience = 0
 	}
 	if w.bench.begin(ctx, w, lane, patience) {
@@ -295,10 +295,11 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 		return
 	}
 
-	if sent.Doubts {
-		job.Doubt = func(output []byte, took time.Duration) {
+	if check, ok := job.check(); sent.Doubts && ok {
+		check.Doubt = func(output []byte, took time.Duration) {
 			say(JobNews{Doubt: append([]byte{}, output...), Took: took})
 		}
+		job = check.scheduled()
 	}
 	var output bytes.Buffer
 	var res Result

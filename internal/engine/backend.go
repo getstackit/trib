@@ -27,10 +27,20 @@ import (
 type CheckName = protocol.CheckName
 type StageName = protocol.StageName
 
-// Job is one check to run against one commit.
+// Job carries either a check or a step through the shared scheduler.
+// A zero policy is an ordinary check with a fresh checkout.
 type Job struct {
+	jobCommand
+	policy jobPolicy
+}
+
+type jobCommand struct {
 	scheduler.Priority
-	protocol.JobSpec
+	Check           CheckName
+	Command, Commit string
+	Files, Env      []string
+	Kind            StageName
+	Began           time.Time
 	// Since changes when what earlier runs left can't be trusted any more, on any machine.
 	Since string
 	// Limit is how long the command can run before that counts as a failure, if it isn't zero.
@@ -40,24 +50,75 @@ type Job struct {
 	Turn func(Turn)
 	// Waits, if there is one, hears why no worker can take the job.
 	Waits func(why string)
-	// Asks says that a step only answers something, over and over. That is no reason to have
-	// more workers.
-	Asks bool
 	// Hurry, if there is one, is closed when somebody starts to wait for a job that was aside.
 	Hurry <-chan struct{}
+	// Tape, if there is one, gets what the command prints while it runs.
+	Tape    *Tape
+	scratch string
+	slot    string // which of the jobs at once it is, on a worker
+}
+
+type jobPolicy interface{ jobPolicy() }
+
+// CheckJob can share a checkout, retry, and collect test results.
+type CheckJob struct {
+	jobCommand
+	checkPolicy
+}
+
+type checkPolicy struct {
+	Keep   bool // may start from a previous checkout
+	Once   bool // accept a failure in a reused checkout
+	Forget bool // invalidate previous checkouts before starting
+	Tests  string
+	Muted  []string
 	// Sure has a job that failed run again from nothing, whatever it began with, so that a
 	// fluke doesn't count.
 	Sure bool
 	// Doubt, if there is one, hears what the job printed when it failed, before it runs
 	// again from nothing.
-	Doubt func(output []byte, took time.Duration)
-	// Tape, if there is one, gets what the command prints while it runs.
-	Tape *Tape
-
+	Doubt      func(output []byte, took time.Duration)
 	comparison bool          // this job runs the version below the staged tree
 	attempts   *LocalRetries // private to this commit check
-	scratch    string
-	slot       string // which of the jobs at once it is, on a worker
+}
+
+// StepJob has effects outside its checkout. Only steps receive secrets
+// or leave values for other jobs. They cannot opt into check retries.
+type StepJob struct {
+	jobCommand
+	stepPolicy
+}
+
+type stepPolicy struct {
+	Secrets, Gives []string
+	Asks           bool // a repeated question does not justify scaling up
+}
+
+func (checkPolicy) jobPolicy() {}
+func (stepPolicy) jobPolicy()  {}
+
+func (j CheckJob) scheduled() Job { return Job{j.jobCommand, j.checkPolicy} }
+func (j StepJob) scheduled() Job  { return Job{j.jobCommand, j.stepPolicy} }
+
+func (j Job) step() (StepJob, bool) {
+	p, ok := j.policy.(stepPolicy)
+	if !ok {
+		return StepJob{}, false
+	}
+	return StepJob{j.jobCommand, p}, true
+}
+
+func (j Job) isStep() bool {
+	_, ok := j.policy.(stepPolicy)
+	return ok
+}
+
+func (j Job) check() (CheckJob, bool) {
+	p, ok := j.policy.(checkPolicy)
+	if !ok && j.policy != nil {
+		return CheckJob{}, false
+	}
+	return CheckJob{j.jobCommand, p}, true
 }
 
 // Turn says that a job runs now, or that it has to wait again.
@@ -231,16 +292,22 @@ func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (re
 		job.slot = fmt.Sprint(n)
 	}
 
+	check, ok := job.check()
+	if !ok {
+		err = l.runClean(ctx, job, out, &res)
+		return res, err
+	}
+	return l.runCheck(ctx, check, out, res)
+}
+
+func (l *Local) runCheck(ctx context.Context, job CheckJob, out io.Writer, res Result) (Result, error) {
 	if job.Forget {
 		if err := l.forget(job.Check); err != nil {
 			return res, err
 		}
 	}
-	if job.Step {
-		return res, l.runClean(ctx, job, out, &res)
-	}
 	if !job.Sure {
-		err = l.runOnce(ctx, job, out, &res)
+		err := l.runOnce(ctx, job, out, &res)
 		return res, err
 	}
 	var first bytes.Buffer
@@ -256,7 +323,7 @@ func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (re
 	if job.Doubt != nil {
 		job.Doubt(first.Bytes(), res.Run)
 	}
-	if err := l.runClean(ctx, job, out, &res); err != nil {
+	if err := l.runClean(ctx, job.scheduled(), out, &res); err != nil {
 		return res, err
 	}
 	if res.Passed {
@@ -268,13 +335,13 @@ func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (re
 }
 
 // tolerates says that only muted tests failed, so that running it again tells nothing new.
-func (j Job) tolerates(res Result) bool {
+func (j CheckJob) tolerates(res Result) bool {
 	_, only := onlyMuted(string(j.Check), res, j.Muted)
 	return only
 }
 
 // runOnce runs a job where it left off, if it may, and otherwise from nothing.
-func (l *Local) runOnce(ctx context.Context, job Job, out io.Writer, res *Result) error {
+func (l *Local) runOnce(ctx context.Context, job CheckJob, out io.Writer, res *Result) error {
 	if job.Keep {
 		start := time.Now()
 		k, err := l.keep(ctx, job)
@@ -287,16 +354,16 @@ func (l *Local) runOnce(ctx context.Context, job Job, out io.Writer, res *Result
 		}
 		res.Note = fmt.Sprintf("couldn't keep its checkout, so it started from nothing: %v", err)
 	}
-	return l.runClean(ctx, job, out, res)
+	return l.runClean(ctx, job.scheduled(), out, res)
 }
 
 // runKept runs a job in a kept checkout. What earlier runs left there could be what
 // makes it fail, so a failure only counts if it also fails without that.
-func (l *Local) runKept(ctx context.Context, job Job, k *kept, out io.Writer, res *Result) error {
+func (l *Local) runKept(ctx context.Context, job CheckJob, k *kept, out io.Writer, res *Result) error {
 	reusable := false
 	defer func() { k.release(reusable) }()
 	var output bytes.Buffer
-	if err := l.check(ctx, job, k.dir, k.temp(), &output, res); err != nil {
+	if err := l.check(ctx, job.scheduled(), k.dir, k.temp(), &output, res); err != nil {
 		if untold(err) != nil {
 			reusable = true // that is about something else than the files
 			output.WriteTo(out)
@@ -312,7 +379,7 @@ func (l *Local) runKept(ctx context.Context, job Job, k *kept, out io.Writer, re
 	if job.Doubt != nil {
 		job.Doubt(output.Bytes(), res.Run)
 	}
-	if err := l.runClean(ctx, job, out, res); err != nil {
+	if err := l.runClean(ctx, job.scheduled(), out, res); err != nil {
 		return err
 	}
 	if res.Passed {
@@ -372,8 +439,9 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	}
 	var said lastWords
 	out = io.MultiWriter(out, &said)
-	hide := maskFor(job, out)
-	if job.Step {
+	step, isStep := job.step()
+	hide := maskFor(step, out)
+	if isStep {
 		out = hide
 	}
 	cmd := l.command(limited, dir, out, shell[0], shell[1:]...)
@@ -406,16 +474,17 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		cmd.Env = append(cmd.Env, "TMPDIR="+dir, "GOTMPDIR="+dir, "GOMAXPROCS="+strconv.Itoa(cpus))
 	}
 	given := filepath.Join(temp, "gives")
-	if job.Step {
-		env, err := secretEnv(job)
+	if isStep {
+		env, err := secretEnv(step)
 		if err != nil {
 			return err
 		}
 		cmd.Env = append(append(cmd.Env, env...), givesVariable+"="+given)
 	}
+	check, _ := job.check()
 	res.Tests = nil
-	if job.Tests != "" {
-		if err := clearReports(dir, job.Tests); err != nil {
+	if check.Tests != "" {
+		if err := clearReports(dir, check.Tests); err != nil {
 			return fmt.Errorf("clearing the test reports of %s: %w", job.Check, err)
 		}
 	}
@@ -423,13 +492,13 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	hide.flush()
 	res.Run += took
 	res.Memory = max(res.Memory, memory)
-	if job.Tests != "" && ctx.Err() == nil {
-		res.Tests = readReports(dir, job.Tests)
+	if check.Tests != "" && ctx.Err() == nil {
+		res.Tests = readReports(dir, check.Tests)
 	}
-	if job.attempts != nil && ctx.Err() == nil && !job.Step {
+	if check.attempts != nil && ctx.Err() == nil {
 		var status *exec.ExitError
 		if err == nil || (errors.As(err, &status) && status.ExitCode() != untoldStatus) {
-			job.attempts.record(job.comparison, res.Tests, took, err == nil && !late, late, said)
+			check.attempts.record(check.comparison, res.Tests, took, err == nil && !late, late, said)
 		}
 	}
 	if late && ctx.Err() == nil {
@@ -444,8 +513,8 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		return &Untold{Checks: []string{string(job.Check)}, Said: said.String()}
 	}
 	res.Passed = err == nil
-	if job.Step && res.Passed {
-		res.Given, err = readGiven(given, job)
+	if isStep && res.Passed {
+		res.Given, err = readGiven(given, step)
 		return err
 	}
 	return nil

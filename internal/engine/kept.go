@@ -30,7 +30,7 @@ func (k *kept) temp() string { return k.dir + ".tmp" }
 // keep finds a checkout that no other run of the check is using, in this process
 // or any other, and gives it a commit's files. The locks are in the repository, out
 // of reach of the account that checks run as.
-func (l *Local) keep(ctx context.Context, job Job) (*kept, error) {
+func (l *Local) keep(ctx context.Context, job CheckJob) (*kept, error) {
 	common, locks, err := l.keeping()
 	if err != nil {
 		return nil, err

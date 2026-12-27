@@ -228,8 +228,8 @@ func (t *Trib) missing(check string, tests *Tests) (n int, known bool) {
 }
 
 // runForgiving runs a job for a check, and lets it pass if only muted tests failed.
-func (t *Trib) runForgiving(ctx context.Context, backend Backend, c plannedCheck, job Job, out io.Writer) (Result, error) {
-	res, err := backend.Run(ctx, job, out)
+func (t *Trib) runForgiving(ctx context.Context, backend Backend, c plannedCheck, job CheckJob, out io.Writer) (Result, error) {
+	res, err := backend.Run(ctx, job.scheduled(), out)
 	if err == nil {
 		t.forgive(c, &res)
 	}

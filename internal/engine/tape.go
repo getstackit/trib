@@ -131,7 +131,7 @@ type tapes struct {
 
 // open returns the tape for a job. The same job has the same one each time, so that everyone
 // who waits for it can say which that is.
-func (ts *tapes) open(job Job) *Tape {
+func (ts *tapes) open(job CheckJob) *Tape {
 	if ts == nil {
 		return nil
 	}

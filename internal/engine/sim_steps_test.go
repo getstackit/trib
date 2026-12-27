@@ -32,7 +32,7 @@ func (w *world) asksStep() bool { return w.steps() && w.chance(50, "asks a step"
 
 // step runs what goes before a deployment. It has an effect, so it may only start again if it
 // said that it isn't done yet.
-func (b simBackend) step(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
+func (b simBackend) step(ctx context.Context, job StepJob, out io.Writer) (res Result, err error) {
 	if job.Check == "package" {
 		return b.makePackage(ctx, job)
 	}
@@ -90,7 +90,7 @@ func (b simBackend) step(ctx context.Context, job Job, out io.Writer) (res Resul
 
 // makePackage is the step that others need. A trib watch that is replaced right after it can
 // forget the answer, so there can be a few more than commits.
-func (b simBackend) makePackage(ctx context.Context, job Job) (res Result, err error) {
+func (b simBackend) makePackage(ctx context.Context, job StepJob) (res Result, err error) {
 	if strings.Contains(job.Command, "TRIB_STAGE") || strings.Contains(job.Command, "TRIB_PROMOTION") {
 		b.fail("a package hears what it is for: %s", job.Command)
 	}
