@@ -52,3 +52,26 @@ func TestWithdrawSelectedPull(t *testing.T) {
 		t.Fatal(q)
 	}
 }
+
+func TestWithdrawSelectedPullDefersChangedBranch(t *testing.T) {
+	a, b := withForge(t, "")
+	a.onTop("work", "origin/main", "one")
+	tip := a.git("rev-parse", "HEAD")
+	b.pulls(adapter.Pull{Branch: "work", Head: tip, Submit: true, Reviews: approved(tip)})
+	b.mustTick()
+	requests := b.queued().Requests
+	if len(requests) != 1 || requests[0].autoPull == 0 {
+		t.Fatal(requests)
+	}
+
+	// The branch moved after the watcher scanned it. Wait for a fresh
+	// scan before acting on the withdrawal.
+	a.git("commit", "--allow-empty", "-qm", "more work")
+	a.git("push", "-q", "origin", "work")
+	l := lander{Trib: b.Trib, branch: "main"}
+	l.report.Pulls = &Pulls{}
+	l.submitPulls(t.Context(), "origin/main", &unlanded{}, requests)
+	if got := a.atRemote(requests[0].markerRef); got == "" || got != requests[0].marker {
+		t.Fatalf("request changed before the next scan: %q", got)
+	}
+}

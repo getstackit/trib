@@ -31,11 +31,16 @@ func (l *lander) submitPulls(ctx context.Context, ref string, u *unlanded, reque
 	if l.hotfix != "" || p == nil || p.Error != "" || ctx.Err() != nil {
 		return
 	}
+	var withdrawn []staleRequest
 	for _, q := range requests {
 		if q.autoPull != 0 && !l.selected(q) {
-			l.cleanRequests(ctx, []marker{{ref: q.markerRef, id: q.marker}})
+			withdrawn = append(withdrawn, staleRequest{
+				branch: q.Branch, ref: q.markerRef, id: q.marker,
+				tip: q.SHA,
+			})
 		}
 	}
+	l.cleanRequests(ctx, withdrawn)
 	if l.report.Pause.refuses() {
 		return
 	}

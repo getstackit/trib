@@ -325,7 +325,12 @@ type queueScan struct {
 	commits  map[string]workCommit
 	tips     []tip
 	requests []Request
-	stale    []marker
+	stale    []staleRequest
+}
+
+type staleRequest struct {
+	marker
+	tip string // source branch at the time of the scan, empty if absent
 }
 
 // scan matches requests only to unmerged branch tips. A push or deletion
@@ -379,7 +384,16 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 	}
 	slices.SortStableFunc(found, func(a, b Request) int { return a.Time.Compare(b.Time) })
 	scan.requests = append(hotfixes, found...)
-	scan.stale = slices.DeleteFunc(markers, func(m marker) bool { return used[m.ref] })
+	for _, m := range markers {
+		if used[m.ref] {
+			continue
+		}
+		tip, err := r.ref(protocol.Branches + m.branch)
+		if err != nil {
+			return queueScan{}, err
+		}
+		scan.stale = append(scan.stale, staleRequest{marker: m, tip: tip})
+	}
 	return scan, nil
 }
 
@@ -390,15 +404,33 @@ func (r Repo) requests(target, head string) ([]Request, error) {
 
 // Clean up withdrawn or independently merged work. A concurrent resubmission
 // wins the lease. Any leftover refs will be retried on the next pass.
-func (l *lander) cleanRequests(ctx context.Context, stale []marker) {
+func (l *lander) cleanRequests(ctx context.Context, stale []staleRequest) {
 	if len(stale) == 0 {
+		return
+	}
+	// A fetch can observe the source branch before a concurrent submission
+	// and its request marker afterwards. The marker lease alone would then
+	// happily delete a valid request. Defer changed branches to the next scan.
+	refs := make([]git.Ref, len(stale))
+	for i, m := range stale {
+		refs[i] = git.Branch(m.branch)
+	}
+	now, err := l.repo.commands().RemoteRefs(ctx, remoteName, refs...)
+	if err != nil {
+		fmt.Fprintf(l.out, "could not confirm old landing requests: %v\n", err)
 		return
 	}
 	args := []string{"push", "--quiet", "--no-verify"}
 	var deletes []string
-	for _, m := range stale {
+	for i, m := range stale {
+		if string(now[refs[i]]) != m.tip {
+			continue
+		}
 		args = append(args, "--force-with-lease="+m.ref+":"+m.id)
 		deletes = append(deletes, ":"+m.ref)
+	}
+	if len(deletes) == 0 {
+		return
 	}
 	args = append(args, remoteName)
 	if _, err := l.repo.commands().Remote(ctx, append(args, deletes...)...); err != nil {
