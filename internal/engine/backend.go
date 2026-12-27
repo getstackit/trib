@@ -37,7 +37,7 @@ type Job struct {
 	Limit time.Duration
 	// Turn, if there is one, hears when a job that gives way to others or needs a worker gets
 	// its turn, and when it has to wait again.
-	Turn func(running bool)
+	Turn func(Turn)
 	// Waits, if there is one, hears why no worker can take the job.
 	Waits func(why string)
 	// Asks says that a step only answers something, over and over. That is no reason to have
@@ -58,6 +58,13 @@ type Job struct {
 	attempts   *LocalRetries // private to this commit check
 	scratch    string
 	slot       string // which of the jobs at once it is, on a worker
+}
+
+// Turn says that a job runs now, or that it has to wait again.
+type Turn struct {
+	Running bool
+	// Why has what took it from where it ran, if it did, and Worker who had it, if that was one.
+	Why, Worker string
 }
 
 // Result is the answer to a job, and where the time went.

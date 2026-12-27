@@ -60,7 +60,9 @@ type Request struct {
 	Makers
 	Extent
 
+	proofs            []evidence         // carried by the request, separate from branch history
 	reviewRefused     bool               // the refusal may be for an included branch rather than this request
+	autoPull          int                // forge request number, zero for manual submissions
 	handedBy          Makers             // who handed it over
 	asksFirst         *First             // what the request says about its priority
 	marker, markerRef string             // request ref object, separate from the work at SHA, and where it is

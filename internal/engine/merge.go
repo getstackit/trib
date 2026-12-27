@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -12,6 +13,17 @@ import (
 // merge returns the files that result from merging work into head, without
 // touching any checkout, or why they can't be merged.
 func (r Repo) merge(head, work, branch string) (tree, why string, err error) {
+	// When the work was based directly on head there is nothing to
+	// reconcile. Keep both parents in the landing commit as usual.
+	if isID(head) && isID(work) {
+		if tree, parents, ok := r.looseLinks(work); ok && slices.Contains(parents, head) && r.plainHistory() {
+			if kind, _, ok := r.object(head); ok && kind == "commit" {
+				if kind, _, ok := r.object(tree); ok && kind == "tree" {
+					return tree, "", nil
+				}
+			}
+		}
+	}
 	out, err := r.git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, work)
 	tree, conflicts, _ := strings.Cut(out, "\n")
 	if exitCode(err) == 1 {
@@ -90,6 +102,9 @@ func (r Repo) contains(ref, commit string) (bool, error) {
 		if out, ok := r.recall(recent(ref)); ok && strings.Contains("\x00\n"+out, "\x00\n"+commit+"\n") {
 			return true, nil
 		}
+	}
+	if on, ok := r.nearAncestor(ref, commit); ok {
+		return on, nil
 	}
 	_, err := r.git("merge-base", "--is-ancestor", commit, ref)
 	if exitCode(err) == 1 {

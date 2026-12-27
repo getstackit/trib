@@ -39,7 +39,7 @@ func TestWorkerJobCompatibility(t *testing.T) {
 
 			j.Urgent, j.Behind, j.Beside, j.Quick = true, true, true, true
 			j.TypicalSeconds = 12
-			j.Turn = func(bool) {}
+			j.Turn = func(Turn) {}
 			j.Hurry = make(chan struct{})
 			j.Doubt = func([]byte, time.Duration) {}
 			j.Tape = new(Tape)

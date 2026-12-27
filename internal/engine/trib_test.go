@@ -77,7 +77,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("PATH", testAdapter(cache)+":"+os.Getenv("PATH"))
 	os.Setenv(adapter.PrivatePrefix+"SECRET", "hush")
 	runGit = simulated(fixtureTransport(testGit))
-	newReportStorage = simulatedReports
+	newObjectStorage = fixtureObjects
 	runProgram = simulatedPrograms(runProgram)
 	environmentClient.Transport = simulatedSites{http.DefaultTransport}
 	debug.SetGCPercent(400) // there is little to collect, and the processors have enough to do
@@ -282,6 +282,9 @@ func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 	put(filepath.Join(own, "refs", "remotes", "origin", "HEAD"), "ref: refs/remotes/origin/main\n")
 	repo, out := Repo{Dir: dir}, &bytes.Buffer{}
 	b := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, a.log}
+	shareGit(t, a.repo)
+	shareGit(t, b.repo)
+	shareGit(t, Repo{Dir: remote})
 	t.Cleanup(b.environments.wg.Wait)
 	return a, b
 }
@@ -954,7 +957,7 @@ func TestReportsThatStopOrGoOutOfDate(t *testing.T) {
 func TestParseTrailers(t *testing.T) {
 	message := "title\n\nTrib-Evidence: test passed key=aa run=1s failed=2 on=linux/arm64 muted=a:b,:c new=field\n\nmiddle\n" +
 		"Trib-Evidence: lint failed key=bb\nTrib-Evidence: junk\nTrib-Evidence: vet passed key=cc\n"
-	want := []evidence{{"test", "aa", time.Second, 2, "linux/arm64", []string{"a:b", ":c"}}, {check: "vet", key: "cc"}}
+	want := []evidence{{"test", false, "aa", time.Second, 2, "linux/arm64", []string{"a:b", ":c"}}, {check: "vet", key: "cc"}}
 	if got := parseTrailers(message); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

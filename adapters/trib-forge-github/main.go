@@ -3,7 +3,7 @@
 //
 // It works on the repository that the remote's URL leads to, or on GH_REPO if that is
 // set, as [HOST/]OWNER/REPO. For a private repository it needs a token that can read
-// pull requests, in TRIB_ADAPTER_GITHUB_TOKEN, GH_TOKEN or GITHUB_TOKEN. It never writes.
+// pull requests, in TRIB_ADAPTER_GITHUB_TOKEN, GH_TOKEN or GITHUB_TOKEN. It writes commit statuses only when explicitly asked.
 //
 // It also reads GitHub's webhooks, which have to be signed with the secret in
 // TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET.
@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -58,7 +59,7 @@ func approves(text string) bool {
 	return word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
 }
 
-func main() { adapter.ForgeWithNews(pulls, news) }
+func main() { adapter.ForgeWithStatus(pulls, news, status) }
 
 func pulls(ctx context.Context, req adapter.PullsRequest) (adapter.PullsAnswer, error) {
 	repo, err := github.Open(ctx, req.Remote)
@@ -127,8 +128,10 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		return a, err
 	}
 	a.Pulls = []adapter.Pull{}
+	mode := os.Getenv(adapter.PrivatePrefix + "GITHUB_SUBMIT")
 	for i, p := range chosen {
-		a.Pulls = append(a.Pulls, adapter.Pull{Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Draft: p.Draft, Stacked: p.Stack != nil,
+		submit := mode == "approved" || mode == "label" && slices.ContainsFunc(p.Labels, func(l struct{ Name string }) bool { return l.Name == "trib:land" })
+		a.Pulls = append(a.Pulls, adapter.Pull{Submit: submit, Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Draft: p.Draft, Stacked: p.Stack != nil,
 			Reviews: slices.DeleteFunc(said[i], func(r adapter.Review) bool { return !trusted[slices.Index(people, r.By)] })})
 	}
 	return a, nil

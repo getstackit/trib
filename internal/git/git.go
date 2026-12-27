@@ -25,6 +25,16 @@ func (r Repository) TopLevel(ctx context.Context) (string, error) {
 }
 
 func (r Repository) CurrentBranch(ctx context.Context) (string, error) {
+	// A plain local branch can be read directly. Git handles detached
+	// HEAD, symbolic chains, other ref backends and subdirectories.
+	if ctx.Err() == nil {
+		if dir := r.plainGitDir(); dir != "" {
+			dirs := Directories{Worktree: dir, Common: dir}
+			if ref, id := dirs.ResolveRef("HEAD"); id != "" && strings.HasPrefix(ref.String(), "refs/heads/") {
+				return strings.TrimPrefix(ref.String(), "refs/heads/"), nil
+			}
+		}
+	}
 	// --short can return heads/name when a tag also has this name.
 	ref, err := r.Run(ctx, "symbolic-ref", "--quiet", "HEAD")
 	return strings.TrimPrefix(ref, "refs/heads/"), err

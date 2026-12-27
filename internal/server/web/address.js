@@ -40,20 +40,12 @@ const single = ["track", "find", "by", "me"];
 // How the page is laid out isn't what someone looks at, so it isn't in the address.
 export const layout = ["asks", "times", "events", "key", "labels"];
 
-// A landing run is open where its address leads.
-const implied = show => show.startsWith("run ") ? `event ${show}` : "";
-
-export function openRun(view) {
-  const key = implied(view.show);
-  if (key) view.open.add(key).add("events");
-}
-
 // write returns the address of a view, below the root.
 export function write(view) {
   const query = new URLSearchParams(single.filter(name => view[name]).map(name => [name, view[name]]));
   for (const key of view.open) {
     if (key.startsWith("piece ")) query.append("work", key.slice(6));
-    else if (!layout.includes(key) && key !== implied(view.show)) query.append("open", key);
+    else if (!layout.includes(key)) query.append("open", key);
   }
   for (const key of view.unfold) query.append("unfold", key);
   const path = pathOf(view);
@@ -70,6 +62,11 @@ export function parse(url) {
   if (first === "promote" && name) [view.show, view.stage, view.commit] = ["promote", rest[0], rest[1] ?? ""];
   else if (Object.hasOwn(kindAt, first) && name) view.show = `${kindAt[first]} ${name}`; // workers is also a place
   else if (Object.hasOwn(placeAt, first)) view.show = placeAt[first];
-  openRun(view);
+  // A landing run opened in the list of events before it had a view.
+  const run = [...view.open].find(key => key.startsWith("event run "));
+  if (run) {
+    view.open.delete(run);
+    view.show = run.slice(6);
+  }
   return view;
 }

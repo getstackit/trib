@@ -31,9 +31,11 @@ export function usualOf(data, job) {
 
 // isSlow is for a job that takes far longer than it usually does, as it may be stuck.
 export function isSlow(data, job) {
-  const usual = usualOf(data, job);
-  return usual > 0 && since(job.since) > Math.max(1.8 * usual, usual + 60);
+  return overdue(usualOf(data, job), since(job.since));
 }
+
+// overdue says whether that many seconds are far more than the usual ones, if those are known.
+export const overdue = (usual, seconds) => usual > 0 && seconds > Math.max(1.8 * usual, usual + 60);
 
 // place is a square that fills up as its job gets to the time that it usually takes.
 function place(busy, part = 1) {

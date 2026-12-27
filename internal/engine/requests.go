@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ func (q Request) id() RequestID {
 }
 
 type marker struct {
+	proofs          []evidence
 	id, head, title string
 	notice          *announcement // consumed atomically when handing over this branch
 	branch          string        // the work it hands over
@@ -40,6 +42,7 @@ type marker struct {
 	when            time.Time
 	by              Makers
 	stack           *adapter.StackPlan // what it says about a stack, if it lands a whole one
+	pull            int                // forge submission bound to this pull request
 	first           *First             // what it says about its priority
 }
 
@@ -71,12 +74,15 @@ func (r Repo) markers(target string) ([]marker, error) {
 		if err != nil {
 			return nil, err
 		}
-		m := marker{id: f[1], head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
+		m := marker{proofs: parseTrailers(f[5]), id: f[1], head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
 			by: readMakers(said(f[5], agentTrailer), said(f[5], personTrailer))}
 		if branch, ok := strings.CutPrefix(f[0], branches); ok {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(f[0], protocol.Branches)
 		} else {
 			m.name = strings.TrimPrefix(f[0], refs)
+		}
+		if ids := said(f[5], pullTrailer); len(ids) > 0 {
+			m.pull, _ = strconv.Atoi(ids[0])
 		}
 		m.branch = m.name
 		if of := said(f[5], branchTrailer); len(of) > 0 {
@@ -250,6 +256,9 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 // may be replaced, and its branch must never be pushed here.
 func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) error {
 	title := strings.Join(strings.Fields(m.title), " ")
+	for _, proof := range t.localProofs(m.head, target) {
+		trailers = append(trailers, proof+"\n")
+	}
 	// A retry in the same second must not inherit the previous verdict.
 	message := fmt.Sprintf("%s\n\nSubmitted: %d\n%s", title, time.Now().UnixNano(), strings.Join(trailers, ""))
 	by := t.by
@@ -328,7 +337,7 @@ type staleRequest struct {
 // withdraws the request, even if no client was there to clear its ref.
 func (r Repo) scan(target, head string) (queueScan, error) {
 	defer r.lockRefs()()
-	tips, err := r.tips(head)
+	scan, err := r.scanBranches(target, head)
 	if err != nil {
 		return queueScan{}, err
 	}
@@ -336,7 +345,6 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 	if err != nil {
 		return queueScan{}, err
 	}
-	scan := queueScan{tips: tips}
 	if !isHotfixBranch(target) {
 		if err := scan.includeEarlier(r, target, head, markers); err != nil {
 			return queueScan{}, err
@@ -367,8 +375,9 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		}
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
-			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref,
+			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
 			handedBy: m.by, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
+		q.autoPull = m.pull
 		if !contains(found, q.SHA) {
 			found = append(found, q)
 		}
@@ -438,7 +447,7 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 		if q.reverts != "" || len(q.restores) > 0 {
 			continue
 		}
-		if q.consolidated() || l.hotfix != "" {
+		if q.autoPull != 0 || q.consolidated() || l.hotfix != "" {
 			want[git.Branch(q.Branch)] = git.CommitID(q.SHA)
 		} else {
 			below[q.work()] = append(below[q.work()], q.SHA)

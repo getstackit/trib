@@ -1,6 +1,6 @@
 // Works out what a landing run did from its events, newest first. A run is one go at landing
 // some work: it goes on top of the branch, is checked once, and then it lands or it doesn't.
-import { length, list, pieceIs } from "./words.js";
+import { clock, length, list, pieceIs } from "./words.js";
 
 const ends = { "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
 
@@ -17,6 +17,17 @@ export function around(id, all) {
   return [...found];
 }
 
+// interrupt notes that a check had to stop and starts again, which is at a time that comes later.
+function interrupt(c, what) {
+  c.again = [...c.again ?? [], what];
+  Object.assign(c, { state: "waiting", started: undefined });
+}
+
+// againOf says that a check started again and why, for one of those times.
+export function againOf({ at, seconds, why }) {
+  return `${at ? `Started again at ${clock(at)}` : "Waits to start again"}, after ${length(seconds ?? 0)}${why ? `: ${why}` : ""}`;
+}
+
 // runOf also looks at other events, to find what became of the work that it left undone.
 export function runOf(id, steps, all = steps) {
   const inOrder = steps.toReversed(), end = inOrder.find(e => e.kind === "run-ended"), first = inOrder.find(e => e.run === id) ?? inOrder[0];
@@ -25,7 +36,13 @@ export function runOf(id, steps, all = steps) {
     if (e.kind.startsWith("check-")) {
       const c = checks.get(e.check) ?? { name: e.check, state: "running", failed: 0 };
       checks.set(e.check, c);
-      if (e.kind === "check-started") Object.assign(c, { state: "running", started: e.time, reused: false });
+      if (e.kind === "check-started") {
+        // Versions of trib before check-interrupted only said that it started once more.
+        if (c.state === "running" && c.started) interrupt(c, { seconds: (new Date(e.time) - new Date(c.started)) / 1000 });
+        const last = c.again?.at(-1);
+        if (last && !last.at) last.at = e.time;
+        Object.assign(c, { state: "running", started: e.time, reused: false });
+      } else if (e.kind === "check-interrupted") interrupt(c, { seconds: e.seconds, why: e.why, worker: e.worker });
       else if (e.kind === "check-skipped") {
         // Without evidence it passed on the same files before, maybe in this run.
         if (!e.evidence) Object.assign(c, c.state === "passed" ? {} : { state: "passed", reused: true, seconds: undefined });

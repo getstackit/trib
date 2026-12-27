@@ -372,3 +372,36 @@ func TestQuarantineRange(t *testing.T) {
 		t.Error("accepted history without a first parent")
 	}
 }
+
+func TestReplayWithExplicitBase(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	work := f.more("change")
+	// Main contains the work in its history but no longer has its files.
+	onto := f.git("commit-tree", base+"^{tree}", "-p", work, "-m", "quarantine")
+	compare := func(onto string) {
+		t.Helper()
+		want, wantErr := f.repo.replayWithCommits(t.Context(), work, onto)
+		before := gitRuns(f.repo.Dir)
+		got, err := f.repo.replayTree(t.Context(), work, onto)
+		if n := gitRuns(f.repo.Dir) - before; n != 1 && n != 5 {
+			t.Fatalf("%d Git commands for replay", n)
+		}
+		// Conflict marker labels include the commit IDs, so only compare
+		// the conflicting paths in that case.
+		if exitCode(wantErr) == 1 {
+			_, want, _ = strings.Cut(want, "\n")
+			_, got, _ = strings.Cut(got, "\n")
+		}
+		if got != want || exitCode(err) != exitCode(wantErr) || (wantErr == nil) != (err == nil) {
+			t.Fatalf("got %s, %v, want %s, %v", got, err, want, wantErr)
+		}
+	}
+	compare(onto)
+	replayed, conflict, err := f.repo.replay(t.Context(), work, onto)
+	if err != nil || conflict != "" || f.git("rev-parse", replayed+"^{tree}") != f.git("rev-parse", work+"^{tree}") {
+		t.Fatal(replayed, conflict, err)
+	}
+	f.write("change", "different")
+	compare(f.git("commit-tree", f.git("write-tree"), "-p", onto, "-m", "new change"))
+}

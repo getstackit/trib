@@ -8,7 +8,7 @@
 **Agent-first CI and merge queue for Git. You host it yourself.**
 Open source, under the [MIT license](LICENSE).
 
-[Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
+[Why TRIB?](https://getstackit.github.io/trib/why/) · [Quickstart](https://getstackit.github.io/trib/quickstart/) · [Adopt TRIB](https://getstackit.github.io/trib/adopt/) · [Documentation](https://getstackit.github.io/trib/) · [CLI reference](https://getstackit.github.io/trib/cli/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/src/assets/demos/dashboard-dark.png">
@@ -43,18 +43,19 @@ TRIB uses its own [queue and checks](trib.yaml) to land changes to this reposito
 ## Use
 
 [Try your first verified commit](doc/src/quickstart.md) without a remote or a server.
+Already have CI? [Adopt TRIB in an existing repository](doc/src/adopt.md)
+with ordinary Git commits, mise tasks and GitHub pull requests.
 
 ### Install the CLI
 
 Use Go on Linux or macOS with Git 2.38 or newer.
 
 ```sh
-go install github.com/jonnii/trib@latest
+go install github.com/getstackit/trib@main
 trib help
 ```
 
-These docs follow `main`. The latest tagged release can have fewer commands.
-To use the version documented here, run `go install github.com/getstackit/trib@main`.
+This installs the version on `main` that these docs follow. Tagged releases can have fewer commands.
 Check `trib help` on the machines running the CLI and the watcher before
 enabling new features.
 
@@ -127,6 +128,16 @@ or use `trib status` in the terminal. See [landing work](#landing-work) for
 batching, approvals and retries.
 
 ### Projects using mise
+
+To preview a project without writing files, use `trib init -dry-run`.
+It also suggests how to integrate with pre-commit, Husky, Lefthook, hk or
+an existing Git hook. `trib doctor` checks local configuration, mise availability,
+hooks and the most recently fetched watcher capabilities without running tasks.
+
+For a `check` task containing only `depends = ["lint", "test"]`, try
+`trib init -dry-run -split-mise check`. Omit `-dry-run` to write the draft.
+This requires literal dependencies defined in the same top-level mise file.
+Each gets its own checkout. Keep tasks together if they share generated files.
 
 If the project already has a task that checks everything, use `trib init -mise check`.
 This picks the task directly, even when there are GitHub Actions workflows. It writes
@@ -205,8 +216,13 @@ the staged files, and commits nothing. It stops at the first failure, without ma
 `trib commit` doesn't run again what passed there, unless files that the check sees changed
 since. A check that you run by hand has to run once more.
 
-If you don't want to run slow checks yourself, use plain `git commit`. The machine that
-lands your work then runs them.
+You can keep using `git commit`. Run `trib check` on the staged files first, or
+only the checks you want to run locally. When you run `trib land` in that clone,
+it sends matching cached passes with the request. It doesn't change your commits.
+The watcher checks each pass against the actual merge and keeps the ones it uses
+in the merge commit. Look for `request-evidence` in `trib status` on the worker.
+Older watchers, or a submission from a different clone without the cache, just
+run the missing checks. Ordinary `mise run` results aren't in that cache.
 
 ### Failures that aren't yours
 
@@ -1093,6 +1109,37 @@ It works with any version that runs `trib watch`, so you can look before you upd
 
 trib looks every 5 minutes and deletes at most 50 at a time, so the first time can take a while.
 
+### Checking ordinary Git commits
+
+Run `trib guard -checks on` once per clone to check staged files on `git commit`
+and protect main from direct pushes. Use `trib guard -only format,lint on`
+to leave slower checks to the queue. Both replace the post-commit reminder.
+Success is quiet. A failed check stops the commit and prints its output.
+`trib guard off` removes the installed hooks. The initial commit and branches
+without a staged `trib.yaml` pass through.
+
+If you manage hooks yourself, run `trib guard pre-commit` or
+`trib guard pre-commit format,lint` as the last step, after any formatters
+that change staged files. Replace the matching check command so it runs once.
+The hook leaves `trib commit` to do its own checks. Run `trib land` from the
+same clone to send the cached results. Skipping the hook leaves missing passes
+for the queue.
+
+### Sharing passes when someone else lands
+
+For a pull request submitted by the watcher or another clone, use
+`trib guard -share on`. This turns on staged checks and a `commit-msg` hook.
+You can combine it with `-only format,lint`. A hook manager can instead run
+`trib guard commit-msg "$1"` at the end of its commit message hook.
+Git signs and pushes the resulting message as usual. This opt-in mode adds
+`Trib-Evidence` lines for matching cached passes, including the platform,
+duration and any muted test identifiers. The ordinary `-checks` mode keeps
+commit messages unchanged. No extra refs or shared cache server are needed.
+
+The watcher still applies the same evidence and platform rules. Squashing
+away trailers or skipping hooks leaves the missing checks for the queue.
+Only use evidence from people you trust to push. See [SECURITY.md](SECURITY.md).
+
 ### Keeping work from going around trib
 
 It is easy to run `git push` on main out of habit, or `git commit` where `trib commit` would
@@ -1471,6 +1518,32 @@ index can land while the search box waits for approval.
 
 [![TRIB shows the four search branches and the two changes waiting on review #32](doc/src/assets/demos/review.png)](doc/src/assets/demos/review.png)
 
+For GitHub, you can let the watcher submit approved pull requests. Set
+`adapters.forge: github` in the project and set `TRIB_ADAPTER_GITHUB_SUBMIT`
+on the watcher to `label` for pull requests with the `trib:land` label, or
+`approved` for every eligible pull request. Leave it unset for manual submission.
+Both modes require approval under the rules below. Only enable this on a watcher
+and GitHub adapter that understand automatic submission, after retiring older
+watchers. It applies to every project using that adapter in the process.
+
+The pull request must come from this repository, target the landing branch
+directly, be ready for review and be outside a GitHub stack. The watcher queues
+the exact tip. It checks the pull request again before pushing. Removing the
+label in label mode, closing the pull request or marking it draft withdraws the
+automatic request. A new head needs a matching review. A failed check leaves
+the request handed back until a fix is pushed or you withdraw and resubmit.
+Manual requests still follow the ordinary approval rules.
+
+To show progress on GitHub, run the watcher with
+`-land -forge-status https://your-trib-dashboard.example` and give the
+GitHub adapter permission to write commit statuses. Without this flag
+the adapter only reads. Use a link without secrets. The repository can see
+the link and short descriptions of review holds, queue position, running
+and reused checks, failures and landings. TRIB publishes changes to the
+submitted commit under `TRIB / main` (or the target branch) and retries
+on the next update if GitHub is unavailable. These updates are best effort.
+Don't require this status for the watcher's push, as success follows landing.
+
 trib can hold work until a person has approved its pull request. That takes an adapter for
 your forge, and the first one is for GitHub:
 
@@ -1480,9 +1553,9 @@ adapters:
 approval: [deploy, "db/migrations"]   # optional
 ```
 
-- **Opening a pull request asks for an approval.** The work still goes through the queue with
-  `trib land`, like any other, but it is held until someone approves. Then it lands by itself.
-  So open the pull request before you hand the work over.
+- **Opening a pull request asks for an approval.** With manual submission, open the pull
+  request before running `trib land`. The queue holds the work until someone approves.
+  With automatic submission, the watcher queues eligible pull requests after approval.
 - **Work without a pull request just lands**, unless it changes one of the files that
   `approval` lists. Those always take one, and so does `trib.yaml` itself. The patterns work
   like `files` above, so `["**"]` means everything. What counts is the list on main, not the
@@ -1969,9 +2042,12 @@ Opening a branch highlights its dependencies and the work that builds on it. Pic
 **Follow branch** to keep its position above the river while you look at other work.
 The link remembers the branch and shows where it landed while it is in the recent history.
 
-If [workers](#running-checks-on-other-machines) run the checks, **Checking** has a
-place for each check that they can run at once, hatched where one runs. Pick it to see what
-each worker runs, for how long, and what waits for one.
+**Landing** is the work that is checked together now. Pick it to see when all of it lands or
+which check it waits for, how long each check takes against its usual time, and what is next.
+
+If [workers](#running-checks-on-other-machines) run the checks, **Landing** has a
+place for each check that they can run at once, hatched where one runs. Pick a place to see what
+that worker runs, for how long, and **Workers** at the top for all of them and what waits.
 
 Pick the name of a check that runs to see what it prints, as it prints it. That shows where a
 check hangs. The names are links in the list of workers, in work that is being checked and under
@@ -2013,7 +2089,7 @@ in which nothing broke.
 What happened is beside the river, newest first, and grows as it happens. On a phone it stays at
 the bottom of the screen. Pick a stage, a commit or a piece of work, or search, and only the
 events about that are left. Pick an event, and the river shows where the work or commit is
-now. Pick something again to let go of it. The steps of a landing, of a stage that
+now. Close lets go of what you picked. The steps of a landing, of a stage that
 checks a commit and of a promotion are one entry, which says how that stands and which checks
 failed on the way. Open it to see each step.
 
@@ -2047,7 +2123,8 @@ and then it lands or it doesn't. Every event of a run has its id in `run`, and `
 commit it started on. If a run fails with several pieces of work, the ones it is split into
 name it in `from`. A run that lands nothing ends with `run-ended`, whose `state` says why.
 The merges that a run lands have its id in their `Trib-Landed` trailer. The page shows a run
-as one event, which opens to its work, its checks and what became of them.
+as one event, which leads to its work, its checks, why any of them started again and what became
+of them. Landing is that same view, of the run that is being checked now.
 
 The events are where trib's state comes from. Each one also has what it changed about the
 queue, a stage or its promotions, so all of them together say how things are now. What is
@@ -2082,6 +2159,17 @@ in memory. An absent explanation can mean it has no earlier observation.
 A shared result says that another group was running the check already.
 When a check times out the event names either its configured limit or
 its usual duration. The worker and watcher logs use `result=timeout`.
+
+A check can also lose the worker that it runs on, or make way for something more urgent. Then
+`check-interrupted` says why, after how long and on which worker, and the check starts again
+elsewhere. That isn't a failure and says nothing about the work:
+
+```
+landing Round totals (cart/total): test was interrupted after 5m33s on worker-7f9c: its worker went quiet
+landing Round totals (cart/total): test started
+```
+
+A worker that goes quiet has often run out of memory.
 
 ### Finding what to speed up
 
@@ -3222,6 +3310,11 @@ Run `script/lint` to check Go changes since the branch split from
 or `--all` to check the full tree without Git history. The script uses
 mise when available and falls back to building the same linter with Go.
 The fast stage runs `script/lint --all` on every candidate tree.
+
+Compiling the engine with its tests takes more memory than anything else here.
+Checks that need it start through `script/with-engine`, which compiles it once
+for all of them. Use it for a new check that compiles the engine too, and keep
+its flags the same in each, or a worker compiles the engine again.
 
 For the documentation site, see [Building the docs](doc/README.md).
 

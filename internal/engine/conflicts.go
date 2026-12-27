@@ -176,48 +176,59 @@ func (c *ConflictComparison) compare(ctx context.Context, r Repo, head string, s
 // batchConflicts asks Git for all independent merges in one process. Fall
 // back to individual comparisons for unrelated histories or older Git.
 func (r Repo) batchConflicts(ctx context.Context, head string, against []ConflictComparison) bool {
-	if !isID(head) {
-		return false
+	pairs := make([][2]string, len(against))
+	for i, c := range against {
+		pairs[i] = [2]string{c.SHA, head}
 	}
-	var input strings.Builder
-	for _, c := range against {
-		if !isID(c.SHA) {
-			return false
-		}
-		input.WriteString(c.SHA + " " + head + "\n")
-	}
-	out, err := r.commands().Input(ctx, input.String(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--stdin")
-	if err != nil {
-		return false
-	}
-
-	// Each NUL-delimited record ends with an empty field. Validate the
-	// entire batch before assigning any paths to their branches.
-	files := make([][]string, len(against))
-	for i := range against {
-		record, rest, ok := strings.Cut(out, "\x00\x00")
-		if !ok {
-			return false
-		}
-		out = rest
-		status, result, _ := strings.Cut(record, "\x00")
-		tree, names, _ := strings.Cut(result, "\x00")
-		if !isID(tree) {
-			return false
-		}
-		switch {
-		case status == "1" && names == "":
-		case status == "0" && names != "":
-			files[i] = strings.Split(names, "\x00")
-		default:
-			return false
-		}
-	}
-	if out != "" {
+	files := r.mergeConflicts(ctx, pairs)
+	if files == nil {
 		return false
 	}
 	for i := range against {
 		against[i].Conflicts = files[i]
 	}
 	return true
+}
+
+// Keep the order of the two sides: warnings merge the current work
+// into each tip, while the watcher merges each tip into the target.
+func (r Repo) mergeConflicts(ctx context.Context, pairs [][2]string) [][]string {
+	var input strings.Builder
+	for _, pair := range pairs {
+		if !isID(pair[0]) || !isID(pair[1]) {
+			return nil
+		}
+		input.WriteString(pair[0] + " " + pair[1] + "\n")
+	}
+	out, err := r.commands().Input(ctx, input.String(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--stdin")
+	if err != nil {
+		return nil
+	}
+
+	// Each NUL-delimited record ends with an empty field. Validate the
+	// entire batch before assigning any paths to their branches.
+	files := make([][]string, len(pairs))
+	for i := range pairs {
+		record, rest, ok := strings.Cut(out, "\x00\x00")
+		if !ok {
+			return nil
+		}
+		out = rest
+		status, result, _ := strings.Cut(record, "\x00")
+		tree, names, _ := strings.Cut(result, "\x00")
+		if !isID(tree) {
+			return nil
+		}
+		switch {
+		case status == "1" && names == "":
+		case status == "0" && names != "":
+			files[i] = strings.Split(names, "\x00")
+		default:
+			return nil
+		}
+	}
+	if out != "" {
+		return nil
+	}
+	return files
 }

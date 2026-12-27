@@ -120,7 +120,13 @@ func pathspecs(patterns []string) (specs []string) {
 // comes along: the .gitignore and .gitattributes in the directories that lead to them. So
 // do the files that match always, which may be none.
 func (r Repo) only(tree string, patterns, always []string, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
-	return r.selectFiles(tree, patterns, always, len(always) == 0 && literalPaths(patterns), cache, indexes)
+	literal := len(always) == 0 && literalPaths(patterns)
+	if literal {
+		if subset, ok, err := r.nativeSubset(tree, patterns, cache); ok {
+			return subset, "", err
+		}
+	}
+	return r.selectFiles(tree, patterns, always, literal, cache, indexes)
 }
 
 // Keep a source index read-only while several checks select different
@@ -235,10 +241,13 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 
 // Different source trees can select identical files. Hash the exact index
 // input (modes, object IDs and paths) so we needn't retain large listings.
-type subsetCache map[[sha256.Size]byte]string
+// Keys are 32 raw bytes for an index, or the full hex tree ID (40 or 64
+// bytes) when the selection already knows the result before writing it.
+type subsetCache map[string]string
 
 func (cache subsetCache) writeSubset(git func(string, ...string) (string, error), entries string) (string, string, error) {
-	key := sha256.Sum256([]byte(entries))
+	digest := sha256.Sum256([]byte(entries))
+	key := string(digest[:])
 	if tree, ok := cache[key]; ok {
 		return tree, "", nil
 	}
@@ -250,4 +259,10 @@ func (cache subsetCache) writeSubset(git func(string, ...string) (string, error)
 		cache[key] = subset
 	}
 	return subset, "", err
+}
+
+// Share one source index, listing and set of tool files across the checks
+// in a plan. A concurrent plan owns its own temporary files.
+func (t *Reader) inputBatch() *Reader {
+	return &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}}
 }

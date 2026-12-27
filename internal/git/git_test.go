@@ -178,3 +178,27 @@ func TestAStoppedFetchLeavesNoLocks(t *testing.T) {
 	}
 	run(local, fetch...)
 }
+
+func TestCurrentBranchFollowsHEAD(t *testing.T) {
+	ctx := t.Context()
+	r := Repository{Dir: t.TempDir()}
+	run := func(args ...string) {
+		t.Helper()
+		if _, err := r.Run(ctx, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("init", "-q", "-b", "topic")
+	run("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "first", "--allow-empty")
+	run("tag", "topic")
+	run("pack-refs", "--all")
+	calls := 0
+	r.Exec = func(cmd *exec.Cmd) error { calls++; return cmd.Run() }
+	if got, err := r.CurrentBranch(ctx); got != "topic" || err != nil || calls != 0 {
+		t.Fatal(got, err, calls)
+	}
+	run("switch", "--detach", "-q")
+	if _, err := r.CurrentBranch(ctx); err == nil {
+		t.Fatal("found a branch on detached HEAD")
+	}
+}

@@ -42,7 +42,9 @@ test("how the page is laid out is not in the address", () => {
 });
 
 test("a landing run is open where its address leads", () => {
-  assert.deepEqual([...parse(below("runs/r2")).open], ["event run r2", "events"]);
+  // Links from when a run opened in the list of events.
+  const old = parse(below("landing?open=event+run+r2&work=a"));
+  assert.deepEqual([old.show, ...old.open], ["run r2", "piece a"]);
   assert.equal(write(parse(below("runs/r2"))), "runs/r2");
 });
 

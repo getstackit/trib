@@ -115,6 +115,18 @@ export const busy = change => snapshot((d, o) => {
   change?.(d, o);
 });
 
+// together is a group of work that lands at once, with a stack of which one step is still queued.
+// The checks get what is given besides.
+const together = (...checks) => snapshot((d, { queue: q }) => {
+  const at = { since: ago(95) }, on = (name, below, title, state) => request(name, title, "ann", state, { ...at, on: below, time: minutes(14) });
+  q.requests = [request("cart/total", "Round totals in the cart", "sam", "checking", { ...at, time: minutes(21) }),
+    request("search/index", "Index products by name", "ann", "checking", { ...at, time: minutes(16) }), on("search/box", "search/index", "Add a search box to the header", "checking"),
+    on("search/filters", "search/box", "Filter results by size and color", "waiting"), request("stock/api", "Read stock from the new API", "lee", "checking", { ...at, time: minutes(9) }), request("mail/queue", "Send mail from a queue", "kim", "waiting")];
+  q.worker.checks = [{ name: "format", state: "passed", seconds: 1.4, typical_seconds: 1.2, tape: "format" }, { name: "vet", state: "passed", reused: true }, ...checks];
+  q.worker.pool = { ...pool(), waiting: {}, next: [] };
+});
+const typically = (seconds, check) => ({ ...check, typical_seconds: seconds });
+
 // sessionsAt is work of n sessions, of which plan puts some at each place in the river.
 const verbs = ["Add", "Fix", "Speed up", "Test", "Rename", "Simplify", "Log", "Document"], things = ["the basket total", "search filters", "card errors", "the price list", "stock imports", "mail retries", "the login page", "address lookup", "refunds", "invoice exports", "gift cards", "the order history", "delivery slots"];
 const sessionsAt = (n, plan) => busy((d, { queue: q }) => {
@@ -222,6 +234,11 @@ export const states = {
       Array.from({ length: 8 - i }, (_, j) => ({ check, by: "land", branch: "cart/total", commit: at(j), time: minutes(70 + j * 200), failed: 1 })));
   }),
   busy: () => busy(),
+  landing: () => together(typically(101, running("test", 40)), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })),
+  landingSlow: () => together(typically(30, running("test", 94)), typically(30, { name: "browsers", state: "passed", seconds: 41, tape: "browsers" })),
+  // The run with this id is among the events below.
+  landingAgain: () => { const d = together(typically(101, running("test", 40)), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })); for (const r of d.queue.requests) if (r.state === "checking") r.run = "5"; return d; },
+  landingFailed: () => together(typically(101, running("test", 90)), typically(80, { name: "browsers", state: "failed", seconds: 38, tape: "browsers" })),
   fewSessions, manySessions,
   fourWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(4)); }),
   manyWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(16)); }),
@@ -380,8 +397,16 @@ export const events = {
     event("work-checking", 13, "checking: Round totals in the cart", { run: "2", from: "1", branch: "cart/total", title: "Round totals in the cart", by: "sam", base: "0002".repeat(10) }),
     event("check-started", 13, "test started", { run: "2", branch: "cart/total", check: "test" }), event("check-passed", 11, "test passed in 1m38s", { run: "2", branch: "cart/total", check: "test", seconds: 98 }),
     event("work-landed", 11, "landed: Round totals in the cart", { run: "2", branch: "cart/total", title: "Round totals in the cart", by: "sam", commit: landed }),
+    event("work-checking", 9.8, "checking: Add a search box to the header", { run: "4", branch: "search/box", title: "Add a search box to the header", by: "ann", base: landed }),
+    event("check-started", 9.7, "landing Add a search box to the header (search/box): test started", { run: "4", branch: "search/box", check: "test" }), event("check-passed", 9.4, "landing Add a search box to the header (search/box): vet passed in 12s", { run: "4", branch: "search/box", check: "vet", seconds: 12 }),
+    event("check-interrupted", 4.2, "landing Add a search box to the header (search/box): test was interrupted after 5m33s on worker-7f9c: its worker went quiet", { run: "4", branch: "search/box", check: "test", seconds: 333, worker: "worker-7f9c", why: "its worker went quiet" }),
+    event("check-started", 4.2, "landing Add a search box to the header (search/box): test started", { run: "4", branch: "search/box", check: "test" }), event("check-passed", 3, "landing Add a search box to the header (search/box): test passed in 1m6s", { run: "4", branch: "search/box", check: "test", seconds: 66 }),
+    event("work-landed", 3, "landed: Add a search box to the header (search/box) as 00010001", { run: "4", branch: "search/box", title: "Add a search box to the header", by: "ann", commit: landed }),
     event("work-checking", 1, "checking: Send mail from a queue", { run: "3", branch: "mail/queue", title: "Send mail from a queue", by: "kim", base: landed }),
-    event("check-started", 1, "test started", { run: "3", branch: "mail/queue", check: "test" })].map(e => ({ ...e, of: [`run ${e.run}`] }))),
+    event("check-started", 1, "test started", { run: "3", branch: "mail/queue", check: "test" }),
+    ...[["work-checking", 1.6, "trying to land: Round totals in the cart (cart/total), 4 together", { branch: "cart/total", title: "Round totals in the cart", by: "sam", base: landed, among: 4 }], ["check-started", 1.5, "landing Round totals in the cart (cart/total) and 3 more: test started"],
+      ["check-interrupted", .7, "landing Round totals in the cart (cart/total) and 3 more: test was interrupted after 48s on worker-7f9c: its worker went quiet", { seconds: 48, worker: "worker-7f9c", why: "its worker went quiet" }], ["check-started", .7, "landing Round totals in the cart (cart/total) and 3 more: test started"]].map(([kind, at, says, more]) => event(kind, at, says, { run: "5", branch: "cart/total", ...kind === "work-checking" ? {} : { check: "test" }, ...more })),
+    ].map(e => ({ ...e, of: [`run ${e.run}`] }))),
 };
 
 // manifest is what a promotion to production would change.

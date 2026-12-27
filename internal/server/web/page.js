@@ -32,17 +32,19 @@ let data, reached = 0, drawn = [], plan, arrived = false;
 let spotted = 0; // the number of the event that someone picked
 
 // pickedOf returns what the events are about, if that isn't everything.
-function pickedOf(matches) {
+function pickedOf(matches, pieces) {
   const piece = [...view.open].findLast(key => key.startsWith("piece "));
   if (piece) return { work: piece.slice(6) };
   if (matches) return {};
-  return views.aboutOf(view.show);
+  if (view.show !== "checking") return views.aboutOf(view.show);
+  const { run } = pieces.find(p => p.state === "checking" && !p.among && !p.ahead) ?? {};
+  return run ? { run } : {};
 }
 
 // spotOf says where in the river the event is that someone picked: on a line of the
 // branch, or on a piece of work that hasn't landed.
 function spotOf(log, pieces) {
-  const e = events.numbered(spotted);
+  const e = events.numbered(spotted) ?? (view.show.startsWith("run ") ? events.landedIn(view.show) : null);
   if (!e) return null;
   const lineOf = sha => {
     const i = sha ? data.commits.findIndex(c => c.sha === sha) : -1;
@@ -142,7 +144,7 @@ function drawWork(bad, measured) {
   put($("asks"), mobile.matches ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 
-  const about = pickedOf(matches);
+  const about = pickedOf(matches, pieces);
   events.look(about, draw);
   $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
     : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : view.find.trim() ? `with “${view.find.trim()}”` : "";
@@ -393,15 +395,15 @@ $("work").addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset;
   if (!to) return;
   // A square is too small for a finger, which gets the list of all workers instead.
-  const place = matchMedia("(hover: hover)").matches && !mobile.matches ? workerOf(placeAt(e)) && placeAt(e) : "";
+  const tipped = placeAt(e), one = matchMedia("(hover: hover)").matches && !mobile.matches && workerOf(tipped), place = one ? tipped : tipped && "workers";
   explained("");
-  if (place) return show(place === view.show && !view.find ? "events" : place);
+  if (place) return place === view.show && !view.find ? undefined : show(place);
   const name = to.piece ?? under(e)?.piece.name;
   tip();
-  // Picking the same again lets go of it.
+  // Picking the same again in the river changes nothing. Close lets go of it.
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
-  if (again) show("events");
-  else show(to.show, name);
+  if (!again) show(to.show, name);
+  if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();
 });
 // A branch can appear in several lists. Pointing at it in either view finds it in the other.

@@ -47,6 +47,7 @@ type Pull struct {
 	Title   string
 	HTMLURL string `json:"html_url"`
 	Draft   bool
+	Labels  []struct{ Name string }
 	User    *User
 	Head    End
 	Base    End

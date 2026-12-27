@@ -3,6 +3,7 @@ package engine
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestHotfixEventShowsReasonOnce(t *testing.T) {
@@ -46,6 +47,20 @@ func TestCheckEvents(t *testing.T) {
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%+v is %+v, want %+v", c.now, got, c.want)
 		}
+	}
+	started := time.Now().Add(-5 * time.Minute)
+	ran := CheckStatus{Name: "test", State: "running", Started: &started}
+	got, _ := checkEvent(ran, CheckStatus{Name: "test", State: "waiting", lost: Turn{Worker: "w1", Why: "its worker went quiet"}})
+	if status, ok := got.CheckStatus(); !ok || status.State != CheckStateWaiting || got.Kind.ranCheck() {
+		t.Errorf("read back %+v from %+v", status, got)
+	}
+	got.Stage = "fast"
+	if got, want := got.String(), "fast: test was interrupted after 5m0s on w1: its worker went quiet"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	// Something else failed, so it doesn't run again.
+	if got, ok := checkEvent(ran, CheckStatus{Name: "test", State: "waiting"}); ok {
+		t.Errorf("a check that was stopped for good says %+v", got)
 	}
 	if got := (Event{Kind: CheckSkipped, Stage: "fast", Check: "vet"}).String(); got != "fast: vet skipped, it passed on the same files before" {
 		t.Error(got)

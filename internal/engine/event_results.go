@@ -1,5 +1,7 @@
 package engine
 
+import "time"
+
 // checkEvent says what happened to a check, if anything did.
 func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 	if was.State == now.State && was.Evidence == now.Evidence {
@@ -15,6 +17,12 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 		e.Kind, e.Evidence = CheckSkipped, now.Evidence
 	case now.State == CheckStatePassed:
 		e.Kind, e.Seconds, e.Muted = CheckPassed, now.Seconds, now.Muted
+	case was.State == CheckStateRunning && now.lost.Why != "":
+		// Without a reason it won't run again, because something else failed or trib stops.
+		e.Kind, e.Why, e.Worker = CheckInterrupted, now.lost.Why, now.lost.Worker
+		if was.Started != nil {
+			e.Seconds = max(0, time.Since(*was.Started).Seconds())
+		}
 	default:
 		return e, false
 	}
@@ -33,6 +41,8 @@ func (e *Event) CheckStatus() (CheckStatus, bool) {
 		c.State, c.Muted = CheckStatePassed, e.Muted
 	case CheckSkipped:
 		c.State, c.Evidence, c.Reused = CheckStatePassed, e.Evidence, e.Evidence == ""
+	case CheckInterrupted:
+		c.State, c.Seconds = CheckStateWaiting, 0
 	case CheckFailed:
 		c.State, c.Tests = CheckStateFailed, e.Tests
 	default:

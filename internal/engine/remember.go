@@ -122,3 +122,46 @@ func (r Repo) claimCheck(ctx context.Context, key EvidenceKey) (*os.File, error)
 		}
 	}
 }
+
+// localProofs selects cached passes against the submitted commit, never the
+// current index. A missing or unreadable cache just leaves work for the queue.
+func (t *Trib) localProofs(head, branch string) []string {
+	history, err := t.repo.remembered()
+	if err != nil || len(history.passed) == 0 {
+		return nil
+	}
+	config, err := t.repo.config(head)
+	if err != nil || config.Stages[0].Environment != "" {
+		return nil
+	}
+	stage := config.Stages[0]
+	t.mutes.of(branch)
+	return t.cachedTrailers(config, stage, history, head, branch)
+}
+
+func (t *Trib) cachedTrailers(config *Config, stage Stage, history checkHistory, head, branch string) []string {
+	var found passes
+	var err error
+	if branch != "" {
+		found, _, err = t.evidenceBeyond(head, branch)
+		if err != nil {
+			return nil
+		}
+	}
+	checks, err := t.planChecks(config, stage, head, found)
+	if err != nil {
+		return nil
+	}
+	var proofs []string
+	for _, c := range checks {
+		if c.evidence == "" && t.canCarry(history, c) {
+			proofs = append(proofs, history.trailer(c))
+		}
+	}
+	return proofs
+}
+
+func (t *Trib) canCarry(history checkHistory, c plannedCheck) bool {
+	p, ok := history.passed[c.key]
+	return ok && p.on != "" && t.muted(c.name, p.muted) && !t.doubts(c)
+}

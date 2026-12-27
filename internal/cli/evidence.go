@@ -108,6 +108,9 @@ func proven(c engine.ProvenCheck, commit string) string {
 		engine.ProofLand:   "passed before landing",
 		engine.ProofRun:    "passed afterwards",
 	}[c.By]
+	if c.FromRequest {
+		said = "passed locally before submission"
+	}
 	if said == "" {
 		return "nothing says that it passed"
 	}

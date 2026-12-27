@@ -3,6 +3,7 @@
 @import "parts/causes.css";
 @import "parts/chart.css";
 @import "parts/dials.css";
+@import "parts/gauges.css";
 @import "parts/headline.css";
 @import "parts/icon.css";
 @import "parts/line.css";
@@ -268,7 +269,7 @@ h2 + .part, #happened > .part:first-child { padding-top: var(--beside); }
 #list > * + h2 { margin-top: var(--apart); }
 .none { padding: .75rem 0; color: var(--quiet); font-size: var(--text); }
 #list summary:not(.line) { min-height: 32px; overflow-wrap: anywhere; }
-#list > details:not(.piece) > summary { margin-left: var(--indent); }
+#list > details:not(.piece) > summary:not(.line) { margin-left: var(--indent); }
 .piece { overflow-wrap: anywhere; }
 .piece.bad .by { color: var(--bad); }
 .piece > :not(summary) { margin-left: var(--indent); }
@@ -322,17 +323,8 @@ html:not(.raised) #happened .part { display: none; }
 .event .text { flex: 1; }
 .event ol { margin: 0 0 var(--beside); padding: 0; list-style: none; }
 .event ol .event > div { display: flex; align-items: baseline; gap: var(--between); padding: .1875rem 0 .1875rem var(--indent); font-size: var(--small); }
-/* A landing run, and what it did. */
+/* What was in a landing run. */
 .event .names { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; padding-bottom: 0; border-bottom: .4375rem solid transparent; }
-.run[open] + .names { display: none; }
-.run .what { padding: var(--near) 0 .75rem var(--indent); }
-.run section { margin-bottom: var(--between); }
-.run h4 { margin: 0; }
-.run section > ul:not(.checks) > li { padding: .125rem 0; }
-.run .fold { min-height: 0; text-align: left; font-size: inherit; }
-.run .why { font-size: var(--small); margin: .125rem 0 var(--beside); }
-.run .steps > summary { min-height: 32px; padding: 0; color: var(--link); }
-.run .steps ol { margin-left: -1.75rem; }
 @media (max-width: 899px) { html:not(.raised) .event .line > .by { display: none; }
   html:not(.raised) .event .line > .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 

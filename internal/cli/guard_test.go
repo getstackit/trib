@@ -253,3 +253,80 @@ func TestGuardLeavesOtherHooksAlone(t *testing.T) {
 		t.Errorf("left %q", out)
 	}
 }
+
+func TestGuardChecksGitIndex(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.Checks = true
+	if out := g.on(); !strings.Contains(out, "on   pre-commit") {
+		t.Fatal(out)
+	}
+	g.write(filepath.Join(g.dir, "trib.yaml"), "checks:\n  code: grep -q good main.go\n  all: test ! -e bad\nstages:\n  - {name: fast, checks: [code, all]}\n")
+	file := filepath.Join(g.dir, "main.go")
+	g.write(file, "good")
+	g.git(g.dir, "add", ".")
+	g.write(file, "broken")
+	if out := g.git(g.dir, "commit", "-qm", "staged"); out != "" {
+		t.Fatal(out)
+	}
+	if out, err := g.try(g.dir, "commit", "-qa", "--amend", "--no-edit"); err == nil || !strings.Contains(out, "code") {
+		t.Fatal(out, err)
+	}
+	g.write(file, "good again")
+	g.write(filepath.Join(g.dir, "bad"), "")
+	g.git(g.dir, "add", "bad")
+	g.git(g.dir, "commit", "-qm", "partial", "--", "main.go")
+	if out, err := g.try(g.dir, "commit", "-qm", "bad"); err == nil || !strings.Contains(out, "all") {
+		t.Fatal(out, err)
+	}
+	g.Only = "code"
+	g.on()
+	g.git(g.dir, "commit", "-qm", "selected")
+	tree := filepath.Join(filepath.Dir(g.dir), "linked")
+	g.git(g.dir, "worktree", "add", "-q", "-b", "topic", tree)
+	g.write(filepath.Join(tree, "main.go"), "broken")
+	if _, err := g.try(tree, "commit", "-qam", "broken"); err == nil {
+		t.Fatal("missed linked worktree")
+	}
+	g.off()
+	g.git(tree, "commit", "-qam", "off")
+}
+
+func TestDoctorFindsHookManager(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.write(filepath.Join(g.dir, ".pre-commit-config.yaml"), "repos: []")
+	var out strings.Builder
+	if err := diagnose(t.Context(), g.Repo, "main", &out); err != nil || !strings.Contains(out.String(), "pass_filenames: false") || !strings.Contains(out.String(), "No cached watcher") {
+		t.Fatal(out.String(), err)
+	}
+}
+
+func TestGuardSharesPassesAcrossClones(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.Share = true
+	if out := g.on(); !strings.Contains(out, "on   commit-msg") {
+		t.Fatal(out)
+	}
+	g.git(g.dir, "push", "-q", "origin", "main")
+	g.git(g.dir, "switch", "-qc", "topic")
+	g.write(filepath.Join(g.dir, "main.go"), "package main // share")
+	g.git(g.dir, "add", ".")
+	if _, err := g.try(g.dir, "commit", "-qm", ""); err == nil {
+		t.Fatal("trailers turned a cancelled commit into a commit")
+	}
+	g.git(g.dir, "commit", "-qm", "plain\n\nSigned-off-by: Ada <ada@example.com>")
+	g.git(g.dir, "commit", "-q", "--amend", "--no-edit")
+	g.git(g.dir, "push", "-q", "origin", "topic")
+	root := filepath.Dir(g.dir)
+	g.git(root, "clone", "-q", "-b", "topic", "origin.git", "clone")
+	clone := filepath.Join(root, "clone")
+	body := g.git(clone, "log", "-1", "--format=%B")
+	if strings.Count(body, "Trib-Evidence:") != 2 || !strings.Contains(body, "Signed-off-by: Ada") {
+		t.Fatal(body)
+	}
+	cmd := exec.Command(g.Program, "guard", "post-commit")
+	cmd.Dir = clone
+	if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
+		t.Fatal(err, string(out))
+	}
+	g.off()
+}

@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/getstackit/trib/internal/httpx"
@@ -21,7 +23,7 @@ const browserVariable = "TRIB_BROWSER"
 // people see it in and fails with what it found.
 func TestPageDesign(t *testing.T) {
 	t.Parallel()
-	browser := open(t, findBrowser(t))
+	path := findBrowser(t)
 	files := http.FileServer(http.Dir("../web"))
 	mux := http.NewServeMux()
 	mux.Handle("/", files)
@@ -42,17 +44,22 @@ func TestPageDesign(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpx.PageHeaders(w.Header(), "'none'")
 		w.Header().Set("Content-Security-Policy", w.Header().Get("Content-Security-Policy")+"; font-src 'self'")
+		// These files stay the same for the whole run. Each browser starts with an empty cache.
+		switch r.Header.Get("Sec-Fetch-Dest") {
+		case "script", "style", "font":
+			w.Header().Set("Cache-Control", "max-age=3600")
+		}
 		mux.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	type size struct{ width, height int }
 	wide, phone, full := size{1280, 900}, size{390, 844}, size{1440, 900}
 	const shaky = "test+test+TestWorkAloneIsTriedUntilThereIsAnAnswer"
-	stuck := false // the others would wait just as long, for the same reason
-	for _, look := range []struct {
+	type look struct {
 		name, path string
 		size       size
-	}{
+	}
+	looks := []look{
 		{"parts, light", "components/?check&theme=light", wide},
 		{"parts, dark", "components/?check&theme=dark", wide},
 		{"parts, phone", "components/?check&width=phone", phone},
@@ -87,6 +94,10 @@ func TestPageDesign(t *testing.T) {
 		{"trib watch is away, phone", "components/whole.html?check&state=silent", phone},
 		{"no answer about some work", "components/whole.html?check&state=unanswered", wide},
 		{"slow and back after a while, phone", "components/whole.html?check&state=slow&away", phone},
+		{"landing together", "components/whole.html?check&state=landing&at=landing", full},
+		{"landing together, a stack is open, dark phone", "components/whole.html?check&state=landing&at=landing&theme=dark&open=pack+search/index", phone},
+		{"landing, slower than usual, phone", "components/whole.html?check&state=landingSlow&at=landing", phone},
+		{"landing, a check failed", "components/whole.html?check&state=landingFailed&at=landing", wide},
 		{"broken", "components/whole.html?check&state=broken", wide},
 		{"broken, phone", "components/whole.html?check&state=broken", phone},
 		{"quarantine", "components/whole.html?check&state=quarantine", wide},
@@ -119,11 +130,22 @@ func TestPageDesign(t *testing.T) {
 		{"trib host", "host/check.html", wide},
 		{"trib host, dark", "host/check.html?theme=dark", wide},
 		{"trib host, phone", "host/check.html", phone},
-	} {
-		t.Run(look.name, func(t *testing.T) {
-			faults, err := browser.faults(srv.URL+"/"+look.path, look.size.width, look.size.height)
+	}
+
+	// Some pages take many more frames than others. Give the next one to whichever
+	// browser finishes first. Separate browsers keep both tabs in the foreground
+	// and prevent the pages from changing each other's local storage.
+	pages := make(chan look, len(looks))
+	for _, page := range looks {
+		pages <- page
+	}
+	close(pages)
+	var stuck atomic.Bool // the others would wait just as long, for the same reason
+	check := func(b *browser, page look) {
+		t.Run(page.name, func(t *testing.T) {
+			faults, err := b.faults(srv.URL+"/"+page.path, page.size.width, page.size.height)
 			if err != nil {
-				stuck = true
+				stuck.Store(true)
 				t.Fatal(err)
 			}
 			for i, f := range faults {
@@ -134,9 +156,22 @@ func TestPageDesign(t *testing.T) {
 				t.Error(f)
 			}
 		})
-		if stuck {
-			t.Fatal("left out the rest, because this one can’t be opened")
-		}
+	}
+
+	var group sync.WaitGroup
+	for _, b := range []*browser{open(t, path), open(t, path)} {
+		group.Go(func() {
+			for page := range pages {
+				if stuck.Load() {
+					return
+				}
+				check(b, page)
+			}
+		})
+	}
+	group.Wait()
+	if stuck.Load() {
+		t.Fatal("left out the rest, because a page can’t be opened")
 	}
 }
 

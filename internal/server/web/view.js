@@ -1,7 +1,7 @@
 // Keeps what someone looks at in the page's address, so that a reload, the back button
 // and a link all bring it back. Only what people do changes it. News never does.
 
-import { below, layout, openRun, parse, root, write } from "./address.js";
+import { below, layout, parse, root, write } from "./address.js";
 
 // show is what someone picked in the river, "promote" for what a promotion would change, or
 // "events" if it is nothing. A promotion is about a stage and a commit. Open has the keys of
@@ -63,7 +63,6 @@ export function select(view, show, { stage = "", lane } = {}) {
   }
   const step = show !== view.show || stage !== view.stage || view.find !== "";
   Object.assign(view, { show, stage, commit: "", find: "" });
-  openRun(view);
   return step;
 }
 

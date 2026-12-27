@@ -246,7 +246,8 @@ func (t *Trib) commitStaged(s *staged, trailers, gitArgs []string) error {
 			args = append(args, "--trailer", tr)
 		}
 	}
-	summary, err := t.repo.git(args...)
+	// The guard can skip its own checks without suppressing other Git hooks.
+	summary, err := t.repo.commands().RunEnv(context.Background(), []string{"TRIB_COMMIT_TREE=" + s.tree}, "", args...)
 	if err != nil {
 		return err
 	}

@@ -156,7 +156,7 @@ const recentAnswer = 10 * time.Second
 // the remote refs.
 func (l *lander) recheck(ctx context.Context, head string, work []Request) (bool, error) {
 	stacked := slices.ContainsFunc(work, Request.consolidated)
-	if !stacked && (l.report.Pulls == nil || time.Since(l.askPulls.at) < recentAnswer && !l.page.asksPulls(l.askPulls.at)) {
+	if !stacked && !slices.ContainsFunc(work, func(q Request) bool { return q.autoPull != 0 }) && (l.report.Pulls == nil || time.Since(l.askPulls.at) < recentAnswer && !l.page.asksPulls(l.askPulls.at)) {
 		return true, nil
 	}
 	scan, err := l.repo.scan(l.branch, head)
@@ -177,6 +177,9 @@ func (l *lander) recheck(ctx context.Context, head string, work []Request) (bool
 		return false, err
 	}
 	for _, q := range work {
+		if q.autoPull != 0 && (!contains(requests, q.SHA) || !l.selected(q)) {
+			return false, nil
+		}
 		if !q.consolidated() {
 			// What it builds on may be landing with it, so only its pull requests count. What
 			// trib puts back or reverts by itself has none.

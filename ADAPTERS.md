@@ -235,11 +235,12 @@ looking by itself.
 
 **With GitHub:**
 
-- Install it with `go install github.com/jonnii/trib/adapters/trib-forge-github@latest`.
+- Install it with `go install github.com/getstackit/trib/adapters/trib-forge-github@main`.
 - It goes by the address of the remote, so it also asks a [GitHub Enterprise](README.md#github-enterprise).
 - To hear from GitHub at once, [add a webhook](https://getstackit.github.io/trib/monitoring/#watching-from-a-server).
 - It needs `TRIB_ADAPTER_GITHUB_TOKEN`: a fine-grained token for the repository, with
-  read-only access to pull requests. It never writes.
+  read access to pull requests. To [report queue progress on GitHub](doc/src/adopt.md#submit-from-github),
+  also grant write access to commit statuses. Reporting is off by default.
 - It makes one request for every 100 open pull requests, one for those closed last, two for each branch's reviews
   and comments, and one for each person who approved. GitHub allows 5,000 an hour, which is
   enough for about 35 branches with a pull request.
@@ -534,3 +535,16 @@ for the forge and for deploying, and passes only their settings on.
 `trib init` drafts checks from GitHub Actions, the only CI it can read. That is in `adapters/ci` and
 part of the program, so that a new project needs only one install. For another CI, add a function
 like it there and name it in `ci.go`.
+
+## Optional forge submission and progress
+
+An open pull in a `pulls` answer can set `submit: true` and supply the exact
+`head` to request submission after approval. Only do so for same-repository
+branches and explicit project opt-in. Withdrawing selection withdraws the
+automatic request. Always return current reviews, including refusals.
+
+With `trib watch -land -forge-status URL` the watcher separately asks the
+forge adapter for `status` with version 1, remote, target, commit, state
+(pending, failure, error or success), description and url. Answer
+`{"sent":true}` after delivery. Delivery can repeat on restart and has
+no effect on whether work may land.

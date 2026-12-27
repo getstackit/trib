@@ -31,6 +31,7 @@ func (f *failure) Unwrap() error { return ErrChecksFailed }
 
 // Trib ties a repository to a backend and somewhere to print.
 type Trib struct {
+	ForgeStatusURL string // optional public link for the forge's commit statuses
 	Reader
 	nextRunID func(branch string) string // simulations supply repeatable IDs
 	limits    limits
@@ -155,6 +156,7 @@ type plannedCheck struct {
 	all      bool            // whether it gets all files, whatever it declares
 	key      EvidenceKey     // of its evidence
 	note     string          // why it gets all files, if that isn't what trib.yaml says
+	carried  string          // a matching pass to preserve when the request ref goes away
 	evidence string          // commit holding passing evidence, or empty
 	keep     bool            // whether it may start from what earlier runs left
 	telling  bool            // whether it can soon show which work is to blame for a failure
@@ -225,7 +227,7 @@ func (t *Trib) place(target string, stage Stage) (*plan, error) {
 	return p, nil
 }
 
-func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, error) {
+func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Request) (*plan, error) {
 	p, err := t.place(target, stage)
 	if err != nil {
 		return nil, err
@@ -239,6 +241,7 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, er
 		p.checks, err = t.planChecks(config, stage, target, found)
 		for i := range p.checks {
 			c := &p.checks[i]
+			t.requestProof(c, work)
 			c.typical = typicalDuration(c.name, timings)
 			if c.typical == 0 {
 				c.typical = t.live.runDuration(stage.Name, c.name)
@@ -256,6 +259,8 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage) (*plan, er
 }
 
 func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
+	inputs := t.inputBatch()
+	defer inputs.indexes.close()
 	var checks []plannedCheck
 	rank := slices.IndexFunc(config.Stages, func(s Stage) bool { return s.Name == stage.Name })
 	for _, name := range stage.Checks {
@@ -268,7 +273,7 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 			// the same files.
 			c.all, c.note, c.key = true, "", evidenceKey(commit, c.Command())
 		} else {
-			in, err := t.input(c, commit)
+			in, err := inputs.input(c, commit)
 			if err != nil {
 				return nil, err
 			}
@@ -371,6 +376,9 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	// Without landing, whoever sets up workers still has to see whether they are there.
 	if _, pool := t.backend.(*Pool); remote && (land || pool) {
 		defer queue.reportWorker(ctx, land)()
+		if land && t.ForgeStatusURL != "" {
+			defer t.reportToForge(ctx, branch, every)()
+		}
 	}
 	hooks := newHooks(t)
 	defer hooks.wg.Wait()

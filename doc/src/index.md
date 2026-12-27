@@ -11,13 +11,13 @@ hide: [navigation, toc]
 
 # Agent-first CI <br><span>and merge queue.</span>
 
-Your coding agents check their work, hand it over and start on the next thing. TRIB reuses the checks they already ran and lands their branches together. What fails goes back with what the agent needs to fix it.
+Your coding agents check their work, hand it over and start on the next thing. TRIB [reuses the checks they already ran](why.md) and lands their branches together. What fails goes back with what the agent needs to fix it.
 
 [Try it locally →](quickstart.md){ .md-button .md-button--primary }
-[Why TRIB?](why.md){ .md-button }
+[Adopt TRIB →](adopt.md){ .md-button }
 
 ```sh
-go install github.com/jonnii/trib@latest
+go install github.com/getstackit/trib@main
 ```
 
 </div>

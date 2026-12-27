@@ -386,7 +386,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 			g.setAside(r)
 			return nil
 		}
-		p, err := g.planCommit(commit, config, stage)
+		p, err := g.planCommit(commit, config, stage, m.work...)
 		if err != nil {
 			return err
 		}

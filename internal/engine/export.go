@@ -19,10 +19,11 @@ type ProvenCheck struct {
 	// By is commit, land, run or none, as in a Proof.
 	By ProofKind
 	// In is the commit whose message has the evidence. For a run it is the checked one.
-	In     string
-	Time   time.Time // when the evidence was written, or zero if nobody knows
-	Failed int       // how often it failed before that, on the same files
-	On     Platform  // where it passed, if the evidence says
+	In          string
+	Time        time.Time // when the evidence was written, or zero if nobody knows
+	FromRequest bool      // landing preserved a pass submitted with the request
+	Failed      int       // how often it failed before that, on the same files
+	On          Platform  // where it passed, if the evidence says
 }
 
 // Proven is all that is known about the checks of a commit, stage by stage.
@@ -109,7 +110,7 @@ func (c *ProvenCheck) read(past []*pastCommit) {
 		c.Time = in.when
 		for _, e := range in.proofs {
 			if e.key == c.Key {
-				c.Failed, c.On = e.failed, e.on
+				c.Failed, c.On, c.FromRequest = e.failed, e.on, e.request
 				return
 			}
 		}

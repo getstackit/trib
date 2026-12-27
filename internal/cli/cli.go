@@ -76,10 +76,14 @@ var commands = []command{
 	{"init", `  trib init                              draft a trib.yaml from what the project's CI
                                          or its tools run, and add the skill for coding
                                          agents; it commits nothing
+      -dry-run                           preview files without writing them
+      -split-mise task                   separate the dependencies of an aggregate
       -mise task[,task...]               choose mise tasks instead of detecting checks.
                                          Repeat for separate checks. Tasks in one flag
                                          run in order in the same checkout.
 `, initCommand},
+	{"doctor", `  trib doctor [-ref main]                inspect configuration, hooks and the last worker report
+`, doctorCommand},
 	{"start", `  trib start "what it is"                show that work on the current branch has begun,
                                          before there is anything to push
 `, branchCommand},
@@ -103,6 +107,7 @@ var commands = []command{
                                          the stage's, without committing; it stops at the
                                          first failure, and trib commit doesn't run again
                                          what passed
+      -quiet                             print only on failure
       -stage name                        whose checks to run
       -ref main                          the branch the work is for
 `, checkCommand},
@@ -156,6 +161,7 @@ var commands = []command{
 	{"watch", `  trib watch [-every 10s]                keep doing that as new commits arrive;
                                          takes the same flags as run; without
                                          -stage, it follows every stage
+      -forge-status https://...          publish queue progress with a dashboard link
       -land                              also land the work handed over by trib
                                          land, together if they pass together
       -batch 64                          cap requests per landing (0 for no cap)
@@ -318,6 +324,9 @@ var commands = []command{
                                          refuses a push to main, and one says which checks
                                          a commit has no pass for
       -ref main                          the branch that work lands on; flags go first
+      -checks                            check staged files in pre-commit instead of warning
+      -share                             check and share local passes in commit messages
+      -only fmt,lint                     check just these names in pre-commit
       -run script/trib                   what the hooks run, if not the trib on the PATH
 `, guardCommand},
 	{"skill", `  trib skill                             print a skill for coding agents, as SKILL.md

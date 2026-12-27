@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,7 +125,11 @@ func writeExtent(out io.Writer, e engine.Extent, on, source string) {
 	}
 	var proofs []string
 	for _, check := range e.Passed {
-		proofs = append(proofs, check+" @ "+short(e.Evidence[check]))
+		where := short(e.Evidence[check])
+		if slices.Contains(e.FromRequest, check) {
+			where = "request " + where
+		}
+		proofs = append(proofs, check+" @ "+where)
 	}
 	if len(proofs) > 0 {
 		fmt.Fprintln(out, "           evidence for this tip:", strings.Join(proofs, ", "))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net/url"
 	"os"
 	"runtime"
 	"time"
@@ -13,6 +14,7 @@ import (
 )
 
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
+	var statusURL string
 	var stage, checkUser, workers, page, scale, scaleWith string
 	var ahead, landing, reverting, quarantining, clean bool
 	var drain, every, cleanEvery time.Duration
@@ -25,6 +27,7 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		flags.IntVar(&batch, "batch", batch, "")
 		flags.IntVar(&splitConcurrency, "split-concurrency", splitConcurrency, "")
 		flags.DurationVar(&drain, "drain", 0, "")
+		flags.StringVar(&statusURL, "forge-status", "", "")
 		flags.DurationVar(&every, "every", 10*time.Second, "")
 		flags.DurationVar(&cleanEvery, "clean-every", time.Hour, "")
 		flags.BoolVar(&landing, "land", false, "")
@@ -116,6 +119,13 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	}
 	if flags.Name() == "run" {
 		return t.Run(ctx, repo.ref, stage)
+	}
+	if statusURL != "" {
+		u, err := url.Parse(statusURL)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || !landing {
+			return errors.New("-forge-status needs -land and an HTTPS dashboard URL without credentials")
+		}
+		t.ForgeStatusURL = statusURL
 	}
 	defer offerProfiles(t, "watch", out)()
 	return t.Watch(ctx, repo.ref, stage, every, landing)

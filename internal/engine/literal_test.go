@@ -47,3 +47,120 @@ func TestBatchedInputsMatchSeparateIndexes(t *testing.T) {
 		}
 	}
 }
+
+func selectionTree(t testing.TB, format string) (Repo, string) {
+	t.Helper()
+	r := Repo{Dir: t.TempDir()}
+	run := func(data string, args ...string) string {
+		t.Helper()
+		out, err := r.commands().Input(t.Context(), data, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	run("", "init", "-q", "--object-format="+format)
+	blob := run("data", "hash-object", "-w", "--stdin")
+	run("100755 "+blob+"\tsrc/a/tool\n120000 "+blob+"\tsrc/b/link\n100644 "+blob+"\tsrc/drop\n100644 "+blob+"\tsrc/.gitignore\n100644 "+blob+"\tother\n", "update-index", "--index-info")
+	return r, run("", "write-tree")
+}
+
+func TestNativeSelectionMatchesGit(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		r, tree := selectionTree(t, format)
+		paths := []string{"src/a", "src/b/link"}
+		before := gitRuns(r.Dir)
+		got, ok, err := r.nativeSubset(tree, paths, subsetCache{})
+		if !ok || err != nil || gitRuns(r.Dir)-before != 1 {
+			t.Fatalf("%s: expected a single pack, got %q, %v, %v", format, got, ok, err)
+		}
+		if _, err := r.run("fsck", "--strict", got); err != nil {
+			t.Fatal(err)
+		}
+		want, why, err := r.selectFiles(tree, paths, nil, false, subsetCache{}, nil)
+		if err != nil || why != "" || got != want {
+			t.Fatalf("%s: got %s, want %s (%s, %v)", format, got, want, why, err)
+		}
+		if _, err := r.run("update-ref", "refs/tags/source", tree); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.run("repack", "-ad"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, loose := r.object(tree); loose {
+			t.Fatal("test tree still loose")
+		}
+		if got, ok, err := r.nativeSubset(tree, paths, subsetCache{}); err != nil || !ok || got != want {
+			t.Fatal(format, got, ok, err)
+		}
+	}
+}
+
+func BenchmarkCheckSelection(b *testing.B) {
+	r, tree := selectionTree(b, "sha1")
+	b.Run("loose", func(b *testing.B) { benchmarkSelection(b, r, tree) })
+	if _, err := r.run("update-ref", "refs/tags/source", tree); err != nil {
+		b.Fatal(err)
+	}
+	if _, err := r.run("repack", "-ad"); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("packed", func(b *testing.B) { benchmarkSelection(b, r, tree) })
+}
+
+func benchmarkSelection(b *testing.B, r Repo, tree string) {
+	paths := []string{"src/a", "src/b/link"}
+	want, _, err := r.selectFiles(tree, paths, nil, true, subsetCache{}, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, method := range []string{"index", "pack"} {
+		b.Run(method, func(b *testing.B) {
+			before := gitRuns(r.Dir)
+			for b.Loop() {
+				var got string
+				var err error
+				if method == "index" {
+					got, _, err = r.selectFiles(tree, paths, nil, true, subsetCache{}, nil)
+				} else {
+					got, _, err = r.only(tree, paths, nil, subsetCache{}, nil)
+				}
+				if err != nil || got != want {
+					b.Fatal(got, err)
+				}
+			}
+			b.ReportMetric(float64(gitRuns(r.Dir)-before)/float64(b.N), "git/op")
+		})
+	}
+}
+
+func TestPlanSharesSourceIndexAndMiseFiles(t *testing.T) {
+	f := newFixture(t)
+	f.withParts(`checks:
+  web: {mise: web, files: ["web/*"]}
+  api: {mise: api, files: ["api/*"]}
+stages: [{name: fast, checks: [web, api]}]
+`)
+	f.write("mise.toml", "")
+	tree := f.git("write-tree")
+	cfg, err := f.repo.config(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := gitRuns(f.repo.Dir)
+	checks, err := f.planChecks(cfg, cfg.Stages[0], tree, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One read-tree, listing and tool search. Each selection matches
+	// paths, fills its own index and writes a tree.
+	if n := gitRuns(f.repo.Dir) - before; n != 3+3*len(checks) {
+		t.Fatalf("planned %d checks with %d Git calls", len(checks), n)
+	}
+	for _, c := range checks {
+		want, why, err := f.repo.only(tree, c.Files, c.Always(), subsetCache{}, nil)
+		if err != nil || why != "" || c.key != (input{tree: want}).key(c) {
+			t.Fatal(c.name, want, why, err)
+		}
+	}
+}

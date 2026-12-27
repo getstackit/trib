@@ -182,6 +182,7 @@ func (o *overtaking) look(ctx context.Context) error {
 	tip, batch := o.head, o.batch
 	var work []Request
 	var trees []string
+	var proofs [][]string
 	for _, q := range requests {
 		if o.stopped() {
 			break // the batch shouldn't have to wait for this
@@ -206,13 +207,14 @@ func (o *overtaking) look(ctx context.Context) error {
 		}
 		tip, batch = next.commit, both.commit
 		work, trees = append(work, q), append(trees, next.tree)
+		proofs = append(proofs, next.proofs)
 	}
 	if len(work) == 0 {
 		return nil
 	}
 	landing, run := o.head, o.newRun("", o.head).ID
 	for i, q := range work {
-		if landing, err = o.commitTimed(clock, trees[i], landing, q, len(work), run, nil); err != nil {
+		if landing, err = o.commitTimed(clock, trees[i], landing, q, len(work), run, proofs[i]); err != nil {
 			return err
 		}
 	}
@@ -226,6 +228,7 @@ func (o *overtaking) look(ctx context.Context) error {
 
 type overtakeCandidate struct {
 	tree, commit string
+	proofs       []string
 }
 
 // with returns a merge only when evidence or the active batch covers every check.
@@ -246,14 +249,24 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 	if err != nil {
 		return nil, err
 	}
-	p, err := o.planCommit(tip, config, stage)
+	p, err := o.planCommit(tip, config, stage, q)
 	if err != nil || p == nil {
 		return nil, err
 	}
+	var proofs []string
 	for _, c := range p.checks {
+		if c.carried != "" {
+			proofs = append(proofs, c.carried)
+		}
 		if !running[c.key] && (c.evidence == "" || o.doubts(c)) {
 			return nil, nil
 		}
 	}
-	return &overtakeCandidate{tree: tree, commit: tip}, nil
+	if len(proofs) > 0 {
+		tip, err = o.repo.commitLanding(tree, commit, q, 0, proofs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &overtakeCandidate{tree: tree, commit: tip, proofs: proofs}, nil
 }

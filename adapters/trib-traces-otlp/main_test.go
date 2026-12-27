@@ -119,6 +119,21 @@ func TestATryThatTribNeverEndedWasInterrupted(t *testing.T) {
 	}
 }
 
+func TestACheckThatLostItsWorkerHasASpanForEachTry(t *testing.T) {
+	all := told(t, `
+{"time":"2026-12-25T10:00:00Z","kind":"work-handed-over","branch":"a","commit":"a1","id":"x"}
+{"time":"2026-12-25T10:00:01Z","kind":"work-checking","branch":"a","commit":"a1","run":"r1"}
+{"time":"2026-12-25T10:00:02Z","kind":"check-started","branch":"a","commit":"a1","check":"test","run":"r1"}
+{"time":"2026-12-25T10:00:05Z","kind":"check-interrupted","branch":"a","commit":"a1","check":"test","run":"r1","seconds":3,"worker":"w1","why":"its worker went quiet"}
+{"time":"2026-12-25T10:00:06Z","kind":"check-started","branch":"a","commit":"a1","check":"test","run":"r1"}
+{"time":"2026-12-25T10:00:08Z","kind":"check-passed","branch":"a","commit":"a1","check":"test","run":"r1","seconds":2}
+{"time":"2026-12-25T10:00:09Z","kind":"work-landed","branch":"a","commit":"m1","run":"r1"}`)
+	const want = "RUN land 0-9 success\nRUN land > try 1-9 success\nRUN land > try > test 2-5 cancellation\nRUN land > try > test 6-8 success\n"
+	if len(all) != 1 || drawn(all[0]) != want {
+		t.Errorf("got %d\n%s", len(all), drawn(all[0]))
+	}
+}
+
 func TestItForgetsWhatNobodyMentions(t *testing.T) {
 	seen := newTracer()
 	at := time.Now()

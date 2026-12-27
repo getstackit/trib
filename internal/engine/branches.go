@@ -45,8 +45,9 @@ type Extent struct {
 	Passed []string `json:"passed,omitempty"`
 	// Evidence maps each matching check to the commit that recorded it.
 	// Unproven lists the remaining first-stage checks when we examined the tip.
-	Evidence map[string]string `json:"evidence,omitempty"`
-	Unproven []string          `json:"unproven,omitempty"`
+	FromRequest []string          `json:"fromRequest,omitempty"`
+	Evidence    map[string]string `json:"evidence,omitempty"`
+	Unproven    []string          `json:"unproven,omitempty"`
 }
 
 const (
@@ -79,6 +80,51 @@ type tip struct {
 	time                 time.Time
 	author, email, title string
 	notice               *announcement
+}
+
+// The same log walk that finds the unlanded commits also tells us which
+// branch tips are unmerged. Read the refs once, including aliases, and
+// pass each distinct commit to Git once, in readWork order.
+func (r Repo) scanBranches(target, head string) (queueScan, error) {
+	if isID(head) && !isHotfixBranch(target) {
+		if refs, ok := r.refList(protocol.Branches); ok && strings.Count(refs, "\n") <= 64 {
+			if scan, ok := r.branchWork(target, head, refs); ok {
+				return scan, nil
+			}
+		}
+	}
+	tips, err := r.tips(head)
+	return queueScan{tips: tips}, err
+}
+
+func (r Repo) branchWork(target, head, refs string) (queueScan, bool) {
+	var scan queueScan
+	for line := range strings.Lines(refs) {
+		id, ref, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		name := strings.TrimPrefix(ref, protocol.Branches)
+		if id == head || strings.HasPrefix(name, protocol.RequestBranches) {
+			continue
+		}
+		if name == target {
+			return queueScan{}, false // the caller is comparing with a different base
+		}
+		scan.tips = append(scan.tips, tip{sha: id, branch: name})
+	}
+	if err := scan.readWork(r, target, head); err != nil {
+		return queueScan{}, false
+	}
+	scan.tips = slices.DeleteFunc(scan.tips, func(t tip) bool {
+		_, found := scan.commits[t.sha]
+		return !found
+	})
+	for i := range scan.tips {
+		t := &scan.tips[i]
+		c := scan.commits[t.sha]
+		t.author, t.email, t.title, t.time = c.author, c.email, c.title, c.committed
+	}
+	// refList already broke ties by ref name.
+	slices.SortStableFunc(scan.tips, func(a, b tip) int { return a.time.Compare(b.time) })
+	return scan, true
 }
 
 // tips lists the branches with something that head doesn't have, oldest first.
@@ -209,7 +255,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 	if err != nil {
 		return err
 	}
-	of := func(tip, on string) (e Extent, err error) {
+	of := func(tip, on string, work ...Request) (e Extent, err error) {
 		var below map[string]bool
 		if on != "" {
 			below = u.reach(u.tips[on])
@@ -232,7 +278,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		if len(e.Folders) == 0 {
 			return e, nil
 		}
-		if len(found) == 0 && len(landed) == 0 {
+		if len(found) == 0 && len(landed) == 0 && (len(work) == 0 || len(work[0].proofs) == 0) {
 			e.Unproven = config.Stages[0].Checks
 			return e, nil
 		}
@@ -241,6 +287,10 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		}
 		checks, err := t.planChecks(config, config.Stages[0], tip, found)
 		for _, c := range checks {
+			t.requestProof(&c, work)
+			if c.carried != "" {
+				e.FromRequest = append(e.FromRequest, c.name)
+			}
 			if c.evidence != "" {
 				e.Passed = append(e.Passed, c.name)
 				if e.Evidence == nil {
@@ -261,7 +311,7 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 	}
 	for i := range q.Requests {
 		r := &q.Requests[i]
-		if r.Extent, err = of(r.SHA, r.On); err != nil {
+		if r.Extent, err = of(r.SHA, r.On, *r); err != nil {
 			return err
 		}
 	}

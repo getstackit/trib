@@ -17,6 +17,7 @@ nav:
   - Get started:
       - Why TRIB?: why.md
       - Your first verified commit: quickstart.md
+      - Adopt TRIB as a team: adopt.md
       - Install and configure: setup.md
   - Guides:
       - Checks and evidence: checks.md
@@ -63,7 +64,7 @@ plugins:
   - llmstxt:
       full_output: llms-full.txt
       sections:
-        Get started: [why.md, quickstart.md, setup.md]
+        Get started: [why.md, quickstart.md, adopt.md, setup.md]
         Guides: [checks.md, landing.md, agents.md, monitoring.md, recovery.md, hooks.md]
         Releases: [releasing.md, release-script.md, stages.md]
         Reference: [cli.md, adapters.md, development.md]

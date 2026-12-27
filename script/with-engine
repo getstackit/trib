@@ -1,0 +1,42 @@
+#!/bin/sh
+# Run a Go command once the engine is compiled, which is by far the largest thing here. Say
+# first if the command needs it as others import it, with its own tests, or both:
+#
+#   script/with-engine both go vet ./...
+#
+# Compiled with its tests, the engine takes more than 1 GB, and a worker with 2 GB may start
+# two checks at the same moment that both need it. So one compiles at a time on a machine, and
+# the others then find it in Go's cache. For that they need the same flags, which are here.
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+    imported) compile="go build" ;;
+    tests) compile="go test -vet=off -c -o /dev/null" ;; # links it too, which takes a second
+    both) compile="go list -export -test" ;;
+    *) echo "usage: script/with-engine imported|tests|both COMMAND..." >&2; exit 2 ;;
+esac
+
+engine=github.com/getstackit/trib/internal/engine
+# With -trimpath, checkouts in different places share it. Without inlining (-l), it takes a
+# fifth less memory and time to compile, and the tests mostly wait for git anyway.
+export GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath -gcflags=$engine=-l"
+# Collect garbage sooner. This costs the compiler and the linter hardly any time.
+export GOGC="${GOGC:-50}"
+
+# If it doesn't compile, the command itself says so, in the way that its reader expects.
+(
+    if command -v flock >/dev/null; then # macOS has none, but more memory
+        cache=$(go env GOCACHE)
+        mkdir -p "$cache"
+        exec 9>"$cache/trib-engine.lock"
+        flock 9
+    fi
+    # Leave room for a second check on a 2 GB worker. Only the compiler needs
+    # this target, so keep it out of the tests and the linter.
+    case "$1" in
+        tests|both) export GOMEMLIMIT="${GOMEMLIMIT:-768MiB}" ;;
+    esac
+    $compile -p=1 ./internal/engine
+) >/dev/null 2>&1 || true
+shift
+exec "$@"
