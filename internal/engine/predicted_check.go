@@ -129,15 +129,16 @@ func (t *Trib) tryPrediction(ctx context.Context, s *staged, c plannedCheck, fou
 	} else if res.Passed && len(res.Muted) == 0 {
 		state = "passed"
 	}
-	return predictionResult{c.name, c.key, state, res.Run, res.on}
+	return predictionResult{c.name, c.key, state, res.Run, res.on, res.Memory}
 }
 
 type predictionResult struct {
-	name  string
-	key   EvidenceKey
-	state string
-	run   time.Duration
-	on    Platform
+	name   string
+	key    EvidenceKey
+	state  string
+	run    time.Duration
+	on     Platform
+	memory Memory
 }
 
 func (p *predictedCheck) finish(out io.Writer, trailers []string, err error) []string {
@@ -153,7 +154,7 @@ func (p *predictedCheck) finish(out io.Writer, trailers []string, err error) []s
 	}
 	fmt.Fprintf(out, "  predicted  %s %s in %s\n", r.name, r.state, round(r.run))
 	if r.state == "passed" {
-		trailers = append(trailers, trailer(r.name, r.key, r.run, r.on))
+		trailers = append(trailers, afterMemory(trailer(r.name, r.key, r.run, r.on), r.memory))
 	}
 	return append(trailers, fmt.Sprintf("%s: %s %s %s %s", predictedTrailer, r.name, r.key, r.state, round(r.run)))
 }

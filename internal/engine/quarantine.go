@@ -465,7 +465,7 @@ func (t *Trib) tryAll(ctx context.Context, commit, stageName string, want func(p
 			failed = append(failed, c)
 			output += fmt.Sprintf("%s:\n%s\n", c.name, outputs[i].Bytes())
 		}
-		trailers = append(trailers, afterMuted(trailer(c.name, c.key, results[i].Run, results[i].on), results[i].Muted))
+		trailers = append(trailers, afterMuted(afterMemory(trailer(c.name, c.key, results[i].Run, results[i].on), results[i].Memory), results[i].Muted))
 	}
 	return failed, output, trailers, errors.Join(errs...)
 }

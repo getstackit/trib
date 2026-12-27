@@ -21,6 +21,7 @@ type CheckTime struct {
 	Name    string     `json:"name"`
 	State   CheckState `json:"state"` // passed or failed
 	Seconds float64    `json:"seconds"`
+	Memory  Memory     `json:"memory,omitempty"` // the most it needed, if that is known
 }
 
 // newest drops all but the first few timings.

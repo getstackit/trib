@@ -19,6 +19,8 @@ type checkHistory struct {
 type pastPass struct {
 	took time.Duration
 	on   Platform
+	// memory is the most it needed then.
+	memory Memory
 	// muted are the tests that failed, so that it only counts while they are muted.
 	muted []string
 }
@@ -33,7 +35,7 @@ func (h *checkHistory) recordPass(key EvidenceKey, p pastPass) {
 // trailer is the evidence of a check that passed.
 func (h *checkHistory) trailer(c plannedCheck) string {
 	p := h.passed[c.key]
-	return afterMuted(afterFailures(trailer(c.name, c.key, p.took, p.on), h.failed[c.key].count), p.muted)
+	return afterMuted(afterFailures(afterMemory(trailer(c.name, c.key, p.took, p.on), p.memory), h.failed[c.key].count), p.muted)
 }
 
 func (h *checkHistory) sawWork(check string, at time.Time) {

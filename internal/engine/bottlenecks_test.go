@@ -60,7 +60,7 @@ func TestBottlenecksRankWhatHoldsARunUp(t *testing.T) {
 	d := &day{}
 	// vet takes longer than lint, but only lint is in the way of the longest check.
 	d.checked(0, runLanded, []string{"a"}, []checkJob{job("lint", 1), job("test", 4)}, []checkJob{job("vet", 2)})
-	b := d.bottlenecks(t, []Timing{{By: "clean", Time: minute(3), Checks: []CheckTime{{"test", CheckStatePassed, 60}}}},
+	b := d.bottlenecks(t, []Timing{{By: "clean", Time: minute(3), Checks: []CheckTime{{Name: "test", State: CheckStatePassed, Seconds: 60}}}},
 		BottleneckOptions{If: []WhatIf{{Check: "t*", Takes: time.Minute}, {Check: "vet", Part: 2}}})
 	if c := b.Checking; c == nil || c.Runs != 1 || !near(c.Mean, 300) || !near(c.Longest, 240) {
 		t.Fatalf("%+v", c)

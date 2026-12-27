@@ -1,7 +1,7 @@
 // Shows what is behind a dial: how it was before, and what it comes from. The past comes from
 // history.json, which is only asked for while somebody looks.
 import { below } from "./address.js";
-import { dialsOf, took } from "./dials.js";
+import { dialsOf, memory, took } from "./dials.js";
 import { dayStart, hours, kinds, landings, laterName, laterRuns, runs, saved, ticks, unproven, without } from "./history.js";
 import { flakes, outages } from "./parts.js";
 import { rangeOf } from "./parts/dials.js";
@@ -117,7 +117,7 @@ function everyRun(title, text, all, said) {
       const trend = trendOf(c);
       const x = i => (i + .5) / c.runs.length, y = s => .9 * s / c.slowest;
       return measure(c.name, took(c.usual), `slowest ${took(c.slowest)}`, small({ says: `${c.name} ran ${plural(c.runs.length, "time")}, the last in ${took(c.last)}`,
-        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, title: `${took(r.seconds)}, ${clock(r.time)}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), trend.more].filter(Boolean).join(" ") });
+        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, title: `${took(r.seconds)}, ${clock(r.time)}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), c.memory ? `Needs up to ${memory(c.memory)} of memory.` : "", trend.more].filter(Boolean).join(" ") });
     })),
     key([["", "one run"], ["usual", "usual"], ["odd", "far slower than usual"]]));
 }

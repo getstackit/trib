@@ -898,11 +898,11 @@ func TestStageTimingsAreItsOwnAndRecent(t *testing.T) {
 	at := time.Now()
 	var old []Timing
 	for i := range keepTimings + 5 {
-		old = append(old, Timing{Commit: "old", Time: at.Add(-time.Duration(i+1) * time.Hour), Checks: []CheckTime{{"a", "passed", 1}}})
+		old = append(old, Timing{Commit: "old", Time: at.Add(-time.Duration(i+1) * time.Hour), Checks: []CheckTime{{Name: "a", State: "passed", Seconds: 1}}})
 	}
 	got := stageTimings(Stage{Checks: []string{"a"}}, old, []Timing{
-		{Commit: "new", Time: at, Checks: []CheckTime{{"a", "passed", 1}, {"b", "passed", 1}}},
-		{Commit: "other stage", Time: at, Checks: []CheckTime{{"b", "passed", 1}}},
+		{Commit: "new", Time: at, Checks: []CheckTime{{Name: "a", State: "passed", Seconds: 1}, {Name: "b", State: "passed", Seconds: 1}}},
+		{Commit: "other stage", Time: at, Checks: []CheckTime{{Name: "b", State: "passed", Seconds: 1}}},
 	})
 	if len(got) != keepTimings || got[0].Commit != "new" || len(got[0].Checks) != 1 || got[1].Commit != "old" {
 		t.Errorf("got %+v", got)
@@ -959,9 +959,9 @@ func TestReportsThatStopOrGoOutOfDate(t *testing.T) {
 }
 
 func TestParseTrailers(t *testing.T) {
-	message := "title\n\nTrib-Evidence: test passed key=aa run=1s failed=2 on=linux/arm64 muted=a:b,:c new=field\n\nmiddle\n" +
+	message := "title\n\nTrib-Evidence: test passed key=aa run=1s failed=2 on=linux/arm64 memory=612MB muted=a:b,:c new=field\n\nmiddle\n" +
 		"Trib-Evidence: lint failed key=bb\nTrib-Evidence: junk\nTrib-Evidence: vet passed key=cc\n"
-	want := []evidence{{"test", false, "aa", time.Second, 2, "linux/arm64", []string{"a:b", ":c"}}, {check: "vet", key: "cc"}}
+	want := []evidence{{"test", false, "aa", time.Second, 2, "linux/arm64", 612e6, []string{"a:b", ":c"}}, {check: "vet", key: "cc"}}
 	if got := parseTrailers(message); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
