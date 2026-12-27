@@ -148,6 +148,24 @@ func TestWorkIsHandedBackIfSomeoneAsksForChanges(t *testing.T) {
 	a.wantLanded("work")
 }
 
+func TestThePageKnowsWhereCommitsAre(t *testing.T) {
+	a, b := withForge(t, "")
+	const where = "https://forge.example/commit/{commit}"
+	b.answers("pulls", `{"pulls": [], "commit_url": "`+where+`"}`)
+	a.onTop("work", "origin/main", "one")
+	b.mustTick()
+	if got := a.queued().Forge.CommitURL; got != where {
+		t.Errorf("got %q, want %q", got, where)
+	}
+	a.handOver()
+	b.mustTick()
+	a.wantLanded("work")
+	b.mustTick()
+	if got := a.queued().Forge.CommitURL; got != where {
+		t.Errorf("with nothing on its way: got %q, want %q", got, where)
+	}
+}
+
 func TestADraftWaits(t *testing.T) {
 	a, b := withForge(t, "")
 	a.onTop("work", "origin/main", "one")

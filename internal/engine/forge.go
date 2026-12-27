@@ -16,6 +16,8 @@ import (
 type ForgeSource struct {
 	From  string `json:"from"`            // the adapter's name in trib.yaml
 	Error string `json:"error,omitempty"` // why there is no newer answer from it
+	// CommitURL is where people see a commit there, with adapter.CommitMark for its hash.
+	CommitURL string `json:"commit_url,omitempty"`
 }
 
 // Pulls is what the machine landing work last heard from the adapter for the forge.
@@ -89,6 +91,9 @@ func (l *lander) learnPulls(ctx context.Context, config *Config, u *unlanded, re
 	}
 	if was == nil || l.askPulls.due(requests, l.page.askAfter()) {
 		p := &Pulls{From: name}
+		if was != nil {
+			p.CommitURL = was.CommitURL // it isn't asked while nothing is on its way
+		}
 		var answer adapter.PullsAnswer
 		var err error
 		if len(u.tips) > 0 {
@@ -109,6 +114,9 @@ func (l *lander) learnPulls(ctx context.Context, config *Config, u *unlanded, re
 			}
 		} else {
 			l.pullsKnown = l.askPulls.about
+			if answer.CommitURL != "" {
+				p.CommitURL = answer.CommitURL
+			}
 			for _, a := range answer.Pulls {
 				if _, ok := u.tips[a.Branch]; ok {
 					if p.Open == nil {

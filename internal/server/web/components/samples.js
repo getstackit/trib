@@ -27,7 +27,7 @@ export function snapshot(change = () => {}) {
   const staging = { ...stage("staging", 0, ["opens"], []), environment: environment(0, { after: "soak" }) };
   const production = { ...stage("production", 5, ["opens"], []), environment: environment(5, { after: "staging", deploys: true, ready: at(0), newer: 5 }) };
   const data = { repo: "shop", branch: "origin/main", page: "", promotes: true, mutes: true, test_book: "b1", dials: dials(), commits, stages: [fast, soak, staging, production],
-    queue: { worker: { state: "online", checks: [] }, branches: [], requests: [], landed: [], together: 64, forge: { from: "forge" } } };
+    queue: { worker: { state: "online", checks: [] }, branches: [], requests: [], landed: [], together: 64, forge: { from: "forge", commit_url: "https://forge.example/shop/commit/{commit}" } } };
   change(data, { fast, soak, staging, production, at, queue: data.queue });
   return data;
 }

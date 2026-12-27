@@ -26,11 +26,11 @@ func TestOpenPullsReadsEveryPage(t *testing.T) {
 		fmt.Fprint(w, "["+strings.TrimSuffix(strings.Repeat("{},", n), ",")+"]")
 	}))
 	defer srv.Close()
-	pulls, err := (Repo{srv.URL, "secret"}).OpenPulls(context.Background())
+	pulls, err := (Repo{API: srv.URL, Token: "secret"}).OpenPulls(context.Background())
 	if err != nil || len(pulls) != perPage+1 {
 		t.Errorf("got %d, %v", len(pulls), err)
 	}
-	if _, err := (Repo{srv.URL, ""}).OpenPulls(context.Background()); err == nil || !strings.Contains(err.Error(), "Bad credentials") {
+	if _, err := (Repo{API: srv.URL, Token: ""}).OpenPulls(context.Background()); err == nil || !strings.Contains(err.Error(), "Bad credentials") {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -50,14 +50,17 @@ func TestFindingTheRepository(t *testing.T) {
 		repo, err := parseRemote(remote)
 		got := ""
 		if err == nil {
-			got, err = apiURL(repo)
+			got, _, err = addresses(repo)
 		}
 		if got != want || (err == nil) != (want != "") {
 			t.Errorf("%s: got %q, %v, want %q", remote, got, err, want)
 		}
 	}
-	if got, err := apiURL("o/r"); err != nil || got != "https://api.github.com/repos/o/r" {
-		t.Errorf("GH_REPO: %q, %v", got, err)
+	if got, web, err := addresses("o/r"); err != nil || got != "https://api.github.com/repos/o/r" || web != "https://github.com/o/r" {
+		t.Errorf("GH_REPO: %q, %q, %v", got, web, err)
+	}
+	if _, web, err := addresses("github.example.com/o/r"); err != nil || web != "https://github.example.com/o/r" {
+		t.Errorf("a server of its own: %q, %v", web, err)
 	}
 }
 

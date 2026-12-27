@@ -1,12 +1,13 @@
 // Lists the work in a stretch of the river, or what a search finds.
 import { checksText } from "./flow.js";
 import { checksOf } from "./parts.js";
+import { commit } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { landing } from "./landing.js";
 import { view } from "./view.js";
 import { closedOf, holder, linkOf, others, runsOf, sizeOf, standing } from "./work.js";
-import { age, el, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
+import { age, el, isWeb, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
 
 // A list shows this many at first.
 const atFirst = 12;
@@ -42,8 +43,6 @@ function nameOf(l) {
   }
   return name;
 }
-
-export const isWeb = url => /^https?:\/\//.test(url);
 
 // apart says that no piece of a stack was handed over or is up for review, so there is nothing
 // to say about each.
@@ -101,7 +100,7 @@ export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
   const d = more(`${elsewhere ? "step" : "piece"} ${p.name}`, line("summary", {
     sign: step ? el("span", "step", `${step}`) : dot(`${p.state}${p.dormant ? " dormant" : ""}${p.trouble ? " trouble" : ""}`), title: p.title, by: step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · "),
     time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(p.trouble || p.mends || p.first || step) }),
-    el("p", "detail", `${p.name} · ${p.author} · ${progress(p)}`),
+    el("p", "detail", ...p.url ? [commit(p.sha, p.url), " · "] : [], `${p.name} · ${p.author} · ${progress(p)}`),
     p.person && p.person !== p.author ? el("p", "detail", `For ${p.person}`) : null,
     ...(p.agents ?? []).map(a => el("p", "detail", sessionName(a))),
     p.first?.why ? el("p", "why", `Put first: ${p.first.why}`) : null,

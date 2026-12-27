@@ -95,6 +95,15 @@ func TestClosedPulls(t *testing.T) {
 	}
 }
 
+func TestWhereCommitsAre(t *testing.T) {
+	repo := serve(t, answers)
+	repo.Web = "https://github.com/o/r"
+	got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+	if want := "https://github.com/o/r/commit/{commit}"; err != nil || got.CommitURL != want {
+		t.Errorf("got %q, %v, want %q", got.CommitURL, err, want)
+	}
+}
+
 // Not knowing the reviews isn't the same as there being none.
 func TestMissingReviewsAreAnError(t *testing.T) {
 	repo := serve(t, map[string]string{"/pulls": answers["/pulls"]})
