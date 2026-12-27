@@ -188,17 +188,18 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		if distrusted {
 			c.miss = "the watcher distrusts earlier passes"
 		}
-		turn := func(running bool) {
+		turn := func(turn Turn) {
 			state, started := CheckStateWaiting, (*time.Time)(nil)
-			if running {
+			if turn.Running {
 				now := time.Now()
 				state, started = CheckStateRunning, &now
 			}
 			note(i, func(s *CheckStatus) {
 				s.State, s.Started, s.Evidence, s.Reused, s.why = state, started, "", false, c.miss
+				s.lost = turn
 			})
 		}
-		turn(!saysTurns(t.backend))
+		turn(Turn{Running: !saysTurns(t.backend)})
 		// Wait only for submission, never for a result. Launch order alone
 		// cannot ensure that the first job in it reaches an idle worker first.
 		var queued chan struct{}

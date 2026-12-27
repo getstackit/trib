@@ -222,8 +222,8 @@ func TestAJobSurvivesItsWorker(t *testing.T) {
 	dir := t.TempDir()
 	stop := worker(t, a, address, "fast=1", 1)
 	job := b.unpushed("echo ran >> "+dir+"/log; until test -e "+dir+"/go; do sleep 0.02; done", "fast")
-	turns := make(chan bool, 10)
-	job.Turn = func(running bool) { turns <- running }
+	turns := make(chan Turn, 10)
+	job.Turn = func(turn Turn) { turns <- turn }
 	ended := make(chan outcome, 1)
 	go func() {
 		res, err := p.Run(context.Background(), job, &bytes.Buffer{})
@@ -242,12 +242,15 @@ func TestAJobSurvivesItsWorker(t *testing.T) {
 		t.Errorf("%+v, %v", o.res, o.err)
 	}
 	close(turns)
-	var said []bool
-	for running := range turns {
-		said = append(said, running)
+	var said []Turn
+	for turn := range turns {
+		said = append(said, turn)
 	}
-	if !slices.Equal(said, []bool{true, false, true}) {
-		t.Errorf("want it to say that it runs, waits and runs again, got %v", said)
+	if len(said) != 3 || !said[0].Running || said[1].Running || !said[2].Running {
+		t.Fatalf("want it to say that it runs, waits and runs again, got %+v", said)
+	}
+	if lost := said[1]; lost.Worker == "" || lost.Worker != said[0].Worker || !strings.HasPrefix(lost.Why, "its worker ") {
+		t.Errorf("doesn't say what it lost: %+v", lost)
 	}
 }
 
@@ -491,7 +494,7 @@ func TestLandingAndSlowChecksDontShareAWorker(t *testing.T) {
 		job := b.unpushed("echo x >> "+at(name)+"; until test -e "+at(name+"-ends")+"; do sleep 0.02; done", kind)
 		job.Check, job.Rank = CheckName(name), rank
 		if name == "soak" {
-			job.Turn = func(running bool) { turns <- running }
+			job.Turn = func(turn Turn) { turns <- turn.Running }
 		}
 		go func() {
 			res, err := backend.Run(context.Background(), job, &bytes.Buffer{})

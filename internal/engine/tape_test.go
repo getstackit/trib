@@ -60,7 +60,7 @@ const end64 = 1 << 40
 func TestTapesKeepTheLastOnes(t *testing.T) {
 	var ts tapes
 	first := ts.open(Job{Check: "a", Commit: "1"})
-	if ts.open(Job{Check: "a", Commit: "1", Turn: func(bool) {}}) != first {
+	if ts.open(Job{Check: "a", Commit: "1", Turn: func(Turn) {}}) != first {
 		t.Error("the same job has another tape")
 	}
 	for i := range mostTapes {

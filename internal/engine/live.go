@@ -56,6 +56,7 @@ type Report struct {
 // CheckStatus is how far one check has got on one commit.
 type CheckStatus struct {
 	why            string     // passed to the event recorder only
+	lost           Turn       // the same, for a check that ran and has to wait again
 	TypicalSeconds float64    `json:"typical_seconds,omitempty"`
 	Name           string     `json:"name"`
 	State          CheckState `json:"state"`              // waiting, running, passed or failed

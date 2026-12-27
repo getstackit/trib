@@ -45,7 +45,7 @@ func TestLaterStagesGiveWay(t *testing.T) {
 
 	var mu sync.Mutex
 	var turns []bool
-	slow.Turn = func(running bool) { mu.Lock(); defer mu.Unlock(); turns = append(turns, running) }
+	slow.Turn = func(turn Turn) { mu.Lock(); defer mu.Unlock(); turns = append(turns, turn.Running) }
 	said := func() string { mu.Lock(); defer mu.Unlock(); return fmt.Sprint(turns) }
 
 	slowDone := run(later, slow)

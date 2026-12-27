@@ -416,7 +416,7 @@ func TestQueueRecoversFromWorkerErrors(t *testing.T) {
 	for what, least := range map[string]int{
 		"slow worker starts":    1,
 		"worker adapter errors": 2, "worker requests refused": 1, "worker replies lost": 1,
-		"jobs lost: worker ran out of disk space": 1, "landed": 1, "worker scale-downs": 1,
+		"jobs lost: it couldn't run it: worker ran out of disk space": 1, "event check-interrupted": 1, "landed": 1, "worker scale-downs": 1,
 	} {
 		if w.seen[what] < least {
 			t.Errorf("expected at least %d %s, got %v", least, what, w.seen)
