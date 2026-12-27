@@ -176,11 +176,11 @@ func (l *lander) revert(ctx context.Context, ref, head string) (busy bool, err e
 			if err != nil {
 				return false, err
 			}
-			if a.stopped != nil {
-				l.halt(a.stopped)
+			if stopped, ok := a.outcome.(stoppedLanding); ok {
+				l.halt(stopped.stop)
 				return false, nil // the revert is still ready
 			}
-			if why = a.why; len(a.conflicts) > 0 {
+			if why = a.failureReason(); len(a.conflicts) > 0 {
 				why = a.conflicts[0].Why
 			}
 			if r.landed, err = l.repo.revertOf(r.culprit, ref); err != nil {

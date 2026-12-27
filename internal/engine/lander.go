@@ -288,7 +288,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 	}
 	run := l.newRun(from, head)
 	a, err := l.landIn(ctx, run, chosen)
-	for err == nil && a.overtaken {
+	for err == nil && a.outcome == (overtaken{}) {
 		// Its checks passed, and still count on top of what landed meanwhile.
 		var left []Request
 		for _, q := range a.work {
@@ -321,9 +321,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			return false, err
 		}
 	}
-	if a.landed {
+	if a.landed() {
 		if l.back != nil && contains(a.work, l.back.SHA) {
-			l.endQuarantine(a.commits[slices.IndexFunc(a.work, func(q Request) bool { return q.SHA == l.back.SHA })])
+			l.endQuarantine(a.commits()[slices.IndexFunc(a.work, func(q Request) bool { return q.SHA == l.back.SHA })])
 		}
 		if grouped && l.groups.ahead && !l.groups.recovering && from == "" {
 			l.groups.rememberSize(len(a.work))
@@ -334,11 +334,12 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		})
 		return true, nil
 	}
-	if a.stopped != nil {
-		l.halt(a.stopped)
+	if stopped, ok := a.outcome.(stoppedLanding); ok {
+		l.halt(stopped.stop)
 		return false, nil
 	}
-	if a.why == "" {
+	failure, failed := a.outcome.(*failedLanding)
+	if !failed {
 		return true, nil // the branch moved or has to be verified first, or nothing was left to try
 	}
 	if grouped {
@@ -361,9 +362,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			fmt.Fprintf(l.out, "%d of them can't be to blame for %s, so they go first\n", n, strings.Join(names(a.failed), ", "))
 		}
 	case rejectSingle:
-		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: a.why, Reason: a.reason(), Log: a.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(run.ID)}
-		if a.probe != nil {
-			l.holdFor(a.probe, v)
+		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: failure.why, Reason: a.reason(), Log: failure.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(run.ID)}
+		if failure.probe != nil {
+			l.holdFor(failure.probe, v)
 		} else if err := l.refuse(v); err != nil {
 			return false, err
 		} else {
@@ -481,26 +482,49 @@ type attempt struct {
 	run       Run
 	work      []Request // what was merged, in order
 	tree      string    // the last of those
-	landed    bool
-	commits   []string  // the merges that landed it, in order
+	outcome   landingOutcome
 	conflicts []Verdict // work that can't be merged as it is
 	head      string    // where the branch was afterwards, if this didn't land
-	overtaken bool      // the checks passed, but other work landed first
-	gaveWay   bool      // work that goes first ended this
-	// The rest is only there if the merged work can't land. why is about the last of it.
-	why    string
-	output string
+	// Checks can fail during an attempt that is postponed or interrupted.
 	failed []plannedCheck
 	before []string // the failed checks that fail without the work too
 	// suspects are those that can be to blame, if there was more than one.
-	suspects  []Request
-	narrowed  bool      // whether the quickest check found those, so the rest passes it
-	unsure    []Request // unless this is set, about which nothing is known yet
-	stopped   *Stop     // set if it isn't about the work at all
-	probe     *probe    // finds out whether that is so, unless it is clear
-	later     string    // why it has to be tried again
-	postponed Reason
+	suspects []Request
+	narrowed bool      // whether the quickest check found those, so the rest passes it
+	unsure   []Request // unless this is set, about which nothing is known yet
 }
+
+// Only one outcome can end an attempt. An attempt still being planned,
+// interrupted before a decision, or left with no work has no outcome.
+type landingOutcome interface{ landingOutcome() }
+
+type landedCommits []string
+type overtaken struct{}
+type postponedLanding struct {
+	reason Reason
+	why    string
+}
+type stoppedLanding struct {
+	stop *Stop
+	why  string
+}
+type failedLanding struct {
+	why, output string
+	probe       *probe // checks whether the environment is responsible
+}
+
+func (landedCommits) landingOutcome()    {}
+func (overtaken) landingOutcome()        {}
+func (postponedLanding) landingOutcome() {}
+func (stoppedLanding) landingOutcome()   {}
+func (*failedLanding) landingOutcome()   {}
+
+func (a *attempt) commits() []string {
+	commits, _ := a.outcome.(landedCommits)
+	return commits
+}
+
+func (a *attempt) landed() bool { return len(a.commits()) > 0 }
 
 // A temporary merge keeps a request with the tree it produced and the
 // commit used to test it. Publication rebuilds the commit with evidence.
@@ -570,7 +594,7 @@ func (l *lander) land(ctx context.Context, head string, work []Request) (*attemp
 func (l *lander) landIn(ctx context.Context, run Run, chosen chosenWork) (*attempt, error) {
 	a, began := &attempt{head: chosen.head, run: run}, time.Now()
 	err := l.tryLanding(ctx, a, chosen)
-	if !a.landed {
+	if !a.landed() {
 		l.failedFor(a, began)
 	}
 	l.endRun(ctx, a, err)
@@ -590,15 +614,19 @@ func (l *lander) tryLanding(ctx context.Context, a *attempt, chosen chosenWork) 
 		return err
 	}
 	ready.clock = landingClock{start: started, verification: time.Since(checking), checked: l.ranChecks(batch.verification.checks)}
-	a.commits, err = ready.apply(ctx)
-	a.landed = len(a.commits) > 0
-	if !a.landed && err == nil {
-		if a.later = l.branch + " or some of the work changed in the meantime"; l.unlanded != "" {
-			a.postponed = ReasonPaused
-			a.later, l.unlanded = l.unlanded, ""
-			l.saveChecks(a, batch.verification.checks) // the pause may outlast this process
-			fmt.Fprintf(l.out, "%s has passed and waits, because %s\n", describe(a.work), a.later)
-		}
+	commits, err := ready.apply(ctx)
+	switch {
+	case len(commits) > 0:
+		a.outcome = landedCommits(commits)
+	case err != nil:
+		return err
+	case l.unlanded != "":
+		a.outcome = postponedLanding{ReasonPaused, l.unlanded}
+		l.saveChecks(a, batch.verification.checks) // the pause may outlast this process
+		fmt.Fprintf(l.out, "%s has passed and waits, because %s\n", describe(a.work), l.unlanded)
+		l.unlanded = ""
+	default:
+		a.outcome = l.baseChanged()
 	}
 	return err
 }
@@ -670,12 +698,12 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 	fmt.Fprintf(l.out, "landing %s\n", describe(a.work))
 	config, err := l.repo.config(a.tree)
 	if err != nil {
-		a.why = err.Error()
+		a.outcome = &failedLanding{why: err.Error()}
 		return nil, nil
 	}
 	stage, err := l.stageOf(config, head, a.work[0].skipped)
 	if err != nil {
-		a.why = err.Error()
+		a.outcome = &failedLanding{why: err.Error()}
 		return nil, nil
 	}
 	if stage.Environment != "" {
@@ -734,7 +762,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	}
 	if way := stopLooking(); way != "" {
 		fmt.Fprintf(l.out, "%s makes way for %s, which goes first\n", describe(a.work), way)
-		a.later, a.gaveWay = "it makes way for "+way+", which goes first", true
+		a.outcome = postponedLanding{ReasonMadeWay, "it makes way for " + way + ", which goes first"}
 		return nil, nil
 	}
 	var f *failure
@@ -748,8 +776,8 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 			// It may be the branch that is broken. Verifying it comes next, and if it
 			// fails, the work can land without what broke it.
 			fmt.Fprintf(l.out, "%s failed, so %s has to be verified first\n", describe(a.work), short(head))
-			a.postponed = ReasonVerifyBase
-			a.failed, a.later = f.checks, fmt.Sprintf("%s failed, and %s has to be verified first", strings.Join(names(f.checks), ", "), short(head))
+			a.failed = f.checks
+			a.outcome = postponedLanding{ReasonVerifyBase, fmt.Sprintf("%s failed, and %s has to be verified first", strings.Join(names(f.checks), ", "), short(head))}
 			return nil, nil
 		}
 		if a.before, err = l.failBefore(ctx, head, f.checks); err != nil {
@@ -759,9 +787,8 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		decision := l.batch.afterFailure(a, f.twice)
 		if decision == confirmThenInvestigate {
 			if time.Since(began) > l.patience && l.canWait(a) {
-				a.failed, a.output = f.checks, tail(f.output)
-				a.why = explain(l.branch, head, f.checks, a.before) + unfinished(f)
-				a.probe = l.tryAgain(ctx, a, tip, p.checks, f)
+				failure := l.recordFailure(a, head, f)
+				failure.probe = l.tryAgain(ctx, a, tip, p.checks, f)
 				return nil, nil
 			}
 			// Nobody should have to look into a fluke.
@@ -777,8 +804,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 			}
 		}
 		if f != nil {
-			a.failed, a.output = f.checks, tail(f.output)
-			a.why = explain(l.branch, head, f.checks, a.before) + unfinished(f)
+			failure := l.recordFailure(a, head, f)
 			if len(a.work) > 1 && len(a.before) == 0 {
 				inputs := batchInputs{head: head, merges: batch.merges, below: l.below}
 				var found *finding
@@ -787,15 +813,18 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 					return nil, err
 				}
 				if found != nil {
-					l.accuse(a, found)
+					failure.why += l.accuse(a, found)
 				}
 			}
 			if l.hotfix == "" && l.report.Stopped == nil && decision != splitFirst {
-				a.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before)
-				if a.probe != nil && a.work[0].reverts != "" {
+				failure.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before)
+				if probe := failure.probe; probe != nil && a.work[0].reverts != "" {
 					// Nothing is worth checking before the branch is mended.
-					<-a.probe.done
-					a.stopped, err = a.probe.stop, a.probe.err
+					<-probe.done
+					err = probe.err
+					if probe.stop != nil {
+						a.outcome = stoppedLanding{probe.stop, failure.why}
+					}
 				}
 			}
 			return nil, err
@@ -804,12 +833,23 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		return nil, err
 	}
 	if a.head != head {
-		a.overtaken = true
+		a.outcome = overtaken{}
 		return nil, nil
 	}
 	return &preparedLanding{
 		owner: l, run: a.run, head: head, merges: batch.merges, trailers: trailers,
 	}, nil
+}
+
+func (l *lander) recordFailure(a *attempt, head string, f *failure) *failedLanding {
+	a.failed = f.checks
+	result := &failedLanding{why: explain(l.branch, head, f.checks, a.before) + unfinished(f), output: tail(f.output)}
+	a.outcome = result
+	return result
+}
+
+func (l *lander) baseChanged() postponedLanding {
+	return postponedLanding{ReasonBaseChanged, l.branch + " or some of the work changed in the meantime"}
 }
 
 // confirm runs checks again that failed for some work. They go by themselves, since the

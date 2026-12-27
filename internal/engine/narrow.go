@@ -89,7 +89,7 @@ func (t *Trib) passesAt(ctx context.Context, c plannedCheck, commit string) (boo
 // now. Then the others stay in line until that one has been tried by itself, which can find
 // out that the environment is to blame. This is only about what to try next, so a wrong
 // answer costs time but never lands or hands back anything.
-func (l *lander) accuse(a *attempt, f *finding) {
+func (l *lander) accuse(a *attempt, f *finding) string {
 	first := a.work[f.at]
 	fmt.Fprintf(l.out, "%s fails from %s on (%s)\n", f.check, short(first.SHA), first.Branch)
 	among := a.suspects
@@ -97,7 +97,6 @@ func (l *lander) accuse(a *attempt, f *finding) {
 		among = a.work
 	}
 	a.narrowed = true
-	a.why += fmt.Sprintf("; %s fails from %s on", f.check, first.Branch)
 	a.suspects = []Request{first}
 	for _, q := range a.work[f.at+1:] {
 		if slices.ContainsFunc(l.below[q.SHA], func(p Request) bool { return contains(a.suspects, p.SHA) }) {
@@ -107,6 +106,7 @@ func (l *lander) accuse(a *attempt, f *finding) {
 	if !f.passes {
 		a.unsure = slices.DeleteFunc(slices.Clone(among), func(q Request) bool { return contains(a.suspects, q.SHA) })
 	}
+	return fmt.Sprintf("; %s fails from %s on", f.check, first.Branch)
 }
 
 // suspectPositions says where in the batch the work is that can be to blame.

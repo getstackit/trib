@@ -565,9 +565,40 @@ func TestStageAttemptAndWorkerInVisibleEvents(t *testing.T) {
 	}
 }
 
+func TestLandingOutcomeEvents(t *testing.T) {
+	for _, tc := range []struct {
+		outcome landingOutcome
+		state   string
+		reason  Reason
+		why     string
+	}{
+		{landedCommits{"merge"}, "", "", ""},
+		{overtaken{}, "", "", ""},
+		{nil, RunPostponed, ReasonNoAnswer, ""},
+		{postponedLanding{ReasonMadeWay, "urgent work"}, RunPostponed, ReasonMadeWay, "urgent work"},
+		{postponedLanding{ReasonPaused, "paused"}, RunPostponed, ReasonPaused, "paused"},
+		{postponedLanding{ReasonVerifyBase, "verify"}, RunPostponed, ReasonVerifyBase, "verify"},
+		{stoppedLanding{&Stop{}, "broken"}, RunStopped, "", "broken"},
+		{&failedLanding{why: "failed"}, RunFailed, "", "failed"},
+		{&failedLanding{why: "failed", probe: &probe{second: &secondTry{}, why: " again"}}, RunPostponed, ReasonMakingSure, "failed again"},
+	} {
+		l := &lander{Trib: &Trib{events: newRecorder(Repo{}, "main")}}
+		a := attempt{run: Run{ID: "r"}, work: []Request{{Branch: "topic"}}, outcome: tc.outcome}
+		l.endRun(t.Context(), &a, nil)
+		got := l.events.pending
+		if tc.state == "" {
+			if len(got) != 0 {
+				t.Errorf("%T ended the run: %v", tc.outcome, got)
+			}
+		} else if len(got) != 1 || got[0].State != tc.state || got[0].Reason != tc.reason || got[0].Why != tc.why {
+			t.Errorf("%T: got %+v", tc.outcome, got)
+		}
+	}
+}
+
 func TestInterruptedAndPostponedRunReasons(t *testing.T) {
 	l := &lander{Trib: &Trib{events: newRecorder(Repo{}, "main")}}
-	a := attempt{run: Run{ID: "r"}, work: []Request{{Branch: "topic", marker: "letter"}}, later: "the base moved"}
+	a := attempt{run: Run{ID: "r"}, work: []Request{{Branch: "topic", marker: "letter"}}, outcome: postponedLanding{ReasonBaseChanged, "the base moved"}}
 	l.endRun(t.Context(), &a, nil)
 	l.endRun(t.Context(), &a, fmt.Errorf("worker unavailable"))
 	got := l.events.pending

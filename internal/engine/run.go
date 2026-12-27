@@ -66,41 +66,53 @@ func (l *lander) checkedBefore(work []Request) (runs []string) {
 func (a *attempt) ending() Event {
 	q := a.work[0]
 	return Event{Kind: RunEnded, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author, Landing: string(q.id()), Among: len(a.work),
-		Run: string(a.run.ID), From: string(a.run.From), Base: a.run.Base, Checks: names(a.failed), Why: a.why}
+		Run: string(a.run.ID), From: string(a.run.From), Base: a.run.Base, Checks: names(a.failed)}
 }
 
 // endRun writes down why a run didn't land anything. If it did, the commits say so.
 func (l *lander) endRun(ctx context.Context, a *attempt, err error) {
-	if a.landed || a.overtaken || len(a.work) == 0 {
-		return // it landed, goes on, or never got to check anything
+	if len(a.work) == 0 {
+		return
 	}
 	e := a.ending()
-	switch {
-	case err != nil || ctx.Err() != nil:
-		e.State, e.Reason = RunInterrupted, ReasonRunStopped
+	switch outcome := a.outcome.(type) {
+	case landedCommits, overtaken:
+		return // the commits say so, or the run goes on
+	case stoppedLanding:
+		e.State, e.Why = RunStopped, outcome.why
+	case postponedLanding:
+		e.State, e.Why, e.Reason = RunPostponed, outcome.why, outcome.reason
+	case *failedLanding:
+		e.Why = outcome.why
+		switch {
+		case len(a.work) > 1:
+			e.State = RunSplit
+		case outcome.probe != nil && outcome.probe.second != nil:
+			e.State, e.Why, e.Reason = RunPostponed, outcome.why+outcome.probe.why, ReasonMakingSure
+		default:
+			e.State = RunFailed
+		}
+	case nil:
+		e.State, e.Reason = RunPostponed, ReasonNoAnswer
+	}
+	if err != nil || ctx.Err() != nil {
+		e.State, e.Reason, e.Why = RunInterrupted, ReasonRunStopped, ""
 		if ctx.Err() == nil {
 			e.Why, e.Reason = err.Error(), ReasonRunError
+		} else {
+			e.Why = a.failureReason()
 		}
-	case a.stopped != nil:
-		e.State = RunStopped
-	case a.why == "":
-		e.State, e.Why, e.Reason = RunPostponed, a.later, a.postponed
-		if e.Reason == "" {
-			switch {
-			case a.gaveWay:
-				e.Reason = ReasonMadeWay
-			case a.later != "":
-				e.Reason = ReasonBaseChanged
-			default:
-				e.Reason = ReasonNoAnswer
-			}
-		}
-	case len(a.work) > 1:
-		e.State = RunSplit
-	case a.probe != nil && a.probe.second != nil:
-		e.State, e.Why, e.Reason = RunPostponed, a.why+a.probe.why, ReasonMakingSure
-	default:
-		e.State = RunFailed
 	}
 	l.events.record(e)
+}
+
+// failureReason excludes delays, which say nothing about the work itself.
+func (a *attempt) failureReason() string {
+	switch result := a.outcome.(type) {
+	case *failedLanding:
+		return result.why
+	case stoppedLanding:
+		return result.why
+	}
+	return ""
 }

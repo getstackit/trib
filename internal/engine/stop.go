@@ -143,9 +143,9 @@ func (l *lander) tryNew(ctx context.Context, head string, waiting []Request) (bu
 		if err != nil {
 			return false, err
 		}
-		if a.landed {
+		if a.landed() {
 			s.Next = time.Now() // it may be over
-		} else if a.why != "" || len(a.conflicts) > 0 {
+		} else if a.failureReason() != "" || len(a.conflicts) > 0 {
 			s.Tried = append(s.Tried, q.SHA)
 			fmt.Fprintf(l.out, "%s doesn't start the line again, so it stays queued\n", short(q.SHA))
 		}
