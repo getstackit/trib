@@ -53,6 +53,8 @@ func TestPackedRevisionReads(t *testing.T) {
 		git.Revision(head + "^1").VerifyCommit(),
 		git.Revision(head + "^1").VerifyTree(),
 		{"cat-file", "blob", head + ":trib.yaml"},
+		{"rev-parse", "--verify", head + ":trib.yaml"},
+		{"rev-parse", "--verify", "--quiet", head + ":trib.yaml"},
 	} {
 		want, err := f.repo.run(args...)
 		before := gitRuns(f.repo.Dir)

@@ -260,15 +260,20 @@ func (r Repo) read(args []string) (string, bool) {
 		return name, true
 	case args[0] == "rev-parse" && rest == "^{tree}":
 		return tree, true
-	case args[0] != "cat-file" || !ok || path == "" || strings.Contains(path, "/"):
+	case !ok || path == "" || strings.Contains(path, "/"):
 		return "", false
 	}
-	if _, content, ok = reader.Read(tree); !ok {
-		return "", false
+	if kind != "tree" {
+		if kind, content, ok = reader.Read(tree); !ok || kind != "tree" {
+			return "", false
+		}
 	}
 	id, ok := git.TreeEntry(content, len(tree), path)
 	if !ok {
 		return "", false
+	}
+	if args[0] == "rev-parse" {
+		return id, len(args) == 3 || len(args) == 4 && args[2] == "--quiet"
 	}
 	kind, content, ok = reader.Read(id)
 	return strings.TrimRight(string(content), "\n"), ok && kind == "blob"
