@@ -66,6 +66,8 @@ func TestMain(m *testing.M) {
 	} {
 		os.Setenv(k, v)
 	}
+	os.Unsetenv("GIT_CONFIG_COUNT") // cloud sessions set more of it there, and trib asks git then
+	time.Local = time.UTC           // some versions of git write +00:00 for Z, which reads as this one
 	// Isolate TRIB checkouts without giving each shard a cold Go build cache.
 	// Keep the toolchain's configured path, including settings from go env -w.
 	buildCache, err := exec.Command("go", "env", "GOCACHE").Output()

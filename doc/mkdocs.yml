@@ -19,6 +19,7 @@ nav:
       - Your first verified commit: quickstart.md
       - Adopt TRIB as a team: adopt.md
       - Install and configure: setup.md
+      - Add a project to a running TRIB: add-project.md
   - Guides:
       - Checks and evidence: checks.md
       - Landing and approvals: landing.md
@@ -26,6 +27,7 @@ nav:
       - Monitoring: monitoring.md
       - Recover from failures: recovery.md
       - Hooks: hooks.md
+      - Run TRIB on Railway: railway.md
   - Releases:
       - How releases work: releasing.md
       - Release with your own script: release-script.md
@@ -67,8 +69,8 @@ plugins:
   - llmstxt:
       full_output: llms-full.txt
       sections:
-        Get started: [why.md, quickstart.md, adopt.md, setup.md]
-        Guides: [checks.md, landing.md, agents.md, monitoring.md, recovery.md, hooks.md]
+        Get started: [why.md, quickstart.md, adopt.md, setup.md, add-project.md]
+        Guides: [checks.md, landing.md, agents.md, monitoring.md, recovery.md, hooks.md, railway.md]
         Releases: [releasing.md, release-script.md, stages.md]
         Reference: [cli.md, events.md, adapters.md, development.md]
 hooks: [pages.py]
