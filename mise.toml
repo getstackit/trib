@@ -98,5 +98,5 @@ depends = ["fmt:check", "vet", "lint", "test"]
 description = "Run engine simulations using this hour's seed, for the time in budget"
 run = '''
 nice -n "${nice:-10}" script/with-engine tests go test -vet=off ./internal/engine -count=1 -run '^TestSimulation$' \
-  -parallel "${parallel:-2}" -timeout 1h -v -sim.budget "${budget:-75s}" -sim.from "$(date -u +%Y%m%d%H)00"
+  -parallel "${parallel:-2}" -timeout 1h -v -sim.budget "${budget:-75s}" -sim.from "$(printf %.13s "${TRIB_BEGAN:-$(date -u +%Y-%m-%dT%H)}" | tr -d T-)00"
 '''

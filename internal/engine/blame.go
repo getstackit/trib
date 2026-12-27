@@ -16,11 +16,12 @@ import (
 type searches struct {
 	mu      sync.Mutex
 	wg      sync.WaitGroup
-	running map[string]*search // by what the check asks; kept once answered
-	failing map[string]bool    // what the checks that failed last time ask
-	anew    bool               // whether to verify whatever failed again, since that may not have been its fault
-	again   string             // a commit to verify again, since its failure may have been a fluke
-	retried string             // the last commit that was
+	running map[string]*search   // by what the check asks; kept once answered
+	failing map[string]bool      // what the checks that failed last time ask
+	began   map[string]time.Time // when those were first asked, until they pass
+	anew    bool                 // whether to verify whatever failed again, since that may not have been its fault
+	again   string               // a commit to verify again, since its failure may have been a fluke
+	retried string               // the last commit that was
 }
 
 type search struct {
@@ -40,10 +41,10 @@ func (t *Trib) blame(ctx context.Context, branch string, p *plan, failing []plan
 	s := &t.searches
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	broken := map[string]bool{}
+	broken, began := map[string]bool{}, map[string]time.Time{}
 	var fresh []plannedCheck
 	for _, c := range failing {
-		broken[c.Asks()] = true
+		broken[c.Asks()], began[c.Asks()] = true, c.began
 		one := s.running[c.Asks()]
 		if one != nil && one.revert != nil && one.revert.landed != "" {
 			// If the culprit is gone and the check still fails, something else
@@ -66,7 +67,7 @@ func (t *Trib) blame(ctx context.Context, branch string, p *plan, failing []plan
 			delete(s.running, asks)
 		}
 	}
-	s.failing = broken
+	s.failing, s.began = broken, began
 	t.live.update(func(r *Report) {
 		r.Searches = slices.DeleteFunc(r.Searches, func(s SearchStatus) bool { return !broken[s.Command] })
 	})
@@ -158,6 +159,18 @@ func (t *Trib) prepareRevert(ctx context.Context, branch, target, culprit string
 	}
 	one.revert, one.found = r, time.Now()
 	t.live.fix(c.Asks(), r, why)
+}
+
+// beganAt is what a check gets as the time at which it began. One that failed keeps its time
+// until it passes. If it chooses what to test by that, trying the same commit again tests the
+// same thing, and so does a commit that may have fixed it.
+func (s *searches) beganAt(asks string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if at, ok := s.began[asks]; ok && !at.IsZero() {
+		return at
+	}
+	return time.Now().UTC().Truncate(time.Second)
 }
 
 // tryAgain says whether to verify a commit again that failed. That happens once,

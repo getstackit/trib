@@ -38,6 +38,9 @@ type JobSpec struct {
 	Secrets []string `json:",omitempty"`
 	// Gives names the values that a step leaves for others.
 	Gives []string `json:",omitempty"`
+	// Began is when trib first asked what this job answers. It stays the same for every try and
+	// on every commit that is compared, and the command gets it in TRIB_BEGAN.
+	Began time.Time `json:",omitzero"`
 }
 
 // WorkerJob is the job object exchanged by the pool and workers. Keep the

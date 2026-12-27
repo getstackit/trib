@@ -375,6 +375,23 @@ $ trib tests unmute TestCheckout
 
 [![The Tests page: two muted tests, three that fail at random, one that got slower and two that never run](doc/src/assets/demos/tests.png)](doc/src/assets/demos/tests.png)
 
+### Checks that test something new each time
+
+A fuzzer or a simulation may choose what to test by the clock, for example with the hour as its
+seed. `trib` runs a check that failed again, to see whether it fails at random, and that tells
+nothing if the second run tests something else. So a check gets the time to go by in
+`TRIB_BEGAN`, such as `2026-12-27T01:57:58Z`:
+
+```yaml
+checks:
+  fuzz: ./fuzz --seed "$(printf %.13s "${TRIB_BEGAN:-$(date -u +%Y-%m-%dT%H)}")"
+```
+
+All tries have the same time, and so do the runs on other commits that show what broke it. After
+a failure, `trib watch` keeps the time until the check passes, so a fix has to pass what failed.
+It takes a new time if it was restarted meanwhile. The time isn't part of the evidence. A worker
+or `trib watch` that is too old for this doesn't set it, hence the `date` in the example.
+
 ### Checks with parameters
 
 A check can take parameters, so that one check serves as a quick look in one place and a
@@ -3305,7 +3322,7 @@ that from npm and Go's module proxy.
 | `script/profile-engine` | Time all four engine shards together and show the longest and last tests (Python 3.11+) |
 | `mise run test:packages` | Run Go tests outside the engine package |
 | `mise run test:scripts` | Run the Python tests for repository scripts |
-| `mise run soak` | Run two simulations at a time for 75 seconds starting with the current hour's seed |
+| `mise run soak` | Run two simulations at a time for 75 seconds starting with the current hour's seed, or that of `TRIB_BEGAN` |
 
 Run `script/lint` to check Go changes since the branch split from
 `origin/main`. Pass a different base to check just one part of a stack,

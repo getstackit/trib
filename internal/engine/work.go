@@ -25,6 +25,10 @@ import (
 // need something that a machine has one of, such as a port, can pick theirs by it.
 const SlotVariable = "TRIB_SLOT"
 
+// BeganVariable tells a check when trib first asked what it answers. All tries have the same
+// time, so a check that chooses what to test by the clock can go by this instead.
+const BeganVariable = "TRIB_BEGAN"
+
 // mostOutput is how much of what a job printed a worker sends, from the end.
 const mostOutput = 4 << 20
 
