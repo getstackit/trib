@@ -64,3 +64,45 @@ func TestRequestEvidenceMatchesMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainCommitCarriesLocalPassAtSubmission(t *testing.T) {
+	a, b := twoMachines(t)
+	a.git("switch", "-qc", "topic")
+	a.write("file", "checked")
+	if err := a.Check(t.Context(), CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	a.git("commit", "-qm", "plain")
+	if missing, err := a.Unproven(t.Context(), "main"); err != nil || len(missing) != 0 {
+		t.Fatal(missing, err)
+	}
+	a.write("broken", "staged later")
+	a.handOver()
+	q := b.queued().Requests[0]
+	if len(q.FromRequest) != 1 {
+		t.Fatalf("no pass for committed snapshot: %+v", q)
+	}
+	b.mustTick()
+	if a.runs() != 1 || a.git("log", "-1", "--format=%B") != "plain" {
+		t.Fatal(a.runs(), a.out, b.out)
+	}
+}
+
+func TestChangedCommitDoesNotCarryLocalPass(t *testing.T) {
+	a, b := twoMachines(t)
+	a.git("switch", "-qc", "topic")
+	a.write("file", "checked")
+	if err := a.Check(t.Context(), CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	a.write("file", "different")
+	a.git("commit", "-qm", "plain")
+	a.handOver()
+	if q := b.queued().Requests[0]; len(q.FromRequest) != 0 || len(q.Unproven) != 1 {
+		t.Fatal(q)
+	}
+	b.mustTick()
+	if a.runs() != 2 {
+		t.Fatal(a.runs(), a.out, b.out)
+	}
+}

@@ -205,8 +205,13 @@ the staged files, and commits nothing. It stops at the first failure, without ma
 `trib commit` doesn't run again what passed there, unless files that the check sees changed
 since. A check that you run by hand has to run once more.
 
-If you don't want to run slow checks yourself, use plain `git commit`. The machine that
-lands your work then runs them.
+You can keep using `git commit`. Run `trib check` on the staged files first, or
+only the checks you want to run locally. When you run `trib land` in that clone,
+it sends matching cached passes with the request. It doesn't change your commits.
+The watcher checks each pass against the actual merge and keeps the ones it uses
+in the merge commit. Look for `request-evidence` in `trib status` on the worker.
+Older watchers, or a submission from a different clone without the cache, just
+run the missing checks. Ordinary `mise run` results aren't in that cache.
 
 ### Failures that aren't yours
 

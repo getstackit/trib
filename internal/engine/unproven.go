@@ -48,7 +48,9 @@ func (t *Trib) Unproven(ctx context.Context, branch string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	checks = slices.DeleteFunc(checks, func(c plannedCheck) bool { return c.evidence != "" })
+	history, _ := t.repo.remembered()
+	t.mutes.of(branch)
+	checks = slices.DeleteFunc(checks, func(c plannedCheck) bool { return c.evidence != "" || t.canCarry(history, c) })
 	if len(checks) == 0 {
 		return nil, nil
 	}
