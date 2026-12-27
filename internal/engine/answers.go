@@ -108,7 +108,7 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	command, args := args[0], args[1:]
 	switch command {
 	case "remote", "config":
-		if command == "config" && (len(args) < 2 || args[0] != "--get" ||
+		if command == "config" && !slices.Equal(args, []string{"--list", "--name-only"}) && (len(args) < 2 || args[0] != "--get" ||
 			len(args) != 2 && (len(args) != 3 || args[1] != "--default=")) {
 			return "", false
 		}
@@ -202,6 +202,10 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if command == "rev-parse" || command == "cat-file" || command == "log" && localLogFormat(args) {
 		// Replacements can change the tree or its contents without
 		// moving the named commit. Leave these repositories to Git.
+		if command == "log" && args[0] == "--first-parent" && (args[1] == cleanupFormat || len(args) == 6) {
+			config, ok := r.shared("config")
+			return said.String() + "\x00" + config, ok && r.plainHistory()
+		}
 		return said.String(), r.plainHistory()
 	}
 	// This says where a history ends that wasn't fetched in full, and that can change.

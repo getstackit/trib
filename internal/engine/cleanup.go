@@ -138,6 +138,8 @@ func (l *lander) deleteLanded(ctx context.Context, ref string, now time.Time) er
 	return l.deleteBranches(ctx, old[:min(len(old), maxCleanup)])
 }
 
+var cleanupFormat = "--format=%H %cI " + trailers(landedTrailer)
+
 // landedBranches lists the branches that head has all of. Those whose work trib landed are
 // due some time after that, or after the last thing that happened to them. That head has a
 // branch isn't enough: this also goes for one that was just made and has no commits of its
@@ -158,7 +160,7 @@ func (l *lander) landedBranches(head string, after time.Duration) (all []LandedB
 		return nil, nil
 	}
 
-	out, err = l.repo.git("log", "--first-parent", "--format=%H %cI "+trailers(landedTrailer), head)
+	out, err = l.repo.git("log", "--first-parent", cleanupFormat, head)
 	if err != nil {
 		return nil, err
 	}
