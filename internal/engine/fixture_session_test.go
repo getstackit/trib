@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,11 @@ func shareGit(t *testing.T, r Repo) {
 	})
 }
 
+// Switching to a branch off origin adds these tracking entries. They
+// don't change how the session writes objects or updates refs. Require
+// the original config verbatim and accept only these appended sections.
+var trackingSections = regexp.MustCompile(`^(?:\[branch "[a-zA-Z0-9_./-]+"\]\n\tremote = origin\n\tmerge = refs/heads/[a-zA-Z0-9_./-]+\n)*$`)
+
 func sessionFor(r Repo) *fixtureSession {
 	value, ok := fixtureSessions.Load(r.Dir)
 	if !ok {
@@ -50,7 +56,9 @@ func sessionFor(r Repo) *fixtureSession {
 	if _, err := os.Stat(filepath.Join(dirs.Common, "hooks")); !os.IsNotExist(err) {
 		return nil
 	}
-	if config, ok := dirs.Shared("config"); !ok || config != s.config {
+	config, ok := dirs.Shared("config")
+	extra, prefix := strings.CutPrefix(config, s.config)
+	if !ok || !prefix || extra != "" && !trackingSections.MatchString(extra) {
 		return nil
 	}
 	return s
@@ -66,6 +74,24 @@ func fixtureRefs(remote Repo, under ...string) (git.RefSnapshot, bool) {
 		defer w.mu.Unlock()
 	}
 	return remote.refs(under...)
+}
+
+// Only translate literal IDs and simple ref names. In particular an
+// omitted old ID means force, while an explicit empty one means create.
+var fixtureRefName = regexp.MustCompile(`^refs/(trib|tags)/[a-zA-Z0-9_./-]+$`)
+
+func singleRefInput(args []string) string {
+	if len(args) != 2 && len(args) != 3 || !fixtureRefName.MatchString(args[0]) || !isID(args[1]) {
+		return ""
+	}
+	u := git.RefUpdate{Ref: git.Ref(args[0]), New: args[1], Mode: git.Force}
+	if len(args) == 3 {
+		if args[2] != "" && !isID(args[2]) {
+			return ""
+		}
+		u.Mode, u.Old = git.WithLease, args[2]
+	}
+	return git.Transaction{u}.UpdateRefInput()
 }
 
 func (s *fixtureSession) update(cmd *exec.Cmd, run func(*exec.Cmd) error) error {
@@ -155,5 +181,75 @@ func TestFixtureMirrorSeesWholeSubmission(t *testing.T) {
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFixtureRefWriterFollowsTrackingBranches(t *testing.T) {
+	a, _ := twoMachines(t)
+	a.git("switch", "-qc", "feature", "--track", "origin/main")
+	s := sessionFor(a.repo)
+	if s == nil {
+		t.Fatal("lost session after adding a tracking branch")
+	}
+	head := a.git("rev-parse", "HEAD")
+	const tag = "refs/tags/confidence/test"
+	a.git("update-ref", tag, head, "")
+	cmd := s.refs.cmd
+	next := a.more("new")
+	a.git("update-ref", tag, next, head)
+	a.git("update-ref", "refs/trib/progress", head)
+	a.git("update-ref", "refs/trib/progress", next)
+	if cmd == nil || cmd != s.refs.cmd {
+		t.Fatal("started another Git process")
+	}
+	if _, err := a.repo.run("update-ref", tag, head, ""); err == nil {
+		t.Fatal("recreated an existing tag")
+	}
+	if _, err := a.repo.run("update-ref", tag, head, head); err == nil {
+		t.Fatal("ignored stale lease")
+	}
+	if got := a.git("rev-parse", tag); got != next {
+		t.Fatal(got)
+	}
+	if got := a.git("rev-parse", "refs/trib/progress"); got != next {
+		t.Fatal(got)
+	}
+	a.git("config", "branch.feature.rebase", "true")
+	if sessionFor(a.repo) != nil {
+		t.Fatal("accepted extra config")
+	}
+	for _, args := range [][]string{{tag, "HEAD"}, {tag, head, "old"}, {"-d", tag}, {"refs/trib/name\ncommit", head}} {
+		if singleRefInput(args) != "" {
+			t.Fatal(args)
+		}
+	}
+}
+
+func BenchmarkFixtureRefWriter(b *testing.B) {
+	r, tree := selectionTree(b, "sha1")
+	other, err := r.run("rev-parse", tree+":other")
+	if err != nil {
+		b.Fatal(err)
+	}
+	ids := [2]string{tree, other}
+	const ref = "refs/trib/report"
+	for _, method := range []string{"process", "session"} {
+		b.Run(method, func(b *testing.B) {
+			var writer simRefWriter
+			defer writer.close()
+			for i := 0; b.Loop(); i++ {
+				id := ids[i%2]
+				var err error
+				if method == "process" {
+					_, err = r.run("update-ref", ref, id)
+				} else {
+					input := singleRefInput([]string{ref, id})
+					err = writer.update(nil, r.Dir, nil, input)
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

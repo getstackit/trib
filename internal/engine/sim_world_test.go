@@ -383,8 +383,8 @@ func (p *party) start(cmd *exec.Cmd) error {
 				}
 				return p.refs.update(p, cmd.Dir, cmd.Env, string(data))
 			}
-			if len(cmd.Args) == 4 && isReport(cmd.Args[2]) && isID(cmd.Args[3]) {
-				return p.refs.update(p, cmd.Dir, cmd.Env, "update "+cmd.Args[2]+" "+cmd.Args[3]+"\n")
+			if input := singleRefInput(cmd.Args[2:]); input != "" {
+				return p.refs.update(p, cmd.Dir, cmd.Env, input)
 			}
 		}
 		if cmd.Args[1] == "log" {
