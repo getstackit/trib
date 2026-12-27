@@ -1,5 +1,5 @@
 // Draws how far something has got: a line for each stage that is there, with what its checks said.
-import { check } from "../parts.js";
+import { check, printedBy } from "../parts.js";
 import { el, length, plural } from "../words.js";
 import { commit } from "./commit.js";
 import { icon, mark } from "./icon.js";
@@ -22,7 +22,7 @@ export function sumOf(checks) {
 const names = all => el("span", "each", ...all.flatMap((name, i) => [i ? " " : null, el("span", "", `${name}${i < all.length - 1 ? "," : ""}`)]));
 
 // proofs lists what is behind a count of checks. Those with evidence in the same commit share a line.
-const proofs = (sum, linkOf) => el("ul", "proofs", ...sum.ran.map(c => check(c)),
+const proofs = (sum, linkOf) => el("ul", "proofs", ...sum.ran.map(c => el("li", "", el("span", "", printedBy(c.name, c.tape)), el("span", "detail", c.seconds ? `ran in ${length(c.seconds)}` : "ran"))),
   sum.before.length ? el("li", "", names(sum.before), el("span", "detail", "had passed before")) : null,
   ...sum.from.map(f => el("li", "", names(f.names), el("span", "detail", "evidence in ", commit(f.sha, linkOf(f.sha))))));
 
