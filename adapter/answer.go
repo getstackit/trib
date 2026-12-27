@@ -25,12 +25,22 @@ type Answer interface {
 func Read(data []byte, answer Answer) error {
 	// A promotion hook with nothing to explain can return just its verdict.
 	if a, ok := answer.(*PromotionAnswer); ok {
+		*a = PromotionAnswer{} // never leave a partial or stale decision on error
+		var reply PromotionAnswer
 		switch v := string(bytes.TrimSpace(data)); v {
 		case "true", "false":
 			passed := v == "true"
-			*a = PromotionAnswer{Passed: &passed}
-			return nil
+			reply.Passed = &passed
+		default:
+			if err := json.Unmarshal(data, &reply); err != nil {
+				return err
+			}
+			if err := reply.check(); err != nil {
+				return err
+			}
 		}
+		*a = reply
+		return nil
 	}
 	if err := json.Unmarshal(data, answer); err != nil {
 		return err
@@ -60,8 +70,22 @@ func (a NewsAnswer) needs() string {
 	return "news"
 }
 
+// Verdict keeps a missing or contradictory answer distinct from refusal.
+func (a PromotionAnswer) Verdict() PromotionVerdict {
+	switch {
+	case a.Pending && a.Passed == nil:
+		return PromotionPending
+	case a.Pending || a.Passed == nil:
+		return PromotionUnanswered
+	case *a.Passed:
+		return PromotionPassed
+	default:
+		return PromotionFailed
+	}
+}
+
 func (a PromotionAnswer) check() error {
-	if (a.Passed != nil) == a.Pending {
+	if a.Verdict() == PromotionUnanswered {
 		return errors.New("expected passed (true or false) or pending (true)")
 	}
 	return nil

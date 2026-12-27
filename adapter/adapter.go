@@ -379,8 +379,18 @@ type PromotionRequest struct {
 	Config  string `json:"config"` // Git blob ID of the policy in force
 }
 
-// PromotionAnswer has exactly one decision. No valid response is distinct
-// from both an explicit refusal and an answer that asks for more time.
+// PromotionVerdict is the decision after decoding a hook response.
+type PromotionVerdict string
+
+const (
+	PromotionPassed     PromotionVerdict = "passed"
+	PromotionFailed     PromotionVerdict = "failed"
+	PromotionPending    PromotionVerdict = "pending"
+	PromotionUnanswered PromotionVerdict = "unanswered"
+)
+
+// PromotionAnswer is the wire format used by Go adapters. Use Verdict
+// for the decision, including when there is no valid answer.
 type PromotionAnswer struct {
 	Passed  *bool  `json:"passed,omitempty"`
 	Pending bool   `json:"pending,omitempty"`

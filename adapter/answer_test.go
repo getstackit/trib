@@ -8,6 +8,29 @@ import (
 
 const commit = "5db743e8c0a1b2c3d4e5f60718293a4b5c6d7e8f"
 
+func TestPromotionVerdict(t *testing.T) {
+	var a PromotionAnswer // reuse it to catch a stale verdict or reason
+	for _, tc := range []struct {
+		input  string
+		want   PromotionVerdict
+		reason string
+	}{
+		{"true", PromotionPassed, ""},
+		{`{}`, PromotionUnanswered, ""},
+		{"false", PromotionFailed, ""},
+		{`{"pending":true,"reason":"wait"}`, PromotionPending, "wait"},
+		{`{"passed":true}`, PromotionPassed, ""},
+		{`{"passed":false,"reason":"declined"}`, PromotionFailed, "declined"},
+		{`{"passed":false,"pending":true}`, PromotionUnanswered, ""},
+		{`{"passed":true,"reason":123}`, PromotionUnanswered, ""},
+	} {
+		err := Read([]byte(tc.input), &a)
+		if (err != nil) != (tc.want == PromotionUnanswered) || a.Verdict() != tc.want || a.Reason != tc.reason {
+			t.Errorf("%s: got %s, %q, %v", tc.input, a.Verdict(), a.Reason, err)
+		}
+	}
+}
+
 func TestRead(t *testing.T) {
 	pull := func(more string) string {
 		return `{"pulls": [{"branch": "a", "into": "main", "number": 1` + more + `}]}`
