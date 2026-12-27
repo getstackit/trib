@@ -28,6 +28,11 @@ func gated(t *testing.T) (a, b *fixture, open func()) {
 	}
 }
 
+func (f *fixture) checkingOne() bool {
+	q := f.queued().Requests
+	return len(q) == 1 && q[0].State == QueueStateChecking
+}
+
 func (f *fixture) waitsAhead(branch string) func() bool {
 	return func() bool {
 		for _, q := range f.queued().Requests {
@@ -47,7 +52,7 @@ func TestTheNextBatchIsTriedAheadOfItsTurn(t *testing.T) {
 	eventually(t, "main is verified", func() bool { return b.verified("fast") })
 	a.work("one", "add-one", "")
 	a.handOver()
-	patiently(t, "one is checked", func() bool { return len(a.queued().Requests) == 1 && a.queued().Requests[0].State == "checking" })
+	patiently(t, "one is checked", a.checkingOne)
 	a.work("two", "add-two", "")
 	a.handOver()
 	patiently(t, "two is tried on top of it", a.waitsAhead("two"))
@@ -65,7 +70,7 @@ func TestWorkTriedAheadOfItsTurnStartsAgainIfTheOtherFails(t *testing.T) {
 	eventually(t, "main is verified", func() bool { return b.verified("fast") })
 	a.work("one", "add-broken", "")
 	a.handOver()
-	patiently(t, "one is checked", func() bool { return len(a.queued().Requests) == 1 && a.queued().Requests[0].State == "checking" })
+	patiently(t, "one is checked", a.checkingOne)
 	a.work("two", "add-two", "")
 	a.handOver()
 	patiently(t, "two is tried on top of it", a.waitsAhead("two"))
