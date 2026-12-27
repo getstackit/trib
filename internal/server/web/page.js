@@ -569,9 +569,14 @@ $("happened").addEventListener("click", e => {
   const act = e.target.closest("[data-events]")?.dataset.events, n = Number(e.target.closest("[data-event]")?.dataset.event);
   if (act) return void events[act](draw);
   if (!n || e.target.closest("ol, .what, .links")) return;
-  // Something with steps opens and closes with it.
+  // Highlighting can replace the summary before the browser toggles it.
   const entry = e.target.closest("details");
-  spotted = entry ? entry.open ? 0 : n : spotted === n ? 0 : n;
+  if (entry) {
+    if (!e.target.closest("summary")) return;
+    e.preventDefault();
+    spotted = entry.open ? 0 : n;
+    navigation.toggle(entry.dataset.key, !entry.open);
+  } else spotted = spotted === n ? 0 : n;
   draw();
   const at = $("log").querySelector(".spotted") ?? $("dots").querySelector(".pip:not(.dim)");
   if (spotted) at?.scrollIntoView({ block: "nearest" });
