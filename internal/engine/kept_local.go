@@ -99,6 +99,11 @@ func (l *Local) prepareLocal(ctx context.Context, k *kept, commit, common, refs,
 			}
 		}
 	}
+	if k.fresh && l.populate != nil {
+		if done, err := l.populate(k.dir, filepath.Join(k.dir, ".git"), commit); done || err != nil {
+			return err
+		}
+	}
 	if err := run("-c", "core.hooksPath=/dev/null", "reset", "--quiet", "--hard"); err != nil || k.fresh {
 		return err
 	}

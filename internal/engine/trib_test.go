@@ -130,7 +130,7 @@ func newSerialFixture(t *testing.T) *fixture {
 	repo := Repo{Dir: t.TempDir()}
 	forgetAfterTest(t, repo.Dir)
 	out := &bytes.Buffer{}
-	f := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, filepath.Join(t.TempDir(), "log")}
+	f := &fixture{newTrib(repo, fixtureLocal(repo), out), t, out, filepath.Join(t.TempDir(), "log")}
 	t.Cleanup(f.environments.wg.Wait) // a question still under way writes to the repository
 	f.copy(filepath.Join(templates(), "work"), repo.Dir)
 	settings := "checks:\n  good: echo ran >> " + f.log + "; test ! -e broken\nstages:\n  - name: fast\n    checks: [good]\n"
@@ -305,7 +305,7 @@ func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 	put(filepath.Join(own, "config"), "[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n")
 	put(filepath.Join(own, "refs", "remotes", "origin", "HEAD"), "ref: refs/remotes/origin/main\n")
 	repo, out := Repo{Dir: dir}, &bytes.Buffer{}
-	b := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, a.log}
+	b := &fixture{newTrib(repo, fixtureLocal(repo), out), t, out, a.log}
 	shareGit(t, a.repo)
 	shareGit(t, b.repo)
 	shareGit(t, Repo{Dir: remote})

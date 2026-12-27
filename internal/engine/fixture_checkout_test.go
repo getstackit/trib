@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/sha1"
 	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -16,7 +18,159 @@ import (
 	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/plumbing/filemode"
 	"github.com/go-git/go-git/v6/plumbing/format/index"
+	"golang.org/x/sys/unix"
+
+	"github.com/getstackit/trib/internal/git"
 )
+
+func fixtureLocal(r Repo) *Local {
+	l := newLocal(r, 2)
+	l.populate = r.populateFixture
+	return l
+}
+
+// Only the fixture's plain, flat trees need no checkout conversions.
+// Read all objects before touching the empty checkout so
+// unsupported entries and object misses can still go through Git.
+func (r Repo) populateFixture(dir, admin, commit string) (bool, error) {
+	if !isID(commit) || !r.plainHistory() {
+		return false, nil
+	}
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return false, nil
+	}
+	if _, err := os.Lstat(filepath.Join(dirs.Common, "info", "attributes")); !os.IsNotExist(err) {
+		return false, nil
+	}
+	config, ok := dirs.Shared("config")
+	if !ok {
+		return false, nil
+	}
+	config = strings.ToLower(config)
+	for _, key := range []string{"autocrlf", "attributesfile", "include", "sparsecheckout"} {
+		if strings.Contains(config, key) {
+			return false, nil
+		}
+	}
+	reader := git.ObjectReader{Dirs: dirs}
+	defer reader.Close()
+	kind, raw, ok := reader.Read(commit)
+	if !ok || kind != "commit" {
+		return false, nil
+	}
+	tree, _, ok := commitLinks(raw)
+	if !ok {
+		return false, nil
+	}
+	kind, raw, ok = reader.Read(tree)
+	if !ok || kind != "tree" {
+		return false, nil
+	}
+	idx := index.Index{Version: 2}
+	var contents [][]byte
+	for len(raw) > 0 {
+		mode, name, id, rest, ok := git.NextTreeEntry(raw, len(commit))
+		if !ok || mode != "100644" || !filepath.IsLocal(name) || name == "." || strings.EqualFold(name, ".git") || strings.EqualFold(name, ".gitattributes") {
+			return false, nil
+		}
+		kind, data, ok := reader.Read(hex.EncodeToString(id))
+		if !ok || kind != "blob" {
+			return false, nil
+		}
+		hash, ok := plumbing.FromBytes(id)
+		if !ok {
+			return false, nil
+		}
+		idx.Entries = append(idx.Entries, &index.Entry{Name: name, Hash: hash, Size: uint32(len(data)), Mode: filemode.Regular})
+		contents = append(contents, data)
+		raw = rest
+	}
+	var buf bytes.Buffer
+	newHash := sha1.New
+	if len(commit) == 64 {
+		newHash = sha256.New
+	}
+	for i, e := range idx.Entries {
+		path := filepath.Join(dir, e.Name)
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		if err != nil {
+			return false, err
+		}
+		_, err = file.Write(contents[i])
+		if closeErr := file.Close(); err != nil || closeErr != nil {
+			return false, errors.Join(err, closeErr)
+		}
+		// Without stat data the next reset rewrites even unchanged files.
+		var st unix.Stat_t
+		if err := unix.Lstat(path, &st); err != nil {
+			return false, err
+		}
+		e.CreatedAt, e.ModifiedAt = time.Unix(st.Ctim.Unix()), time.Unix(st.Mtim.Unix())
+		e.Dev, e.Inode, e.UID, e.GID = uint32(st.Dev), uint32(st.Ino), st.Uid, st.Gid
+	}
+	if err := index.NewEncoder(&buf, newHash()).Encode(&idx); err != nil {
+		return false, err
+	}
+	if err := os.WriteFile(filepath.Join(admin, "ORIG_HEAD"), []byte(commit+"\n"), 0644); err != nil {
+		return false, err
+	}
+	return true, os.WriteFile(filepath.Join(admin, "index"), buf.Bytes(), 0644)
+}
+
+func TestFixtureResetMatchesGit(t *testing.T) {
+	f := newFixture(t)
+	f.write("one", "text\n")
+	f.write("two", "\x00binary\n")
+	f.git("commit", "-qm", "files")
+	f.git("gc", "--quiet")
+	head := f.git("rev-parse", "HEAD")
+	l := fixtureLocal(f.repo)
+	var populated bool
+	l.populate = func(dir, admin, commit string) (bool, error) {
+		done, err := f.repo.populateFixture(dir, admin, commit)
+		populated = done
+		return done, err
+	}
+	k, err := l.keep(t.Context(), Job{Check: "fixture", Command: "true", Commit: head})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.release(false)
+	if !populated {
+		t.Fatal("fell back to Git for a plain fixture")
+	}
+	r := Repo{Dir: k.dir}
+	for _, args := range [][]string{{"write-tree"}, {"status", "--porcelain"}, {"ls-files", "--stage"}} {
+		if got, err := r.run(args...); err != nil || got != f.git(args...) {
+			t.Fatalf("%v: %q, %v", args, got, err)
+		}
+	}
+	if got, err := r.run("rev-parse", "ORIG_HEAD"); err != nil || got != head {
+		t.Fatal(got, err)
+	}
+	for _, name := range []string{"one", "two", "trib.yaml"} {
+		want, err := os.ReadFile(filepath.Join(f.repo.Dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(filepath.Join(k.dir, name)); err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("%s: %q, %v", name, got, err)
+		}
+	}
+	f.write(".gitattributes", "one text eol=crlf\n")
+	f.git("commit", "-qm", "attributes")
+	dir := filepath.Join(t.TempDir(), "check")
+	populated = false
+	remove, err := l.checkout(t.Context(), dir, f.git("rev-parse", "HEAD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	if got, err := os.ReadFile(filepath.Join(dir, "one")); populated || err != nil || string(got) != "text\r\n" {
+		t.Fatalf("attributes handled natively %t, got %q, %v", populated, got, err)
+	}
+}
 
 // Only the empty fixture template has this fixed layout and identity.
 // Each test needs its own log path in trib.yaml, hence its own first commit.

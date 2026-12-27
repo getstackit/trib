@@ -114,6 +114,9 @@ type Local struct {
 	// with is a command that gives checks this machine's tools, and gets their shell as its
 	// arguments. It is about the machine and not the check, so no evidence has it.
 	with []string
+	// Disposable test repositories can supply the files and index of an
+	// empty checkout. A reused checkout always goes through Git.
+	populate func(dir, admin, commit string) (bool, error)
 	// numbers tells the jobs of a worker apart. Each then also has its own directory for
 	// temporary files, because one that another job fills or cleans would be shared state.
 	numbers *slotNumbers
