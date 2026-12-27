@@ -1478,6 +1478,16 @@ automatic request. A new head needs a matching review. A failed check leaves
 the request handed back until a fix is pushed or you withdraw and resubmit.
 Manual requests still follow the ordinary approval rules.
 
+To show progress on GitHub, run the watcher with
+`-land -forge-status https://your-trib-dashboard.example` and give the
+GitHub adapter permission to write commit statuses. Without this flag
+the adapter only reads. Use a link without secrets. The repository can see
+the link and short descriptions of review holds, queue position, running
+and reused checks, failures and landings. TRIB publishes changes to the
+submitted commit under `TRIB / main` (or the target branch) and retries
+on the next update if GitHub is unavailable. These updates are best effort.
+Don't require this status for the watcher's push, as success follows landing.
+
 trib can hold work until a person has approved its pull request. That takes an adapter for
 your forge, and the first one is for GitHub:
 
