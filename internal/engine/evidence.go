@@ -137,8 +137,7 @@ func (r Repo) mentions(ref, trailer string) bool {
 	})
 }
 
-// Git still chooses membership and order on every history read. Share only
-// immutable records, keyed by the complete log entry so even a change to
+// Share only immutable records, keyed by the complete log entry so a change to
 // shallow parents or replacement objects produces a different answer.
 var parsedHistory historyIndex
 
