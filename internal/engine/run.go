@@ -74,18 +74,28 @@ func (l *lander) endRun(ctx context.Context, a *attempt, err error) {
 	e := a.ending()
 	switch {
 	case err != nil || ctx.Err() != nil:
-		e.State = RunInterrupted
+		e.State, e.Reason = RunInterrupted, ReasonRunStopped
 		if ctx.Err() == nil {
-			e.Why = err.Error()
+			e.Why, e.Reason = err.Error(), ReasonRunError
 		}
 	case a.stopped != nil:
 		e.State = RunStopped
 	case a.why == "":
-		e.State, e.Why = RunPostponed, a.later
+		e.State, e.Why, e.Reason = RunPostponed, a.later, a.postponed
+		if e.Reason == "" {
+			switch {
+			case a.gaveWay:
+				e.Reason = ReasonMadeWay
+			case a.later != "":
+				e.Reason = ReasonBaseChanged
+			default:
+				e.Reason = ReasonNoAnswer
+			}
+		}
 	case len(a.work) > 1:
 		e.State = RunSplit
 	case a.probe != nil && a.probe.second != nil:
-		e.State, e.Why = RunPostponed, a.why+a.probe.why
+		e.State, e.Why, e.Reason = RunPostponed, a.why+a.probe.why, ReasonMakingSure
 	default:
 		e.State = RunFailed
 	}

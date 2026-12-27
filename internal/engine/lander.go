@@ -492,12 +492,13 @@ type attempt struct {
 	failed []plannedCheck
 	before []string // the failed checks that fail without the work too
 	// suspects are those that can be to blame, if there was more than one.
-	suspects []Request
-	narrowed bool      // whether the quickest check found those, so the rest passes it
-	unsure   []Request // unless this is set, about which nothing is known yet
-	stopped  *Stop     // set if it isn't about the work at all
-	probe    *probe    // finds out whether that is so, unless it is clear
-	later    string    // why it has to be tried again, if it wasn't about the work either
+	suspects  []Request
+	narrowed  bool      // whether the quickest check found those, so the rest passes it
+	unsure    []Request // unless this is set, about which nothing is known yet
+	stopped   *Stop     // set if it isn't about the work at all
+	probe     *probe    // finds out whether that is so, unless it is clear
+	later     string    // why it has to be tried again
+	postponed Reason
 }
 
 // A landingPlan pins the base and the tree after each merge. The temporary
@@ -553,6 +554,7 @@ func (l *lander) tryLanding(ctx context.Context, a *attempt, work []Request) err
 	a.landed = len(a.commits) > 0
 	if !a.landed && err == nil {
 		if a.later = l.branch + " or some of the work changed in the meantime"; l.unlanded != "" {
+			a.postponed = ReasonPaused
 			a.later, l.unlanded = l.unlanded, ""
 			l.saveChecks(a, batch.verification.checks) // the pause may outlast this process
 			fmt.Fprintf(l.out, "%s has passed and waits, because %s\n", describe(a.work), a.later)
@@ -706,6 +708,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 			// It may be the branch that is broken. Verifying it comes next, and if it
 			// fails, the work can land without what broke it.
 			fmt.Fprintf(l.out, "%s failed, so %s has to be verified first\n", describe(a.work), short(head))
+			a.postponed = ReasonVerifyBase
 			a.failed, a.later = f.checks, fmt.Sprintf("%s failed, and %s has to be verified first", strings.Join(names(f.checks), ", "), short(head))
 			return nil, nil
 		}
@@ -952,6 +955,14 @@ func (l *lander) share(ctx context.Context, report string, with git.Transaction,
 		})
 		events = changing(events, strings.TrimPrefix(protocol.Queue, protocol.Root)+l.branch, []byte(report))
 		for i := range events {
+			if events[i].Kind == WorkPrioritized {
+				for id, q := range l.about {
+					if q.Branch == events[i].Branch {
+						events[i].Landing = string(id)
+						break
+					}
+				}
+			}
 			events[i].must = must
 		}
 	}
@@ -977,6 +988,7 @@ func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]Check
 		if e, ok := checkEvent(was, now); ok {
 			q := work[0]
 			e.Stage, e.Commit, e.Branch, e.Title, e.Among, e.Run = p.stage.Name, q.SHA, q.Branch, q.Title, len(work), run.ID
+			e.Landing = string(q.id())
 			l.events.landingCheck(e, work, p.checks[i].key)
 		}
 	}

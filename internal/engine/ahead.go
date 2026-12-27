@@ -100,7 +100,7 @@ func (g *groups) settle(head string, waiting []Request) error {
 		g.keepGroupPasses(r)
 		g.running = slices.DeleteFunc(g.running, func(o *group) bool { return o == r })
 		fmt.Fprintf(g.out, "gave up on %s, because what it was tried on top of didn't land like that\n", describe(r.work))
-		g.end(r, RunPostponed, "the work it was tried on top of didn't land like that")
+		g.end(r, RunPostponed, ReasonBaseChanged, "the work it was tried on top of didn't land like that")
 	}
 	return nil
 }

@@ -34,6 +34,14 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 	default:
 		return e, false
 	}
+	// The turn callback names the worker that actually took this try.
+	// Results can clear the turn, so read the preceding running state.
+	switch e.Kind {
+	case CheckStarted:
+		e.Worker = now.lost.Worker
+	case CheckPassed, CheckFailed, CheckStopped:
+		e.Worker = was.lost.Worker
+	}
 	return e, true
 }
 

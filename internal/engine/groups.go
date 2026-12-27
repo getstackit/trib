@@ -91,7 +91,7 @@ func (g *groups) drop() {
 	for _, r := range g.running {
 		<-r.done
 		g.keepGroupPasses(r)
-		g.end(r, RunPostponed, "something else has to be dealt with first")
+		g.end(r, RunPostponed, ReasonMadeWay, "something else has to be dealt with first")
 	}
 	g.finishSplit()
 	g.running, g.ready, g.split, g.alone, g.from, g.report.Groups = nil, nil, nil, nil, nil, nil
@@ -334,13 +334,13 @@ func (g *groups) cameFrom(run string, work []Request) {
 }
 
 // end writes down what came of a group.
-func (g *groups) end(r *group, state, why string) {
+func (g *groups) end(r *group, state string, reason Reason, why string) {
 	if r.primary() {
 		g.worker.progress("", nil)
 	}
 	g.failedFor(r.attempt, r.began)
 	e := r.ending()
-	e.State, e.Why = state, why
+	e.State, e.Why, e.Reason = state, why, reason
 	g.events.record(e)
 	if state == RunPassed || r.ahead != nil { // a discarded prediction is not a failed run
 		g.cameFrom("", r.work)
@@ -541,17 +541,17 @@ func (g *groups) take(r *group) error {
 	var f *failure
 	switch {
 	case errors.Is(r.err, context.Canceled):
-		g.end(r, RunInterrupted, "")
+		g.end(r, RunInterrupted, ReasonRunStopped, "")
 		return nil
 	case r.why != nil:
 		if r.err == nil {
 			return g.blame(r)
 		} else if !errors.As(r.err, &f) {
-			g.end(r, RunInterrupted, r.err.Error())
+			g.end(r, RunInterrupted, ReasonRunError, r.err.Error())
 			return r.err
 		}
 		r.failed = r.why.checks
-		g.end(r, RunPostponed, names(f.checks)[0]+" "+brokenAnyway)
+		g.end(r, RunPostponed, ReasonMainBroken, names(f.checks)[0]+" "+brokenAnyway)
 		g.setAside(r) // it may not be the work at all
 		return nil
 	case r.err == nil:
@@ -565,15 +565,15 @@ func (g *groups) take(r *group) error {
 			}
 			g.passed[q.SHA] = r.run.ID
 		}
-		g.end(r, RunPassed, "")
+		g.end(r, RunPassed, "", "")
 		return nil
 	case !errors.As(r.err, &f):
-		g.end(r, RunInterrupted, r.err.Error())
+		g.end(r, RunInterrupted, ReasonRunError, r.err.Error())
 		return r.err
 	}
 	if slices.ContainsFunc(f.checks, func(c plannedCheck) bool { return !sounds(r.sound, c) && !g.passes(r.head, c) }) {
 		g.broken, r.failed = r.head, f.checks
-		g.end(r, RunPostponed, fmt.Sprintf("%s failed, and isn't known to pass at %s", strings.Join(names(f.checks), ", "), short(r.head)))
+		g.end(r, RunPostponed, ReasonVerifyBase, fmt.Sprintf("%s failed, and isn't known to pass at %s", strings.Join(names(f.checks), ", "), short(r.head)))
 		return nil
 	}
 	r.failed, r.output = f.checks, tail(f.output)
@@ -598,7 +598,7 @@ func (g *groups) take(r *group) error {
 				r.suspects = r.work
 			}
 		}
-		g.end(r, RunSplit, r.attempt.why)
+		g.end(r, RunSplit, "", r.attempt.why)
 		if r.narrowed && !searching {
 			// The rest lands first, so that what it clashes with is there when that is tried.
 			g.batch, _ = g.batch.afterFailedLanding(r.attempt)
@@ -613,7 +613,7 @@ func (g *groups) take(r *group) error {
 		if slices.ContainsFunc(f.checks, func(c plannedCheck) bool { return r.trib.history.failed[c.key].count < 2 }) {
 			fmt.Fprintf(g.out, "%s failed, making sure\n", short(r.work[0].SHA))
 			g.split = append(g.split, splitPart{tips: []string{r.work[0].SHA}, checks: names(f.checks)})
-			g.end(r, RunPostponed, strings.Join(names(f.checks), ", ")+" failed, and is tried again to make sure")
+			g.end(r, RunPostponed, ReasonMakingSure, strings.Join(names(f.checks), ", ")+" failed, and is tried again to make sure")
 			return nil
 		}
 	}
@@ -650,7 +650,7 @@ func (g *groups) blame(r *group) error {
 		g.rejected = true
 	}
 	r.failed = r.why.checks
-	g.end(r, RunFailed, explain(g.branch, r.head, r.why.checks, nil))
+	g.end(r, RunFailed, "", explain(g.branch, r.head, r.why.checks, nil))
 	return g.refuse(Verdict{Request: r.work[0].id(), Time: time.Now(), Why: explain(g.branch, r.head, r.why.checks, nil), Reason: ReasonCheckFailed,
 		Log: tail(r.why.output), Checks: names(r.why.checks), Tests: testsOf(r.why.checks), Run: r.run.ID})
 }

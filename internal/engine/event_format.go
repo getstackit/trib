@@ -58,6 +58,10 @@ func (e Event) String() string {
 		switch e.State {
 		case RunPassed:
 			said = "ready to land: " + work
+		case RunPostponed:
+			said = "postponed: " + work
+		case RunInterrupted:
+			said = "interrupted: " + work
 		case RunSplit:
 			said = "didn't land: " + work + ", split to find out why"
 		default:
@@ -72,7 +76,7 @@ func (e Event) String() string {
 	case WorkReturned:
 		said = PlaceReturned.Name + ": " + work
 	case WorkLanded:
-		said = fmt.Sprintf("landed: %s as %s, after %s", work, short(e.Commit), seconds(e.Seconds))
+		said = fmt.Sprintf("landed: %s as %s, %s since handover", work, short(e.Commit), seconds(e.Seconds))
 	case PullOpened:
 		said = fmt.Sprintf("pull request #%s opened: %s", e.ID, work)
 	case PullReviewed:
@@ -104,7 +108,11 @@ func (e Event) String() string {
 		if e.Kind == QueueResumed {
 			did = "resumed"
 		}
-		said = cmp.Or(e.By, "somebody") + " " + did + " " + what
+		if e.Kind == QueueResumed && e.By == "" {
+			said = what + " resumed"
+		} else {
+			said = cmp.Or(e.By, "somebody") + " " + did + " " + what
+		}
 	case LandingStuck:
 		said = "can't land anything"
 	case LandingUnstuck:
@@ -172,6 +180,9 @@ func (e Event) String() string {
 		said = "no settings are skipped any more"
 	default:
 		said = strings.TrimSpace(string(e.Kind) + " " + work)
+	}
+	if e.Worker != "" && e.Kind != CheckInterrupted {
+		said += " on " + e.Worker
 	}
 	if e.Why != "" {
 		said += ": " + strings.Join(strings.Fields(e.Why), " ")

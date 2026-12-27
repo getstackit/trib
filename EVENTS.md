@@ -47,9 +47,9 @@ The commit is the newest one on the work's branch.
 | `work-handed-over` | Somebody asked to land it. This begins a landing. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `id`, `landing` |
 | `work-checking` | A run with this work began, once for each piece of work in it. | `branch`, `commit`, `title`, `by`, `landing`, `among`, `run`, `from`, `base` |
 | `work-held` | It has to wait, for example for an approval or for a second try. Another reason is another event. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run`, `state` |
-| `work-released` | It no longer has to wait, and is back in line. | `branch`, `commit`, `title`, `by`, `landing` |
+| `work-released` | It no longer has to wait, and is back in line. | `branch`, `commit`, `title`, `by`, `landing`, `automatic` |
 | `work-returned` | It was handed back, so somebody has to change it. This ends its landing, unless it came back for a review and somebody approves it after all. Then `work-released` goes on with it. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run` |
-| `work-prioritized` | Somebody put it before all other work, with `trib prioritize`. | `branch`, `title`, `by`, `actor`, `why` |
+| `work-prioritized` | Somebody put it before all other work, with `trib prioritize`. | `branch`, `title`, `by`, `actor`, `why`, `landing` |
 | `work-withdrawn` | Its landing ended without an answer, because the work was handed over again or its branch changed. `why` says which. | `branch`, `commit`, `landing`, `why`, `reason` |
 | `work-dropped` | Somebody gave it up, with `trib drop`. This ends its landing, if it was on one. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `landing` |
 | `work-gone` | Its branch was deleted, or the target has all of it. `why` says which. This ends its landing, if it was on one. | `branch`, `commit`, `why`, `reason`, `landing` |
@@ -61,10 +61,10 @@ or it doesn't.
 
 | Kind | When | Fields |
 |---|---|---|
-| `run-started` | A run began. `branches`, `commits` and `landings` have all of its work, in the same order. `title` and `by` are of the first. | `title`, `by`, `among`, `branches`, `commits`, `landings`, `run`, `from`, `base`, `checked` |
-| `run-ended` | A run ended without landing anything itself. `state` says how, and `checks` what failed. The work named is the first in it. | `branch`, `commit`, `title`, `by`, `landing`, `among`, `run`, `from`, `base`, `checks`, `state`, `why` |
+| `run-started` | A run began. `branches`, `commits` and `landings` have all of its work, in the same order. `title` and `by` are of the first. | `title`, `by`, `among`, `branches`, `commits`, `landings`, `run`, `from`, `base`, `checked`, `automatic` |
+| `run-ended` | A run ended without landing anything itself. `state` says how, and `checks` what failed. The work named is the first in it. | `branch`, `commit`, `title`, `by`, `landing`, `among`, `run`, `from`, `base`, `checks`, `state`, `why`, `reason` |
 
-A run that lands its work has `work-landed` instead of `run-ended`.
+A run that lands its work has `work-landed` or `hotfix-landed` instead of `run-ended`.
 
 ## Pull requests
 
@@ -92,22 +92,22 @@ These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
 | `queue-resumed` | Somebody resumed it, or the pause ended. | `by`, `actor`, `state`, `why` |
 | `landing-stuck` | `trib watch` can't land anything, for the error in `why`. | `why` |
 | `landing-unstuck` | It can again. | |
-| `branches-deleted` | trib deleted branches some time after they landed. `commits` has where each was, in the same order. | `branches`, `commits` |
+| `branches-deleted` | trib deleted branches some time after they landed. `commits` has where each was, in the same order. | `branches`, `commits`, `automatic` |
 
 ## Checks
 
-A check is for a landing run or for a stage. For a run, `branch`, `title`, `among` and `run` are there,
+A check is for a landing run or for a stage. For a run, `landing`, `branch`, `title`, `among` and `run` are there,
 and the work named is the first in the run. For a stage, they aren't, and `commit` is the one that the
 stage checks.
 
 | Kind | When | Fields |
 |---|---|---|
-| `check-started` | It began to run. `why` says why an earlier pass didn't count, if trib knows. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why` |
-| `check-passed` | It ran and passed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `muted` |
-| `check-failed` | It ran and failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `tests` |
-| `check-skipped` | It didn't have to run, since it passed on the same files before. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `why`, `evidence` |
-| `check-interrupted` | It lost its worker or made way for something more urgent. It starts again. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `worker` |
-| `check-stopped` | It was stopped and doesn't go on, for example because another check failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds` |
+| `check-started` | It began to run. `why` says why an earlier pass didn't count, if trib knows. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `landing`, `stage_attempt`, `worker`, `automatic` |
+| `check-passed` | It ran and passed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `muted`, `landing`, `stage_attempt`, `worker` |
+| `check-failed` | It ran and failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `tests`, `landing`, `stage_attempt`, `worker` |
+| `check-skipped` | It didn't have to run, since it passed on the same files before. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `why`, `evidence`, `landing`, `stage_attempt` |
+| `check-interrupted` | It lost its worker or made way for something more urgent. It starts again. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `worker`, `landing`, `stage_attempt` |
+| `check-stopped` | It was stopped and doesn't go on, for example because another check failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `landing`, `stage_attempt`, `worker` |
 
 Every `check-started` is followed by one of the others, unless the watcher was killed.
 
@@ -115,17 +115,17 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 
 | Kind | When | Fields |
 |---|---|---|
-| `stage-checking` | A stage began to check a commit. | `stage`, `commit` |
-| `stage-passed` | A commit passed the stage, and its tag moved there. | `stage`, `commit` |
-| `stage-failed` | A commit failed `checks`. | `stage`, `commit`, `checks` |
-| `stage-stuck` | The stage can't be checked, for the error in `why`. That says nothing about the commit. | `stage`, `commit`, `why` |
-| `stage-unstuck` | It can be checked again. | `stage`, `commit` |
+| `stage-checking` | A stage began to check a commit. | `stage`, `commit`, `stage_attempt` |
+| `stage-passed` | A commit passed the stage, and its tag moved there. | `stage`, `commit`, `stage_attempt` |
+| `stage-failed` | A commit failed `checks`. | `stage`, `commit`, `checks`, `stage_attempt` |
+| `stage-stuck` | The stage can't be checked, for the error in `why`. That says nothing about the commit. | `stage`, `commit`, `why`, `stage_attempt` |
+| `stage-unstuck` | It can be checked again. | `stage`, `commit`, `stage_attempt` |
 | `evidence-disproved` | `check` had passed on `commit`, but fails there when it runs from nothing, so that pass no longer counts. | `stage`, `check`, `commit` |
 | `search-started` | trib began to look for the commit that broke `check`, among so many. | `stage`, `check`, `among` |
 | `search-answered` | It is done. `why` has the answer, and `commits` the one to blame if it found one. | `stage`, `check`, `among`, `why`, `commits` |
 | `environment-changed` | The stage's environment runs another commit now. | `stage`, `commit` |
 | `promotion-changed` | A promotion began, ended or was refused, as `state` says. | `stage`, `commit`, `id`, `by`, `actor`, `state`, `why`, `url` |
-| `hotfix-landed` | A hotfix landed on the stage's hotfix branch, so it can be promoted. `checks` has those that it skipped, and `why` the reason. | `stage`, `commit`, `branch`, `title`, `by`, `checks`, `why`, `run`, `base` |
+| `hotfix-landed` | A hotfix landed on the stage's hotfix branch, so it can be promoted. `checks` has those that it skipped, and `why` the reason. | `stage`, `commit`, `branch`, `title`, `by`, `checks`, `why`, `run`, `base`, `landing` |
 
 ## The watcher
 
@@ -156,7 +156,9 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `evidence` | text | The commit that proves a skipped check. Without it, the check passed on the same files, but no commit says so yet. |
 | `why` | text | The reason, in words for people. Don't let a program depend on the wording. |
 | `reason` | text | The same in one word, for programs, see [below](#reasons). |
-| `worker` | text | The worker that a check was interrupted on. |
+| `worker` | text | The worker assigned to this try, when the backend reports it. |
+| `stage_attempt` | number | The `n` of the latest `stage-checking` for this stage and commit. A new start has a new number, even for the same commit. Absent if no start is known. |
+| `automatic` | boolean | TRIB started a run, retried a check, released held work or cleaned up branches on its own. Absence says nothing about who decided. |
 | `seconds` | number | How long it took. |
 | `try` | number | How often the check has started, this time included, for that run or for that stage and commit. |
 | `memory` | number | The most memory that a check needed, in bytes. Only known on Linux. |
@@ -180,7 +182,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 
 | Kind | `state` | Meaning |
 |---|---|---|
-| `run-ended` | `passed` | Its checks passed beside another landing. Its work lands in a later run, which has this one in `checked`. |
+| `run-ended` | `passed` | Its checks passed beside another landing. Its work lands in a later run, which has this one in `checked`., `reason` |
 | | `split` | It failed with several pieces of work, so it was split to find out which is to blame. |
 | | `failed` | It failed with a single piece of work. |
 | | `stopped` | Its checks fail without the work too, so the line stopped. |
@@ -234,7 +236,7 @@ Work came back:
 | Reason | Meaning |
 |---|---|
 | `conflict` | It conflicts with the branch. |
-| `check-failed` | Its checks failed. For `check-stopped`, another check failed. |
+| `check-failed` | Its checks failed. For `check-stopped`, another check failed., `landing`, `stage_attempt`, `worker` |
 | `branch-broken` | The checks fail without this work too. |
 | `config` | trib can't work with the `trib.yaml` that it brings. |
 | `hotfix-rules` | It is a hotfix that lacks something that the stage asks for. |
@@ -249,14 +251,23 @@ A landing ended without an answer, or a branch is gone:
 | `already-there` | The target has all of it, though trib didn't land it. |
 | `taken-back` | Only the request to land it was removed. |
 
+A run was postponed or interrupted. It can also reuse `paused`, `made-way`, `making-sure`,
+`no-answer`, `branch-broken` and `run-stopped`.
+
+| Reason | Meaning |
+|---|---|
+| `base-changed` | The branch or the work under this run changed before it could land. |
+| `verify-base` | TRIB has to check the base commit before deciding what failed. |
+| `run-error` | An error prevented TRIB from finishing the run. |
+
 A check didn't get to its end:
 
 | Reason | Meaning |
 |---|---|
 | `lost-worker` | Its worker went quiet, stopped or couldn't run it. |
 | `made-way` | Something more urgent went first. |
-| `run-ended` | The run that it was for is over. |
-| `stage-moved` | The stage went on to another commit. |
+| `run-ended` | The run that it was for is over., `reason` |
+| `stage-moved` | The stage went on to another commit., `stage_attempt` |
 | `run-stopped` | trib had to stop it. |
 
 ## What an event changes

@@ -114,6 +114,7 @@ func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
 			continue
 		}
 		e.N = l.last + 1 + int64(len(batch))
+		e.identify(batch, l.events)
 		if batch == nil {
 			batch = make([]Event, 0, len(events))
 		}
@@ -150,4 +151,36 @@ func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
 		all.Changes[name] = []edit{{To: report}}
 	}
 	return append(kept, all)
+}
+
+// identify runs after numbering, including after a competing publisher moved
+// the log. A tag can arrive after the stage has started on another commit.
+func (e *Event) identify(batch, history []Event) {
+	switch e.Kind {
+	case BranchesDeleted, RunStarted, WorkReleased:
+		e.Automatic = true
+	case StageChecking:
+		e.StageAttempt = e.N
+	case StageFailed, StagePassed, StageStuck, StageUnstuck, CheckStarted, CheckPassed, CheckFailed, CheckStopped, CheckInterrupted, CheckSkipped:
+		e.Automatic = e.Kind == CheckStarted && e.Try > 1
+		if e.Run != "" || e.Branch != "" || e.Commit == "" || e.Stage == "" {
+			return
+		}
+		for _, events := range [][]Event{batch, history} {
+			for i := len(events) - 1; i >= 0; i-- {
+				prior := &events[i]
+				if prior.Stage != e.Stage || prior.Commit != e.Commit {
+					continue
+				}
+				if prior.StageAttempt != 0 {
+					e.StageAttempt = prior.StageAttempt
+					return
+				}
+				if prior.Kind == StageChecking {
+					e.StageAttempt = prior.N
+					return
+				}
+			}
+		}
+	}
 }

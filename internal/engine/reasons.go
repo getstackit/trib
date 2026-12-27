@@ -41,6 +41,11 @@ const (
 	ReasonAlreadyThere    Reason = "already-there"
 	ReasonTakenBack       Reason = "taken-back"
 
+	// Why a run had to wait or stop.
+	ReasonRunError    Reason = "run-error"
+	ReasonBaseChanged Reason = "base-changed"
+	ReasonVerifyBase  Reason = "verify-base"
+
 	// Why a check didn't get to its end. If another one failed, it is ReasonCheckFailed.
 	ReasonLostWorker Reason = "lost-worker"
 	ReasonMadeWay    Reason = "made-way"

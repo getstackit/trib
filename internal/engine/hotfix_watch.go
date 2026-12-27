@@ -295,7 +295,7 @@ func (s *stageHotfixes) landNext(ctx context.Context, config *Config, ref, head 
 		case err != nil:
 			return false, err
 		case a.landed:
-			s.events.record(Event{Kind: HotfixLanded, Stage: s.hotfix, Commit: a.commits[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: a.run.ID, Base: a.run.Base})
+			s.events.record(Event{Kind: HotfixLanded, Landing: string(q.id()), Stage: s.hotfix, Commit: a.commits[0], Branch: q.Branch, Title: q.Title, By: q.Author, Checks: q.skipped, Why: q.why, Run: a.run.ID, Base: a.run.Base})
 		case len(a.conflicts) > 0:
 			s.handBack(a.conflicts[0])
 		case a.why != "":

@@ -147,7 +147,7 @@ func (g *groups) interrupt() {
 	}
 	for _, r := range g.running {
 		<-r.done
-		g.end(r, RunInterrupted, "")
+		g.end(r, RunInterrupted, ReasonRunStopped, "")
 	}
 	if saved := g.checkpoint(); saved != nil && g.report.Interrupted == nil {
 		g.report.Interrupted = saved
