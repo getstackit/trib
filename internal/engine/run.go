@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 )
 
 // Run is one go at landing some work: that work is merged into Base, checked once, and then
@@ -35,10 +36,33 @@ func (l *lander) newRun(from, base string) Run {
 	return Run{ID: hex.EncodeToString(id), From: from, Base: base}
 }
 
+// startRun writes down what a run is about, unless that was said already.
+func (l *lander) startRun(run Run, work []Request, checked []string) {
+	first := work[0]
+	e := Event{Kind: RunStarted, Title: first.Title, By: first.Author, Among: len(work), Run: run.ID, From: run.From, Base: run.Base, Checked: checked}
+	for _, q := range work {
+		e.Branches, e.Commits, e.Landings = append(e.Branches, q.Branch), append(e.Commits, q.SHA), append(e.Landings, string(q.id()))
+	}
+	l.events.record(e)
+}
+
+// checkedBefore returns the runs beside the landing that passed with some of this work.
+func (l *lander) checkedBefore(work []Request) (runs []string) {
+	if l.groups == nil {
+		return nil
+	}
+	for _, q := range work {
+		if run := l.groups.passed[q.SHA]; run != "" && !slices.Contains(runs, run) {
+			runs = append(runs, run)
+		}
+	}
+	return runs
+}
+
 // ending is what there is to say about the end of a run that landed nothing.
 func (a *attempt) ending() Event {
 	q := a.work[0]
-	return Event{Kind: RunEnded, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author, Among: len(a.work),
+	return Event{Kind: RunEnded, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author, Landing: string(q.id()), Among: len(a.work),
 		Run: a.run.ID, From: a.run.From, Base: a.run.Base, Checks: names(a.failed), Why: a.why}
 }
 

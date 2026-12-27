@@ -245,6 +245,8 @@ func landingRuns(events []Event, options BottleneckOptions) (runs []*landingRun,
 			byID[e.Run], runs = r, append(runs, r)
 		}
 		switch {
+		case e.Kind == RunStarted:
+			r.proven = len(e.Checked) > 0
 		case e.Kind == WorkChecking:
 			r.work, r.commits = append(r.work, e.Branch), append(r.commits, e.Commit)
 		case e.Kind.ranCheck():
@@ -263,7 +265,7 @@ func landingRuns(events []Event, options BottleneckOptions) (runs []*landingRun,
 	}
 	passed := map[string]bool{} // commits
 	for _, r := range runs {
-		r.proven = slices.ContainsFunc(r.commits, func(c string) bool { return passed[c] })
+		r.proven = r.proven || slices.ContainsFunc(r.commits, func(c string) bool { return passed[c] })
 		if r.state == RunPassed {
 			for _, c := range r.commits {
 				passed[c] = true

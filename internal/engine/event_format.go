@@ -41,6 +41,14 @@ func (e Event) String() string {
 		if e.Among > 1 {
 			said += fmt.Sprintf(", %d together", e.Among)
 		}
+	case RunStarted:
+		if e.Among > 1 {
+			work = fmt.Sprintf("%s and %d more", work, e.Among-1)
+		}
+		said = "run started: " + work
+		if len(e.Checked) > 0 {
+			said += ", which passed before"
+		}
 	case RunEnded:
 		if e.Among > 1 {
 			work = fmt.Sprintf("%d together", e.Among)

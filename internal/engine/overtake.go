@@ -212,13 +212,16 @@ func (o *overtaking) look(ctx context.Context) error {
 	if len(work) == 0 {
 		return nil
 	}
-	landing, run := o.head, o.newRun("", o.head).ID
+	run := o.newRun("", o.head)
+	landing := o.head
 	for i, q := range work {
-		if landing, err = o.commitTimed(clock, trees[i], landing, q, len(work), run, proofs[i]); err != nil {
+		if landing, err = o.commitTimed(clock, trees[i], landing, q, len(work), run.ID, proofs[i]); err != nil {
 			return err
 		}
 	}
+	o.startRun(run, work, nil)
 	if moved, err := o.push(ctx, o.head, landing, work...); err != nil || moved {
+		o.endRun(ctx, &attempt{run: run, work: work, later: o.branch + " or some of the work changed in the meantime"}, err)
 		return err
 	}
 	o.head, o.batch = landing, batch

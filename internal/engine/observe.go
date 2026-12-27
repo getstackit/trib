@@ -247,7 +247,7 @@ func (o *observer) arrived(from, to string) (events []Event, err error) {
 		case c.Reverts != "":
 			e.Kind, e.Commits = CommitReverted, []string{c.Reverts}
 		case c.Branch != "":
-			e.Kind, e.Branch, e.Seconds, e.Among, e.Run, e.Base = WorkLanded, c.Branch, c.Waited, c.Together, c.Run, c.parent
+			e.Kind, e.Branch, e.Seconds, e.Among, e.Run, e.Base, e.Landing = WorkLanded, c.Branch, c.Waited, c.Together, c.Run, c.parent, c.landing
 		}
 		events = append(events, e)
 	}
@@ -296,12 +296,12 @@ func (o *observer) changed(before, handed map[string]string, head string, first 
 		}
 		switch c := u.commits[tip.sha]; {
 		case asked:
-			e.Kind, e.ID, e.Title = WorkHandedOver, q.marker, q.Title
+			e.Kind, e.ID, e.Title, e.Landing = WorkHandedOver, q.marker, q.Title, string(q.id())
 			if first {
 				e.Time = q.Time
 			}
 		case c.drops == tip.branch:
-			e.Kind = WorkDropped
+			e.Kind, e.Landing = WorkDropped, handed[tip.branch]
 		case started != nil && started.sha == tip.sha:
 			e.Kind = WorkStarted
 		case started != nil && !seen:
@@ -312,7 +312,7 @@ func (o *observer) changed(before, handed map[string]string, head string, first 
 		events = append(events, e)
 	}
 	for _, name := range slices.Sorted(maps.Keys(gone)) {
-		e := Event{Kind: WorkGone, Branch: name, Commit: gone[name], Why: "the branch was deleted"}
+		e := Event{Kind: WorkGone, Branch: name, Commit: gone[name], Why: "the branch was deleted", Landing: handed[name]}
 		if there, err := o.repo.ref(protocol.Branches + name); err != nil {
 			return nil, err
 		} else if there != "" {

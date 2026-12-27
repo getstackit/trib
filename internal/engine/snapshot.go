@@ -45,7 +45,8 @@ type Commit struct {
 	Hotfixes    []string `json:"hotfixes,omitempty"`    // it has these in some form, which an environment got first
 	Makers
 
-	parent string // the one before it on the branch
+	parent  string // the one before it on the branch
+	landing string // its id, see Event
 }
 
 // StageSnapshot is how far a stage has got and what is happening to the rest.
@@ -360,7 +361,7 @@ func (r Repo) historyWithQueue(ref string, skip, n int, q *Queue) ([]Commit, err
 		l := Landing{Together: 1}
 		if f[4] != "" {
 			l.read(f[4])
-			c.Branch, c.Waited, c.Together, c.Run = l.Branch, l.Waited, l.Together, l.Run
+			c.Branch, c.Waited, c.Together, c.Run, c.landing = l.Branch, l.Waited, l.Together, l.Run, l.ID
 		}
 		if collect && len(landed) < keepTimings {
 			if !ordinaryLanding(f[9], f[10], f[4]) || f[4] != "" && l.Request == "" {

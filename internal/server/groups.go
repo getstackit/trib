@@ -126,7 +126,7 @@ func grouped(events []engine.Event) [][]string {
 
 func runOf(e engine.Event) string { return "run " + e.Run }
 
-// around returns the run that somebody looks at, the one it was split from, and those that
+// around returns the run that somebody looks at, those that checked its work, the one it was split from, and those that
 // what it left undone was tried in next.
 func around(events []engine.Event, run string) map[string]bool {
 	found, left := map[string]bool{"run " + run: true}, map[string]bool{}
@@ -140,6 +140,11 @@ func around(events []engine.Event, run string) map[string]bool {
 		}
 		if e.Run == run && e.From != "" {
 			found["run "+e.From] = true
+		}
+		if e.Run == run { // what its checks said is in those
+			for _, before := range e.Checked {
+				found["run "+before] = true
+			}
 		}
 		if e.From == run {
 			found[runOf(e)] = true

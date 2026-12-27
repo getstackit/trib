@@ -623,6 +623,7 @@ func (l *lander) planLanding(head string, work []Request, a *attempt) (*landingP
 	if len(a.work) == 0 {
 		return nil, nil
 	}
+	l.startRun(a.run, a.work, l.checkedBefore(a.work))
 	fmt.Fprintf(l.out, "landing %s\n", describe(a.work))
 	config, err := l.repo.config(a.tree)
 	if err != nil {
@@ -946,7 +947,7 @@ func (l *lander) share(ctx context.Context, report string, with git.Transaction,
 			if !ok {
 				q = l.newer[request]
 			}
-			return Event{Kind: kind, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author}
+			return Event{Kind: kind, Commit: q.SHA, Branch: q.Branch, Title: q.Title, By: q.Author, Landing: string(request)}
 		})
 		events = changing(events, strings.TrimPrefix(protocol.Queue, protocol.Root)+l.branch, []byte(report))
 		for i := range events {

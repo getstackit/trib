@@ -305,7 +305,7 @@ const components = [
       ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], () => false, "")))],
       ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces, new Set())); })]] },
     { name: "Landing run", about: "One go at landing some work: what became of it, how its checks went, and why any started again. What lands now is drawn the same.", code: "landing.js landingOf", examples: [
-      ["It landed, though a check started again", ran("4")], ["What lands now, where a check started again", ran("5", states.landingAgain)], ["It failed", ran("1")], ["It landed after that", ran("2")], ["Beside what lands now", ran("3")], ["It was too long ago", ran("0", quiet, [])]] },
+      ["It landed, though a check started again", ran("4")], ["What lands now, where a check started again", ran("5", states.landingAgain)], ["It landed what another run had checked", ran("7")], ["It failed", ran("1")], ["It landed after that", ran("2")], ["Beside what lands now", ran("3")], ["It was too long ago", ran("0", quiet, [])]] },
     { name: "Groups", about: "All work by person, agent session or folder. The number is that of its lane in the river, and the one that is open stands out there.", code: "groups.js listOf", examples: [
       ["By session", by("session")], ["A session opened", by("session", "[data-key^='session ']")], ["Nobody used an agent", by("session", "", states.stageFailed)], ["By person", by("author")], ["By folder", by("folder")], ["Nothing is on its way", by("folder", "", states.healthy)]] },
     { name: "History", about: "What happened on the branch, a line for each commit.", code: "parts.js row, river.js", examples: [

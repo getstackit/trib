@@ -147,6 +147,32 @@ func (f *fixture) openRuns() string {
 			return "nothing says how a check ended: " + try
 		}
 	}
+	started, handed := map[string]Event{}, map[string]bool{}
+	for _, e := range events {
+		switch e.Kind {
+		case WorkHandedOver:
+			handed[e.Landing] = true
+		case RunStarted:
+			if _, twice := started[e.Run]; twice || len(e.Branches) != e.Among || len(e.Landings) != e.Among {
+				return fmt.Sprintf("run started twice or without its work: %+v", e)
+			}
+			started[e.Run] = e
+			for _, before := range e.Checked {
+				if _, ok := started[before]; !ok || ended[before] != 1 {
+					return fmt.Sprintf("run %s was checked in %s, which didn't end", e.Run, before)
+				}
+			}
+		case WorkChecking, WorkLanded:
+			s, ok := started[e.Run]
+			if !ok || !slices.Contains(s.Landings, e.Landing) || !handed[e.Landing] {
+				return fmt.Sprintf("%s isn't about a landing in run %s: %+v", e.Kind, e.Run, e)
+			}
+		case WorkReturned, WorkHeld:
+			if !handed[e.Landing] {
+				return fmt.Sprintf("%s is about no landing: %+v", e.Kind, e)
+			}
+		}
+	}
 	for run := range seen {
 		if ended[run] != 1 {
 			return fmt.Sprintf("run %s ended %d times", run, ended[run])

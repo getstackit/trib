@@ -46,7 +46,7 @@ func (l *lander) commitTimed(clock landingClock, tree, head string, q Request, t
 	trailers = append(slices.Clone(trailers), madeBy(work, q.handedBy).trailers()...)
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
-	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, landedBy(l.version, clock.checked))
+	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), landedBy(l.version, clock.checked))
 	return l.repo.makeLanding(tree, head, q, together, trailers, waited, fields)
 }
 
