@@ -75,9 +75,14 @@ func TestWorkAloneIsTriedUntilThereIsAnAnswer(t *testing.T) {
 		a.work("good", "fine", "")
 		a.handOver()
 		stop := b.watch()
-		eventually(t, "it is set aside", func() bool { return a.request("good").Tries >= triesAlone })
-		if r := a.request("good"); r.State != QueueStateHeld || !strings.Contains(r.Why, "no worker") {
-			t.Errorf("held = %+v", r)
+		// A second queue read could already see the next attempt.
+		var held Request
+		eventually(t, "it is set aside", func() bool {
+			held = a.request("good")
+			return held.Tries >= triesAlone
+		})
+		if held.State != QueueStateHeld || !strings.Contains(held.Why, "no worker") {
+			t.Errorf("held = %+v", held)
 		}
 		down.Store(false)
 		eventually(t, "it lands", func() bool { return strings.Contains(a.files(), "fine") })
