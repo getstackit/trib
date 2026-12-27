@@ -170,7 +170,7 @@ async function connections() {
     const label = el("label", "", `Repositories of ${c.name}`), manage = el("a", "", "Choose which ones trib can see");
     label.htmlFor = pick.id;
     manage.href = c.manage;
-    const forget = button("Disconnect", "plain", async () => {
+    const forget = button("Disconnect", "forget", async () => {
       try {
         const reply = await fetch(`connections/${encodeURIComponent(c.id)}`, { method: "DELETE" });
         say(reply.ok ? "" : await reply.text());

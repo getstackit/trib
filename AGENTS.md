@@ -107,7 +107,8 @@ there in light, dark and at phone width. When you add a part or a new state of o
 `script/trib check page` runs the page's tests on what is staged, and `script/trib commit` doesn't
 repeat them if they passed. Don't run `mise run test:page` right before a commit, since that counts
 for nothing. The tests open the parts and the whole page in Chromium or Chrome, and fail with
-what breaks the rules below. What it measures is in `components/design.js`, and `?check` in the
+what breaks the rules below. They also fail when two style files use one class name for different
+things, see `components/clashes.js`. What it measures is in `components/design.js`, and `?check` in the
 address shows the same on the page. `/components/whole.html?state=busy` is the whole page in one
 of the states of `samples.js`. It also presses its way through that, see `components/taps.js`.
 The page of trib host has the same styles, so it opens that too, with what is in
