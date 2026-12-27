@@ -54,6 +54,8 @@ type Hotfix struct {
 	// that only names it. Both are empty as long as there is none.
 	In  string `json:"in,omitempty"`
 	How string `json:"how,omitempty"`
+	// Lost is a file with a part of it that merging it left out. Only a manifest has that.
+	Lost string `json:"lost,omitempty"`
 }
 
 // HotfixLine is what there is besides the main branch for an environment.
@@ -207,27 +209,38 @@ func (r Repo) mended(fix, base, ref string) (in, how string, err error) {
 			return in, "merged", err
 		}
 	}
-	parents, err := r.git("log", "-1", "--format=%P", fix)
+	named, err := r.naming(fix, base, ref)
 	if err != nil {
 		return "", "", err
+	}
+	for _, commit := range named {
+		if ok, err := found(commit); ok || err != nil {
+			return in, "matched", err
+		}
+	}
+	return "", "", nil
+}
+
+// naming lists the commits of ref since base that say they bring a hotfix there, newest first.
+func (r Repo) naming(fix, base, ref string) (commits []string, err error) {
+	parents, err := r.git("log", "-1", "--format=%P", fix)
+	if err != nil {
+		return nil, err
 	}
 	names := append([]string{fix}, strings.Fields(parents)[1:]...) // people may name what landed
 	out, err := r.git("log", "-z", "--grep=^"+hotfixTrailer+":", "--format=%H%n%B", base+".."+ref)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	for entry := range strings.SplitSeq(out, "\x00") {
 		commit, message, _ := strings.Cut(entry, "\n")
-		for _, name := range words(said(message, hotfixTrailer)) {
-			if len(name) < 7 || !slices.ContainsFunc(names, func(id string) bool { return strings.HasPrefix(id, name) }) {
-				continue
-			}
-			if ok, err := found(commit); ok || err != nil {
-				return in, "matched", err
-			}
+		if slices.ContainsFunc(words(said(message, hotfixTrailer)), func(name string) bool {
+			return len(name) >= 7 && slices.ContainsFunc(names, func(id string) bool { return strings.HasPrefix(id, name) })
+		}) {
+			commits = append(commits, commit)
 		}
 	}
-	return "", "", nil
+	return commits, nil
 }
 
 // arrival returns the first commit that ref was at which has another one.

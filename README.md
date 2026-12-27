@@ -1893,6 +1893,10 @@ Main needs every hotfix too, or the next promotion would undo it:
   trib refuses to promote a commit from main that lacks it. It takes your word that a commit
   with the trailer does the same. A test that comes with the hotfix, and goes to main as
   well, is better proof.
+- Someone who resolves a conflict can leave out what the hotfix changed, and git still says that
+  main has it. If lines that it added next to each other are all missing, `trib promote` and the
+  page say so under what is worth a look, and you can go ahead anyway. A commit with the trailer
+  says that it is on purpose. trib only looks for added lines, so it can't notice everything.
 
 A hotfix is checked on top of what production runs, so promoting something else in the meantime
 makes it start over. The page and `trib promote` say so while one is being checked.

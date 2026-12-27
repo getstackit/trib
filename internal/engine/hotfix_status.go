@@ -212,6 +212,8 @@ func (m *Manifest) lookAtHotfixes(brought, removed []Change) {
 			m.Look = append(m.Look, fmt.Sprintf("%s didn't have to wait for %s%s.", strings.ToUpper(name[:1])+name[1:], strings.Join(f.Later, ", "), f.SkippedResults()))
 		case !m.Hotfix && f.How == "matched":
 			m.Look = append(m.Look, fmt.Sprintf("Instead of %s, it has %s, which says that it takes its place.", name, short(f.In)))
+		case f.Lost != "":
+			m.Look = append(m.Look, fmt.Sprintf("It may undo %s. That was merged in %s, but lines that it added to %s aren't there.", name, short(f.In), f.Lost))
 		}
 		if in && f.Attested != nil {
 			for _, said := range f.Attested.Answers {
