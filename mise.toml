@@ -62,10 +62,18 @@ description = "Run all four engine shards"
 depends = ["test:engine:1", "test:engine:2", "test:engine:3", "test:engine:4"]
 
 [tasks."test:packages"]
-description = "Test every Go package outside the engine shards"
+description = "Run the adapter and remaining package tests"
+depends = ["test:adapters", "test:core"]
+
+[tasks."test:adapters"]
+description = "Test adapter implementations"
+run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit-adapters.xml -- -vet=off ./adapters/..."
+
+[tasks."test:core"]
+description = "Test every Go package outside the engine shards and adapters"
 run = '''
 all=$(go list ./...) || exit 1
-packages=$(printf '%s\n' "$all" | grep -Fxv github.com/getstackit/trib/internal/engine)
+packages=$(printf '%s\n' "$all" | grep -Ev '^github\.com/getstackit/trib/(internal/engine$|adapters(/|$))')
 test -n "$packages" && go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off $packages
 '''
 

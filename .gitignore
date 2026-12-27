@@ -1,3 +1,4 @@
 /trib
 /.bin/
 junit.xml
+junit-adapters.xml
