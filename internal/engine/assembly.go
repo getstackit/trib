@@ -39,24 +39,25 @@ func (r Repo) assemblyEvents(branch string) ([]Event, error) {
 }
 
 // aheadWindows tracks when each predicted run stopped being speculative.
-// Older, compacted events may have no queue edits. Don't guess for them.
+// Older, compacted events may have no queue edits. Don't guess for them. A hotfix has a queue
+// of its own beside the branch's, so each is followed by itself.
 func aheadWindows(events []Event) (map[string]time.Time, error) {
-	var queue any
+	queues := map[string]any{}
 	end := map[string]time.Time{}
-	active := map[string]bool{}
+	active := map[string]map[string]bool{}
 	for _, e := range events {
 		for key, changes := range e.Changes {
 			if !strings.HasPrefix(key, "queue/") {
 				continue
 			}
 			for _, change := range changes {
-				next, err := change.make(queue)
+				next, err := change.make(queues[key])
 				if err != nil {
 					return nil, err
 				}
-				queue = next
+				queues[key] = next
 			}
-			report, _ := queue.(map[string]any)
+			report, _ := queues[key].(map[string]any)
 			data, err := json.Marshal(report["groups"])
 			if err != nil {
 				return nil, err
@@ -71,12 +72,12 @@ func aheadWindows(events []Event) (map[string]time.Time, error) {
 					now[g.Run.ID] = true
 				}
 			}
-			for id := range active {
+			for id := range active[key] {
 				if !now[id] {
 					end[id] = e.Time
 				}
 			}
-			active = now
+			active[key] = now
 		}
 	}
 	return end, nil

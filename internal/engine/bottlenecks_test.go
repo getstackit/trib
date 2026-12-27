@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"testing"
@@ -206,5 +207,29 @@ func TestAssemblyCountsLandedChangesAndOnlyObservedPredictions(t *testing.T) {
 	want := Assembly{Batches: 1, Changes: 3, MeanSize: 3, MedianSize: 3, Largest: 3, P50: 120, P95: 180, Max: 180, WorkerPerChange: 50, Ahead: 2, Hits: 1, Discarded: 1, DiscardedSeconds: 30, Overlap: 60}
 	if got == nil || *got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestAssemblyKeepsTheQueueOfAHotfixApart(t *testing.T) {
+	const main, hotfix = "queue/main", "queue/trib/hotfix/production"
+	group := func(id string) any {
+		return map[string]any{"run": map[string]any{"id": id}, "ahead": float64(1)}
+	}
+	d := new(day)
+	// The first event after the log was cut short has both queues, in no fixed order.
+	d.add(1, Event{Kind: Noted, Changes: map[string][]edit{
+		main:   {{To: map[string]any{"on": map[string]any{"sha": "old"}, "groups": []any{group("yes")}}}},
+		hotfix: {{To: map[string]any{"groups": []any{}}}},
+	}})
+	d.add(2, Event{Kind: Noted, Changes: map[string][]edit{hotfix: {{At: []any{"groups"}, To: []any{group("urgent")}}}}})
+	d.add(3, Event{Kind: Noted, Changes: map[string][]edit{main: {{At: []any{"on", "sha"}, To: "new"}}}})
+	d.add(4, Event{Kind: Noted, Changes: map[string][]edit{main: {{At: []any{"groups"}, To: []any{}}}}})
+	d.add(5, Event{Kind: Noted, Changes: map[string][]edit{hotfix: {{At: []any{"groups"}, To: []any{}}}}})
+	got, err := aheadWindows(d.events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]time.Time{"yes": minute(4), "urgent": minute(5)}; !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
