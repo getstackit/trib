@@ -130,6 +130,8 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		}
 		w.setUp(dir, "init", "--quiet", "--bare", "--template=", "--initial-branch=main", "remote.git")
 		w.judge = w.join("judge")
+		w.judge.refs = new(simRefWriter)
+		defer w.judge.refs.close()
 		here := w.judge.repo.Dir
 		if err := newCode().write(here); err != nil {
 			t.Fatal(err)
@@ -174,11 +176,15 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		}
 		if o.pauses > 0 {
 			w.busy.Add(1)
-			wg.Go(w.client("pauser").pauser)
+			c := w.client("pauser")
+			defer c.refs.close()
+			wg.Go(c.pauser)
 		}
 		if o.mutes > 0 {
 			w.busy.Add(1)
-			wg.Go(w.client("muter").muter)
+			c := w.client("muter")
+			defer c.refs.close()
+			wg.Go(c.muter)
 		}
 		why := w.settle(clients)
 		wrong := len(w.wrong)
