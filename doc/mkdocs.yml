@@ -32,6 +32,7 @@ nav:
       - Stages and promotion: stages.md
   - Reference:
       - CLI commands: cli.md
+      - Events: events.md
       - Adapters: adapters.md
       - Developing TRIB: development.md
 
@@ -67,9 +68,9 @@ plugins:
         Get started: [why.md, quickstart.md, adopt.md, setup.md]
         Guides: [checks.md, landing.md, agents.md, monitoring.md, recovery.md, hooks.md]
         Releases: [releasing.md, release-script.md, stages.md]
-        Reference: [cli.md, adapters.md, development.md]
+        Reference: [cli.md, events.md, adapters.md, development.md]
 hooks: [pages.py]
-watch: [../README.md, ../ADAPTERS.md, ../internal/cli]
+watch: [../README.md, ../ADAPTERS.md, ../EVENTS.md, ../internal/cli]
 markdown_extensions:
   - attr_list
   - md_in_html

@@ -69,6 +69,10 @@ depends = ["test:adapters", "test:core"]
 description = "Test adapter implementations"
 run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit-adapters.xml -- -vet=off ./adapters/..."
 
+[tasks."test:events-doc"]
+description = "Check that EVENTS.md has every event and field"
+run = "go test -vet=off ./doc"
+
 [tasks."test:core"]
 description = "Test every Go package outside the engine shards and adapters"
 run = '''

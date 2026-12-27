@@ -72,7 +72,7 @@ type Event struct {
 	once   int64  // tells it from all others of this process, so that it isn't written down twice
 }
 
-// The kinds of events. More can come, so readers have to put up with ones they don't know.
+// The kinds of events. EVENTS.md says when each is written, and with what. More can come, so readers have to put up with ones they don't know.
 const (
 	// Noted is an event that only matters for what it changes in a report. It isn't shown.
 	Noted = "noted"
