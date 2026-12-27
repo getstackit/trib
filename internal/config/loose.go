@@ -11,7 +11,7 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// miseConfigs are the files at the top of a project that can name its tools for everyone.
+// miseConfigs are the files at the top of a project, or of one in a monorepo, that can name its tools for everyone.
 // The ones for a mise environment or one machine aren't here, since they don't always count.
 var miseConfigs = []string{
 	"mise.toml", ".mise.toml", ".config/mise.toml",
@@ -19,23 +19,26 @@ var miseConfigs = []string{
 }
 
 // ToolFiles lists the distinct files LooseTools may read from one tree.
-func ToolFiles() []string {
-	files := slices.Clone(miseConfigs)
-	for _, name := range miseConfigs {
-		lock := path.Join(path.Dir(name), "mise.lock")
-		if !slices.Contains(files, lock) {
-			files = append(files, lock)
+func ToolFiles(folders []string) (files []string) {
+	for _, folder := range folders {
+		for _, name := range miseConfigs {
+			name = path.Join(folder, name)
+			files = append(files, name, path.Join(path.Dir(name), "mise.lock"))
 		}
 	}
-	return files
+	slices.Sort(files)
+	return slices.Compact(files)
 }
 
 // LooseTools warns if machines may run different versions of the tools in a project's mise
 // configuration, or returns nothing. files reads a file of the project, and returns nothing
-// if it isn't there.
-func LooseTools(files func(name string) string) string {
+// if it isn't there. folders are those to look in, see MiseFolders.
+func LooseTools(files func(name string) string, folders []string) string {
 	var loose []string
-	for _, name := range miseConfigs {
+	for _, name := range ToolFiles(folders) {
+		if path.Base(name) == "mise.lock" {
+			continue
+		}
 		var config struct {
 			Tools map[string]any `toml:"tools"`
 		}
@@ -56,6 +59,7 @@ func LooseTools(files func(name string) string) string {
 	if len(loose) == 0 {
 		return ""
 	}
+	slices.Sort(loose)
 	return fmt.Sprintf("mise can pick a different version of %s on each machine, or tomorrow, and evidence doesn't tell them apart; run mise lock and commit mise.lock",
 		strings.Join(slices.Compact(loose), ", "))
 }
@@ -100,7 +104,7 @@ func versions(entry any) (found []string) {
 
 // threeParts are tools whose versions always have three parts, so that two are loose. For
 // others, such as jq 1.8, there is no telling.
-var threeParts = []string{"node", "python", "go", "ruby", "rust", "bun", "deno", "zig", "terraform", "pnpm", "npm", "uv"}
+var threeParts = []string{"node", "python", "go", "ruby", "rust", "bun", "deno", "zig", "terraform", "pnpm", "npm", "uv", "dotnet"}
 
 var (
 	numbered = regexp.MustCompile(`^v?\d`)

@@ -285,9 +285,10 @@ func cleanEnv() []string {
 }
 
 // usualEnv is what a check gets even if it declares its variables: who and where it is,
-// how to find programs, and how to reach the network from here.
+// how to find programs and what their tools have fetched, and how to reach the network from here.
 var usualEnv = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TZ", "TERM", "LANG", "LC_ALL", "LC_CTYPE",
 	"XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+	"CARGO_HOME", "RUSTUP_HOME", "DOTNET_ROOT", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "JAVA_HOME", "PYENV_ROOT",
 	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
 	"SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}
 

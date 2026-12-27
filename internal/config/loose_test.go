@@ -23,12 +23,14 @@ func TestLooseTools(t *testing.T) {
 		{".config/mise/config.toml", "[tools]\nnode = '26'", "", "node 26"},
 		{"mise.toml", "[tasks]\ntest = 'true'", "", ""},
 		{"mise.toml", "[tools", "", ""},
+		{"apps/web/mise.toml", "[tools]\nnode = '26'\ndotnet = '9.0'", lock, "dotnet 9.0"},
+		{"apps/api/mise.toml", "[tools]\nnode = '26'", "", ""},
 		{"other.toml", "[tools]\nnode = '26'", "", ""},
 	} {
 		dir := c.file[:strings.LastIndex(c.file, "/")+1]
 		got := LooseTools(func(name string) string {
 			return map[string]string{c.file: c.text, dir + "mise.lock": c.lock}[name]
-		})
+		}, []string{"", "apps/web"})
 		if c.loose == "" && got != "" || !strings.Contains(got, " of "+c.loose+" on each") && c.loose != "" {
 			t.Errorf("%s %q: %q, want %q", c.file, c.text, got, c.loose)
 		}

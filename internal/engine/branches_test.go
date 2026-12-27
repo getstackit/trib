@@ -70,7 +70,7 @@ func TestFoldersThatWorkTouches(t *testing.T) {
 	if q := s.Queue; len(q.Requests) != 1 || !slices.Equal(q.Requests[0].Folders, []string{".", "d\u00e9p\u00f4t", "web"}) {
 		t.Errorf("requests = %+v", q.Requests)
 	}
-	if q := s.Queue; len(q.Branches) != 1 || !slices.Equal(q.Branches[0].Folders, []string{"api/users"}) {
+	if q := s.Queue; len(q.Branches) != 1 || !slices.Equal(q.Branches[0].Folders, []string{"api"}) {
 		t.Errorf("branches = %+v", q.Branches)
 	}
 }

@@ -63,7 +63,8 @@ enabling new features.
 
 Run `trib init` in your repository. It drafts a `trib.yaml` from the commands
 that GitHub Actions runs for changes. If it finds no usable checks, it looks
-at mise tasks, package scripts, Go, Cargo and Make. It reports commands it
+at mise tasks, package scripts, Go, Cargo, Python, .NET and Make. If the top folder
+has no project in one of these languages, it looks for some in the folders below. It reports commands it
 skipped and adds the [skill for coding agents](#from-an-agent) under
 `.agents/skills/trib` and `.claude/skills/trib`. It leaves existing files
 alone and commits nothing.
@@ -171,9 +172,24 @@ Use either `mise` or `run` in a check. Use literal task names, with `run` for sh
 commands or arguments. The usual `files` and `env` settings apply. Mise can set additional
 variables from the checkout.
 
+In a [mise monorepo](https://mise.jdx.dev/tasks/monorepo.html), name the project that has the
+task, or use `//:lint` for a task at the top.
+
+```yaml
+checks:
+  web:
+    mise: //apps/web:test
+    files: [apps/web, libs/schema]
+```
+
+`trib init` drafts one check for each such task that it finds in the projects under
+`config_roots`. A pattern such as `//...:test` isn't a task name, so write one check for each
+project. That way a change to one of them doesn't rerun the others.
+
 A `mise` check with `files` also gets mise's own configuration, lockfiles and task folders,
 and version files such as `.node-version`, wherever they are in the repository. So upgrading
-a tool or editing a task reruns it. List what else its tasks need, such as scripts in other
+a tool or editing a task reruns it. If all tasks of the check name their project, that only goes
+for the files of these projects and of the folders above them. List what else its tasks need, such as scripts in other
 folders, `.env` files, or a `go.mod` or `package.json` that mise takes a version from.
 
 A version such as `latest` or `26` can mean another release on each machine, and evidence
@@ -652,7 +668,7 @@ checks:
 ```
 
 Then it gets no others, except the usual ones, such as `PATH`, `HOME`, `TMPDIR`, the language,
-and those for proxies and certificates. `env: []` means only those. A missing one normally
+those for proxies and certificates, and those that say where Rust, .NET, Java and pyenv are. `env: []` means only those. A missing one normally
 shows the first time, on the machine of whoever declared it. trib.yaml has names and no
 values. Evidence doesn't cover the values, nor the versions of your tools.
 

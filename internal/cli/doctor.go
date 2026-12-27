@@ -94,7 +94,7 @@ func diagnose(ctx context.Context, repo git.Repository, ref string, out io.Write
 			if _, err := exec.LookPath("mise"); err != nil {
 				problems = append(problems, errors.New("install mise to run local checks"))
 			}
-			if warning := config.LooseTools(func(name string) string { b, _ := top.ReadFile(name); return string(b) }); warning != "" {
+			if warning := config.LooseTools(func(name string) string { b, _ := top.ReadFile(name); return string(b) }, cfg.MiseFolders()); warning != "" {
 				fmt.Fprintln(out, warning)
 			}
 			break
