@@ -9,6 +9,9 @@ import (
 // CommitID identifies a resolved commit, distinct from a revision expression.
 type CommitID string
 
+// TreeID identifies a file tree, independent of a commit's history.
+type TreeID string
+
 // BranchName is an unqualified name, such as main or fix/queue.
 type BranchName string
 

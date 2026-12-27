@@ -21,8 +21,8 @@ func TestRebuildBatchAfterAbandoningGroup(t *testing.T) {
 				t.Fatal(err)
 			}
 			if prediction {
-				base := m.tree()
-				m, _, err = g.fill(merging{lander: g.lander, head: m.tip, on: m.work}, work[1:2])
+				base := m.merges.tree()
+				m, _, err = g.fill(merging{lander: g.lander, head: m.merges.tip(), on: m.merges.requests()}, work[1:2])
 				if err != nil {
 					t.Fatal(err)
 				}

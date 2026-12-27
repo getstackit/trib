@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
 // overtaking lands work that needs no check to run while others run for a batch.
@@ -181,8 +183,7 @@ func (o *overtaking) look(ctx context.Context) error {
 	clock := landingClock{start: time.Now()}
 	tip, batch := o.head, o.batch
 	var work []Request
-	var trees []string
-	var proofs [][]string
+	var candidates []*overtakeCandidate
 	for _, q := range requests {
 		if o.stopped() {
 			break // the batch shouldn't have to wait for this
@@ -205,17 +206,17 @@ func (o *overtaking) look(ctx context.Context) error {
 			o.seen[q.SHA+o.head] = true
 			continue
 		}
-		tip, batch = next.commit, both.commit
-		work, trees = append(work, q), append(trees, next.tree)
-		proofs = append(proofs, next.proofs)
+		tip, batch = string(next.commit), string(both.commit)
+		work = append(work, q)
+		candidates = append(candidates, next)
 	}
 	if len(work) == 0 {
 		return nil
 	}
 	run := o.newRun("", o.head)
 	landing := o.head
-	for i, q := range work {
-		if landing, err = o.commitTimed(clock, trees[i], landing, q, len(work), run.ID, proofs[i]); err != nil {
+	for _, candidate := range candidates {
+		if landing, err = o.commitTimed(clock, candidate.tree, git.CommitID(landing), candidate.request, len(work), run.ID, candidate.proofs); err != nil {
 			return err
 		}
 	}
@@ -230,8 +231,8 @@ func (o *overtaking) look(ctx context.Context) error {
 }
 
 type overtakeCandidate struct {
-	tree, commit string
-	proofs       []string
+	mergedRequest
+	proofs []string
 }
 
 // with returns a merge only when evidence or the active batch covers every check.
@@ -271,5 +272,5 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 			return nil, err
 		}
 	}
-	return &overtakeCandidate{tree: tree, commit: tip, proofs: proofs}, nil
+	return &overtakeCandidate{request: q, tree: git.TreeID(tree), commit: git.CommitID(tip), proofs: proofs}, nil
 }

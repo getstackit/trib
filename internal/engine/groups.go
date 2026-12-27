@@ -48,8 +48,7 @@ type splitPart struct {
 type group struct {
 	*attempt
 	checkpoint atomic.Pointer[interruptedBatch]
-	trees      []string
-	tip        string   // the last merge
+	merges     mergedBatch
 	ahead      *aheadOf // set until what it builds on has landed
 	trib       *Trib    // its own, since the landing uses the other one at the same time
 	checks     []plannedCheck
@@ -172,8 +171,8 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 				return chosenWork{}, err
 			}
 		}
-		if len(m.work) > 0 {
-			if err := g.beginOn(nil, m, nil, g.newRun(g.source(m.work), head), part.checks); err != nil {
+		if len(m.merges) > 0 {
+			if err := g.beginOn(nil, m, nil, g.newRun(g.source(m.merges.requests()), head), part.checks); err != nil {
 				return chosenWork{}, err
 			}
 			room--
@@ -192,13 +191,13 @@ func (g *groups) assemble(head string, work, rest []Request) (chosenWork, error)
 	}
 	g.finishSplit()
 	m, left, err := g.fill(merging{lander: g.lander, head: head}, rest)
-	if err != nil || len(m.work) == 0 {
+	if err != nil || len(m.merges) == 0 {
 		return chosenWork{}, err
 	}
 	if !g.ahead {
 		// Only the accepted requests go on to verification. The caller
 		// handles conflicts separately, including work left out of the batch.
-		return chosenWork{head: head, work: m.work, tip: m.tip, trees: m.trees}, nil
+		return chosenWork{head: head, merges: m.merges}, nil
 	}
 	if err := g.start(m); err != nil {
 		return chosenWork{}, err
@@ -245,18 +244,18 @@ func (g *groups) tell() {
 func (g *groups) fill(m merging, waiting []Request) (_ merging, left []Request, err error) {
 	limit := g.batch.most()
 	for i, q := range waiting {
-		if len(m.work) >= limit {
+		if len(m.merges) >= limit {
 			left = append(left, waiting[i:]...)
 			break
 		}
 		alone := g.report.Risks[q.SHA].Alone
-		n := len(m.work)
+		n := len(m.merges)
 		if !alone || n == 0 {
 			if err := m.add(q); err != nil {
 				return m, nil, err
 			}
 		}
-		if len(m.work) == n {
+		if len(m.merges) == n {
 			left = append(left, q)
 		} else if alone {
 			left = append(left, waiting[i+1:]...)
@@ -351,7 +350,7 @@ func (g *groups) end(r *group, state string, reason Reason, why string) {
 
 // start runs the checks of a group.
 func (g *groups) start(m merging) error {
-	return g.begin(m, nil, g.newRun(g.source(m.work), m.head))
+	return g.begin(m, nil, g.newRun(g.source(m.merges.requests()), m.head))
 }
 
 // begin does that in a run. If why is set, it is one piece of work that failed for that, and
@@ -362,8 +361,8 @@ func (g *groups) begin(m merging, why *failure, run Run) error {
 
 // beginOn is that for a group which may be ahead of its turn.
 func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []string) error {
-	r := &group{tip: m.tip, ahead: on, attempt: &attempt{run: run, head: m.head, work: m.work, tree: m.tree()}, trees: m.trees, why: why, began: time.Now(), done: make(chan struct{})}
-	commit := m.tip
+	r := &group{ahead: on, attempt: &attempt{run: run, head: m.head, work: m.merges.requests(), tree: m.merges.tree()}, merges: m.merges, why: why, began: time.Now(), done: make(chan struct{})}
+	commit := m.merges.tip()
 	var note func(int, func(*CheckStatus))
 	if why != nil {
 		commit, r.checks = m.head, slices.Clone(why.checks)
@@ -388,7 +387,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 			g.setAside(r)
 			return nil
 		}
-		p, err := g.planCommit(commit, config, stage, m.work...)
+		p, err := g.planCommit(commit, config, stage, r.work...)
 		if err != nil {
 			return err
 		}
@@ -426,7 +425,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 					return
 				}
 			}
-			g.worker.progress(m.work[0].id(), checks)
+			g.worker.progress(r.work[0].id(), checks)
 		})
 		if on == nil {
 			fmt.Fprintf(g.out, "trying %s\n", describe(r.work))
@@ -465,8 +464,8 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 	}
 	// The queue can change while these checks run. Use the original
 	// dependency graph and trees when narrowing a failed run.
-	inputs := batchInputs{head: m.head, work: m.work, trees: m.trees, below: map[string][]Request{}}
-	for _, q := range m.work {
+	inputs := batchInputs{head: m.head, merges: m.merges, below: map[string][]Request{}}
+	for _, q := range r.work {
 		inputs.below[q.SHA] = slices.Clone(g.below[q.SHA])
 	}
 	go func() {
@@ -474,10 +473,10 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 		defer close(r.done)
 		defer cancel()
 		_, r.err = runChecks.execute(ctx, commit, r.checks, note)
-		if f, failed := errors.AsType[*failure](r.err); failed && why == nil && len(inputs.work) > 1 && pinpoints(quickest(f.checks), r.checks) {
+		if f, failed := errors.AsType[*failure](r.err); failed && why == nil && len(inputs.merges) > 1 && pinpoints(quickest(f.checks), r.checks) {
 			// Only the search result survives. If we split later, the current
 			// dependencies determine which requests can go first.
-			_, found, err := t.isolate(ctx, inputs, commit, f.checks, r.checks)
+			_, found, err := t.isolate(ctx, inputs, f.checks, r.checks)
 			if err != nil {
 				r.err = err
 			}
@@ -590,7 +589,7 @@ func (g *groups) take(r *group) error {
 			g.accuse(r.attempt, r.found)
 		} else {
 			var err error
-			inputs := batchInputs{head: r.head, work: r.work, trees: r.trees, below: g.below}
+			inputs := batchInputs{head: r.head, merges: r.merges, below: g.below}
 			if r.suspects, err = g.suspects(inputs, r.failed); err != nil {
 				return err
 			}
@@ -607,7 +606,7 @@ func (g *groups) take(r *group) error {
 		}
 		return nil
 	}
-	m := merging{lander: g.lander, head: r.head, work: r.work, trees: r.trees, tip: r.head}
+	m := merging{lander: g.lander, head: r.head, merges: r.merges}
 	if !f.twice {
 		// Nobody should have to look into a fluke, so see whether that happens again.
 		if slices.ContainsFunc(f.checks, func(c plannedCheck) bool { return r.trib.history.failed[c.key].count < 2 }) {

@@ -273,7 +273,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		}
 		chosen = chosenWork{head: head, work: l.report.apart(l.choose(head, waiting))}
 	}
-	work := chosen.work
+	work := chosen.requests()
 	if len(work) == 0 {
 		return false, nil
 	}
@@ -345,7 +345,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		l.groups.recovering = true
 		l.groups.record(false)
 	}
-	if grouped && chosen.tip != "" && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
+	if grouped && len(chosen.merges) > 0 && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
 		l.groups.divide(run.ID, a.work, a.suspects, names(a.failed))
 		return true, nil
 	}
@@ -502,12 +502,37 @@ type attempt struct {
 	postponed Reason
 }
 
-// A landingPlan pins the base and the tree after each merge. The temporary
-// commits used for checking don't yet carry evidence.
+// A temporary merge keeps a request with the tree it produced and the
+// commit used to test it. Publication rebuilds the commit with evidence.
+type mergedRequest struct {
+	request Request
+	tree    git.TreeID
+	commit  git.CommitID
+}
+
+type mergedBatch []mergedRequest
+
+func (b mergedBatch) requests() []Request {
+	work := make([]Request, len(b))
+	for i := range b {
+		work[i] = b[i].request
+	}
+	return work
+}
+
+func (b mergedBatch) tip() string {
+	return string(b[len(b)-1].commit)
+}
+
+func (b mergedBatch) tree() string {
+	return string(b[len(b)-1].tree)
+}
+
+// A landingPlan pins the base and the merges selected for verification.
 type landingPlan struct {
 	head         string
 	result       *attempt
-	trees        []string
+	merges       mergedBatch
 	verification *plan
 }
 
@@ -518,18 +543,23 @@ type preparedLanding struct {
 	owner    *lander
 	run      Run
 	head     string
-	work     []Request
-	trees    []string
+	merges   mergedBatch
 	trailers []string
 }
 
 // chosenWork keeps temporary merges with the exact base and ordered requests
 // that produced them. A retry on a different base starts with just the work.
 type chosenWork struct {
-	head  string
-	work  []Request
-	tip   string // set when choosing the batch already required merging it
-	trees []string
+	head   string
+	work   []Request
+	merges mergedBatch
+}
+
+func (c chosenWork) requests() []Request {
+	if len(c.merges) > 0 {
+		return c.merges.requests()
+	}
+	return c.work
 }
 
 func (l *lander) land(ctx context.Context, head string, work []Request) (*attempt, error) {
@@ -576,30 +606,25 @@ func (l *lander) tryLanding(ctx context.Context, a *attempt, chosen chosenWork) 
 // merging puts work together on a commit of the branch, one piece after another.
 type merging struct {
 	*lander
-	head, tip string
+	head      string
 	on        []Request // work that is in the head already, though it hasn't landed
-	work      []Request
-	trees     []string  // after each of those
+	merges    mergedBatch
 	conflicts []Verdict // work that can't be merged with the branch as it is
-}
-
-func (m *merging) tree() string {
-	if len(m.trees) == 0 {
-		return ""
-	}
-	return m.trees[len(m.trees)-1]
 }
 
 // add merges a piece of work, unless that conflicts or what it builds on isn't in there.
 func (m *merging) add(q Request) error {
-	if !m.stands(q, slices.Concat(m.on, m.work)) {
-		return nil
+	for _, parent := range m.below[q.SHA] {
+		if !contains(m.on, parent.SHA) && !slices.ContainsFunc(m.merges, func(r mergedRequest) bool { return r.request.SHA == parent.SHA }) {
+			return nil
+		}
 	}
-	if m.tip == "" {
-		m.tip = m.head
+	tip := m.head
+	if len(m.merges) > 0 {
+		tip = m.merges.tip()
 	}
-	tree, why, err := m.repo.merge(m.tip, q.SHA, m.branch)
-	if err == nil && why != "" && m.tip != m.head {
+	tree, why, err := m.repo.merge(tip, q.SHA, m.branch)
+	if err == nil && why != "" && tip != m.head {
 		// It may be at odds with work that won't land, so it waits its turn.
 		if _, why, err = m.repo.merge(m.head, q.SHA, m.branch); why == "" && err == nil {
 			return nil
@@ -612,22 +637,21 @@ func (m *merging) add(q Request) error {
 		m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: why + m.restack(q), Reason: ReasonConflict})
 		return nil
 	}
-	if m.tip, err = m.repo.commitLanding(tree, m.tip, q, 0, nil); err != nil {
+	commit, err := m.repo.commitLanding(tree, tip, q, 0, nil)
+	if err != nil {
 		return err
 	}
-	m.work, m.trees = append(m.work, q), append(m.trees, tree)
+	m.merges = append(m.merges, mergedRequest{request: q, tree: git.TreeID(tree), commit: git.CommitID(commit)})
 	return nil
 }
 
 // planLanding creates Git objects without moving refs. Conflicts and invalid
 // configuration go on the attempt even when there's nothing to check.
 func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error) {
-	head, work := chosen.head, chosen.work
-	tip, trees := chosen.tip, chosen.trees
-	a.work = work
-	if tip == "" {
+	head, merges := chosen.head, chosen.merges
+	if len(merges) == 0 {
 		m := merging{lander: l, head: head}
-		for _, q := range work {
+		for _, q := range chosen.work {
 			if err := m.add(q); err != nil {
 				return nil, err
 			}
@@ -636,12 +660,12 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 			m.conflicts[i].Run = a.run.ID
 		}
 		a.conflicts = append(a.conflicts, m.conflicts...)
-		a.work, tip, trees = m.work, m.tip, m.trees
+		merges = m.merges
 	}
-	if len(a.work) == 0 {
+	if len(merges) == 0 {
 		return nil, nil
 	}
-	a.tree = trees[len(trees)-1]
+	a.work, a.tree = merges.requests(), merges.tree()
 	l.startRun(a.run, a.work, l.checkedBefore(a.work))
 	fmt.Fprintf(l.out, "landing %s\n", describe(a.work))
 	config, err := l.repo.config(a.tree)
@@ -649,7 +673,7 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 		a.why = err.Error()
 		return nil, nil
 	}
-	stage, err := l.stageOf(config, head, work[0].skipped)
+	stage, err := l.stageOf(config, head, a.work[0].skipped)
 	if err != nil {
 		a.why = err.Error()
 		return nil, nil
@@ -657,7 +681,7 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 	if stage.Environment != "" {
 		return nil, fmt.Errorf("%s checks what is running, so it can't check work before it lands", stage.Name)
 	}
-	p, err := l.planCommit(tip, config, stage, a.work...)
+	p, err := l.planCommit(merges.tip(), config, stage, a.work...)
 	if err != nil {
 		return nil, err
 	}
@@ -667,7 +691,7 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 		c.once = len(a.work) > 1 || l.canWait(a)                          // nothing is handed back for that yet
 		c.second = l.canWait(a) && slices.Contains(l.batch.failed, c.key) // it failed among other work
 	}
-	return &landingPlan{head: head, result: a, trees: trees, verification: p}, nil
+	return &landingPlan{head: head, result: a, merges: merges, verification: p}, nil
 }
 
 // prepareLanding records failures and changes of base on the attempt. Neither
@@ -756,9 +780,9 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 			a.failed, a.output = f.checks, tail(f.output)
 			a.why = explain(l.branch, head, f.checks, a.before) + unfinished(f)
 			if len(a.work) > 1 && len(a.before) == 0 {
-				inputs := batchInputs{head: head, work: a.work, trees: batch.trees, below: l.below}
+				inputs := batchInputs{head: head, merges: batch.merges, below: l.below}
 				var found *finding
-				a.suspects, found, err = l.isolate(ctx, inputs, tip, f.checks, p.checks)
+				a.suspects, found, err = l.isolate(ctx, inputs, f.checks, p.checks)
 				if err != nil {
 					return nil, err
 				}
@@ -784,8 +808,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		return nil, nil
 	}
 	return &preparedLanding{
-		owner: l, run: a.run, head: head, work: slices.Clone(a.work),
-		trees: batch.trees, trailers: trailers,
+		owner: l, run: a.run, head: head, merges: batch.merges, trailers: trailers,
 	}, nil
 }
 
@@ -830,7 +853,7 @@ func (t *Trib) confirm(ctx context.Context, tip string, checks []plannedCheck, f
 // apply rebuilds the checked trees with evidence and lets push revalidate
 // the requests. A changed request or base leaves no landed commits.
 func (ready *preparedLanding) apply(ctx context.Context) ([]string, error) {
-	l, head, work := ready.owner, ready.head, ready.work
+	l, head, work := ready.owner, ready.head, ready.merges.requests()
 	var commits []string
 	var err error
 	var fixes map[string][]string
@@ -840,7 +863,8 @@ func (ready *preparedLanding) apply(ctx context.Context) ([]string, error) {
 		}
 	}
 	landing := head
-	for i, q := range work {
+	for i, merge := range ready.merges {
+		q := merge.request
 		if len(q.mends) == 0 {
 			q.mends = fixes[q.SHA]
 		}
@@ -848,7 +872,7 @@ func (ready *preparedLanding) apply(ctx context.Context) ([]string, error) {
 		if i == len(work)-1 {
 			evidence = ready.trailers // it is only about what came of all of them
 		}
-		if landing, err = l.commitTimed(ready.clock, ready.trees[i], landing, q, len(work), ready.run.ID, evidence); err != nil {
+		if landing, err = l.commitTimed(ready.clock, merge.tree, git.CommitID(landing), q, len(work), ready.run.ID, evidence); err != nil {
 			return nil, err
 		}
 		commits = append(commits, landing)

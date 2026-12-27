@@ -129,14 +129,14 @@ func (g *groups) goAhead(head string, waiting []Request) error {
 	if pool, ok := g.backend.(*Pool); ok && (len(below.checks) == 0 || !pool.spareFor(StageName(below.checks[0].kind))) {
 		return nil
 	}
-	m, _, err := g.fill(merging{lander: g.lander, head: below.tip, on: below.work}, waiting)
-	if err != nil || len(m.work) < need {
+	m, _, err := g.fill(merging{lander: g.lander, head: below.merges.tip(), on: below.work}, waiting)
+	if err != nil || len(m.merges) < need {
 		return err
 	}
 	on := &aheadOf{base: below.tree, turn: make(chan struct{})}
 	for _, q := range below.work {
 		on.tips = append(on.tips, q.SHA)
 	}
-	run := g.newRun(g.source(m.work), head)
+	run := g.newRun(g.source(m.merges.requests()), head)
 	return g.beginOn(on, m, nil, run, nil)
 }
