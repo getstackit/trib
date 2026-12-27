@@ -80,7 +80,8 @@ func TestMain(m *testing.M) {
 	newObjectStorage = fixtureObjects
 	runProgram = simulatedPrograms(runProgram)
 	environmentClient.Transport = simulatedSites{http.DefaultTransport}
-	debug.SetGCPercent(400) // there is little to collect, and the processors have enough to do
+	// Leave room for Git and other shards without constantly rebuilding pooled buffers.
+	debug.SetGCPercent(200)
 	code := m.Run()
 	reportGitCosts()
 	os.RemoveAll(cache)
@@ -95,6 +96,18 @@ func gitRuns(dir string) int {
 		return int(n.(*atomic.Int64).Load())
 	}
 	return 0
+}
+
+// Git caches are keyed by directory. Drop them when the test discards
+// the repository, before the next fixture or simulation takes its place.
+func forgetAfterTest(t *testing.T, dir string) {
+	t.Cleanup(func() {
+		repositories.Delete(dir)
+		refLocks.Delete(dir)
+		deepened.Delete(dir)
+		fetched.Delete(dir)
+		gitRan.Delete(dir)
+	})
 }
 
 // fixture is a throwaway repository. Its check appends to a log outside the
@@ -115,6 +128,7 @@ func newFixture(t *testing.T) *fixture {
 func newSerialFixture(t *testing.T) *fixture {
 	t.Helper()
 	repo := Repo{Dir: t.TempDir()}
+	forgetAfterTest(t, repo.Dir)
 	out := &bytes.Buffer{}
 	f := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, filepath.Join(t.TempDir(), "log")}
 	t.Cleanup(f.environments.wg.Wait) // a question still under way writes to the repository
@@ -260,6 +274,8 @@ func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 	head += "\n"
 	// This comes to the same as a push and a clone, which take about 15 programs.
 	remote, dir := t.TempDir(), t.TempDir()
+	forgetAfterTest(t, remote)
+	forgetAfterTest(t, dir)
 	a.copy(filepath.Join(templates(), "bare"), remote)
 	a.copy(filepath.Join(a.repo.Dir, ".git", "objects"), filepath.Join(remote, "objects"))
 	put := func(at, more string) {

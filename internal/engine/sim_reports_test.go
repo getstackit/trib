@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,6 +71,24 @@ func (s *simReports) store(ctx context.Context) error {
 	return nil
 }
 
+// A pool can lose its large compression buffers between Git calls. Keep
+// one writer across fixtures and release the lock before any file I/O.
+var fixtureWriter, _ = zlib.NewWriterLevel(io.Discard, zlib.BestSpeed)
+var fixtureWriterMu sync.Mutex
+
+func (o simObject) compressed() []byte {
+	fixtureWriterMu.Lock()
+	defer fixtureWriterMu.Unlock()
+	var buf bytes.Buffer
+	z := fixtureWriter
+	z.Reset(&buf)
+	fmt.Fprintf(z, "%s %d\x00", o.name, len(o.data))
+	z.Write(o.data)
+	z.Close()
+	z.Reset(io.Discard)
+	return buf.Bytes()
+}
+
 // Link a complete file into place, just as copyObject does between clones.
 // Other publishers can safely write the same immutable object concurrently.
 func (o simObject) write(dir string) error {
@@ -86,14 +105,7 @@ func (o simObject) write(dir string) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	var buf bytes.Buffer
-	z := compressors.Get().(*zlib.Writer)
-	z.Reset(&buf)
-	fmt.Fprintf(z, "%s %d\x00", o.name, len(o.data))
-	z.Write(o.data)
-	z.Close()
-	compressors.Put(z)
-	_, err = tmp.Write(buf.Bytes())
+	_, err = tmp.Write(o.compressed())
 	if err := errors.Join(err, tmp.Close()); err != nil {
 		return err
 	}

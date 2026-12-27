@@ -614,6 +614,8 @@ func (w *world) join(name string) *party {
 		// push can remove temporary objects during a local clone.
 		w.setUp(w.dir, "clone", "--no-local", "--quiet", "remote.git", name)
 	}
+	forgetAfterTest(w.t, p.repo.Dir)
+	w.t.Cleanup(func() { parties.Delete(p.repo.Dir) })
 	parties.Store(p.repo.Dir, p)
 	return p
 }
