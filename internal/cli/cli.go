@@ -103,6 +103,7 @@ var commands = []command{
                                          the stage's, without committing; it stops at the
                                          first failure, and trib commit doesn't run again
                                          what passed
+      -quiet                             print only on failure
       -stage name                        whose checks to run
       -ref main                          the branch the work is for
 `, checkCommand},
@@ -318,6 +319,8 @@ var commands = []command{
                                          refuses a push to main, and one says which checks
                                          a commit has no pass for
       -ref main                          the branch that work lands on; flags go first
+      -checks                            check staged files in pre-commit instead of warning
+      -only fmt,lint                     check just these names in pre-commit
       -run script/trib                   what the hooks run, if not the trib on the PATH
 `, guardCommand},
 	{"skill", `  trib skill                             print a skill for coding agents, as SKILL.md

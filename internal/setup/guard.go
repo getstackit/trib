@@ -23,12 +23,24 @@ type Guard struct {
 	Out  io.Writer
 	// Ref is the branch to guard, and Program the one that the hooks run.
 	Ref, Program string
+	Checks       bool
+	Only         string
 }
 
 // guards are git's names of the hooks, with what each does.
-var guards = []struct{ hook, does string }{
+type guardHook struct{ hook, does string }
+
+var guards = []guardHook{
 	{"pre-push", "refuses a push to %s, and says to use trib land"},
 	{"post-commit", "says which checks a commit has no pass for, and stops nothing"},
+	{"pre-commit", "checks the staged files before committing"},
+}
+
+func (g Guard) hooks() []guardHook {
+	if g.Checks {
+		return []guardHook{guards[0], guards[2]}
+	}
+	return guards[:2]
 }
 
 // guardMark is in every hook file that trib wrote.
@@ -43,6 +55,9 @@ func quote(word string) string { return "'" + strings.ReplaceAll(word, "'", `'\'
 // hook's own arguments at the end.
 func (g Guard) line(hook string) string {
 	run := quote(g.Program)
+	if hook == "pre-commit" {
+		hook += " " + quote(g.Only)
+	}
 	return fmt.Sprintf("! command -v %s >/dev/null 2>&1 || %s guard -ref %s %s", run, run, quote(g.Ref), hook)
 }
 
@@ -94,7 +109,7 @@ func (g Guard) On(ctx context.Context) error {
 	if err := g.remove(ctx); err != nil {
 		return err
 	}
-	for _, h := range guards {
+	for _, h := range g.hooks() {
 		if inConfig {
 			if _, err := g.Repo.Run(ctx, "config", "--local", guardSection(h.hook)+".command", g.line(h.hook)); err != nil {
 				return err
@@ -121,7 +136,7 @@ func (g Guard) room(ctx context.Context, dir string) error {
 	if path, _ := g.Repo.Run(ctx, "config", "--get", "core.hooksPath"); path != "" {
 		why = "another tool keeps this clone's hooks in " + path
 	} else {
-		for _, h := range guards {
+		for _, h := range g.hooks() {
 			switch data, err := os.ReadFile(filepath.Join(dir, h.hook)); {
 			case errors.Is(err, fs.ErrNotExist) || err == nil && strings.Contains(string(data), guardMark):
 			case err != nil:
@@ -135,7 +150,7 @@ func (g Guard) room(ctx context.Context, dir string) error {
 		return nil
 	}
 	var lines strings.Builder
-	for _, h := range guards {
+	for _, h := range g.hooks() {
 		if data, err := os.ReadFile(filepath.Join(dir, h.hook)); err == nil && strings.Contains(string(data), guardMark) {
 			continue // that one is on
 		}
@@ -187,6 +202,7 @@ func (g Guard) State(ctx context.Context) error {
 		return err
 	}
 	off := false
+	checking := false
 	for _, h := range guards {
 		line := ""
 		if inConfig {
@@ -199,9 +215,15 @@ func (g Guard) State(ctx context.Context) error {
 		state := "on "
 		ref := g.Ref
 		if m := guardLine.FindStringSubmatch(line); m == nil || m[2] != h.hook {
+			if h.hook == "pre-commit" {
+				continue
+			}
 			state, off = "off", true
 		} else if m[1] != "" {
 			ref = strings.Trim(m[1], "'")
+		}
+		if h.hook == "pre-commit" {
+			checking = true
 		}
 		does := h.does
 		if strings.Contains(does, "%s") {
@@ -209,7 +231,7 @@ func (g Guard) State(ctx context.Context) error {
 		}
 		fmt.Fprintf(g.Out, "%s  %-11s  %s\n", state, h.hook, does)
 	}
-	if off {
+	if off && !checking {
 		fmt.Fprintln(g.Out, "trib guard on turns them on in this clone and its worktrees")
 	} else {
 		fmt.Fprintln(g.Out, "trib guard off turns them off; git push --no-verify gets past the first one")
@@ -217,4 +239,4 @@ func (g Guard) State(ctx context.Context) error {
 	return nil
 }
 
-var guardLine = regexp.MustCompile(`guard (?:-ref (\S+) )?(pre-push|post-commit)`)
+var guardLine = regexp.MustCompile(`guard (?:-ref (\S+) )?(pre-push|post-commit|pre-commit)`)
