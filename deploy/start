@@ -47,27 +47,24 @@ if [ "$1" = pages ]; then
 		trib host -pages -dir "$HOME/pages" -addr "0.0.0.0:${PORT:-8080}" \
 		${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} "$@"
 fi
-# A trib watch for each project. TRIB_DEPLOY_KEY is for all of them, but GitHub lets a deploy
-# key into only one repository, so a project can have its own, such as TRIB_DEPLOY_KEY_STACKIT.
+# A trib watch for each project. With a GitHub App in TRIB_ADAPTER_LOGIN_GITHUB_APP_ID and _KEY, it
+# gets a login for each https:// address. TRIB_DEPLOY_KEY is for the other addresses.
 if [ "$1" = watches ]; then
 	shift
 	: "${TRIB_WORKERS:?set it to where workers connect, such as :7338}"
 	: "${TRIB_WORK_PASSWORD:?set it to at least 20 random characters}"
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
-	mkdir -p -m 700 ~/.ssh ~/keys
-	for project in $TRIB_PROJECTS; do
-		name=${project%%=*}
-		own=$(printenv "TRIB_DEPLOY_KEY_$(printf %s "$name" | tr 'a-z.-' 'A-Z__')") || continue
-		(umask 077 && printf '%s\n' "$own" >~/keys/"$name")
-	done
 	exec env -i TRIB_LOG_FORMAT="${TRIB_LOG_FORMAT:-json}" PATH="$PATH" HOME="$HOME" TRIB_PROJECTS="$TRIB_PROJECTS" \
 		TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
 		TRIB_ADAPTER_GITHUB_TOKEN="${TRIB_ADAPTER_GITHUB_TOKEN:-}" \
 		TRIB_ADAPTER_RAILWAY_TOKEN="${TRIB_ADAPTER_RAILWAY_TOKEN:-}" \
 		TRIB_ADAPTER_RAILWAY_SERVICES="${TRIB_ADAPTER_RAILWAY_SERVICES:-page,watcher}" \
 		TRIB_ADAPTER_RAILWAY_WORKER="${TRIB_ADAPTER_RAILWAY_WORKER:-}" \
+		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
+		TRIB_ADAPTER_LOGIN_GITHUB_APP_ID="${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:-}" \
+		TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY="${TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY:-}" \
 		TRIB_WORK_PASSWORD="$TRIB_WORK_PASSWORD" TRIB_PASSWORD="${TRIB_PASSWORD:-}" \
-		trib host -watch -dir "$HOME/watches" -keys "$HOME/keys" -share TRIB_ADAPTER_GITHUB_ -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
+		trib host -watch -dir "$HOME/watches" ${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:+-connect github} -share TRIB_ADAPTER_GITHUB_ -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
 		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} -- -drain 20s -check-user checks "$@"
 fi
 # A restarted container still has its old clone.

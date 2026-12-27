@@ -59,9 +59,12 @@ func (r Repo) runAdapter(ctx context.Context, limit time.Duration, program strin
 	return nil, fmt.Errorf("%s: %w", program, failure.Err)
 }
 
-// adapterEnv is the part of the environment that only adapters get.
+// adapterEnv is the part of the environment that only adapters get. The one that logs in runs
+// elsewhere.
 func adapterEnv() []string {
-	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return !strings.HasPrefix(kv, adapter.PrivatePrefix) })
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return !strings.HasPrefix(kv, adapter.PrivatePrefix) || strings.HasPrefix(kv, adapter.LoginPrefix)
+	})
 }
 
 // AskPeople asks the adapter that people sign in with, trib-people-<name>. The name is the

@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,7 +23,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 		t.Fatal(err)
 	}
 	w.WorkPassword = forWorkers
-	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: out, Program: program, Watching: &w})
+	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: out, Program: program, Connector: program, Watching: &w})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +52,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 func TestOneWorkerForAllProjects(t *testing.T) {
 	one, cloneOfOne := project(t, "'true'")
 	two, cloneOfTwo := project(t, "'true'")
-	keys := t.TempDir()
-	if err := os.WriteFile(filepath.Join(keys, "two"), []byte("a key"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	h, srv := watching(t, host.Watching{Flags: []string{"-land"}, Keys: keys}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
+	_, srv := watching(t, host.Watching{Flags: []string{"-land"}}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
 
 	dir := t.TempDir()
 	git(t, dir, "init", "-q")
@@ -81,16 +76,25 @@ func TestOneWorkerForAllProjects(t *testing.T) {
 			return err == nil && strings.Contains(string(said), "landed on main")
 		})
 	}
+}
 
-	ssh := func(name string) string {
-		out, _ := exec.Command("git", "-C", h.Clone(name), "config", "core.sshCommand").Output()
-		return strings.TrimSpace(string(out))
+// Without a page, the adapter that logs in goes by its own settings, and nobody else gets those.
+func TestAWatcherLogsIn(t *testing.T) {
+	const secret = "TRIB_ADAPTER_LOGIN_KEY"
+	t.Setenv(secret, "opens everything")
+	dir, _ := project(t, "'true'")
+	h, srv := watching(t, host.Watching{}, host.Project{Name: "one", URL: private(t, dir)}, host.Project{Name: "two", URL: dir})
+	for _, name := range []string{"one", "two"} {
+		eventually(t, name+" listens", func() bool {
+			code, _ := ask(t, "GET", srv.URL+"/p/"+name+"/work/git/info/refs?service=git-upload-pack", forWorkers, "")
+			return code == http.StatusOK
+		})
+		if slices.ContainsFunc(h.Environment(name), func(kv string) bool { return strings.HasPrefix(kv, secret) }) {
+			t.Error(name, "gets the key of the adapter that logs in")
+		}
 	}
-	if got := ssh("one"); got != "" {
-		t.Error("a project without a key of its own uses", got)
-	}
-	if got := ssh("two"); !strings.HasSuffix(got, "-i '"+filepath.Join(keys, "two")+"'") {
-		t.Error("a project with a key of its own uses", got)
+	if _, err := os.Stat(h.LoginFile("two")); !os.IsNotExist(err) {
+		t.Error("a project that git reaches by itself has a login:", err)
 	}
 }
 

@@ -479,7 +479,10 @@ An adapter that can't tell exits with an error, as for any question it doesn't k
 `trib host -connect github` lets a person connect an account on the page, so that trib gets into its
 repositories without keys made by hand. It runs `trib-connect-github`, which answers five questions.
 It is only for `trib host`, so it isn't in `trib.yaml`. What the adapter needs to remember goes into
-`kept`, which can be anything. trib stores it and hands it back, and shows it to nobody.
+`kept`, which can be anything. trib stores it and hands it back, and shows it to nobody. With
+`trib host -watch -connect github` there is no page and nothing is stored, so trib only asks for `access`,
+without `kept`. The adapter then goes by its variables that begin with `TRIB_ADAPTER_LOGIN_`, which trib
+gives to no other program.
 
 | `ask` | Asks for | Answer |
 |---|---|---|

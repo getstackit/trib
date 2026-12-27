@@ -28,6 +28,10 @@ const Version = 1
 // adapters and hooks, and hides from checks.
 const PrivatePrefix = "TRIB_ADAPTER_"
 
+// LoginPrefix begins the names of those that only an adapter of the kind connect gets, since they
+// open every repository that it reaches.
+const LoginPrefix = PrivatePrefix + "LOGIN_"
+
 // StacksRequest asks what each branch builds on. The adapter runs in a clone of the
 // repository, so it can use git there.
 type StacksRequest struct {

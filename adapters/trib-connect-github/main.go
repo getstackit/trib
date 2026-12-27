@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -135,8 +136,34 @@ func (k kept) signed(now time.Time) (string, error) {
 	return github.SignApp(strconv.FormatInt(k.ID, 10), k.Key, now)
 }
 
+// An app that somebody made by hand is in these, for a trib host that stores nothing.
+const (
+	idVariable  = adapter.LoginPrefix + "GITHUB_APP_ID"
+	keyVariable = adapter.LoginPrefix + "GITHUB_APP_KEY"
+)
+
+func (a app) fromSettings() (k kept, err error) {
+	site, err := a.site()
+	if err != nil {
+		return k, err
+	}
+	if k.ID, err = strconv.ParseInt(strings.TrimSpace(os.Getenv(idVariable)), 10, 64); err != nil {
+		return k, fmt.Errorf("set %s to the app's ID, which is a number", idVariable)
+	}
+	// Some places can only keep a variable of one line.
+	if k.Key = strings.ReplaceAll(os.Getenv(keyVariable), `\n`, "\n"); k.Key == "" {
+		return k, fmt.Errorf("set %s to the app's private key", keyVariable)
+	}
+	k.Host = site.Host
+	return k, nil
+}
+
 func (a app) open(data json.RawMessage) (k kept, as github.Repo, err error) {
-	if err := json.Unmarshal(data, &k); err != nil {
+	if len(data) == 0 {
+		if k, err = a.fromSettings(); err != nil {
+			return k, as, err
+		}
+	} else if err := json.Unmarshal(data, &k); err != nil {
 		return k, as, errors.New("what trib kept about the app can't be read")
 	}
 	token, err := k.signed(time.Now())
@@ -209,8 +236,11 @@ func (a app) access(ctx context.Context, q adapter.AccessRequest) (answer adapte
 	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": permissions}, &to); err != nil {
 		return answer, err
 	}
-	return adapter.AccessAnswer{User: "x-access-token", Password: to.Token, Ends: to.Ends,
-		PasswordFile: github.TokenFileVariable, Env: map[string]string{github.WebhookVariable: k.Secret}}, nil
+	answer = adapter.AccessAnswer{User: "x-access-token", Password: to.Token, Ends: to.Ends, PasswordFile: github.TokenFileVariable}
+	if k.Secret != "" {
+		answer.Env = map[string]string{github.WebhookVariable: k.Secret}
+	}
+	return answer, nil
 }
 
 func which(_ context.Context, q adapter.WhichRequest) (adapter.WhichAnswer, error) {

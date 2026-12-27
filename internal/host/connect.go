@@ -228,17 +228,22 @@ type login struct {
 
 func (h *Host) loginFile(name string) string { return filepath.Join(h.Dir, "logins", name) }
 
-// logIn gets a login for a project that has a connection, and otherwise nothing.
+// logIn gets a login for a project that has a connection, and otherwise nothing. Without a page
+// there are no connections, and then what the adapter needs is in its own settings.
 func (h *Host) logIn(ctx context.Context, p Project) (*login, error) {
-	if p.Connection == "" {
+	var kept json.RawMessage
+	switch {
+	case p.Connection != "":
+		c := h.connection(p.Connection)
+		if c == nil {
+			return nil, errors.New("its connection is gone")
+		}
+		kept = c.Kept
+	case h.Watching == nil || h.Connector == "" || !strings.HasPrefix(p.URL, "https://"):
 		return nil, nil
 	}
-	c := h.connection(p.Connection)
-	if c == nil {
-		return nil, errors.New("its connection is gone")
-	}
 	var a adapter.AccessAnswer
-	if err := h.ask(ctx, adapter.AccessRequest{Version: adapter.Version, Ask: "access", Kept: c.Kept, URL: p.URL}, &a); err != nil {
+	if err := h.ask(ctx, adapter.AccessRequest{Version: adapter.Version, Ask: "access", Kept: kept, URL: p.URL}, &a); err != nil {
 		return nil, err
 	}
 	l := &login{file: h.loginFile(p.Name), user: a.User, ends: a.Ends}

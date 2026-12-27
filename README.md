@@ -2717,9 +2717,9 @@ and links to it, its webhook and its `trib watch` still get there.
 `trib watch` for each project in `TRIB_PROJECTS`, and one address where workers connect:
 
 ```sh
-export TRIB_PROJECTS="one=git@github.com:you/one.git two=git@github.com:you/two.git"
+export TRIB_PROJECTS="one=https://github.com/you/one.git two=https://github.com/you/two.git"
 export TRIB_WORK_PASSWORD=...
-trib host -watch -addr :7338 -page https://trib.example.com -keys keys -- -land -ahead
+trib host -watch -addr :7338 -page https://trib.example.com -connect github -- -land -ahead
 trib work -for http://watcher.internal:7338 -take fast=2,soak=1
 ```
 
@@ -2730,7 +2730,8 @@ trib work -for http://watcher.internal:7338 -take fast=2,soak=1
   It follows when a project comes or goes. So it needs the tools of every project: have
   [mise](#projects-using-mise) install what each one asks for, rather than an image for each.
 - `-scale 1-4 -scale-with railway` starts and stops workers for all projects together.
-- A file in `-keys`, named after a project, is the SSH key for that one alone.
+- `-connect github` logs in as a GitHub App, below. Without it, use addresses that git can push to by
+  itself, such as `git@example.com:you/one.git` with an SSH key.
 
 Checks of all projects run on the same machines, so put only projects together whose people trust each
 other. What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, goes to the first
@@ -2738,8 +2739,21 @@ project alone. `-share TRIB_ADAPTER_GITHUB_` gives the variables that begin like
 image does so.
 
 In the image, set `TRIB_PROJECTS` for `trib-start watch` and `trib-start serve`, and they do this and
-`trib host -pages` instead of looking after one project. `TRIB_DEPLOY_KEY_TWO` is the deploy key of the
-project `two`, and `TRIB_DEPLOY_KEY` is for those that have none of their own.
+`trib host -pages` instead of looking after one project.
+
+**The GitHub App of that watcher** takes the place of deploy keys and of `TRIB_ADAPTER_GITHUB_TOKEN`: to
+add a project, install it on one more repository. [Make one](https://github.com/settings/apps/new), or
+do it in your organization's settings, with
+
+- no webhook and no callback address
+- these repository permissions: read and write for contents and workflows, and read-only for pull
+  requests and issues
+
+Set `TRIB_ADAPTER_LOGIN_GITHUB_APP_ID` to its App ID, which is a number, and
+`TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY` to a private key that you generate there. Only the adapter that logs
+in gets those two. Each project's `trib watch` gets a login that works for an hour and for its own
+repository. Don't use the app that people sign in with: the page has that one's key, and nobody who
+gets into the page should be able to push.
 
 `trib host -pages -people github`, or `TRIB_PEOPLE=github` in the image, has people
 [sign in with GitHub](#signing-in-with-github). They see the projects whose repositories they can push

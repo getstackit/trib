@@ -93,9 +93,6 @@ type Watching struct {
 	PagePassword string
 	// WorkPassword is for the workers, which take work from all projects.
 	WorkPassword string
-	// Keys is a folder with a private SSH key for each project that needs one of its own, named
-	// after it. A forge can want that: GitHub takes a deploy key for one repository only.
-	Keys string
 	// Shared is how the names of the adapters' variables begin that all projects get, such as
 	// those of the forge that has them all. The rest are only for the first project.
 	Shared string
@@ -303,7 +300,7 @@ func (h *Host) Run(ctx context.Context) {
 
 // environment is what the programs get: what this one has, but not its own passwords.
 func (h *Host) environment(p Project, l *login) []string {
-	env := withoutPasswords()
+	env := slices.DeleteFunc(withoutPasswords(), func(kv string) bool { return strings.HasPrefix(kv, adapter.LoginPrefix) })
 	if h.Watching != nil && !h.isFirst(p.Name) {
 		env = slices.DeleteFunc(env, h.Watching.onlyForFirst)
 	}
@@ -355,9 +352,6 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 	}
 	defer os.RemoveAll(part)
 	args := []string{"clone", "--quiet", "--no-checkout"}
-	if key := h.key(p.Name); key != "" {
-		args = append(args, "--config", "core.sshCommand=ssh -o IdentitiesOnly=yes -i '"+key+"'")
-	}
 	if l != nil {
 		args = append(args, "--config", "credential.helper="+l.helper())
 	}
@@ -367,21 +361,6 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 		return fmt.Errorf("couldn't clone %s: %s", p.URL, firstOf(strings.TrimSpace(string(said)), err.Error()))
 	}
 	return os.Rename(part, dir)
-}
-
-// key returns the file with the SSH key that is only for a project, or nothing.
-func (h *Host) key(name string) string {
-	if h.Watching == nil || h.Watching.Keys == "" {
-		return ""
-	}
-	file, err := filepath.Abs(filepath.Join(h.Watching.Keys, name))
-	if err != nil {
-		return ""
-	}
-	if _, err := os.Stat(file); err != nil {
-		return ""
-	}
-	return file
 }
 
 func firstOf(a, b string) string {
