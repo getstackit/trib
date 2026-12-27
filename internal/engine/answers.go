@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"sync"
 
@@ -138,6 +139,12 @@ func (r Repo) about(args []string) (about string, ok bool) {
 		if len(args) == 0 || args[0] != "--verify" {
 			return "", false
 		}
+	case "diff-tree":
+		// File comparisons between immutable trees recur across shards.
+		if len(args) != 7 || !slices.Equal(args[:4], []string{"-r", "--no-renames", "--name-only", "-z"}) || !isID(args[4]) || !isID(args[5]) || args[6] != "--" {
+			return "", false
+		}
+		return asked, true
 	case "log", "rev-list", "merge-base", "ls-tree":
 	default:
 		return "", false
