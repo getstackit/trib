@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bufio"
 	"bytes"
 	"compress/zlib"
 	"encoding/hex"
@@ -51,7 +52,13 @@ func NextTreeEntry(tree []byte, hexWidth int) (mode, name string, id, rest []byt
 	return mode, name, after[:size], after[size:], true
 }
 
-// The inflater has a large sliding window. Reuse it across small objects.
+// Keep the input buffer with the sliding window. Passing a file directly
+// to zlib would allocate a new buffered reader on every reset.
+type inflater struct {
+	input *bufio.Reader
+	z     io.ReadCloser
+}
+
 var inflaters sync.Pool
 
 // LooseObject reads a loose object from the common Git directory. Callers
@@ -65,20 +72,23 @@ func LooseObject(commonDir, id string) (kind string, content []byte, ok bool) {
 		return "", nil, false
 	}
 	defer file.Close()
-	z, _ := inflaters.Get().(io.ReadCloser)
-	if z == nil {
-		z, err = zlib.NewReader(file)
+	r, _ := inflaters.Get().(*inflater)
+	if r == nil {
+		r = &inflater{input: bufio.NewReader(file)}
+		r.z, err = zlib.NewReader(r.input)
 	} else {
-		err = z.(zlib.Resetter).Reset(file, nil)
+		r.input.Reset(file)
+		err = r.z.(zlib.Resetter).Reset(r.input, nil)
 	}
 	if err != nil {
 		return "", nil, false
 	}
-	data, err := io.ReadAll(z)
-	if closeErr := z.Close(); err != nil || closeErr != nil {
+	data, err := io.ReadAll(r.z)
+	if closeErr := r.z.Close(); err != nil || closeErr != nil {
 		return "", nil, false
 	}
-	inflaters.Put(z)
+	r.input.Reset(nil)
+	inflaters.Put(r)
 	header, content, ok := bytes.Cut(data, []byte{0})
 	if !ok {
 		return "", nil, false
