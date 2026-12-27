@@ -60,7 +60,32 @@ func writeCheckTimes(out io.Writer, st engine.StageSnapshot) error {
 		}
 		fmt.Fprintln(w)
 	}
+	writeMemory(w, st)
 	return w.Flush()
+}
+
+// writeMemory ends the table of times with the most memory that any of those runs needed.
+func writeMemory(w io.Writer, st engine.StageSnapshot) {
+	most := map[string]engine.Memory{}
+	for _, timing := range st.Timings {
+		for _, c := range timing.Checks {
+			if c.Memory > 0 {
+				most[c.Name] = max(most[c.Name], c.Memory)
+			}
+		}
+	}
+	if len(most) == 0 {
+		return
+	}
+	fmt.Fprint(w, "  memory\t\t")
+	for _, c := range st.Checks {
+		if m, ok := most[c.Name]; ok {
+			fmt.Fprintf(w, "\t%s", m)
+		} else {
+			fmt.Fprint(w, "\t-")
+		}
+	}
+	fmt.Fprintln(w)
 }
 
 func writeOutages(out io.Writer, st engine.StageSnapshot) error {

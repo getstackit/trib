@@ -90,6 +90,8 @@ type Result struct {
 	// machine that ran the job never says so.
 	Muted []string      `json:"-"`
 	Run   time.Duration // the command itself
+	// Memory is the most it needed at once. If it ran twice, that is over both runs.
+	Memory Memory `json:",omitempty"`
 	// Given has the values that a step left for others.
 	Given map[string]string `json:",omitempty"`
 }
@@ -429,9 +431,10 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 			return fmt.Errorf("clearing the test reports of %s: %w", job.Check, err)
 		}
 	}
-	took, err := finish(ctx, cmd)
+	took, memory, err := finish(ctx, cmd)
 	hide.flush()
 	res.Run += took
+	res.Memory = max(res.Memory, memory)
 	if job.Tests != "" && ctx.Err() == nil {
 		res.Tests = readReports(dir, job.Tests)
 	}
@@ -478,19 +481,21 @@ func (l *Local) command(ctx context.Context, dir string, out io.Writer, name str
 
 // finish runs a command to its end and stops anything it left behind. The error is
 // an *exec.ExitError if the command itself failed.
-func finish(ctx context.Context, cmd *exec.Cmd) (took time.Duration, err error) {
+func finish(ctx context.Context, cmd *exec.Cmd) (took time.Duration, memory Memory, err error) {
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
+	watched := watchMemory(cmd.Process.Pid, cmd.SysProcAttr.Credential)
 	err = cmd.Wait()
+	memory = watched()
 	syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	took = time.Since(start)
 	if ctx.Err() != nil {
-		return took, ctx.Err()
+		return took, memory, ctx.Err()
 	}
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil // it succeeded, but something held on to its output
 	}
-	return took, err
+	return took, memory, err
 }

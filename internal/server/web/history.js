@@ -75,9 +75,9 @@ function shared(own, { name, some }, all) {
 
 // runs lists each check with every time that landing ran it, the slowest check first. Usual is
 // that of the last ten, and a run is odd if it took far longer. The trend says whether it gets
-// slower or faster.
+// slower or faster. Memory is the most that those ten needed, or zero if that isn’t known.
 export function runs(all, checks) {
-  return timesOf(checks.map(name => ({ name, some: all.filter(l => l.ran?.[name]).map(l => ({ seconds: l.ran[name], time: l.time })) })));
+  return timesOf(checks.map(name => ({ name, some: all.filter(l => l.ran?.[name]).map(l => ({ seconds: l.ran[name], time: l.time, memory: l.memory?.[name] })) })));
 }
 
 // laterRuns does the same for the checks after landing. Stages can share a check, so a name says
@@ -89,7 +89,7 @@ function timesOf(each) {
   return each.map(({ name, some: ever }) => {
     const some = ever.slice(-shown), usual = usualOf(some), trend = moved(some);
     if (trend && trend.way !== "steady") trend.shared = shared(trend, { name, some }, each);
-    return { name, trend, usual: usualOf(some.slice(-lately)), slowest: Math.max(...some.map(r => r.seconds)), last: some.at(-1)?.seconds,
+    return { name, trend, usual: usualOf(some.slice(-lately)), slowest: Math.max(...some.map(r => r.seconds)), last: some.at(-1)?.seconds, memory: Math.max(0, ...some.slice(-lately).map(r => r.memory ?? 0)),
       runs: some.map((r, i) => ({ ...r, odd: some.length > 4 && r.seconds > 1.8 * usual, usual: usualOf(some.slice(Math.max(0, i - 4), i + 5)) })) };
   }).filter(c => c.runs.length).sort((a, b) => b.usual - a.usual);
 }

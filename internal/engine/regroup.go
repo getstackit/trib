@@ -33,7 +33,7 @@ func (g *groups) keepGroupPasses(r *group) {
 		}
 		g.regrouped[c.name] = groupPass{
 			at: saved.At, stage: c.kind, asks: c.Asks(), limit: c.Limit, key: c.key,
-			pass: pastPass{took: took, on: saved.On[c.key]},
+			pass: saved.pass(c.key),
 		}
 	}
 }

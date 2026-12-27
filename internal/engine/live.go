@@ -66,6 +66,7 @@ type CheckStatus struct {
 	Reused  bool       `json:"reused,omitempty"`
 	Started *time.Time `json:"started,omitempty"`
 	Seconds float64    `json:"seconds,omitempty"`
+	Memory  Memory     `json:"memory,omitempty"`
 	// Tape is what the page can ask trib watch for, to see what the check printed so far.
 	Tape string `json:"tape,omitempty"`
 	// Tests are those that failed, if its report says so.
@@ -192,7 +193,7 @@ func (r *reporter) timed(commit string) {
 		timing := Timing{Commit: commit, By: "run", Time: time.Now()}
 		for _, c := range rep.Checks {
 			if c.Seconds > 0 {
-				timing.Checks = append(timing.Checks, CheckTime{c.Name, c.State, c.Seconds})
+				timing.Checks = append(timing.Checks, CheckTime{c.Name, c.State, c.Seconds, c.Memory})
 			}
 		}
 		if len(timing.Checks) > 0 {

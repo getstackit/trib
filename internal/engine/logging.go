@@ -77,8 +77,13 @@ func logCheckResult(logger *slog.Logger, check string, res Result) {
 	}
 	logger = logger.With("event", "check.completed", "run_ms", res.Run.Milliseconds(),
 		"setup_ms", res.Setup.Milliseconds(), "queue_ms", res.Queue.Milliseconds())
+	memory := ""
+	if res.Memory > 0 {
+		logger = logger.With("memory_mb", res.Memory.megabytes())
+		memory = ", memory " + res.Memory.String()
+	}
 	said := func(word string) slog.Attr {
-		return linef("  %s  %-12s run %s, setup %s, queue %s", word, check, round(res.Run), round(res.Setup), round(res.Queue))
+		return linef("  %s  %-12s run %s, setup %s, queue %s%s", word, check, round(res.Run), round(res.Setup), round(res.Queue), memory)
 	}
 	if res.joined {
 		logger = logger.With("shared", true)

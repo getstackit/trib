@@ -43,6 +43,19 @@ type interruptedBatch struct {
 	Requests []RequestID                   `json:"requests"`
 	Passed   map[EvidenceKey]time.Duration `json:"passed"`
 	On       map[EvidenceKey]Platform      `json:"on,omitempty"`
+	Memory   map[EvidenceKey]Memory        `json:"memory,omitempty"`
+}
+
+// keep notes a pass, and pass returns it.
+func (b *interruptedBatch) keep(key EvidenceKey, p pastPass) {
+	b.Passed[key], b.On[key] = p.took, p.on
+	if p.memory > 0 {
+		b.Memory[key] = p.memory
+	}
+}
+
+func (b *interruptedBatch) pass(key EvidenceKey) pastPass {
+	return pastPass{took: b.Passed[key], on: b.On[key], memory: b.Memory[key]}
 }
 
 func batchIDs(work []Request) []RequestID {
@@ -54,7 +67,7 @@ func batchIDs(work []Request) []RequestID {
 }
 
 func progressOf(a *attempt) *interruptedBatch {
-	return &interruptedBatch{At: time.Now(), Tree: a.tree, Requests: batchIDs(a.work), Passed: map[EvidenceKey]time.Duration{}, On: map[EvidenceKey]Platform{}}
+	return &interruptedBatch{At: time.Now(), Tree: a.tree, Requests: batchIDs(a.work), Passed: map[EvidenceKey]time.Duration{}, On: map[EvidenceKey]Platform{}, Memory: map[EvidenceKey]Memory{}}
 }
 
 func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
@@ -64,7 +77,7 @@ func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
 	saved := progressOf(a)
 	for _, c := range checks {
 		if p, ok := l.history.passed[c.key]; ok && !l.doubts(c) && len(p.muted) == 0 {
-			saved.Passed[c.key], saved.On[c.key] = p.took, p.on
+			saved.keep(c.key, p)
 		}
 	}
 	if len(saved.Passed) > 0 {
@@ -89,9 +102,10 @@ func (l *lander) recoverChecks(a *attempt, checks []plannedCheck) *interruptedBa
 	accepted.At = saved.At // repeated replacements must not extend the lifetime
 	for _, c := range checks {
 		if took, ok := saved.Passed[c.key]; ok && took >= 0 && !l.doubts(c) {
-			l.history.recordPass(c.key, pastPass{took: took, on: saved.On[c.key]})
+			p := saved.pass(c.key)
+			l.history.recordPass(c.key, p)
 			l.recovered[c.key] = true
-			accepted.Passed[c.key], accepted.On[c.key] = took, saved.On[c.key]
+			accepted.keep(c.key, p)
 		}
 	}
 	if len(accepted.Passed) == 0 {
@@ -108,8 +122,9 @@ func (r *group) completed(c plannedCheck, res Result) {
 		saved.At = prev.At
 		maps.Copy(saved.Passed, prev.Passed)
 		maps.Copy(saved.On, prev.On)
+		maps.Copy(saved.Memory, prev.Memory)
 	}
-	saved.Passed[c.key], saved.On[c.key] = res.Run, res.on
+	saved.keep(c.key, pastPass{took: res.Run, on: res.on, memory: res.Memory})
 	r.checkpoint.Store(saved)
 }
 

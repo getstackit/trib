@@ -57,11 +57,11 @@ func TestQuietWorker(t *testing.T) {
 }
 
 func TestTypicalDuration(t *testing.T) {
-	runs := []Timing{{Checks: []CheckTime{{"test", "passed", 9}, {"test", "failed", 12}, {"vet", "passed", 13}, {"test", "passed", 1}}}}
+	runs := []Timing{{Checks: []CheckTime{{Name: "test", State: "passed", Seconds: 9}, {Name: "test", State: "failed", Seconds: 12}, {Name: "vet", State: "passed", Seconds: 13}, {Name: "test", State: "passed", Seconds: 1}}}}
 	if typicalDuration("test", runs) != 0 {
 		t.Fatal("too few samples")
 	}
-	runs = append(runs, Timing{Checks: []CheckTime{{"test", "passed", 11}, {"test", "passed", 90}}})
+	runs = append(runs, Timing{Checks: []CheckTime{{Name: "test", State: "passed", Seconds: 11}, {Name: "test", State: "passed", Seconds: 90}}})
 	if got := typicalDuration("test", runs); got != 10 {
 		t.Fatalf("median = %v", got)
 	}
@@ -164,7 +164,7 @@ func TestPlanningUsesPublishedStageTimingsAfterRestart(t *testing.T) {
 	f := newFixture(t)
 	var rep Report
 	for _, seconds := range []float64{9, 1, 4} {
-		rep.Timings = append(rep.Timings, Timing{By: "run", Checks: []CheckTime{{"good", "passed", seconds}, {"good", "failed", 99}}}, Timing{By: "clean", Checks: []CheckTime{{"good", "passed", 90}}})
+		rep.Timings = append(rep.Timings, Timing{By: "run", Checks: []CheckTime{{Name: "good", State: "passed", Seconds: seconds}, {Name: "good", State: "failed", Seconds: 99}}}, Timing{By: "clean", Checks: []CheckTime{{Name: "good", State: "passed", Seconds: 90}}})
 	}
 	data, err := json.Marshal(rep)
 	if err != nil {

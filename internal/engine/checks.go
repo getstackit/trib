@@ -373,7 +373,8 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				}
 			}
 			note(i, func(s *CheckStatus) {
-				s.State, s.Seconds, s.Tests, s.Muted = state, res.Run.Seconds(), testNames(c.tests.failed()), mutedList(res.Muted)
+				s.State, s.Seconds, s.Memory = state, res.Run.Seconds(), res.Memory
+				s.Tests, s.Muted = testNames(c.tests.failed()), mutedList(res.Muted)
 				s.why = ""
 				if res.Late > 0 {
 					s.why = c.cutOff()
@@ -447,7 +448,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				}
 				t.stale[c.name] = true
 			}
-			t.history.recordPass(c.key, pastPass{res.Run, res.on, res.Muted})
+			t.history.recordPass(c.key, pastPass{took: res.Run, on: res.on, memory: res.Memory, muted: res.Muted})
 			t.history.sawWork(c.name, time.Now())
 			trailers[i] = t.history.trailer(c)
 			if t.onPass != nil && !distrusted && before.count == 0 && len(res.Muted) == 0 {

@@ -140,6 +140,18 @@ func writeMetrics(w io.Writer, s *engine.Snapshot, h *landingHistogram, tests en
 			}
 		}
 	}
+	family("check_last_peak_memory_bytes", "Most memory that each check held at once in its latest recorded run that says so, without what the system can take back.", "gauge")
+	for _, stage := range s.Stages {
+		seen := map[string]bool{}
+		for _, run := range stage.Timings {
+			for _, check := range run.Checks {
+				if check.Memory > 0 && !seen[check.Name] {
+					fmt.Fprintf(w, "trib_check_last_peak_memory_bytes{stage=\"%s\",check=\"%s\"} %d\n", escapeLabel.Replace(stage.Name), escapeLabel.Replace(check.Name), int64(check.Memory))
+					seen[check.Name] = true
+				}
+			}
+		}
+	}
 	q := s.Queue
 	if q == nil {
 		return

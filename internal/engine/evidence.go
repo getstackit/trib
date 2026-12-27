@@ -60,6 +60,7 @@ type evidence struct {
 	run     time.Duration // zero if the trailer doesn't say
 	failed  int           // how often it failed before that
 	on      Platform      // empty if the trailer doesn't say, as from an older trib
+	memory  Memory        // zero if the trailer doesn't say
 	muted   []string      // tests that failed, so that this only counts while they are muted
 }
 
@@ -90,6 +91,8 @@ func parseTrailers(message string) []evidence {
 				e.failed, _ = strconv.Atoi(value)
 			case "on":
 				e.on = Platform(value)
+			case strings.TrimSuffix(memoryField, "="):
+				e.memory = readMemory(value)
 			case "muted":
 				e.muted = strings.Split(value, ",")
 			}
@@ -341,7 +344,7 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 				continue // a squash or cherry-pick repeats the same evidence
 			}
 			if e.run > 0 {
-				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds()})
+				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
 			}
 		}
 		if len(timing.Checks) > 0 {
@@ -375,7 +378,7 @@ func (t *Trib) requestProof(c *plannedCheck, work []Request) {
 				continue
 			}
 			c.evidence = q.marker
-			c.carried = afterMuted(afterFailures(trailer(c.name, c.key, e.run, e.on), e.failed), e.muted) + " via=request"
+			c.carried = afterMuted(afterFailures(afterMemory(trailer(c.name, c.key, e.run, e.on), e.memory), e.failed), e.muted) + " via=request"
 			return
 		}
 	}

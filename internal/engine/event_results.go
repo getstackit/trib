@@ -12,11 +12,11 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 	case now.State == CheckStateRunning:
 		e.Kind = CheckStarted
 	case now.State == CheckStateFailed:
-		e.Kind, e.Seconds, e.Tests = CheckFailed, now.Seconds, now.Tests
+		e.Kind, e.Seconds, e.Memory, e.Tests = CheckFailed, now.Seconds, now.Memory, now.Tests
 	case now.State == CheckStatePassed && (now.Evidence != "" || now.Reused):
 		e.Kind, e.Evidence = CheckSkipped, now.Evidence
 	case now.State == CheckStatePassed:
-		e.Kind, e.Seconds, e.Muted = CheckPassed, now.Seconds, now.Muted
+		e.Kind, e.Seconds, e.Memory, e.Muted = CheckPassed, now.Seconds, now.Memory, now.Muted
 	case was.State == CheckStateRunning && now.lost.Why != "":
 		// Without a reason it won't run again, because something else failed or trib stops.
 		e.Kind, e.Why, e.Worker = CheckInterrupted, now.lost.Why, now.lost.Worker
@@ -32,7 +32,7 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 // CheckStatus reconstructs the progress recorded by checkEvent. A retry
 // starts a new attempt, and a skip is a pass backed by earlier evidence.
 func (e *Event) CheckStatus() (CheckStatus, bool) {
-	c := CheckStatus{Name: e.Check, Seconds: e.Seconds}
+	c := CheckStatus{Name: e.Check, Seconds: e.Seconds, Memory: e.Memory}
 	switch e.Kind {
 	case CheckStarted:
 		started := e.Time

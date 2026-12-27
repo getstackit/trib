@@ -704,14 +704,15 @@ ignore: ["*.md"]
 ## Evidence
 
 ```
-Trib-Evidence: test passed key=5f0c… run=3.2s on=linux/amd64
+Trib-Evidence: test passed key=5f0c… run=3.2s on=linux/amd64 memory=612MB
 ```
 
 The key is a hash of the check's input files and command, including its
 [parameters](#checks-with-parameters). Rewording, squashing and rebasing can
 preserve that key. If the inputs or command change, TRIB needs a pass for
 the new key. The key doesn't cover the machine or its tool versions, but the line says
-[what kind of machine it was](#where-a-check-passed).
+[what kind of machine it was](#where-a-check-passed). `run` is how long the check took and `memory`
+the most it needed at once, see [how long checks take](#how-long-checks-take).
 
 Evidence is trusted, not signed: whoever can push to the repository can claim a pass. For
 everyone else, trib only believes it in work that it landed itself, with `trib land`. Commits that
@@ -2167,6 +2168,8 @@ under `refs/trib/live/` and `refs/trib/queue/` is the sum of that, kept up to da
 push so that nobody has to add it up. A landing is one push too: the branch, the event and
 the queue change together, or not at all.
 
+### How long checks take
+
 `trib times` lists how long recent checks took, and the page shows that behind its dials. Use it
 to see whether a change made your checks faster:
 
@@ -2174,12 +2177,22 @@ to see whether a change made your checks faster:
 fast
   commit    finished          by      format  vet    test
   0254a07d  2026-12-23 02:12  commit  10ms    186ms  8.56s
+  memory                              -       94 MB  612 MB
 ```
 
 `commit` and `land` rows come from the evidence in commit messages, and `run` rows from
 whatever last ran `trib run` or `trib watch`, which keeps the last 20. They are
 often different machines, so compare rows of the same kind. `clean` rows are the hourly
 checks from nothing, on the same machine as the `run` rows.
+
+The `memory` row is the most that a check needed in any of the runs above it. Use it to see how
+many checks fit on a [worker](#running-checks-on-other-machines): one that runs out of memory is
+stopped by the system, and its checks start again. `trib status -json` has it for each run.
+
+- It counts all programs that the check started, twice a second. A short peak can be higher than
+  what it says, and a check that is over at once has none.
+- It leaves out files that programs have open or in memory, because the system can take that back.
+- trib only knows this on Linux. A container that a check starts isn't part of it.
 
 Below that are the checks that failed and then passed on the same files, out of the last 50
 times that happened. Leaving out environments, that means a check that isn't reliable, or one that
@@ -2440,6 +2453,7 @@ out of line. Compare `trib_pool_running_jobs` with `trib_pool_slots` while
 no worker can take. Queue and pool series appear only when reported.
 `trib_stage_commits_behind`, `trib_stage_state` and `trib_check_last_duration_seconds`
 show stage progress and the latest run of each check in recent timings.
+`trib_check_last_peak_memory_bytes` is the [most memory](#how-long-checks-take) that it needed.
 
 `trib_answer_seconds` is how long `trib serve` takes to answer, by `answer`: `page` for the
 page itself, and `status`, `events`, `history`, `away`, `releases`, `manifest` (the review of a

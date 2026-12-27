@@ -266,7 +266,7 @@ func (t *Trib) stepHere(ctx context.Context, name string, step cfg.Step, _ strin
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
 	cmd.Env = append(append(cmd.Env, secrets...), givesVariable+"="+gives)
-	_, err = finish(ctx, cmd)
+	_, _, err = finish(ctx, cmd)
 	hide.flush()
 	var exit *exec.ExitError
 	switch {

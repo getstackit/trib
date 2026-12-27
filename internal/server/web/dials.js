@@ -11,6 +11,9 @@ export function took(seconds) {
   return s < 36000 && minutes ? `${Math.floor(s / 3600)}h ${minutes}m` : age(s);
 }
 
+// memory says how much programs held, as trib times does.
+export const memory = bytes => bytes < 999.5e6 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
+
 // What each dial is called, what it says, and how things are if it is out of its range. The
 // first of these that is says it for all, unless another is off by far. If trib itself can't go on, wrong says that.
 const known = {

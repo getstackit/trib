@@ -115,7 +115,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				}
 				result.Log += fmt.Sprintf("%s:\n%s\n", c.name, failureOf(res.Tests, output.String()))
 			}
-			timing.Checks = append(timing.Checks, CheckTime{c.name, state, res.Run.Seconds()})
+			timing.Checks = append(timing.Checks, CheckTime{c.name, state, res.Run.Seconds(), res.Memory})
 		}
 		result.Time, timing.Time = time.Now(), time.Now()
 		result.Log = tail(result.Log)

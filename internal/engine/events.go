@@ -40,6 +40,7 @@ type Event struct {
 	Why      string   `json:"why,omitempty"`
 	Worker   string   `json:"worker,omitempty"` // the one that a check was interrupted on
 	Seconds  float64  `json:"seconds,omitempty"`
+	Memory   Memory   `json:"memory,omitempty"`  // the most that a check needed
 	Among    int      `json:"among,omitempty"`   // how many commits, or pieces of work, it is one of
 	Commits  []string `json:"commits,omitempty"` // others that it deals with
 	Branches []string `json:"branches,omitempty"`

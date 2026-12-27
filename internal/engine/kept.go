@@ -164,7 +164,7 @@ func (l *Local) prepare(ctx context.Context, k *kept, commit, common string) err
 	var out bytes.Buffer
 	cmd := l.command(ctx, "/", &out, "sh", "-c", prepareKept, "sh", k.dir, fmt.Sprint(k.fresh), commit, common, url, temp)
 	cmd.Stdin = strings.NewReader(refs)
-	if _, err := finish(ctx, cmd); err != nil {
+	if _, _, err := finish(ctx, cmd); err != nil {
 		return fmt.Errorf("preparing %s: %w\n%s", k.dir, err, out.Bytes())
 	}
 	return nil

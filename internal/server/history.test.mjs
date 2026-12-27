@@ -86,6 +86,11 @@ test("checks after landing are shown the same way, and say which stage they are 
   assert.deepEqual(all.map(c => [c.name, c.usual, c.trend?.way]), [["soak", 120, "slower"], ["opens in staging", 2, undefined], ["opens in production", 1, undefined], ["qa-page", .5, undefined]]);
 });
 
+test("a check says the most memory that its last ten runs needed, if any of them says so", () => {
+  const all = Array.from({ length: 12 }, (_, i) => landing(at(1, i), 0, { ran: { test: 60, vet: 2 }, memory: i === 0 ? { test: 9e9 } : i === 5 ? { test: 14e8 } : i > 5 ? { test: 6e8 } : undefined }));
+  assert.deepEqual(runs(all, ["test", "vet"]).map(c => c.memory), [14e8, 0]);
+});
+
 test("a landing that didn’t run a check counts once, also if it landed several pieces", () => {
   const all = [landing(at(8), 0, { run: "before" }), landing(at(9), 0, { run: "a", ran: { test: 60 } }), landing(at(9, 1), 0, { run: "a" }), landing(at(10), 0, { run: "b", ran: { vet: 2 } }), landing(at(10), 0, { run: "b" }), landing(at(11), 0, { run: "c" }), landing(at(12), 0)];
   assert.equal(without(all, "test", at(8, 59)), 2);

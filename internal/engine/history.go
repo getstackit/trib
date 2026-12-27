@@ -40,6 +40,7 @@ type PastRun struct {
 	Time    time.Time `json:"time"`
 	Commit  string    `json:"commit"`
 	Seconds float64   `json:"seconds"`
+	Memory  Memory    `json:"memory,omitempty"`
 }
 
 // PastLanding is how one piece of work got onto the branch. Times are in seconds.
@@ -56,6 +57,8 @@ type PastLanding struct {
 	// Ran has the checks that this commit has evidence of. The rest was known already, or
 	// is in another commit of the same run.
 	Ran map[string]float64 `json:"ran,omitempty"`
+	// Memory has the most that those needed, where that is known.
+	Memory map[string]Memory `json:"memory,omitempty"`
 	// Evidence is "some" if the work came with evidence of a check, and "none" if not. It is
 	// empty if no check needs what the work changed.
 	Evidence string `json:"evidence,omitempty"`
@@ -132,7 +135,7 @@ func laterChecks(stages []Stage, events []Event, since time.Time) []LaterCheck {
 	for _, e := range events {
 		i, ok := at[[2]string{e.Stage, e.Check}]
 		if ok && e.Kind == CheckPassed && e.Run == "" && e.Seconds > 0 && !e.Time.Before(since) {
-			later[i].Runs = append(later[i].Runs, PastRun{Time: e.Time, Commit: e.Commit, Seconds: e.Seconds})
+			later[i].Runs = append(later[i].Runs, PastRun{Time: e.Time, Commit: e.Commit, Seconds: e.Seconds, Memory: e.Memory})
 		}
 	}
 	return later
@@ -202,6 +205,12 @@ func (r Repo) pastLandings(head string) ([]PastLanding, error) {
 					p.Ran = map[string]float64{}
 				}
 				p.Ran[e.check] = e.run.Seconds()
+				if e.memory > 0 {
+					if p.Memory == nil {
+						p.Memory = map[string]Memory{}
+					}
+					p.Memory[e.check] = e.memory
+				}
 			}
 		}
 		past = append(past, p)
