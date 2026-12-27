@@ -136,9 +136,17 @@ func (t *Trib) localProofs(head, branch string) []string {
 	}
 	stage := config.Stages[0]
 	t.mutes.of(branch)
-	found, _, err := t.evidenceBeyond(head, branch)
-	if err != nil {
-		return nil
+	return t.cachedTrailers(config, stage, history, head, branch)
+}
+
+func (t *Trib) cachedTrailers(config *Config, stage Stage, history checkHistory, head, branch string) []string {
+	var found passes
+	var err error
+	if branch != "" {
+		found, _, err = t.evidenceBeyond(head, branch)
+		if err != nil {
+			return nil
+		}
 	}
 	checks, err := t.planChecks(config, stage, head, found)
 	if err != nil {

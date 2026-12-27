@@ -18,6 +18,7 @@ import (
 
 func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	g := setup.Guard{Out: os.Stdout}
+	flags.BoolVar(&g.Share, "share", false, "")
 	flags.BoolVar(&g.Checks, "checks", false, "")
 	flags.StringVar(&g.Only, "only", "", "")
 	flags.StringVar(&g.Ref, "ref", "main", "")
@@ -26,6 +27,16 @@ func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 		return err
 	}
 	do := flags.Arg(0)
+	if do == "commit-msg" {
+		if flags.NArg() != 2 {
+			return errors.New("commit-msg needs the message file")
+		}
+		t, err := engine.Open(".", io.Discard, engine.Options{Jobs: 1})
+		if err != nil {
+			return err
+		}
+		return t.AttachPasses(ctx, g.Ref, flags.Arg(1))
+	}
 	if do == "pre-commit" {
 		repo := git.Repository{Dir: "."}
 		tree, err := repo.WriteTree(ctx)

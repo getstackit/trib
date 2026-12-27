@@ -1124,6 +1124,21 @@ The hook leaves `trib commit` to do its own checks. Run `trib land` from the
 same clone to send the cached results. Skipping the hook leaves missing passes
 for the queue.
 
+### Sharing passes when someone else lands
+
+For a pull request submitted by the watcher or another clone, use
+`trib guard -share on`. This turns on staged checks and a `commit-msg` hook.
+You can combine it with `-only format,lint`. A hook manager can instead run
+`trib guard commit-msg "$1"` at the end of its commit message hook.
+Git signs and pushes the resulting message as usual. This opt-in mode adds
+`Trib-Evidence` lines for matching cached passes, including the platform,
+duration and any muted test identifiers. The ordinary `-checks` mode keeps
+commit messages unchanged. No extra refs or shared cache server are needed.
+
+The watcher still applies the same evidence and platform rules. Squashing
+away trailers or skipping hooks leaves the missing checks for the queue.
+Only use evidence from people you trust to push. See [SECURITY.md](SECURITY.md).
+
 ### Keeping work from going around trib
 
 It is easy to run `git push` on main out of habit, or `git commit` where `trib commit` would

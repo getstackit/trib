@@ -299,3 +299,34 @@ func TestDoctorFindsHookManager(t *testing.T) {
 		t.Fatal(out.String(), err)
 	}
 }
+
+func TestGuardSharesPassesAcrossClones(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.Share = true
+	if out := g.on(); !strings.Contains(out, "on   commit-msg") {
+		t.Fatal(out)
+	}
+	g.git(g.dir, "push", "-q", "origin", "main")
+	g.git(g.dir, "switch", "-qc", "topic")
+	g.write(filepath.Join(g.dir, "main.go"), "package main // share")
+	g.git(g.dir, "add", ".")
+	if _, err := g.try(g.dir, "commit", "-qm", ""); err == nil {
+		t.Fatal("trailers turned a cancelled commit into a commit")
+	}
+	g.git(g.dir, "commit", "-qm", "plain\n\nSigned-off-by: Ada <ada@example.com>")
+	g.git(g.dir, "commit", "-q", "--amend", "--no-edit")
+	g.git(g.dir, "push", "-q", "origin", "topic")
+	root := filepath.Dir(g.dir)
+	g.git(root, "clone", "-q", "-b", "topic", "origin.git", "clone")
+	clone := filepath.Join(root, "clone")
+	body := g.git(clone, "log", "-1", "--format=%B")
+	if strings.Count(body, "Trib-Evidence:") != 2 || !strings.Contains(body, "Signed-off-by: Ada") {
+		t.Fatal(body)
+	}
+	cmd := exec.Command(g.Program, "guard", "post-commit")
+	cmd.Dir = clone
+	if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
+		t.Fatal(err, string(out))
+	}
+	g.off()
+}
