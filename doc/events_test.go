@@ -2,6 +2,8 @@
 package doc
 
 import (
+	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -23,6 +25,9 @@ func TestEventsAreDocumented(t *testing.T) {
 		t.Fatal(err)
 	}
 	var kindsHere, fieldsHere, reasonsHere, used []string
+	perKind := map[string][]string{}
+	states := map[string][]string{}
+	var current []string
 	table := ""
 	for line := range strings.Lines(string(text)) {
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
@@ -35,12 +40,22 @@ func TestEventsAreDocumented(t *testing.T) {
 			continue
 		}
 		names := quoted(cells[0])
+		if table == "Kind/Meaning" && len(cells) == 3 {
+			if len(names) > 0 {
+				current = names
+			}
+			for _, kind := range current {
+				states[kind] = append(states[kind], quoted(cells[1])...)
+			}
+			continue
+		}
 		if len(names) == 0 {
 			continue // the line below the headings
 		}
 		switch table {
 		case "Kind/Fields":
 			kindsHere = append(kindsHere, names...)
+			perKind[names[0]] = quoted(cells[len(cells)-1])
 			for _, field := range quoted(cells[len(cells)-1]) {
 				used = append(used, field)
 				if !slices.Contains(fields, field) {
@@ -54,6 +69,26 @@ func TestEventsAreDocumented(t *testing.T) {
 		}
 	}
 	compare(t, "kind", kinds, kindsHere)
+	compare(t, "run outcome", constants(t, "run.go"), states["run-ended"])
+	var promotions []string
+	for _, spec := range declarations(t, "promote.go") {
+		if v, ok := spec.(*ast.ValueSpec); ok && strings.HasPrefix(v.Names[0].Name, "PromotionState") {
+			promotions = append(promotions, unquote(t, v.Values[0].(*ast.BasicLit)))
+		}
+	}
+	compare(t, "promotion state", promotions, states["promotion-changed"])
+	compare(t, "hold state", []string{"aside"}, states["work-held"])
+	compare(t, "review state", []string{"approved", "sent back"}, states["pull-reviewed"])
+	compare(t, "pull outcome", []string{"merged", "closed"}, states["pull-closed"])
+	for _, k := range []string{"queue-paused", "queue-resumed"} {
+		compare(t, k+" state", []string{"landing", "new"}, states[k])
+	}
+	for kind, fields := range perKind {
+		if slices.Contains(fields, "state") != (len(states[kind]) > 0) {
+			t.Errorf("state table disagrees with fields for %s", kind)
+		}
+	}
+	checkExamples(t, string(text), perKind, states, reasons)
 	compare(t, "field", fields, fieldsHere)
 	compare(t, "reason", reasons, reasonsHere)
 	for _, field := range fields {
@@ -149,4 +184,39 @@ func unquote(t *testing.T, literal *ast.BasicLit) string {
 		t.Fatal(err)
 	}
 	return text
+}
+
+// Check each example against its own kind. A field valid on another
+// event (such as a landing's commit vs a run's commits) is still wrong.
+func checkExamples(t *testing.T, text string, fields, states map[string][]string, reasons []string) {
+	t.Helper()
+	lines := 0
+	for line := range strings.Lines(text) {
+		if !strings.HasPrefix(line, "{") {
+			continue
+		}
+		lines++
+		var e map[string]any
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		kind, _ := e["kind"].(string)
+		if _, ok := fields[kind]; !ok {
+			t.Errorf("unknown kind %q in %s", kind, line)
+		}
+		for key := range e {
+			if key != "kind" && key != "time" && key != "n" && !slices.Contains(fields[kind], key) {
+				t.Errorf("%s example has undocumented field %s", kind, key)
+			}
+		}
+		if v, ok := e["state"]; ok && !slices.Contains(states[kind], fmt.Sprint(v)) {
+			t.Errorf("unknown %s state %v", kind, v)
+		}
+		if v, ok := e["reason"]; ok && !slices.Contains(reasons, fmt.Sprint(v)) {
+			t.Errorf("unknown %s reason %v", kind, v)
+		}
+	}
+	if lines == 0 {
+		t.Fatal("no event examples")
+	}
 }
