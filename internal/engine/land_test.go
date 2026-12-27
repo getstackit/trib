@@ -68,7 +68,7 @@ func (f *fixture) work(branch, file, content string) {
 	f.git("fetch", "-q", "origin")
 	f.git("switch", "-q", "-c", branch, "origin/main")
 	f.write(file, content)
-	f.git("commit", "-q", "-m", "add "+file)
+	f.recordStaged("add " + file)
 }
 
 // tick is one round of landing, by a machine that knows only what was published.

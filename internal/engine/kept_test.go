@@ -16,13 +16,13 @@ func (f *fixture) check(command string) {
 	command = strings.ReplaceAll(command, "LOG", f.log)
 	f.write("trib.yaml", "checks:\n  good: |\n    "+command+"\nstages:\n  - name: fast\n    checks: [good]\n")
 	f.write(".gitignore", "built\n")
-	f.git("commit", "-q", "-m", "change the check")
+	f.recordStaged("change the check")
 }
 
 func (f *fixture) commit(message string) {
 	f.t.Helper()
 	f.git("add", "-A")
-	f.git("commit", "-q", "-m", message)
+	f.recordStaged(message)
 }
 
 // logged returns what checks have written to the log since it was last asked.

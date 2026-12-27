@@ -24,7 +24,7 @@ type fixtureSession struct {
 
 var fixtureSessions sync.Map // directory -> *fixtureSession
 
-func shareGit(t *testing.T, r Repo) {
+func shareGit(t testing.TB, r Repo) {
 	t.Helper()
 	config, ok := r.shared("config")
 	if !ok {

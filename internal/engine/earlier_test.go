@@ -16,7 +16,7 @@ func (f *fixture) more(file string) (commit string) {
 	f.t.Helper()
 	f.write(file, "")
 	f.git("add", "--all")
-	f.git("commit", "-q", "-m", "add "+file)
+	f.recordStaged("add " + file)
 	return f.git("rev-parse", "HEAD")
 }
 
