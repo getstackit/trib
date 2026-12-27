@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -50,7 +51,10 @@ type EvidenceCounts struct {
 
 	Trials *TrialCounts                 `json:"trials,omitempty"`
 	Shadow map[string]*PredictionCounts `json:"shadow,omitempty"`
+	// Unusual is only there for checks still in use.
+	Unusual *UnusualRuns `json:"unusual,omitempty"`
 
+	changes     []changedInput
 	times       []time.Duration
 	reusedSince int
 }
@@ -83,6 +87,10 @@ func (t *Reader) EvidenceStats(ctx context.Context, branch string, opts Evidence
 		return nil, err
 	}
 	head, err := t.repo.commit(ref)
+	if err != nil {
+		return nil, err
+	}
+	config, err := t.repo.config(head)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +137,7 @@ pages:
 			if len(batch) != batch[0].Together {
 				continue
 			}
-			if err := t.measureEvidence(ctx, stats, batch, opts.Without); err != nil {
+			if err := t.measureEvidence(ctx, stats, batch, config, opts.Without); err != nil {
 				return nil, fmt.Errorf("landing %s: %w", m.Run, err)
 			}
 			if stats.Runs == 0 {
@@ -147,12 +155,9 @@ pages:
 		}
 	}
 	if stats.Runs > 0 {
-		config, err := t.repo.config(head)
-		if err != nil {
-			return nil, err
-		}
 		for _, name := range config.Stages[0].Checks {
 			if c := stats.Checks[name]; c != nil {
+				c.Unusual = unusualRuns(c.changes)
 				stats.SavedSeconds += median(c.times).Seconds() * float64(c.reusedSince)
 				stats.RanSeconds += c.Seconds
 			}
@@ -175,11 +180,12 @@ type tipEvidence struct {
 // Use what was recorded in the tip's ancestry at submission, never the
 // evidence added by the landing itself. These are observations, not passes
 // to trust for a new landing.
-func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []evidenceMerge, without []string) error {
+func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []evidenceMerge, now *Config, without []string) error {
 	// Scope index files to this batch even when the Reader serves other queries.
 	t = t.inputBatch()
 	defer t.indexes.close()
 	last := batch[0]
+	base := batch[len(batch)-1].Commit + "^1"
 	config, err := t.repo.config(last.Commit)
 	if err != nil {
 		return err
@@ -230,8 +236,19 @@ func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []
 		c := plannedCheck{name: name, Check: config.Used(stage, name)}
 		proof, again := ran[name]
 		before := counts.Missing
-		if err := t.measureCheck(ctx, s, counts, c, last.Commit, tips, proof, without); err != nil {
+		passed, err := t.measureCheck(ctx, s, counts, c, last.Commit, tips, proof, without)
+		if err != nil {
 			return err
+		}
+		if passed != nil && slices.Contains(now.Stages[0].Checks, name) {
+			today := plannedCheck{name: name, Check: now.Used(now.Stages[0], name)}
+			files, err := t.repo.closestInput(today, last.Commit, append(passed, base))
+			if err != nil {
+				return err
+			}
+			if len(files) > 0 {
+				counts.changes = append(counts.changes, changedInput{files, proof.run.Seconds()})
+			}
 		}
 		if again {
 			checked++
@@ -250,16 +267,16 @@ func (t *Reader) measureEvidence(ctx context.Context, s *EvidenceStats, batch []
 // Compare the inputs the landing would see on each tip. For the file
 // ranking use one proven tip per check, preferring the smallest difference.
 // A what-if may match any proven tip, but credit the worker time only once.
-func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *EvidenceCounts, c plannedCheck, commit string, tips []tipEvidence, proof evidence, without []string) error {
+// If the inputs had to be checked, it returns the proven tips, or an empty list.
+func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *EvidenceCounts, c plannedCheck, commit string, tips []tipEvidence, proof evidence, without []string) (passed []string, err error) {
 	var landed input
-	var err error
 	if proof.key != "" || slices.ContainsFunc(tips, func(tip tipEvidence) bool {
 		_, ok := tip.predictions[c.name]
 		return ok
 	}) {
 		landed, err = t.input(c, commit)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if proof.key != "" {
@@ -275,13 +292,14 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 	matched := false
 	var closest []string
 	possible := false
+	proven := []string{}
 	for _, tip := range tips {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
 		}
 		in, err := t.input(c, tip.sha)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		key := in.key(c)
 		tip.coverage.Checks++
@@ -317,9 +335,10 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 		}
 		out, err := t.repo.git("diff-tree", "-r", "--no-renames", "--name-only", "-z", in.tree, landed.tree, "--")
 		if err != nil {
-			return err
+			return nil, err
 		}
 		files := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+		proven = append(proven, tip.sha)
 		if closest == nil || len(files) < len(closest) {
 			closest = files
 		}
@@ -343,6 +362,7 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 	case same:
 		counts.Missing++
 		counts.MissingSeconds += proof.run.Seconds()
+		return proven, nil
 	default:
 		if len(tips) > 1 {
 			counts.Batch++
@@ -355,8 +375,92 @@ func (t *Reader) measureCheck(ctx context.Context, s *EvidenceStats, counts *Evi
 		if possible {
 			counts.WithoutSeconds += proof.run.Seconds()
 		}
+		return proven, nil
 	}
-	return nil
+	return nil, nil
+}
+
+// UnusualRuns are those that a check did though no file of the kind that it mostly runs
+// for had changed. They can't show that it doesn't read those files, only where to look.
+type UnusualRuns struct {
+	Mostly  string         `json:"mostly"` // such as *.go
+	Of      int            `json:"of"`
+	Runs    int            `json:"runs"`
+	Seconds float64        `json:"seconds"`
+	Files   map[string]int `json:"files"` // what had changed instead, by the runs it was in
+}
+
+type changedInput struct {
+	files   []string
+	seconds float64
+}
+
+// closestInput returns the fewest files of a check that differ between a commit and one of
+// those that had passed it. It asks git about the patterns and not about the check's input,
+// which is all files where an older commit has nothing for one of today's patterns.
+func (r Repo) closestInput(c plannedCheck, commit string, passed []string) (closest []string, err error) {
+	specs := pathspecs(c.Files)
+	if slices.ContainsFunc(c.Files, func(p string) bool { return !strings.HasPrefix(p, "!") }) {
+		specs = append(specs, pathspecs(c.Always())...)
+	}
+	for i, other := range passed {
+		out, err := r.git(append([]string{"diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", other, commit, "--"}, specs...)...)
+		if err != nil {
+			return nil, err
+		}
+		if out == "" {
+			return nil, nil
+		}
+		files := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+		if i == 0 || len(files) < len(closest) {
+			closest = files
+		}
+	}
+	return closest, nil
+}
+
+func unusualRuns(changes []changedInput) *UnusualRuns {
+	kinds := map[string]int{}
+	for _, c := range changes {
+		seen := map[string]bool{}
+		for _, file := range c.files {
+			seen[fileKind(file)] = true
+		}
+		for kind := range seen {
+			kinds[kind]++
+		}
+	}
+	u := &UnusualRuns{Of: len(changes), Files: map[string]int{}}
+	for _, kind := range slices.Sorted(maps.Keys(kinds)) {
+		if kinds[kind] > kinds[u.Mostly] {
+			u.Mostly = kind
+		}
+	}
+	if kinds[u.Mostly]*2 <= len(changes) {
+		return nil // it isn't about one kind
+	}
+	for _, c := range changes {
+		if slices.ContainsFunc(c.files, func(file string) bool { return fileKind(file) == u.Mostly }) {
+			continue
+		}
+		u.Runs++
+		u.Seconds += c.seconds
+		for _, file := range c.files {
+			u.Files[file]++
+		}
+	}
+	if u.Runs == 0 {
+		return nil
+	}
+	return u
+}
+
+func fileKind(file string) string {
+	name := path.Base(file)
+	if ext := path.Ext(name); ext != "" && ext != name {
+		return "*" + ext
+	}
+	return name
 }
 
 func allWithout(files, patterns []string) bool {

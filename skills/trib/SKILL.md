@@ -148,4 +148,5 @@ work went through, compare with `trib bottlenecks -since 2h`.
 
 For evidence reuse, run `trib evidence -stats`. Look for missing passes on matching tips
 before changing which files a check sees. Try `-without 'web/*.css'` to estimate the effect
-of leaving files out. Verify that the check can run safely without them before changing it.
+of leaving files out. The table of checks that ran again though the files they mostly run for
+hadn't changed says where to look first. Verify that the check can run safely without them before changing it.
