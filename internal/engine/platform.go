@@ -48,16 +48,26 @@ func (p passes) elsewhere(again evidence) bool {
 // can't tell what kind of machine decides. Evidence from before trib wrote down where a check
 // passed counts like it did then.
 func (t *Trib) proof(c plannedCheck, found passes) string {
+	sha, _ := t.proofReason(c, found)
+	return sha
+}
+
+func (t *Trib) proofReason(c plannedCheck, found passes) (string, string) {
+	var why string
 	places := platformsOf(t.backend, c.kind)
 	for _, p := range found[c.key] {
 		if !t.muted(c.name, p.muted) {
+			if why == "" {
+				why = "the earlier pass depended on an expired mute"
+			}
 			continue
 		}
 		if c.Anywhere || p.on == "" || len(places) == 0 || slices.Contains(places, p.on) {
-			return p.commit
+			return p.commit, ""
 		}
+		why = "the earlier pass was on another platform"
 	}
-	return ""
+	return "", why
 }
 
 // platformsOf returns the platforms on which a backend runs a kind of check, if it is there to

@@ -167,6 +167,7 @@ type plannedCheck struct {
 	turn     <-chan struct{} // if it isn't nil, nobody waits for it until that is closed
 	outside  bool            // whether it is about an environment, which can change by itself
 	rank     int             // that stage's place
+	miss     string          // why matching evidence was rejected
 }
 
 // plan looks at the newest commit that has reached a stage. The config on the
@@ -276,8 +277,10 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 				c.note = in.note
 			}
 		}
-		if sha := t.proof(c, found); sha != "" && !t.disproved(stage.Name, c.key) {
+		if sha, why := t.proofReason(c, found); sha != "" && !t.disproved(stage.Name, c.key) {
 			c.evidence = sha
+		} else {
+			c.miss = why
 		}
 		checks = append(checks, c)
 	}

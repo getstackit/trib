@@ -5,7 +5,7 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 	if was.State == now.State && was.Evidence == now.Evidence {
 		return e, false
 	}
-	e = Event{Check: now.Name}
+	e = Event{Check: now.Name, Why: now.why}
 	switch {
 	case now.State == CheckStateRunning:
 		e.Kind = CheckStarted

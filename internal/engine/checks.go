@@ -149,7 +149,10 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		mu.Lock()
 		last, seen := t.history.passed[c.key]
 		mu.Unlock()
-		seen = seen && t.muted(c.name, last.muted)
+		if seen && !t.muted(c.name, last.muted) {
+			seen = false
+			c.miss = "the earlier pass depended on an expired mute"
+		}
 		// Unless it turned out that this check can pass when it shouldn't.
 		distrusted := t.doubts(c)
 		if seen && !distrusted {
@@ -177,13 +180,18 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			continue
 		}
 		t.giveWay()
+		if distrusted {
+			c.miss = "the watcher distrusts earlier passes"
+		}
 		turn := func(running bool) {
 			state, started := CheckStateWaiting, (*time.Time)(nil)
 			if running {
 				now := time.Now()
 				state, started = CheckStateRunning, &now
 			}
-			note(i, func(s *CheckStatus) { s.State, s.Started, s.Evidence, s.Reused = state, started, "", false })
+			note(i, func(s *CheckStatus) {
+				s.State, s.Started, s.Evidence, s.Reused, s.why = state, started, "", false, c.miss
+			})
 		}
 		turn(!saysTurns(t.backend))
 		// Wait only for submission, never for a result. Launch order alone
@@ -354,6 +362,13 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			note(i, func(s *CheckStatus) {
 				s.State, s.Seconds, s.Tests, s.Muted = state, res.Run.Seconds(), testNames(c.tests.failed()), mutedList(res.Muted)
+				s.why = ""
+				if res.Late > 0 {
+					s.why = c.cutOff()
+				}
+				if res.joined {
+					s.why = strings.TrimSpace("shared a running check. " + s.why)
+				}
 			})
 			if res.Tests != nil && res.Tests.Trouble != "" {
 				fmt.Fprintf(t.out, "        %s: %s\n", c.name, res.Tests.Trouble)

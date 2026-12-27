@@ -60,6 +60,7 @@ func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBa
 	waiter := &checkWaiter{turn: job.Turn}
 	r.mu.Lock()
 	current := r.jobs[key]
+	joined := current != nil
 	if current == nil {
 		// Each caller can leave independently. The last one stops the job.
 		run, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -129,5 +130,7 @@ func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBa
 		return Result{}, err
 	}
 	output.Write(current.output.Bytes())
-	return current.result, current.err
+	res := current.result
+	res.joined = joined
+	return res, current.err
 }
