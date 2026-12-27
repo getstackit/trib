@@ -283,9 +283,9 @@ export function stretches(data, pieces) {
     { key: "review", name: "To approve", pieces: review, stacks, singles, blocks: singles.length ? [...stacks, singles] : stacks, side: true, note: q?.forge?.error ? `can’t ask ${q.forge.from}` : "" },
     { key: "line", name: "Queued", pieces: [...runs.flatMap(r => r.pieces), ...held], blocks: [held, ...runs.map(r => ledBy(r.pieces)).reverse()].filter(b => b.length),
       note: stuck ? "nothing can land" : paused ? "until the pause ends" : held.length ? `${held.length} held` : runs[0]?.note ?? "" },
-    { key: "aside", name: "Set aside", pieces: aside, blocks: [ledBy(aside)], side: true, bad: true, note: aside.length && aside.every(p => p.tries) ? "others go first" : "finding the cause" },
+    { key: "aside", name: "Set aside", pieces: aside, blocks: [ledBy(aside)], side: true, bad: true, note: aside.length && aside.every(p => p.tries) ? "others go first" : "triaging" },
     batchBand("ahead", "Checking ahead", active.filter(p => p.ahead > 0)),
-    batchBand("recovery", "Finding the cause", active.filter(p => beside(p) && !p.ahead)),
+    batchBand("recovery", "Triaging", active.filter(p => beside(p) && !p.ahead)),
     { key: "checking", name: "Landing", elapsed: checking.length ? elapsed(checking[0]) : "", pieces: checking, blocks: [ledBy(checking)], bad: broke.length > 0,
       note: stuck ? "stopped" : broke.length ? `${list(broke)} failed` : paused ? `paused by ${paused.by}` : left != null ? `lands in ${about(left)}` : checking[0]?.ring ? `${checking[0].ring.passed}/${checking[0].ring.of} passed` : checking.length ? "lands if it passes" : "" },
   ];

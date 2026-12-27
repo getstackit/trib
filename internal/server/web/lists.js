@@ -120,7 +120,7 @@ export function work(p, { step, end, elsewhere, holds, by } = {}) {
   return d;
 }
 
-const placeOf = p => p.ahead ? "checking ahead" : p.among ? "finding the cause" : places[p.state];
+const placeOf = p => p.ahead ? "checking ahead" : p.among ? "triaging" : places[p.state];
 export const places = { draft: "in progress", back: "handed back", review: "to approve", held: "held", ready: "queued", aside: "set aside", checking: "being checked" };
 
 // elsewhere says where the rest of a stack is.

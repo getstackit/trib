@@ -1291,7 +1291,7 @@ report, status shows `quiet`. A network outage can also interrupt reports.
 During landing, `trib land` and `trib status` show elapsed check times and the median
 of recent successful runs when at least three timings are available.
 
-### Finding the cause of a failed batch
+### Triaging a failed batch
 
 TRIB fills one batch in queue order and runs its checks concurrently. It skips
 requests that conflict or need a missing parent. The risk hook can ask for a
@@ -1299,7 +1299,7 @@ request to be tested alone.
 
 With `trib watch -land -split-concurrency 4`, TRIB can investigate a failure
 with up to four runs at once, including any landing. The default is one.
-This limit applies only while finding the cause of a failure. It does not
+This limit applies only while triaging a failure. It does not
 limit the number of checks that can run together in one batch.
 
 TRIB narrows the search to changes that could have caused the failure and

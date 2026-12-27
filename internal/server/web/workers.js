@@ -132,7 +132,7 @@ export function explain(data, key) {
 
 // what says what a job is for.
 function what(data, job) {
-  if (job.aside) return "in the background: finding what broke, or checking again from nothing";
+  if (job.aside) return "in the background: triaging, or checking again from nothing";
   const c = data.commits.find(c => c.sha === job.commit);
   if (c) return c.title;
   return job.kind === gateOf(data)?.name ? "work about to land" : job.commit ? short(job.commit) : "";

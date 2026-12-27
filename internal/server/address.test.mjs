@@ -10,7 +10,7 @@ test("the path says what people look at", () => {
     [{}, ""],
     [{ show: "main" }, "history"],
     [{ show: "checking" }, "landing"],
-    [{ show: "recovery" }, "finding-the-cause"],
+    [{ show: "recovery" }, "triaging"],
     [{ show: "workers" }, "workers"],
     [{ show: "tests" }, "tests"],
     [{ show: "stage production" }, "stages/production"],
@@ -23,6 +23,10 @@ test("the path says what people look at", () => {
     assert.equal(write(looking(change)), address);
     assert.deepEqual(parse(below(address)), looking(change));
   }
+});
+
+test("links to the old path of triaging still work", () => {
+  assert.equal(write(parse(below("finding-the-cause?by=author"))), "triaging?by=author");
 });
 
 test("a commit is there with the start of its hash", () => {

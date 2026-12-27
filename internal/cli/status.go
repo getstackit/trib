@@ -128,7 +128,7 @@ func writeStage(out io.Writer, st engine.StageSnapshot) {
 	for _, search := range st.Searches {
 		answer := search.Answer
 		if answer == "" {
-			answer = "finding what broke among " + commits(search.Among)
+			answer = "triaging " + commits(search.Among)
 		}
 		fmt.Fprintf(out, "  %s: %s\n", search.Check, answer)
 		if search.Fix != "" {

@@ -173,7 +173,7 @@ func stage(st engine.StageSnapshot) line {
 		l.hint += fmt.Sprintf(" · tag %d behind", st.Behind)
 	}
 	for _, search := range st.Searches {
-		l.info = append(l.info, cmp.Or(search.Answer, fmt.Sprintf("Looking for the cause among %d commits", search.Among)), search.Fix)
+		l.info = append(l.info, cmp.Or(search.Answer, fmt.Sprintf("Triaging %d commits", search.Among)), search.Fix)
 	}
 	l.checks("CHECKS", st.Checks)
 	return l
