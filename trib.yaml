@@ -1,11 +1,9 @@
 # No service here uses the documents, or GitHub's workflows, which only publish them. Of the
-# checks only events-doc and docs do, and they name them. Railway's staging service has watch
-# paths for all the rest, so a new folder at the top has to be added there, or staging doesn't
-# deploy a change to only that.
+# checks only events-doc and docs do, and they name them.
 ignore: ["*.md", LICENSE, doc, .github]
 
 # Production's trib may not know these yet.
-optional: [checks.anywhere, checks.tests]
+optional: [checks.anywhere, checks.tests, stages.automatic]
 
 # With anywhere, a pass counts for landing whatever kind of machine it was on. Most of what
 # landing reuses comes from agents' machines, which needn't run Linux. The page check leaves it
@@ -98,6 +96,9 @@ stages:
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page]
+    # Railway holds what trib's GitHub App pushed until a person approves it, so trib deploys here.
+    deploy: railway
+    automatic: true
   - name: production
     environment: https://trib.up.railway.app/version
     checks: [production-page]
