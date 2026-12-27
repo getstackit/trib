@@ -263,7 +263,20 @@ func (c *client) merged(w *work, err error, finish ...string) {
 		return
 	}
 	c.count("conflicts resolved")
-	files := c.main().clone()
+	main := c.main()
+	files := main.clone()
+	// The branch can have other hotfixes too, after one merge that was made for all of them.
+	// Main's side lacks them, and once this has landed, git says that they are there.
+	for _, o := range c.mine {
+		if o == w || o.fix == "" || o.on(main) != "none" {
+			continue
+		}
+		if on, _ := c.repo.contains("HEAD", o.fix); on {
+			c.count("other hotfixes kept in a conflict")
+			o.mend(files)
+			o.apply(files)
+		}
+	}
 	w.mend(files)
 	w.apply(files)
 	if err := files.write(c.repo.Dir); err != nil {

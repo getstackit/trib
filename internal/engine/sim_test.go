@@ -628,6 +628,7 @@ func TestSimulation(t *testing.T) {
 	seeds := []uint64{2, 3}
 	started := time.Now()
 	total := map[string]int{}
+	var failed []string
 	var mu sync.Mutex
 	next := func() (seed uint64, ok bool) {
 		mu.Lock()
@@ -664,8 +665,12 @@ func TestSimulation(t *testing.T) {
 				if len(w.wrong) > 0 {
 					log := filepath.Join(os.TempDir(), fmt.Sprintf("trib-sim-%d.log", seed))
 					os.WriteFile(log, []byte(strings.Join(w.log, "\n")+"\n"), 0o644)
-					t.Errorf("seed %d:\n\t%s\nwhat happened is in %s, and this repeats it:\n\tgo test ./internal/engine -run TestSimulation -sim.seed %d",
+					said := fmt.Sprintf("seed %d:\n\t%s\nwhat happened is in %s, and this repeats it:\n\tgo test ./internal/engine -run TestSimulation -sim.seed %d",
 						seed, strings.Join(w.wrong, "\n\t"), log, seed)
+					t.Error(said)
+					mu.Lock()
+					failed = append(failed, said)
+					mu.Unlock()
 				}
 			}
 		})
@@ -676,6 +681,10 @@ func TestSimulation(t *testing.T) {
 			lines = append(lines, fmt.Sprintf("%6d %s", total[what], what))
 		}
 		t.Logf("in %s:\n%s", time.Since(started).Round(time.Second/10), strings.Join(lines, "\n"))
+		// The counts are long, and trib keeps only the end of what a check prints.
+		for _, said := range failed {
+			t.Log("failed: " + said)
+		}
 	})
 }
 

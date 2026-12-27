@@ -2,8 +2,13 @@ package engine
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
+
+// utc writes UTC in one way. Git 2.43 says +00:00 where newer versions say Z, and trib
+// reads both.
+func utc(log string) string { return strings.ReplaceAll(log, "+00:00", "Z") }
 
 func TestLocalLogMatchesGit(t *testing.T) {
 	f := newFixture(t)
@@ -17,7 +22,7 @@ func TestLocalLogMatchesGit(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, ok := f.repo.localLog(args[1:])
-		if ok != native || ok && got != want {
+		if ok != native || ok && utc(got) != utc(want) {
 			t.Fatalf("%v: got %q (native %t), want %q", args, got, ok, want)
 		}
 	}
