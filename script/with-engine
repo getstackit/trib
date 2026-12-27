@@ -31,10 +31,10 @@ export GOGC="${GOGC:-50}"
         exec 9>"$cache/trib-engine.lock"
         flock 9
     fi
-    # Leave room for a second check on a 2 GB worker. Only the compiler needs
-    # this target, so keep it out of the tests and the linter.
+    # Leave room for a second check on a 2 GB worker. Keep the compiler's
+    # soft limit out of the tests, including the long-running simulations.
     case "$1" in
-        tests|both) export GOMEMLIMIT="${GOMEMLIMIT:-768MiB}" ;;
+        tests|both) export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}" ;;
     esac
     $compile -p=1 ./internal/engine
 ) >/dev/null 2>&1 || true

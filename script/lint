@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# The linter can hold both the engine and its tests on a cold cache.
+export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}"
+
 version=2.16.0
 case ${1:-origin/main} in
     --all) set -- ;;
