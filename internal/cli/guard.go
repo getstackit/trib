@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/getstackit/trib/internal/engine"
@@ -17,12 +18,34 @@ import (
 
 func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	g := setup.Guard{Out: os.Stdout}
+	flags.BoolVar(&g.Checks, "checks", false, "")
+	flags.StringVar(&g.Only, "only", "", "")
 	flags.StringVar(&g.Ref, "ref", "main", "")
 	flags.StringVar(&g.Program, "run", "trib", "")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	do := flags.Arg(0)
+	if do == "pre-commit" {
+		repo := git.Repository{Dir: "."}
+		tree, err := repo.WriteTree(ctx)
+		if err != nil {
+			return err
+		}
+		if tree == os.Getenv("TRIB_COMMIT_TREE") {
+			return nil
+		}
+		if has, err := repo.Run(ctx, "ls-tree", "--name-only", tree, "--", "trib.yaml"); err != nil || has == "" {
+			return err
+		}
+		if _, err := repo.Run(ctx, "rev-parse", "--verify", "HEAD"); err != nil {
+			return nil
+		} // initial commit
+		return runCheck(ctx, engine.CommitOptions{Target: g.Ref, Only: strings.FieldsFunc(flags.Arg(1), func(c rune) bool { return c == ',' })}, runtime.GOMAXPROCS(0), false, true)
+	}
+	if g.Only != "" {
+		g.Checks = true
+	}
 	if do != "pre-push" && flags.NArg() > 1 {
 		return errors.New("usage: trib guard [-ref main] [-run trib] [on|off]; flags go first")
 	}

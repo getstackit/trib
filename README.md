@@ -1091,6 +1091,22 @@ It works with any version that runs `trib watch`, so you can look before you upd
 
 trib looks every 5 minutes and deletes at most 50 at a time, so the first time can take a while.
 
+### Checking ordinary Git commits
+
+Run `trib guard -checks on` once per clone to check staged files on `git commit`
+and protect main from direct pushes. Use `trib guard -only format,lint on`
+to leave slower checks to the queue. Both replace the post-commit reminder.
+Success is quiet. A failed check stops the commit and prints its output.
+`trib guard off` removes the installed hooks. The initial commit and branches
+without a staged `trib.yaml` pass through.
+
+If you manage hooks yourself, run `trib guard pre-commit` or
+`trib guard pre-commit format,lint` as the last step, after any formatters
+that change staged files. Replace the matching check command so it runs once.
+The hook leaves `trib commit` to do its own checks. Run `trib land` from the
+same clone to send the cached results. Skipping the hook leaves missing passes
+for the queue.
+
 ### Keeping work from going around trib
 
 It is easy to run `git push` on main out of habit, or `git commit` where `trib commit` would
