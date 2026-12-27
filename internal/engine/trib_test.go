@@ -148,7 +148,9 @@ func (f *fixture) copy(from, to string) {
 
 func (f *fixture) git(args ...string) string {
 	f.t.Helper()
-	out, err := f.repo.git(args...)
+	// Tests query Git while Watch initializes the settler. Only the
+	// directory belongs to this independent Git invocation.
+	out, err := (Repo{Dir: f.repo.Dir}).git(args...)
 	if err != nil {
 		f.t.Fatal(err)
 	}

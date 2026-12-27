@@ -734,6 +734,27 @@ func TestOnlyTheRequestMarkerHandsWorkOver(t *testing.T) {
 	}
 }
 
+// A fetch can see the new marker after it already read the old list of
+// branches. The marker lease still matches, but this work is in line.
+func TestCleanupAfterPartialRequestFetch(t *testing.T) {
+	a, b := twoMachines(t)
+	a.work("work", "x", "")
+	a.handOver()
+	name := protocol.RequestPrefix("main") + "work"
+	b.git("fetch", "-q", "origin", "+"+name+":"+name)
+	scan, err := b.repo.scan("main", a.remoteMain())
+	if err != nil || len(scan.stale) != 1 {
+		t.Fatalf("partial scan: %v, %v", scan.stale, err)
+	}
+	l := lander{Trib: b.Trib, branch: "main"}
+	l.cleanRequests(t.Context(), scan.stale)
+	if a.atRemote(name) == "" {
+		t.Fatal("cleanup deleted a valid request")
+	}
+	b.mustTick()
+	a.wantLanded("work")
+}
+
 func TestReplacingRequestProtectsItFromCleanup(t *testing.T) {
 	a, b := twoMachines(t)
 	a.work("work", "x", "")
