@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -595,39 +593,4 @@ func aint(n int) string {
 		return "it isn't"
 	}
 	return "they aren't"
-}
-
-// mostDiff is how much of a diff the page shows.
-const mostDiff = 1 << 20
-
-// Diff returns the difference between two commits that the branch or an environment has been at.
-func (t *Reader) Diff(ctx context.Context, ref, from, to string) (string, error) {
-	if !isID(from) || !isID(to) {
-		return "", errors.New("a diff needs two full commit hashes")
-	}
-	line, err := t.repo.mainline(ref)
-	if err != nil {
-		return "", err
-	}
-	for _, commit := range []string{from, to} {
-		if slices.Contains(line, commit) {
-			continue
-		}
-		// It can be a hotfix, also one whose branch is gone.
-		if fix, err := t.repo.isHotfix(commit); err != nil {
-			return "", err
-		} else if fix {
-			continue
-		}
-		if was, err := t.released(ref, commit); err != nil {
-			return "", err
-		} else if !was {
-			return "", errors.New("those commits aren't on the branch")
-		}
-	}
-	out, err := t.repo.commands().Run(ctx, "diff", "--no-ext-diff", "--no-textconv", from, to)
-	if len(out) > mostDiff {
-		out = out[:mostDiff] + "\n\nThe rest is too long to show here.\n"
-	}
-	return out, err
 }

@@ -1,7 +1,7 @@
 // Lists the work in a stretch of the river, or what a search finds.
 import { checksText } from "./flow.js";
 import { checksOf } from "./parts.js";
-import { commit } from "./parts/commit.js";
+import { commit, opens } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { landing } from "./landing.js";
@@ -89,6 +89,10 @@ const approvalOf = stack => ({
 
 export const sessionName = a => a.session ? `${a.name} · ${a.session}` : `${a.name} (session unknown)`;
 
+// codeOf opens what a piece of work changes, without what it builds on. Work that was only
+// announced has nothing yet, and the branch of closed work can be gone.
+const codeOf = p => !p.sha || p.commits === 0 || p.state === "closed" ? null : opens(p.below ? `${p.on}..${p.name}` : p.name);
+
 // work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
 // where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
 // its checks, for a list that says how they are doing.
@@ -107,6 +111,7 @@ export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
     p.folders?.length ? el("p", "detail", `changes ${p.lines ? `${plural(p.lines, "line")} in ` : ""}${p.folders.map(folderName).join(", ")}`) : null,
     bare ? null : p.running?.length ? checksOf(p.running) : p.ring ? el("p", "detail", checksText(p)) : null,
     p.run ? runLink(p.run, p.name) : null,
+    codeOf(p),
     p.evidence ? el("p", "detail", "Evidence for this tip · ", p.passed.map(name => `${name} @ ${short(p.evidence[name])}`).join(", ")) : null,
     p.unproven?.length ? el("p", "detail", `No matching evidence · ${p.unproven.join(", ")}`) : null,
     p.on ? el("p", "detail", `Builds on ${p.on}${p.onSource ? ` (${p.onSource})` : ""}`) : null,

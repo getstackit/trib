@@ -1,0 +1,30 @@
+/* The drawer with the code of a change, see code.js. On a phone it is the whole screen. */
+#code { position: fixed; inset: 0 0 0 auto; width: min(68rem, 100vw - 5rem); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--ground); color: var(--ink); overflow: auto; overscroll-behavior: contain; box-shadow: 0 0 24px var(--shade); }
+#code[open] { animation: slide .16s ease-out; }
+#code::backdrop { background: var(--shade); }
+@keyframes slide { from { transform: translateX(2rem); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #code[open] { animation: none; } }
+.drawer .above { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 0 var(--around); padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--ground); }
+.drawer .above h2 { flex: 1; font-size: var(--body); overflow-wrap: anywhere; }
+.drawer .above .fold { flex: none; }
+.drawer .inside { container-type: inline-size; padding: .75rem 1.25rem 2.5rem; }
+.drawer .about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--around); }
+.file { margin-top: var(--between); border: 1px solid var(--line); border-radius: var(--round); overflow: clip; }
+.file > .line { display: flex; flex-wrap: wrap; gap: 0 var(--beside); padding: .375rem .75rem; border-radius: 0; background: var(--shoal); }
+.file > .line:hover { background: var(--picked); }
+.file > .line > .icon { align-self: center; color: var(--quiet); }
+.file:not([open]) > .line > .icon { rotate: -90deg; }
+.file > .line > .by { flex: 1 0 auto; }
+.file > .line > .title { font: var(--small)/1.5 ui-monospace, monospace; }
+.file > .line > .stats { font-size: var(--small); }
+.file > .lines > .detail { padding: .5rem .75rem; }
+.file diffs-container { color-scheme: inherit; --diffs-light-bg: var(--ground); --diffs-dark-bg: var(--ground); --diffs-bg-separator-override: var(--shoal); --diffs-font-family: ui-monospace, monospace; --diffs-header-font-family: system-ui, sans-serif; --diffs-font-size: var(--small); --diffs-line-height: 1.25rem; }
+@media (max-width: 899px) {
+  #code { inset: 0; width: 100%; border: 0; }
+  .drawer .sides { display: none; }
+  .drawer .above { padding: .5rem 1rem; }
+  .drawer .inside { padding: .5rem 0 2.5rem; }
+  .drawer .about, .drawer .inside > :is(.none, .why) { padding: 0 1rem; }
+  .file { border-width: 1px 0 0; border-radius: 0; }
+  .file > .line, .file > .lines > .detail { padding-inline: 1rem; }
+}

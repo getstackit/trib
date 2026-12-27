@@ -9,6 +9,7 @@ import { logOf, shows } from "./log.js";
 import { showAccount } from "./parts/account.js";
 import { dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
+import * as code from "./code.js";
 import { dialOf } from "./behind.js";
 import * as releases from "./releases.js";
 import * as groups from "./groups.js";
@@ -207,6 +208,7 @@ $("project").addEventListener("change", e => { location.href = below(e.target.va
 function draw() {
   $("fresh").textContent = !reached ? "Loading"
     : since(reached) > 40 ? `Lost touch with trib serve ${age(since(reached))} ago` : "";
+  code.follow(view.code, data?.queue?.forge?.commit_url);
   if (!data) return;
   // The view is in the address, so a reload keeps it. People choose when, because they may
   // be in the middle of something.
@@ -371,6 +373,17 @@ document.addEventListener("click", e => {
   navigation.track(track);
   draw();
 });
+document.addEventListener("click", e => {
+  const name = e.target.closest("[data-code]")?.dataset.code;
+  if (!name) return;
+  navigation.code(name);
+  draw();
+});
+code.closes(() => {
+  if (!view.code) return; // the back button did it
+  navigation.code("");
+  draw();
+});
 // does lets the view that somebody looks at do what they pressed in it.
 const does = (node, typed) => views.lookedAt(view.show, [], false).act?.(node.dataset, typed, draw);
 $("work").addEventListener("submit", e => {
@@ -382,8 +395,7 @@ $("work").addEventListener("click", e => {
   if (pressed) return void does(pressed);
   const { promote, commit } = e.target.closest("[data-promote]")?.dataset ?? {}, what = e.target.closest("[data-act]")?.dataset.act;
   if (what) return void act(what);
-  const wanted = e.target.closest("[data-release]")?.dataset.release;
-  if (wanted) return void releases.act(wanted, draw);
+  if (e.target.closest("[data-release]")) return releases.act(draw);
   if (e.target.closest("[data-labels]")) {
     navigation.toggle("labels");
     return draw();
@@ -470,6 +482,7 @@ $("bands").addEventListener("keydown", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.matches("select, textarea")) return;
+  if (view.code) return; // the drawer has all keys
   if (e.key === "Escape") {
     if (e.target === $("find")) e.target.blur();
     if (cursor) tip();

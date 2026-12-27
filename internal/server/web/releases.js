@@ -2,13 +2,13 @@
 // It comes from releases.json.
 import { below } from "./address.js";
 import { more } from "./lists.js";
+import { opens } from "./parts/commit.js";
 import { dot, line } from "./parts/line.js";
-import { byFile, change } from "./promote.js";
+import { change } from "./promote.js";
 import { el, plural, short } from "./words.js";
 
 const atFirst = 20, step = 50;
 let known = null, asked = "", problem = "", most = atFirst;
-const diffs = new Map(); // by promotion
 
 // stageOf is the stage that a view is about, if it is one of these.
 export const stageOf = (data, show) => show.startsWith("releases ") ? data.stages.find(s => s.name === show.slice(9) && s.environment)?.name ?? "" : "";
@@ -43,31 +43,11 @@ export async function follow(stage, data, changed) {
   changed();
 }
 
-// act does what a button in the list says: more of them, or the diff of one.
-export async function act(what, changed) {
-  if (what === "older") {
-    most += step;
-    return changed();
-  }
-  const r = known?.releases.find(r => r.id === what);
-  if (!r) return;
-  diffs.set(r.id, "Loading");
-  changed();
-  try {
-    const reply = await fetch(below(`diff.txt?${new URLSearchParams({ from: r.from, to: r.commit })}`));
-    const text = await reply.text();
-    diffs.set(r.id, reply.ok ? text : `Can’t get the diff: ${text.trim() || reply.status}`);
-  } catch (err) {
-    diffs.set(r.id, `Can’t get the diff: ${err.message}`);
-  }
+// act shows more of the list.
+export function act(changed) {
+  most += step;
   changed();
 }
-
-const button = (label, what) => {
-  const b = Object.assign(el("button", "fold", label), { type: "button" });
-  b.dataset.release = b.dataset.key = what;
-  return b;
-};
 
 const at = r => new Date(r.ended ?? r.accepted);
 const hour = r => at(r).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -101,14 +81,14 @@ const titles = {
 
 function release(r) {
   const within = `release ${r.id} `, look = r.state === "deploying" ? "ready" : r.state === "failed" ? "closed" : r.runs ? "runs" : r.hotfix ? "hotfix" : "landed";
-  const over = r.state === "done", words = titles[r.state] ?? titles.done, diff = diffs.get(r.id), part = (title, all) => all.length ? [title ? el("h4", "part", title) : null, ...all.map(c => change(c, within))] : [];
+  const over = r.state === "done", words = titles[r.state] ?? titles.done, part = (title, all) => all.length ? [title ? el("h4", "part", title) : null, ...all.map(c => change(c, within))] : [];
   const d = more(within.trim(), line("summary", { sign: dot(look), title: r.title || short(r.commit), by: sums(r), time: hour(r) }),
     el("p", "detail", `${short(r.commit)}${r.from ? `, instead of ${short(r.from)}` : ""}${r.by ? ` · promoted by ${r.by}` : ""}`),
     gave(r) ? el("p", "detail", `With ${gave(r)}`) : null,
     r.why ? el("p", "why", `${r.why}.`.replace(/[.]{2}$/, ".")) : null,
     r.unknown ? el("p", "detail", `trib can’t say what it changed: ${r.unknown}.`) : null,
     ...part(over && !r.removed.length ? "" : words.brought, r.changes), ...part(words.removed, r.removed),
-    r.unknown || r.from === r.commit ? null : diff == null ? button("View diff", r.id) : el("div", "", el("h4", "part", "Diff"), ...byFile(diff, within)));
+    r.unknown || r.from === r.commit ? null : !r.from ? null : opens(`${r.from}..${r.commit}`, "View all code"));
   d.className = "piece";
   return d;
 }
@@ -122,7 +102,11 @@ export function listOf(report) {
     nodes.push(release(r));
   }
   if (!report.releases.length) nodes.push(el("p", "none", `trib hasn’t deployed anything to ${report.stage} yet.`));
-  if (report.older) nodes.push(button(`Show ${Math.min(report.older, step)} older`, "older"));
+  if (report.older) {
+    const b = Object.assign(el("button", "fold", `Show ${Math.min(report.older, step)} older`), { type: "button" });
+    b.dataset.release = b.dataset.key = "older";
+    nodes.push(b);
+  }
   return nodes;
 }
 

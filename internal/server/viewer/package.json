@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "What draws code on the page. build.mjs puts all of it in one file, which is in the repository, so nobody else needs this.",
+  "type": "module",
+  "dependencies": {
+    "@pierre/diffs": "1.7.3",
+    "esbuild": "0.28.2"
+  }
+}

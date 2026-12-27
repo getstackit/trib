@@ -27,6 +27,9 @@ func TestTheCoreNamesNoTool(t *testing.T) {
 	seen := 0
 	for _, dir := range []string{"../internal", "../apps"} {
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() && (d.Name() == "vendor" || d.Name() == "node_modules") {
+				return fs.SkipDir // made by others
+			}
 			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".test.mjs") {
 				return err
 			}

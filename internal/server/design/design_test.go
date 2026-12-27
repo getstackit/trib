@@ -120,6 +120,8 @@ func TestPageDesign(t *testing.T) {
 		{"a few workers, dark phone", "components/whole.html?check&state=fourWorkers&theme=dark&at=landing", phone},
 		{"behind a dial, dark", "components/whole.html?check&state=busy&theme=dark&at=dials/checks", wide},
 		{"releases", "components/whole.html?check&state=busy&at=releases/production", wide},
+		{"code", "components/whole.html?check&state=busy&code=0002000200", wide},
+		{"code, dark phone", "components/whole.html?check&state=busy&theme=dark&code=0002000200", phone},
 		{"tests", "components/whole.html?check&state=busy&at=tests&open=" + shaky, wide},
 		{"tests, dark phone", "components/whole.html?check&state=busy&theme=dark&at=tests&open=" + shaky, phone},
 		{"releases, dark phone", "components/whole.html?check&state=busy&theme=dark&at=releases/production", phone},

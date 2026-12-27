@@ -5,8 +5,8 @@ import { below, layout, parse, root, write } from "./address.js";
 
 // show is what someone picked in the river, "promote" for what a promotion would change, or
 // "events" if it is nothing. A promotion is about a stage and a commit. Open has the keys of
-// what someone opened, by is what all work is grouped by, me is whose work stands out, and unfold those of the history that they unfolded.
-export const view = { show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", open: new Set(), unfold: new Set() };
+// what someone opened, by is what all work is grouped by, me is whose work stands out, code is whose code is in the drawer, and unfold those of the history that they unfolded.
+export const view = { show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", code: "", open: new Set(), unfold: new Set() };
 
 // What isn't in the address is in the browser's history: how the page is laid out, and what it
 // opened on if the address doesn't say. So a reload and the back button keep that too, and a
@@ -114,6 +114,13 @@ export function groupBy(by, bands) {
   if (by && !view.find && !bands?.some(b => b.key === view.show)) return true;
   save(true);
   return false;
+}
+
+// code opens the drawer with the code of something, or closes it if it is nothing. The back button
+// closes it too.
+export function code(name) {
+  view.code = name;
+  save(true);
 }
 
 export function promotion(commit, step = false) {

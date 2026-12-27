@@ -4,6 +4,7 @@
 // To add something, give it an entry in components. An example has a name and a function that
 // draws it: it returns nodes, or puts them in the box that it is given if it has to measure them.
 import { showAccount } from "../parts/account.js";
+import { drawCode } from "../code.js";
 import * as environments from "../environments.js";
 import * as events from "../events.js";
 import { dot } from "../flow.js";
@@ -34,7 +35,7 @@ import { needs, piecesOf } from "../work.js";
 import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
 import { faultsOf, report, styleFaults } from "./design.js";
-import { answered, ago, busy, crew, diff, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
+import { answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
 
 const text = async path => (await fetch(path)).text();
 const [css, html] = await Promise.all([text("../page.css"), text("../index.html")]);
@@ -164,21 +165,25 @@ const ran = (id, data = quiet, answer = happened.runs) => async () => {
 };
 const review = (data, more, ...acts) => async () => {
   const d = data();
-  Object.assign(answers, { "manifest.json": manifest(d, more), "diff.txt": diff });
+  Object.assign(answers, { "manifest.json": manifest(d, more) });
   await new Promise(done => openPromotion("production", null, done));
   for (const what of acts) {
     act(what);
     await new Promise(done => setTimeout(done, 20));
   }
-  return listed(opened("[data-key^='diff ']", promotion(d)));
+  return listed(promotion(d));
 };
-const went = (more, open = ".none", diffed) => () => looking({}, async () => {
+const went = (more, open = ".none") => () => looking({}, async () => {
   const d = quiet(), all = released(d, more);
-  Object.assign(answers, { "releases.json": all, "diff.txt": diff });
+  Object.assign(answers, { "releases.json": all });
   await releases.follow("production", d, () => {});
-  if (diffed) await releases.act(diffed, () => {});
   return listed(opened(open, releases.listOf(all)));
 });
+const coded = more => async () => {
+  const node = el("div", "drawer");
+  await drawCode(code(more), await import("../vendor/diffs.js"), node);
+  return node;
+};
 const all = (more, open = ".none", data = { mutes: true }) => () => looking({}, () => listed(opened(open, tests.listOf(tested(more), data))));
 // asking is what a test is like once somebody pressed Mute, or sent it.
 const asking = (what, answer) => async () => {
@@ -325,17 +330,19 @@ const components = [
     { name: "Size of a change", about: "Its files, and the lines that it adds and cuts, in the colors of a diff. What is zero is left out.", code: "parts/stats.js", examples: [
       ["In a list", () => listed([[8, 178, 28], [1, 6, 6], [1, 2, 0], [3, 0, 41], [2, 0, 0], [127, 12345, 9876]].map(([files, added, cut]) => line("div", { title: "Share deployment comparisons between promotion previews", by: [stats({ files, added, cut })], time: "7m" })))],
       ["In a sentence", () => el("p", "detail", "5 changes · ", stats({ files: 32, added: 371, cut: 184 }))]] },
+    { name: "Code", about: "What a change does to the files, in a drawer above the page. A phone gives it the whole screen. Files are closed where there are too many lines.", code: "code.js drawCode, parts/code.css", examples: [
+      ["A commit", coded()], ["A release", coded({ range: true })], ["Work on a branch, cut short", coded({ branch: "cart/total", cut: true })], ["Nothing changed", coded({ range: true, diff: "" })]] },
     { name: "Dropdown", about: "A choice, which opens a list above the page. A finger gets the list of the phone.", code: "parts/pop.js dropdowns, parts/pop.css", examples: [
       ["Its list", () => above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person"))],
       ["In a form", () => { const node = own("#lanes .pick"); node.className = "pick field"; node.firstElementChild.id = "choice"; return node; }]] },
     { name: "Account", about: "Who signed in, with a menu for signing out. With less room the name is in the menu.", code: "parts/account.js, parts/pop.css", examples: [
       ["Its menu", () => above(own("#account"))]] },
     { name: "Promotion review", about: "What a promotion would change, and the last question before it happens.", code: "promote.js view", examples: [
-      ["Current version", review(states.current)], ["To decide", review(quiet)], ["Asking once more", review(quiet, {}, "sure")], ["With the diff", review(quiet, {}, "diff")], ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
+      ["Current version", review(states.current)], ["To decide", review(quiet)], ["Asking once more", review(quiet, {}, "sure")], ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
       ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],
       ["Going back", review(quiet, { back: true, look: [] })], ["Loading failed", async () => { answers["manifest.json"] = null; await new Promise(done => openPromotion("production", null, done)); return listed(promotion(quiet())); }]] },
     { name: "Releases", about: "What went to an environment, newest first, and what each promotion changed there. The black dot is what people use now.", code: "releases.js listOf", examples: [
-      ["All", went()], ["One opened, with its diff", went({}, "[data-key='release p7'], [data-key^='release p7 diff ']", "p7")], ["Went back, and a hotfix", went({ older: 0 }, "[data-key='release p4'], [data-key='release p5']")],
+      ["All", went()], ["One opened", went({}, "[data-key='release p7']")], ["Went back, and a hotfix", went({ older: 0 }, "[data-key='release p4'], [data-key='release p5']")],
       ["It failed, or can’t be told", went({ older: 0 }, "[data-key='release p6'], [data-key='release p1']")], ["None yet", went({ older: 0, releases: [] })]] },
     { name: "Single tests", about: "Those that need a look, by what somebody would do about them. In the chart each dot is a run, and those that failed are black.", code: "tests.js listOf", examples: [
       ["All", all()], ["One opened", all({}, "[data-key^='test test TestWork']")], ["A muted one opened", all({}, "[data-key^='test test TestCart']")],

@@ -2,6 +2,7 @@
 @import "parts/away.css";
 @import "parts/causes.css";
 @import "parts/chart.css";
+@import "parts/code.css";
 @import "parts/dials.css";
 @import "parts/gauges.css";
 @import "parts/headline.css";
@@ -439,9 +440,6 @@ summary::-webkit-details-marker { display: none; }
 .change { --sign: 0px; }
 .change > :not(summary) { margin-left: 0; }
 .files li { font: var(--small)/1.5 ui-monospace, monospace; }
-.diff span { display: block; min-height: 1.5em; }
-.diff .plus { color: var(--good); }
-.diff .minus { color: var(--bad); }
 
 #more { margin-top: var(--apart); }
 #more > summary { min-height: 44px; font-size: var(--body); }

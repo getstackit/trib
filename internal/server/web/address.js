@@ -35,14 +35,16 @@ function pathOf({ show, stage, commit }) {
   return kinds[kind] ? `${kinds[kind]}/${readable(encodeURIComponent(kind === "commit" ? hash(name) : name))}` : "";
 }
 
-const single = ["track", "find", "by", "me"];
+const single = ["track", "find", "by", "me", "code"];
+// The code of a commit, or of all between two, goes by hashes.
+const brief = { code: name => name.split("..").map(hash).join("..") };
 
 // How the page is laid out isn't what someone looks at, so it isn't in the address.
 export const layout = ["asks", "times", "events", "key", "labels"];
 
 // write returns the address of a view, below the root.
 export function write(view) {
-  const query = new URLSearchParams(single.filter(name => view[name]).map(name => [name, view[name]]));
+  const query = new URLSearchParams(single.filter(name => view[name]).map(name => [name, brief[name]?.(view[name]) ?? view[name]]));
   for (const key of view.open) {
     if (key.startsWith("piece ")) query.append("work", key.slice(6));
     else if (!layout.includes(key)) query.append("open", key);

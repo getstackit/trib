@@ -4,6 +4,7 @@ import { below } from "./address.js";
 import { skipped, waitingFixes } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
 import { more, releasesButton } from "./lists.js";
+import { opens } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { line } from "./parts/line.js";
 import { stats } from "./parts/stats.js";
@@ -88,7 +89,7 @@ export const shownCommit = () => looking.manifest?.to.sha;
 
 export function open(stage, commit, draw) {
   redraw = draw;
-  Object.assign(looking, { stage, commit, manifest: null, error: "", sure: false, sending: false, sent: "", diff: null });
+  Object.assign(looking, { stage, commit, manifest: null, error: "", sure: false, sending: false, sent: "" });
   return load();
 }
 
@@ -113,11 +114,6 @@ export async function act(what) {
   const m = looking.manifest;
   if (what === "sure" || what === "no") looking.sure = what === "sure";
   if (what === "again") return open(looking.stage, looking.commit, redraw);
-  if (what === "diff" && m) {
-    looking.diff = "Loading";
-    get("diff.txt", { from: m.from, to: m.to.sha }).then(r => r.text()).catch(err => String(err.message))
-      .then(text => { if (looking.manifest === m) { looking.diff = text; redraw(); } });
-  }
   if (what === "yes" && m && !m.refused && !looking.sending) {
     looking.sending = true;
     looking.error = "";
@@ -150,18 +146,9 @@ export function change(c, within = "") {
     by: c.gone ? "taken out again" : c.had ? "ran there already, as a hotfix" : c.proof.some(p => p.by === "none") ? "not proven" : [stats({ ...c, files: c.files.length })] }),
     el("p", "detail", `${short(c.sha)} · ${c.made.join(" with ")}`),
     c.gone || c.proof.length ? el("p", "detail", c.gone || proven(c.proof)) : null,
-    el("ul", "files", ...c.files.map(f => el("li", "", f))));
+    el("ul", "files", ...c.files.map(f => el("li", "", f))), opens(c.sha));
   d.className = "piece change";
   return d;
-}
-
-// byFile splits a diff, so that each file can be opened by itself.
-export function byFile(diff, within = "") {
-  if (!diff.startsWith("diff ")) return [el("p", "detail", diff || "The files are the same.")];
-  return diff.split(/^(?=diff --git )/m).map((part, i) => {
-    const name = part.match(/^\+\+\+ b\/(.*)$/m)?.[1] ?? part.match(/^--- a\/(.*)$/m)?.[1] ?? part.split("\n", 1)[0].slice(11);
-    return more(`${within}diff ${i} ${name}`, name, el("pre", "diff", ...part.split("\n").map(l => el("span", l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", `${l}\n`))));
-  });
 }
 
 const press = (label, what, className = "go") => {
@@ -255,5 +242,5 @@ export function view(data) {
     busy ? el("p", "why", busy, " ", follow) : null, error, decide(data, m),
     later ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null,
     ...(m.changes.length ? [el("h3", "part", m.back ? "It would take away" : "It would bring"), ...m.changes.map(c => change(c)),
-      looking.diff == null ? press("View diff", "diff", "fold") : el("div", "", el("h3", "part", "Diff"), ...byFile(looking.diff))] : [])];
+      m.from && m.from !== m.to.sha ? opens(`${m.from}..${m.to.sha}`, "View all code") : null] : [])];
 }
