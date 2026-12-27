@@ -37,7 +37,7 @@ func (r Repo) previousPasses(stage string) (map[string]bool, error) {
 func (r Repo) advanceConfidence(ctx context.Context, stage Stage, target, old string, shared bool) error {
 	tag := git.Tag(stage.Tag())
 	history := protocol.Passes + stage.Name
-	tx := git.Transaction{{Ref: tag, Old: old, New: target}}
+	tx := git.Transaction{git.Update(tag, old, target)}
 	if old != "" {
 		previous, err := r.commit(old)
 		if err != nil {
@@ -51,7 +51,7 @@ func (r Repo) advanceConfidence(ctx context.Context, stage Stage, target, old st
 		if err != nil {
 			return err
 		}
-		tx = append(tx, git.RefUpdate{Ref: git.Ref(history), Old: tip, New: next})
+		tx = append(tx, git.Update(git.Ref(history), tip, next))
 	}
 	return r.publishVerification(ctx, tx, shared)
 }
@@ -67,7 +67,7 @@ func (r Repo) publishVerification(ctx context.Context, tx git.Transaction, share
 	if shared {
 		// A fetch may have installed this update or a newer one during the push.
 		raw, err := r.ref(tx[0].Ref.String())
-		if err != nil || raw != tx[0].Old {
+		if err != nil || !tx[0].Expects(raw) {
 			return err
 		}
 	}
@@ -115,6 +115,6 @@ func (r Repo) recordRollback(ctx context.Context, stage Stage, commit string, sh
 	if err != nil {
 		return err
 	}
-	tx := git.Transaction{{Ref: git.Ref(ref), Old: tip, New: next}}
+	tx := git.Transaction{git.Update(git.Ref(ref), tip, next)}
 	return r.publishVerification(ctx, tx, shared)
 }

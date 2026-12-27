@@ -204,14 +204,14 @@ func (s *stageHotfixes) track(ctx context.Context, ref, tip, running string) (go
 	}
 	name := git.Branch(s.branch)
 	if slices.Contains(own, running) {
-		if err := s.keep(ctx, next, git.Transaction{{Ref: name, Old: tip, New: running}}); err != nil {
+		if err := s.keep(ctx, next, git.Transaction{git.Update(name, tip, running)}); err != nil {
 			return false, err
 		}
 		fmt.Fprintf(s.out, "%s went back to %s, and so does its hotfix branch\n", s.hotfix, short(running))
 		return true, nil
 	}
 	next.Runs = nil
-	with := git.Transaction{{Ref: name, Old: tip}}
+	with := git.Transaction{git.Delete(name, tip)}
 	if err := s.keep(ctx, next, with); err != nil {
 		return false, err
 	}

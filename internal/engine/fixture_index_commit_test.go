@@ -82,7 +82,7 @@ func (r Repo) commitFixtureIndex(ctx context.Context, message string) (bool, err
 	if err := batch.store(ctx); err != nil {
 		return false, err
 	}
-	tx := git.Transaction{{Ref: ref, Old: head, New: hex.EncodeToString(id)}}
+	tx := git.Transaction{git.Update(ref, head, hex.EncodeToString(id))}
 	return true, r.updateRefs(tx.UpdateRefInput())
 }
 

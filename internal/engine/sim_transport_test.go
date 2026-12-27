@@ -51,15 +51,15 @@ func pushUpdates(args []string) git.Transaction {
 		if !ok || id != "" && !git.IsID(id) || strings.ContainsAny(name, " \t\r\n") {
 			return nil
 		}
-		u := git.RefUpdate{Ref: git.Ref(name), New: id, Mode: git.FastForward}
+		u := git.Advance(git.Ref(name), id)
 		if force {
-			u.Mode = git.Force
+			u = git.Overwrite(u.Ref, id)
 		} else if len(leases) > 0 {
 			if old, leased := strings.CutPrefix(leases[0], "--force-with-lease="+name+":"); leased {
 				if old != "" && !git.IsID(old) {
 					return nil
 				}
-				u.Mode, u.Old = git.WithLease, old
+				u = git.Update(u.Ref, old, id)
 				leases = leases[1:]
 			}
 		}
@@ -89,7 +89,7 @@ func (p *party) pushTransaction(args []string) bool {
 	if p.originRefs.update(p, remote.Dir, nil, tx.UpdateRefInput()) != nil {
 		return false
 	}
-	if branch, ok := tx[0].Ref.BranchName(); ok && !setRef(p.repo, remoteBranchRef(branch), tx[0].New) {
+	if branch, ok := tx[0].Ref.BranchName(); ok && !setRef(p.repo, remoteBranchRef(branch), tx[0].Target()) {
 		p.fail("could not update tracking branch for %s", branch)
 	}
 	return true
@@ -104,31 +104,31 @@ func preparePush(here, remote Repo, tx git.Transaction, copyHistory func(Repo, R
 		b, head := u.Ref.BranchName()
 		switch {
 		case head:
-			if i != 0 || b == "HEAD" || u.New == "" || u.Mode == git.Force {
+			if i != 0 || b == "HEAD" || u.Target() == "" || u.Mode() == git.Force {
 				return false
 			}
-			if u.Mode == git.FastForward {
+			if u.Mode() == git.FastForward {
 				// Only a new or unchanged branch needs no ancestry check.
 				old, ok := remote.singleRef(name)
-				if !ok || old != "" && old != u.New {
+				if !ok || old != "" && old != u.Target() {
 					return false
 				}
-				tx[i].Mode, tx[i].Old = git.WithLease, old
+				tx[i] = git.Update(u.Ref, old, u.Target())
 			}
-			tips = append(tips, u.New)
+			tips = append(tips, u.Target())
 		case strings.HasPrefix(name, protocol.Requests):
-			if u.Mode != git.WithLease || u.New == "" && u.Old == "" {
+			if u.Mode() != git.WithLease || u.Target() == "" && u.Expects("") {
 				return false
 			}
-			if u.New != "" {
-				tips = append(tips, u.New)
+			if u.Target() != "" {
+				tips = append(tips, u.Target())
 			}
 		case fetchReport(name):
-			if u.New == "" || u.Mode == git.FastForward || !copyReport(here, remote, u.New) {
+			if u.Target() == "" || u.Mode() == git.FastForward || !copyReport(here, remote, u.Target()) {
 				return false
 			}
 		case strings.HasPrefix(name, "refs/tags/confidence/"), strings.HasPrefix(name, "refs/tags/env/"):
-			if kind, _, ok := remote.object(u.New); u.Mode != git.WithLease || !ok || kind != "commit" {
+			if kind, _, ok := remote.object(u.Target()); u.Mode() != git.WithLease || !ok || kind != "commit" {
 				return false
 			}
 		default:
@@ -277,7 +277,7 @@ func transferMirrors(here, remote Repo, args []string, copyHistory func(Repo, Re
 		if !ok {
 			return false
 		}
-		tx = append(tx, git.RefUpdate{Ref: git.Ref(ref), Old: old, New: id})
+		tx = append(tx, git.Update(git.Ref(ref), old, id))
 		if id != "" {
 			tips = append(tips, id)
 		}

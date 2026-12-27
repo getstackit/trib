@@ -58,7 +58,7 @@ func TestPublicationStoresOnePack(t *testing.T) {
 				t.Fatalf("updates = %v", p.tx)
 			}
 			for _, update := range p.tx {
-				if _, err := r.run("cat-file", "blob", update.New+":"+reportFile); err != nil {
+				if _, err := r.run("cat-file", "blob", update.Target()+":"+reportFile); err != nil {
 					t.Fatal(err)
 				}
 			}

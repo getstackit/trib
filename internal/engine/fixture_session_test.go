@@ -84,12 +84,12 @@ func singleRefInput(args []string) string {
 	if len(args) != 2 && len(args) != 3 || !fixtureRefName.MatchString(args[0]) || !isID(args[1]) {
 		return ""
 	}
-	u := git.RefUpdate{Ref: git.Ref(args[0]), New: args[1], Mode: git.Force}
+	u := git.Overwrite(git.Ref(args[0]), args[1])
 	if len(args) == 3 {
 		if args[2] != "" && !isID(args[2]) {
 			return ""
 		}
-		u.Mode, u.Old = git.WithLease, args[2]
+		u = git.Update(u.Ref, args[2], u.Target())
 	}
 	return git.Transaction{u}.UpdateRefInput()
 }

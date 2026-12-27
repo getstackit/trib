@@ -37,7 +37,7 @@ func (l *lander) push(ctx context.Context, head, commit string, work ...Request)
 			return false, err
 		}
 	}
-	tx := git.Transaction{{Ref: git.Branch(l.branch), Old: old, New: commit}}
+	tx := git.Transaction{git.Update(git.Branch(l.branch), old, commit)}
 	report := string(data)
 	if err := l.share(ctx, report, append(tx, deletes...), !landsOnly(work)); err != nil {
 		if moved, err := l.recoverPush(ctx, head, commit, report, err); moved || err != nil {

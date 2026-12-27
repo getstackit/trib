@@ -302,11 +302,11 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 				return errors.New("the stack request has been replaced")
 			}
 		} else {
-			tx = append(tx, git.RefUpdate{Mode: git.FastForward, Ref: git.Branch(m.branch), New: m.head})
+			tx = append(tx, git.Advance(git.Branch(m.branch), m.head))
 		}
-		tx = append(tx, git.RefUpdate{Ref: place.remote, Old: old, New: id})
+		tx = append(tx, git.Update(place.remote, old, id))
 		if a := m.notice; a != nil {
-			tx = append(tx, git.RefUpdate{Ref: git.Ref(a.ref), Old: a.id, New: place.notice})
+			tx = append(tx, git.Update(git.Ref(a.ref), a.id, place.notice))
 		}
 		err = t.repo.commands().Push(ctx, remoteName, tx)
 		if err == nil || ctx.Err() != nil || strings.Contains(err.Error(), "stale info") {
@@ -463,7 +463,7 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 		if q.marker != "" {
 			ref := git.Ref(q.markerRef)
 			want[ref] = git.CommitID(q.marker)
-			deletes = append(deletes, git.RefUpdate{Ref: ref, Old: string(q.marker)})
+			deletes = append(deletes, git.Delete(ref, string(q.marker)))
 		}
 	}
 	refs := slices.Collect(maps.Keys(want))

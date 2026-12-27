@@ -365,7 +365,7 @@ func (t *Trib) changeMutes(ctx context.Context, target string, change func(all [
 		if err != nil {
 			return err
 		}
-		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{{Ref: git.Branch(name), Old: old, New: id}})
+		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Branch(name), old, id)})
 		if err == nil {
 			return nil
 		}
@@ -387,7 +387,7 @@ func (l *lander) tidyMutes(ctx context.Context) {
 		return
 	}
 	l.unmuted = id // the remote may not let it do this, so it only tries once
-	if err := l.repo.commands().Push(ctx, remoteName, git.Transaction{{Ref: git.Branch(name), Old: id}}); err != nil {
+	if err := l.repo.commands().Push(ctx, remoteName, git.Transaction{git.Delete(git.Branch(name), id)}); err != nil {
 		fmt.Fprintf(l.out, "could not delete %s: %v\n", name, err)
 	}
 }
