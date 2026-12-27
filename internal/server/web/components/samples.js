@@ -223,12 +223,18 @@ export const states = {
     production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
   }),
   healthy: () => snapshot(),
+  // Most checks passed on the work itself, so only one had to run again.
+  proven: () => snapshot((d, { fast, soak, production, at }) => {
+    fast.checks = [{ name: "test", state: "passed", seconds: 104 }, ...all(["format", "static-analysis", "test-orders", "test-search", "test-mail"], "passed", { evidence: at(1) }), ...all(["links", "page"], "passed", { evidence: at(4) }), ...all(["licenses"], "passed", { reused: true })];
+    for (const s of [fast, soak]) s.clean = { commit: at(0), time: minutes(70), passed: at(0) };
+    Object.assign(production, { state: "waiting", checks: [], waiting: "it hasn’t taken any orders since it started", behind: 5, tagged: at(5), environment: { ...production.environment, running: at(0), behind: 0, ready: "", newer: 0 } });
+  }),
   emptyWithWorkers: () => pooled(),
   closedOnly: () => snapshot((d, { queue }) => {
     queue.branches = [branch("cart/total", "Round totals in the cart", "sam", { pull: { ...pull(42, "Round totals in the cart", "closed"), ended: minutes(5) } })];
   }),
   current: () => snapshot((d, { fast, production, at }) => {
-    Object.assign(production, { state: "waiting", waiting: "the new version hasn’t landed work yet", target: at(0), checks: [] });
+    Object.assign(production, { state: "waiting", checks: [], waiting: "the new version hasn’t landed work yet", target: at(0), checks: [] });
     Object.assign(production.environment, { running: at(0), behind: 0, ready: "", newer: 0 });
     Object.assign(production.environment.promotions[0], { commit: at(0), time: minutes(5), accepted: minutes(4), ended: minutes(2) });
     fast.flaky = ["test", "test-3", "page", "vet", "lint"].flatMap((check, i) =>

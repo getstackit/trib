@@ -3,7 +3,7 @@
 
 // Names that files share on purpose, because they mean the same thing everywhere. Before adding
 // one, look at what the rule in the other file does to yours. If that isn't wanted, use another name.
-const shared = new Set(["bad", "chevron", "detail", "dot", "enter", "event", "facts", "failed", "fold", "go", "icon", "line", "mark", "none", "pick", "piece", "running", "stats", "time", "waiting", "why"]);
+const shared = new Set(["acts", "bad", "checks", "chevron", "detail", "dot", "enter", "event", "facts", "failed", "fold", "go", "icon", "label", "line", "mark", "none", "passed", "pick", "piece", "running", "sha", "stats", "time", "waiting", "why"]);
 
 // selectorsOf returns each selector of a style file by itself.
 function* selectorsOf(css) {

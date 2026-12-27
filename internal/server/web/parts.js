@@ -4,15 +4,18 @@ import { more, releasesButton, runLink } from "./lists.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
+import { stagesOf } from "./parts/stages.js";
 import { view } from "./view.js";
 import { age, clock, el, isWeb, length, personOf, plural, short, since } from "./words.js";
 
-function check(c) {
+// check draws how one went. A note given for it is said instead, and nothing if that is empty.
+export function check(c, said) {
   let note = c.state;
-  if (c.evidence) note = `skipped, evidence in ${short(c.evidence)}`;
+  if (typeof said === "string") note = said;
+  else if (c.evidence) note = `skipped, evidence in ${short(c.evidence)}`;
   else if (c.state === "running") note = `running for ${length(since(c.started))}`;
   else if (c.seconds) note = `${c.state} in ${length(c.seconds)}`;
-  return el("li", c.state, mark(c.state), printedBy(c.name, c.tape), el("span", "detail", note));
+  return el("li", c.state, mark(c.state), printedBy(c.name, c.tape), note ? el("span", "detail", note) : null);
 }
 
 // printedBy names a check. If trib watch has what it prints, picking the name shows that.
@@ -88,7 +91,7 @@ function promoteButton(data, stage) {
 }
 
 // checksOf draws checks beside each other, because most of them only passed.
-export const checksOf = checks => checks?.length ? el("ul", "checks", ...checks.map(check)) : null;
+export const checksOf = checks => checks?.length ? el("ul", "checks", ...checks.map(c => check(c))) : null;
 
 // pick is something in the history that people can pick, to see more of it.
 function pick(tag, className, key, ...children) {
@@ -104,8 +107,19 @@ function stageLabel(s) {
   return b;
 }
 
-// about says who made a commit and how it landed.
-const about = (data, c, said) => el("p", "detail", commitLink(c.sha, commitURL(data.queue?.forge?.commit_url, c.sha)), [` · ${c.author}`, clock(c.time), c.waited != null ? `waited ${length(c.waited)} to land` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "));
+const linkTo = data => sha => commitURL(data.queue?.forge?.commit_url, sha);
+
+// about says who made a commit and how it landed, with what can be opened of it. Shown is the time
+// that its line has already.
+const about = (data, c, shown, said) => el("div", "told",
+  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown ? "" : clock(c.time), c.waited != null ? `waited ${length(c.waited)} to land` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · ")),
+  el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null));
+
+// reached draws how far a commit has got. The stage that somebody picked shows all of its checks.
+const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), text: s.text, bad: s.bad, checks: s.checks, whole: view.show === `stage ${s.name}`,
+  key: `checks ${s.name}`, open: view.unfold.has(`checks ${s.name}`),
+  notes: [...(s.notes ?? []).map(n => n?.startsWith(`${s.name}: `) ? n.slice(s.name.length + 2) : n).map(text => ({ text, bad: s.bad })), ...[s.clean, ...s.more ?? []].map(text => ({ text }))].filter(n => n.text),
+  acts: s.promote ? [promoteButton(data, s.promote), releasesButton(s.promote)] : [] })), linkTo(data));
 
 // row draws a line for something that happened, and what there is to know about it if people
 // picked it or a stage that is there.
@@ -114,18 +128,19 @@ export function row(data, r) {
   const commits = r.commits ?? [], stages = r.stages ?? [];
   const commit = commits.find(c => `commit ${c.sha}` === view.show), stage = stages.find(s => `stage ${s.name}` === view.show);
   const several = commits.length > 1, first = commits[0], picked = Boolean(commit || stage);
+  // Its stages move from the line to what there is to know about each.
+  const open = stage || commit && !several;
   const title = first && r.lane != null ? pick("button", "title", `commit ${(commit ?? first).sha}`, r.title) : el("span", "title", r.title);
   if (first) title.dataset.key = `row ${r.key}`;
   return el("div", `row${r.bad ? " bad" : ""}${picked ? " picked" : ""}${several ? " several" : ""}${view.me && !several && first && personOf(first) === view.me ? " mine" : ""}`,
-    el("div", "head", stages.length ? el("span", "labels", ...stages.map(stageLabel)) : null, title,
+    el("div", "head", stages.length && !open ? el("span", "labels", ...stages.map(stageLabel)) : null, title,
       r.note || first && !several ? el("span", "by detail", r.note ?? first.author) : null, r.time ? el("span", "time", r.time) : null),
     ...r.meta.filter(Boolean).map(m => el("p", "detail", m)),
     r.why ? el("p", "why", r.why) : null,
-    ...stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
-    ...commit && !several ? [about(data, commit, r.said), opens(commit.sha), commit.run ? runLink(commit.run, commit.sha) : null] : [],
-    ...stages.filter(s => s === stage || commit && !several).map(s => el("div", "stage", el("p", "", el("b", "", s.name), el("span", "detail", ` ${s.text}`)), checksOf(s.checks),
-      ...[s.clean, ...s.more ?? []].filter(Boolean).map(n => el("p", "detail", n)), s.promote ? el("p", "acts", promoteButton(data, s.promote), releasesButton(s.promote)) : null)),
-    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? [about(data, c), opens(c.sha), c.run ? runLink(c.run, c.sha) : null] : []))) : null,
+    ...open ? [] : stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
+    open && first && !several ? about(data, first, r.time, r.said) : null,
+    open && stages.length ? reached(data, stages) : null,
+    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), c === commit ? about(data, c, r.time) : null))) : null,
     checksOf(r.checks),
     r.output ? more(`${r.key} output`, "Output", el("pre", "", r.output)) : null,
     r.unfold ? button("Show what happened", r.unfold) : null,
