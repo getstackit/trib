@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/getstackit/trib/internal/config"
@@ -158,4 +159,27 @@ func TestWorkerJobLogs(t *testing.T) {
 	if err := json.Unmarshal(watcher.Bytes(), &event); err != nil || event["worker"] != worker || event["job_id"] != id {
 		t.Fatalf("watcher did not identify the same attempt: %s", &watcher)
 	}
+}
+
+// A sign of life that comes while a job ends must not wait for ever. The simulations found that.
+func TestNobodyWaitsToSpeakOnceAJobIsOver(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { // it fails if anything is left waiting
+		word := newFloor()
+		if !word.take() {
+			t.Fatal("nobody can speak")
+		}
+		late := make(chan bool, 2)
+		go func() {
+			word.close()
+			late <- word.take()
+		}()
+		synctest.Wait() // it lets whoever speaks go on
+		word.give()
+		go func() { late <- word.take() }()
+		for range 2 {
+			if <-late {
+				t.Error("somebody spoke after the end")
+			}
+		}
+	})
 }
