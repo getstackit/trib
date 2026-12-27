@@ -40,7 +40,7 @@ func TestMemoryOfACheck(t *testing.T) {
 	// The one that needs it is a child of a child, and the last run needs little.
 	command := fmt.Sprintf("sh -c '%s=yes %s -test.run=^TestHoldMemory$; true'; true", holdVariable, program)
 	res, err := newLocal(f.repo, 1).Run(context.Background(), Job{Check: "big", Commit: f.git("rev-parse", "HEAD"), Command: command}, discard{})
-	if err != nil || !res.Passed {
+	if err != nil || !res.Passed() {
 		t.Fatal(res, err)
 	}
 	if res.Memory < 80*megabyte || res.Memory > 400*megabyte {

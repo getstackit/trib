@@ -212,7 +212,7 @@ func (t *Trib) blameOne(ctx context.Context, batch []string, c plannedCheck, fou
 		}
 		job.Aside = true
 		res, err := t.runForgiving(ctx, t.backend, c, job, io.Discard)
-		return res.Passed, err
+		return res.Passed(), err
 	}
 	if batch, err = t.changing(c, batch); err != nil {
 		return "", "", false, err

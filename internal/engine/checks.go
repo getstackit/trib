@@ -310,7 +310,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			var retries []Result
 			verdict := ""
-			if err == nil && !res.Passed && t.base != "" {
+			if err == nil && !res.Passed() && t.base != "" {
 				mu.Lock()
 				fmt.Fprintf(t.out, "        %s failed again, so it runs without your change too, on %s\n", c.name, short(t.base))
 				mu.Unlock()
@@ -365,7 +365,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				fmt.Fprintf(&output, "%s\n", c.cutOff())
 			}
 			state := CheckStatePassed
-			if !res.Passed {
+			if !res.Passed() {
 				c.tests = res.Tests
 				state = CheckStateFailed
 				// Don't cancel siblings or blame any request for a slow worker.
@@ -373,7 +373,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					slow = append(slow, c)
 				} else {
 					failed = append(failed, c)
-					twice = twice && res.Twice
+					twice = twice && res.outcome == jobFailedTwice
 					hurry()
 				}
 			}
@@ -391,7 +391,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			if res.Tests != nil && res.Tests.Trouble != "" {
 				fmt.Fprintf(t.out, "        %s: %s\n", c.name, res.Tests.Trouble)
 			}
-			if res.Passed {
+			if res.Passed() {
 				output.Reset() // only failures are worth reading
 			}
 			logCheckResult(logger, c.name, res)
@@ -402,7 +402,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 			if verdict != "" {
 				fmt.Fprintf(t.out, "        %s\n", verdict)
-			} else if doubted && !res.Passed {
+			} else if doubted && !res.Passed() {
 				fmt.Fprintf(t.out, "        it failed again from nothing\n")
 			} else {
 				t.out.Write(output.Bytes())
@@ -410,10 +410,10 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			if failed := c.tests.failed(); len(failed) > 0 {
 				fmt.Fprintf(t.out, "        %d of %d tests failed: %s\n", len(failed), len(c.tests.Results), listed(testNames(failed), len(failed)))
 			}
-			if !res.Passed && t.onFailure != nil {
+			if !res.Passed() && t.onFailure != nil {
 				t.onFailure(c.name, true)
 			}
-			if !res.Passed {
+			if !res.Passed() {
 				t.saw(c, commit, res, failures{}, false)
 				said := failureOf(c.tests, output.String())
 				fmt.Fprintf(&printed, "%s:\n%s\n", c.name, said)

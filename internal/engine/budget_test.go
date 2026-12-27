@@ -96,7 +96,7 @@ func TestLocalCheckEnvironment(t *testing.T) {
 	var out strings.Builder
 	job := Job{Check: "limits", Commit: "HEAD", Command: `echo "$TMPDIR"; test "$TMPDIR" = "$GOTMPDIR" && test "$GOMAXPROCS" -le 2 && test "$GOMODCACHE" = "` + os.Getenv("GOMODCACHE") + `"`}
 	res, err := l.Run(t.Context(), job, &out)
-	if err != nil || !res.Passed {
+	if err != nil || !res.Passed() {
 		t.Fatal(err, out.String())
 	}
 	path := strings.TrimSpace(out.String())

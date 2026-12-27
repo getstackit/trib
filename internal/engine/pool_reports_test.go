@@ -30,7 +30,7 @@ func TestReportsFromAnExpiredAttemptAreIgnored(t *testing.T) {
 		old := claim("first")
 		p.report(old, JobNews{Leaves: true})
 		current := claim("second")
-		for _, line := range []JobNews{{Doubt: []byte("stale")}, {Closing: true}, {Error: "late"}, {Result: &Result{Passed: true}}} {
+		for _, line := range []JobNews{{Doubt: []byte("stale")}, {Closing: true}, {Error: "late"}, {Result: &Result{outcome: jobPassed}}} {
 			if !p.report(old, line) {
 				t.Fatal("late call still open")
 			}
@@ -38,8 +38,8 @@ func TestReportsFromAnExpiredAttemptAreIgnored(t *testing.T) {
 		if claimed != 0 || task.errs != 0 || task.id != current || task.worker.closing || len(task.ended) != 0 {
 			t.Fatal("an expired attempt affected its replacement")
 		}
-		p.report(current, JobNews{Result: &Result{Passed: true}})
-		if got := <-task.ended; !got.res.Passed {
+		p.report(current, JobNews{Result: &Result{outcome: jobPassed}})
+		if got := <-task.ended; !got.res.Passed() {
 			t.Fatal(got)
 		}
 	})

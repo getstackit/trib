@@ -294,7 +294,7 @@ func (f *flakyBackend) Run(ctx context.Context, job Job, out io.Writer) (Result,
 	res, err := f.Backend.Run(ctx, job, out)
 	if f.fails > 0 {
 		f.fails--
-		res.Passed = false
+		res.outcome = jobFailed
 	}
 	return res, err
 }

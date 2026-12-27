@@ -37,7 +37,7 @@ func TestCheckLinesForPeople(t *testing.T) {
 	side := newTrib(Repo{}, nil, parent.out)
 	job := Job{Kind: "fast", Check: "lint", Commit: "abcdef1234567890"}
 	logger := jobLogger(side.logger, job)
-	logCheckResult(logger, string(job.Check), Result{Passed: true, Run: 5 * time.Second, Setup: time.Millisecond, Queue: time.Minute})
+	logCheckResult(logger, string(job.Check), Result{outcome: jobPassed, Run: 5 * time.Second, Setup: time.Millisecond, Queue: time.Minute})
 	logger.Error("Could not run check", "event", "check.error") // the command says so itself
 	logCheckResult(logger, string(job.Check), Result{Run: time.Second})
 	want := "  pass  lint         run 5s, setup 1ms, queue 1m0s\n  FAIL  lint         run 1s, setup 0s, queue 0s\n"

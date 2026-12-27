@@ -66,7 +66,7 @@ func (n *tries) random() bool {
 
 // again says whether another run can still tell more. One that hangs takes too long for that.
 func (n *tries) again(last Result) bool {
-	return !last.Passed && last.Late == 0 && n.runs < mostTries && !n.random()
+	return !last.Passed() && last.Late == 0 && n.runs < mostTries && !n.random()
 }
 
 func (n *tries) String() string {
@@ -133,16 +133,16 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job CheckJob, 
 		if err != nil {
 			return first, nil, "", err
 		}
-		n.add(res.Passed, res.Tests)
-		if last = res; !res.Passed {
+		n.add(res.Passed(), res.Tests)
+		if last = res; !res.Passed() {
 			failed = append(failed, res)
 		}
 	}
 	verdict := fmt.Sprintf("it %s with your change", n)
 	switch {
-	case last.Passed && len(last.Muted) > 0:
+	case last.Passed() && len(last.Muted) > 0:
 		return last, failed, "the retry counts only while the failing tests are muted", nil
-	case last.Passed:
+	case last.Passed():
 		return last, failed, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
 	case n.random():
 		verdict += ", but not because of the same tests each time, so they fail at random"

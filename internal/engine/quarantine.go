@@ -461,7 +461,7 @@ func (t *Trib) tryAll(ctx context.Context, commit, stageName string, want func(p
 	}
 	wg.Wait()
 	for i, c := range checks {
-		if !results[i].Passed {
+		if !results[i].Passed() {
 			c.late = results[i].Late
 			failed = append(failed, c)
 			output += fmt.Sprintf("%s:\n%s\n", c.name, outputs[i].Bytes())

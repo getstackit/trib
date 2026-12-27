@@ -210,7 +210,7 @@ func (t *Trib) tryStep(ctx context.Context, name string, step cfg.Step, commit s
 	default:
 		err = fmt.Errorf("step %s has no command", name)
 	}
-	if err == nil && !res.Passed {
+	if err == nil && !res.Passed() {
 		err = &stepFailed{output.said.String()}
 	}
 	if err == nil {
@@ -288,7 +288,7 @@ func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram
 	if err != nil {
 		return res, err
 	}
-	res.Passed = true
+	res.outcome = jobPassed
 	res.Given, err = readGiven(gives, job)
 	return res, err
 }
