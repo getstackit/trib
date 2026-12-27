@@ -25,6 +25,10 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 		n.(*atomic.Int64).Add(1)
 		here, args := Repo{Dir: cmd.Dir}, cmd.Args[2:]
 		switch cmd.Args[1] {
+		case "-c":
+			if handled, err := here.fixtureCommit(cmd); handled {
+				return err
+			}
 		case "update-ref":
 			if slices.Equal(args, []string{"--stdin"}) && cmd.Env == nil {
 				if s := sessionFor(here); s != nil {
