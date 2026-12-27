@@ -128,6 +128,16 @@ batching, approvals and retries.
 
 ### Projects using mise
 
+To preview a project without writing files, use `trib init -dry-run`.
+It also suggests how to integrate with pre-commit, Husky, Lefthook, hk or
+an existing Git hook. `trib doctor` checks local configuration, mise availability,
+hooks and the most recently fetched watcher capabilities without running tasks.
+
+For a `check` task containing only `depends = ["lint", "test"]`, try
+`trib init -dry-run -split-mise check`. Omit `-dry-run` to write the draft.
+This requires literal dependencies defined in the same top-level mise file.
+Each gets its own checkout. Keep tasks together if they share generated files.
+
 If the project already has a task that checks everything, use `trib init -mise check`.
 This picks the task directly, even when there are GitHub Actions workflows. It writes
 the names you give it without running mise or checking that the tasks exist.

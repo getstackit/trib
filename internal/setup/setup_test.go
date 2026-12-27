@@ -130,3 +130,29 @@ func TestExplicitMiseTasks(t *testing.T) {
 		t.Fatalf("%+v\n%s", c, out.String())
 	}
 }
+
+func TestPreviewMiseDependencies(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mise.toml")
+	project := "[tasks.check]\ndepends=['lint','web:test']\n[tasks.lint]\nrun='lint'\n[tasks.'web:test']\nrun='test'\n"
+	if err := os.WriteFile(path, []byte(project), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var preview strings.Builder
+	if err := DraftProject(dir, &preview, true, SplitMise("check")); err != nil {
+		t.Fatal(err)
+	}
+	if names, _ := os.ReadDir(dir); len(names) != 1 {
+		t.Fatal(names)
+	}
+	if err := Init(dir, new(strings.Builder), SplitMise("check")); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "trib.yaml"))
+	if err != nil || !strings.Contains(preview.String(), string(data)) || len(parsed(t, dir).Checks) != 2 {
+		t.Fatal(err, preview.String())
+	}
+	if err := SplitMise("lint")(os.DirFS(dir), new(Draft)); err == nil {
+		t.Fatal("split executable task")
+	}
+}

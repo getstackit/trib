@@ -290,3 +290,12 @@ func TestGuardChecksGitIndex(t *testing.T) {
 	g.off()
 	g.git(tree, "commit", "-qam", "off")
 }
+
+func TestDoctorFindsHookManager(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.write(filepath.Join(g.dir, ".pre-commit-config.yaml"), "repos: []")
+	var out strings.Builder
+	if err := diagnose(t.Context(), g.Repo, "main", &out); err != nil || !strings.Contains(out.String(), "pass_filenames: false") || !strings.Contains(out.String(), "No cached watcher") {
+		t.Fatal(out.String(), err)
+	}
+}
