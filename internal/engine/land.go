@@ -69,11 +69,20 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 		return err
 	}
 	if wait.NoWait {
+		if state.published {
+			if err := t.repo.fetchRefs(ctx, fetchArgs(target, protocol.SubmissionRefspecs())); err != nil {
+				return ctx.Err() // it was handed over, and only the answer is missing
+			}
+		}
 		return t.sayQueued(ctx, target, branch, head)
 	}
 	ctx, cancel := wait.context(ctx)
 	defer cancel()
-	return t.await(ctx, target, branch, head, wait.Interval)
+	first := alreadySynced
+	if state.published {
+		first = justSubmitted
+	}
+	return t.await(ctx, target, branch, head, wait.Interval, first)
 }
 
 func (t *Trib) checkLanding(head, ref string, state *submissionState) error {
@@ -100,8 +109,16 @@ func (t *Trib) checkLanding(head, ref string, state *submissionState) error {
 	return nil
 }
 
+type firstPoll int
+
+const (
+	refreshQueue firstPoll = iota
+	alreadySynced
+	justSubmitted
+)
+
 // await waits until a request lands or is handed back.
-func (t *Trib) await(ctx context.Context, target, branch, request string, every time.Duration) error {
+func (t *Trib) await(ctx context.Context, target, branch, request string, every time.Duration, first firstPoll) error {
 	started, hinted := time.Now(), false
 	delay := min(time.Second, every)
 	progress := newLandProgress(t.out)
@@ -109,8 +126,18 @@ func (t *Trib) await(ctx context.Context, target, branch, request string, every 
 	listening, stop := context.WithCancel(ctx)
 	defer stop()
 	news := t.hearChanges(listening, target, branch)
+	// Give the watcher one interval to act before asking
+	// about a new push. Keep short waits and page notifications immediate.
+	if deadline, ok := ctx.Deadline(); first == justSubmitted && news == nil && (!ok || time.Until(deadline) > 2*delay) {
+		pause(ctx, delay)
+	}
 	for {
-		if err := t.repo.fetchQueue(ctx, target); err != nil {
+		var err error
+		if first != alreadySynced {
+			err = t.repo.fetchQueue(ctx, target)
+		}
+		first = refreshQueue
+		if err != nil {
 			if ctx.Err() == nil {
 				progress.say("can't reach " + remoteName + ", trying again")
 			}

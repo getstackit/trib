@@ -56,7 +56,7 @@ func CheckWaitingListens(t *testing.T, handler func(context.Context, *Trib, stri
 	a.work("work", "y", "")
 	a.handOver()
 	defer b.watch()()
-	if err := a.await(ctx, "main", "work", a.git("rev-parse", "HEAD"), time.Hour); err != nil {
+	if err := a.await(ctx, "main", "work", a.git("rev-parse", "HEAD"), time.Hour, refreshQueue); err != nil {
 		t.Errorf("%v:\n%s", err, a.said())
 	}
 	if asked.Load() < 3 {
