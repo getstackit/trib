@@ -670,11 +670,17 @@ func TestBatchMends(t *testing.T) {
 	two := commit(base, "two")
 	before := gitRuns(f.repo.Dir)
 	got, err := f.repo.batchMends(base, []Request{{SHA: one}, {SHA: two}})
-	if err != nil || len(got) != 0 || gitRuns(f.repo.Dir)-before != 1 {
+	if err != nil || len(got) != 0 || gitRuns(f.repo.Dir) != before {
 		t.Fatalf("ordinary batch: %v, %v, %d Git calls", got, err, gitRuns(f.repo.Dir)-before)
 	}
 	fix := commit(one, "repair\n\nTrib-Hotfix: abcdef1")
 	next := commit(fix, "more\n\nTrib-Hotfix: abcdef2 abcdef1")
+	before = gitRuns(f.repo.Dir)
+	got, err = f.repo.batchMends(one, []Request{{SHA: next}, {SHA: fix}, {SHA: two}})
+	if err != nil || gitRuns(f.repo.Dir) != before || !slices.Equal(got[next], []string{"abcdef1", "abcdef2"}) ||
+		!slices.Equal(got[fix], []string{"abcdef1"}) || len(got[two]) != 0 {
+		t.Fatalf("stacked fixes: %v, %v, %d Git calls", got, err, gitRuns(f.repo.Dir)-before)
+	}
 	other := commit(two, "another fix\n\nTrib-Hotfix: abcdef3\n\nMore details")
 	merge := f.git("commit-tree", base+"^{tree}", "-p", next, "-p", other, "-m", "merge")
 	before = gitRuns(f.repo.Dir)
