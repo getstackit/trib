@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestLocalLogMatchesGit(t *testing.T) {
 	f := newFixture(t)
@@ -32,6 +35,14 @@ func TestLocalLogMatchesGit(t *testing.T) {
 	}
 	merge := f.git("commit-tree", base+"^{tree}", "-p", one, "-p", two, "-m", "merge")
 	work(false, base, merge)
+	history := func(native bool, skip, count, tip string) {
+		t.Helper()
+		check(native, "log", "--first-parent", "--skip="+skip, "--max-count="+count, "-z", historyFormat, tip)
+	}
+	history(true, "0", "60", one)
+	history(true, "1", "1", two)
+	history(true, "0", "1", merge)
+	history(false, "0", "1", two)
 }
 
 func TestIncrementalPassHistory(t *testing.T) {
@@ -51,4 +62,36 @@ func TestIncrementalPassHistory(t *testing.T) {
 			t.Fatal(got, want, err, e)
 		}
 	}
+}
+
+func TestSnapshotLandingsMatchGit(t *testing.T) {
+	f := newFixture(t)
+	root := f.git("rev-parse", "HEAD")
+	makeCommit := func(parent, message string) string {
+		return f.git("commit-tree", root+"^{tree}", "-p", parent, "-m", message)
+	}
+	check := func(tip string, n, calls int) {
+		t.Helper()
+		var q Queue
+		before := gitRuns(f.repo.Dir)
+		_, err := f.repo.historyWithQueue(tip, 0, n, &q)
+		if got := gitRuns(f.repo.Dir) - before; err != nil || got != calls {
+			t.Fatalf("%s: %d calls, want %d: %v", tip, got, calls, err)
+		}
+		want, err := f.repo.landings(tip, "", keepTimings)
+		if err != nil || !reflect.DeepEqual(q.Landed, want) {
+			t.Fatalf("got %+v, want %+v: %v", q.Landed, want, err)
+		}
+	}
+	check(root, 60, 0)
+	message := "Merge topic\n\nTitle\n\nTrib-Landed: topic request=" + root + " waited=2 together=3"
+	tip := makeCommit(root, message)
+	check(tip, 60, 1)
+	check(makeCommit(tip, "next"), 1, 1)
+	check(makeCommit(tip, message+"\nTrib-Landed: other request="+root), 60, 2)
+	check(makeCommit(tip, "bad\n\nTrib-Landed: missing"), 60, 2)
+	for range keepTimings - 1 {
+		tip = makeCommit(tip, message)
+	}
+	check(tip, keepTimings, 1)
 }

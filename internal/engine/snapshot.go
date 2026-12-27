@@ -142,7 +142,7 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		if url, err := t.repo.git("remote", "get-url", remoteName); err == nil {
 			s.Repo = strings.TrimSuffix(path.Base(url), ".git")
 		}
-		if s.Queue, err = t.repo.queue(branch, head); err != nil {
+		if s.Queue, err = t.repo.queueDetails(branch, head); err != nil {
 			return nil, err
 		}
 		if lines, err = t.hotfixLines(ref, config, s.Queue); err != nil {
@@ -173,7 +173,7 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		}
 	}
 	// Go past the last tag and through recent events, but not all of a long history.
-	s.Commits, err = t.repo.history(head, 0, min(max(furthest+8, 60), 200))
+	s.Commits, err = t.repo.historyWithQueue(head, 0, min(max(furthest+8, 60), 200), s.Queue)
 	return s, err
 }
 
@@ -329,13 +329,21 @@ func eachTrailer(key string) string {
 
 // history lists commits from a ref back, following first parents.
 func (r Repo) history(ref string, skip, n int) ([]Commit, error) {
+	return r.historyWithQueue(ref, skip, n, nil)
+}
+
+var historyFormat = "--format=%H%n%P%n%an%n%cI%n" + trailers(landedTrailer) + "%n" + trailers(quarantineTrailer) + "%n" +
+	trailers(backTrailer) + "%n" + trailers(revertTrailer) + "%n" + trailers(hotfixTrailer) + "%n%s%n%b"
+
+func (r Repo) historyWithQueue(ref string, skip, n int, q *Queue) ([]Commit, error) {
 	out, err := r.git("log", "--first-parent", fmt.Sprint("--skip=", skip), fmt.Sprint("--max-count=", n),
-		"-z", "--format=%H%n%P%n%an%n%cI%n"+trailers(landedTrailer)+"%n"+trailers(quarantineTrailer)+"%n"+
-			trailers(backTrailer)+"%n"+trailers(revertTrailer)+"%n"+trailers(hotfixTrailer)+"%n%s%n%b", ref)
+		"-z", historyFormat, ref)
 	if err != nil {
 		return nil, err
 	}
 	var commits []Commit
+	var landed []Landing
+	collect := q != nil && skip == 0
 	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
 		f := strings.SplitN(entry, "\n", 11)
 		if len(f) != 11 {
@@ -349,14 +357,45 @@ func (r Repo) history(ref string, skip, n int) ([]Commit, error) {
 			Quarantined: strings.Fields(f[5]), Back: strings.Fields(f[6]), Reverts: f[7], Hotfixes: words(f[8:9]),
 			Makers: readMakers(said(f[10], agentTrailer), said(f[10], personTrailer)).or(f[2])}
 		c.parent, _, _ = strings.Cut(f[1], " ")
+		l := Landing{Together: 1}
 		if f[4] != "" {
-			l := Landing{Together: 1}
 			l.read(f[4])
 			c.Branch, c.Waited, c.Together, c.Run = l.Branch, l.Waited, l.Together, l.Run
 		}
+		if collect && len(landed) < keepTimings {
+			if !ordinaryLanding(f[9], f[10], f[4]) || f[4] != "" && l.Request == "" {
+				collect = false
+			} else if l.Request != "" {
+				l.Commit, l.Time = c.SHA, when
+				l.Title, _, _ = strings.Cut(f[10], "\n")
+				landed = append(landed, l)
+			}
+		}
 		commits = append(commits, c)
 	}
+	if q != nil {
+		if !collect || len(landed) < keepTimings && commits[len(commits)-1].parent != "" {
+			landed, err = r.landings(ref, "", keepTimings)
+			if err != nil {
+				return nil, err
+			}
+		}
+		q.Landed = landed
+	}
 	return commits, nil
+}
+
+// landings counts grep matches before filtering out invalid requests and
+// joins duplicate trailers differently. Only reuse unambiguous records.
+func ordinaryLanding(subject, body, value string) bool {
+	const prefix = landedTrailer + ": "
+	if strings.Contains(subject, landedTrailer) {
+		return false
+	}
+	if value == "" {
+		return !strings.Contains(body, prefix)
+	}
+	return strings.Count(body, prefix) == 1 && strings.Contains("\n"+body+"\n", "\n"+prefix+value+"\n")
 }
 
 // GitHub and earlier TRIB merges name the branch in the subject

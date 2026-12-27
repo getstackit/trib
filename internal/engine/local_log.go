@@ -2,6 +2,7 @@ package engine
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -15,6 +16,9 @@ func localLogFormat(args []string) bool {
 			args[0] == "--first-parent" && args[1] == "--format=%s"
 	case 4:
 		return args[0] == "-z" && args[1] == "--format=%H %P%n%B" && strings.HasPrefix(args[2], "^")
+	case 6:
+		return args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
+			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat
 	case 5:
 		return args[0] == "--topo-order" && args[1] == "--boundary" && args[2] == workFormat && strings.HasPrefix(args[3], "^")
 	}
@@ -34,6 +38,9 @@ func (r Repo) localLog(args []string) (string, bool) {
 		c, ok := r.localCommit(id)
 		return strings.TrimRight(c.message, "\n"), ok
 	case "--first-parent":
+		if len(args) == 6 {
+			return r.shortHistory(id, args[1], args[2])
+		}
 		return r.passSubjects(id)
 	case "--topo-order", "-z":
 		base := args[len(args)-2][1:]
@@ -124,4 +131,40 @@ func (c localCommit) writeWork(out *strings.Builder, mark string) bool {
 	out.WriteString(strings.Join(fields, "\x00"))
 	out.WriteByte('\n')
 	return true
+}
+
+// For short first-parent histories of plain one-line commits there is
+// no body or trailer interpretation to do. Leave other messages to Git.
+func (r Repo) shortHistory(id, offset, limit string) (string, bool) {
+	skip, err := strconv.Atoi(strings.TrimPrefix(offset, "--skip="))
+	if err != nil || skip < 0 || skip >= shortWalk {
+		return "", false
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(limit, "--max-count="))
+	if err != nil || n <= 0 {
+		return "", false
+	}
+	var out strings.Builder
+	for i := range shortWalk {
+		c, ok := r.localCommit(id)
+		if !ok {
+			return "", false
+		}
+		if i >= skip {
+			title := strings.TrimSuffix(c.message, "\n")
+			if title == "" || strings.TrimSpace(title) != title || strings.ContainsAny(title, "\n:") {
+				return "", false
+			}
+			fields := []string{id, strings.Join(c.parents, " "), c.author, c.committed.Format(time.RFC3339),
+				"", "", "", "", "", title, ""}
+			out.WriteString(strings.Join(fields, "\n"))
+			out.WriteByte(0)
+			n--
+		}
+		if n == 0 || len(c.parents) == 0 {
+			return out.String(), true
+		}
+		id = c.parents[0]
+	}
+	return "", false
 }

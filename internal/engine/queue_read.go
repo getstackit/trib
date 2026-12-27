@@ -70,9 +70,21 @@ func (r Repo) queuePull(pulls *Pulls, branch, sha string) (*Pull, error) {
 	return r.closed(pulls, branch, sha)
 }
 
-// queue includes the details shown by status. Announcements can add tips,
-// so include them before indexing the branch dependencies.
 func (r Repo) queue(branch, head string) (*Queue, error) {
+	q, err := r.queueDetails(branch, head)
+	if err != nil {
+		return nil, err
+	}
+	if q.Landed, err = r.landings(head, "", keepTimings); err != nil {
+		return nil, err
+	}
+	return q, nil
+}
+
+// queueDetails leaves recent landings to the caller. A snapshot can read
+// them with its commit history. Include announcements before indexing
+// dependencies since they can add tips.
+func (r Repo) queueDetails(branch, head string) (*Queue, error) {
 	scan, err := r.scan(branch, head)
 	if err != nil {
 		return nil, err
@@ -104,9 +116,6 @@ func (r Repo) queue(branch, head string) (*Queue, error) {
 		}
 	}
 	q.nextSteps(branch)
-	if q.Landed, err = r.landings(head, "", keepTimings); err != nil {
-		return nil, err
-	}
 	asksForReview := func(branch string) bool {
 		if rep.Pulls == nil {
 			return false
