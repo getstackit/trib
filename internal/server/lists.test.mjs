@@ -79,9 +79,10 @@ test("closed pull requests stay reachable when there is no work in progress", ()
 
 test("a stack is whole where the first of it is, and elsewhere only what is there", () => {
   const steps = nodes => nodes.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key);
-  const first = section(spread, "checking");
-  assert.deepEqual(steps(first), ["piece a", "piece b", "step c", "step d", "step e", "step f"]);
-  assert.deepEqual(find(first, "progress")[0].children.map(n => n.className), ["checking", "checking", "ready", "ready", "held holds", "back trouble"]);
+  const queued = { ...spread, queue: { ...spread.queue, together: 64, requests: spread.queue.requests.map(r => r.state === "checking" ? { ...r, state: "waiting" } : r) } };
+  const first = section(queued, "line");
+  assert.deepEqual(steps(first), ["piece a", "piece b", "piece c", "piece d", "step e", "step f", "piece alone", "piece e"]);
+  assert.deepEqual(find(first, "progress")[0].children.map(n => n.className), ["ready", "ready", "ready", "ready", "held holds", "back trouble"]);
   assert.deepEqual(folded(first), []);
   const line = section(spread, "line");
   assert.equal(find(line, "progress").length, 0);
@@ -106,8 +107,8 @@ test("the forecast is only there for what the river doesn’t say", () => {
 });
 
 test("a long stack folds up what of it is elsewhere", () => {
-  const long = { ...spread, queue: { ...spread.queue, requests: Array.from({ length: 10 }, (_, i) => work(`s${i}`, i ? "held" : "checking", i ? { on: `s${i - 1}`, why: "waits" } : {})) } };
-  assert.deepEqual(folded(section(long, "checking")), ["9 more of this stack are held"]);
+  const long = { ...spread, queue: { ...spread.queue, requests: Array.from({ length: 10 }, (_, i) => work(`s${i}`, i ? "returned" : "waiting", i ? { on: `s${i - 1}`, why: "waits" } : {})) } };
+  assert.deepEqual(folded(section(long, "line")), ["9 more of this stack are handed back"]);
 });
 
 test("one predicted batch has its own progress alongside the landing", () => {

@@ -3,6 +3,7 @@
 @import "parts/causes.css";
 @import "parts/chart.css";
 @import "parts/dials.css";
+@import "parts/gauges.css";
 @import "parts/headline.css";
 @import "parts/icon.css";
 @import "parts/line.css";
@@ -268,7 +269,7 @@ h2 + .part, #happened > .part:first-child { padding-top: var(--beside); }
 #list > * + h2 { margin-top: var(--apart); }
 .none { padding: .75rem 0; color: var(--quiet); font-size: var(--text); }
 #list summary:not(.line) { min-height: 32px; overflow-wrap: anywhere; }
-#list > details:not(.piece) > summary { margin-left: var(--indent); }
+#list > details:not(.piece) > summary:not(.line) { margin-left: var(--indent); }
 .piece { overflow-wrap: anywhere; }
 .piece.bad .by { color: var(--bad); }
 .piece > :not(summary) { margin-left: var(--indent); }

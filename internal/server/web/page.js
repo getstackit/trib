@@ -393,15 +393,14 @@ $("work").addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset;
   if (!to) return;
   // A square is too small for a finger, which gets the list of all workers instead.
-  const place = matchMedia("(hover: hover)").matches && !mobile.matches ? workerOf(placeAt(e)) && placeAt(e) : "";
+  const tipped = placeAt(e), one = matchMedia("(hover: hover)").matches && !mobile.matches && workerOf(tipped), place = one ? tipped : tipped && "workers";
   explained("");
-  if (place) return show(place === view.show && !view.find ? "events" : place);
+  if (place) return place === view.show && !view.find ? undefined : show(place);
   const name = to.piece ?? under(e)?.piece.name;
   tip();
-  // Picking the same again lets go of it.
+  // Picking the same again in the river changes nothing. Close lets go of it.
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
-  if (again) show("events");
-  else show(to.show, name);
+  if (!again) show(to.show, name);
   revealRow();
 });
 // A branch can appear in several lists. Pointing at it in either view finds it in the other.

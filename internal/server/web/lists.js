@@ -3,6 +3,7 @@ import { checksText } from "./flow.js";
 import { checksOf } from "./parts.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
+import { landing } from "./landing.js";
 import { view } from "./view.js";
 import { closedOf, holder, linkOf, others, runsOf, sizeOf, standing } from "./work.js";
 import { age, el, length, personOf, plural, short, since } from "./words.js";
@@ -90,8 +91,9 @@ const approvalOf = stack => ({
 export const sessionName = a => a.session ? `${a.name} · ${a.session}` : `${a.name} (session unknown)`;
 
 // work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
-// where it is, and its key is another one if it is listed as work elsewhere.
-export function work(p, { step, end, elsewhere, holds, by } = {}) {
+// where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
+// its checks, for a list that says how they are doing.
+export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
   const track = el("button", "fold", view.track === p.name ? "Stop following" : "Follow branch");
   track.type = "button";
   track.dataset.track = p.name;
@@ -104,7 +106,7 @@ export function work(p, { step, end, elsewhere, holds, by } = {}) {
     ...(p.agents ?? []).map(a => el("p", "detail", sessionName(a))),
     p.first?.why ? el("p", "why", `Put first: ${p.first.why}`) : null,
     p.folders?.length ? el("p", "detail", `changes ${p.lines ? `${plural(p.lines, "line")} in ` : ""}${p.folders.map(folderName).join(", ")}`) : null,
-    p.running?.length ? checksOf(p.running) : p.ring ? el("p", "detail", checksText(p)) : null,
+    bare ? null : p.running?.length ? checksOf(p.running) : p.ring ? el("p", "detail", checksText(p)) : null,
     p.run ? runLink(p.run, p.name) : null,
     p.evidence ? el("p", "detail", "Evidence for this tip · ", p.passed.map(name => `${name} @ ${short(p.evidence[name])}`).join(", ")) : null,
     p.unproven?.length ? el("p", "detail", `No matching evidence · ${p.unproven.join(", ")}`) : null,
@@ -176,6 +178,28 @@ function member(p, m) {
   return line("div", { sign: dot(p.state), title: m.title || m.branch, by: [nameOf({ text: `#${m.pr}`, url: m.url }), ` · ${note}`] }, "piece member");
 }
 
+// packs lists this work with one line for each stack, which opens to its steps. At the end of each
+// is what ends says of it.
+export function packs(key, pieces, ends) {
+  const listed = [], seen = new Set();
+  for (const p of pieces) {
+    if (seen.has(p)) continue;
+    const group = p.group ?? [p], here = group.filter(o => pieces.includes(o)), rest = group.filter(o => !pieces.includes(o)), n = sizeOf(group);
+    for (const o of here) seen.add(o);
+    const end = o => el("span", "time", ends(o));
+    if (sizeOf(here) === 1) {
+      listed.push([work(p, { by: n > 1 ? `step ${stepOf(p)} of ${n}` : "", end: end(p), bare: true }), 1]);
+      continue;
+    }
+    const steps = here.flatMap(o => [...others(o).map(m => member(o, m)), work(o, { step: stepOf(o) + others(o).length, end: end(o), bare: true })]);
+    const names = [...new Set(here.map(o => o.author))].join(", "), failed = here.find(o => o.trouble);
+    listed.push([more(`pack ${p.name}`, line("summary", { sign: dot(failed ? "checking trouble" : "checking"), title: p.title,
+      by: [names, rest.length ? `${sizeOf(here)} of a stack of ${n}` : `stack of ${n}`].join(" · "), end: end(p) }), ...steps, rest.length ? el("p", "detail", elsewhere(rest)) : null), sizeOf(here)]);
+  }
+  const later = listed.slice(atFirst), left = later.reduce((n, [, size]) => n + size, 0);
+  return [...listed.slice(0, atFirst).map(([part]) => part), later.length ? more(`rest ${key}`, `Show ${left} more`, ...later.map(([part]) => part)) : null];
+}
+
 // lines lists exactly these pieces, and those of one stack together.
 function lines(key, pieces, first = atFirst) {
   const parts = [], seen = new Set();
@@ -192,7 +216,7 @@ function lines(key, pieces, first = atFirst) {
   return [...parts.filter(([, later]) => !later).map(([part]) => part), rest.length ? more(`rest ${key}`, `Show ${left} more`, ...rest) : null];
 }
 
-const heading = (text, note) => el("h3", "part", text, note ? el("span", "detail", ` ${note}`) : null);
+export const heading = (text, note) => el("h3", "part", text, note ? el("span", "detail", ` ${note}`) : null);
 const none = text => el("p", "none", text);
 
 function groupNames(p, by) {
@@ -211,7 +235,7 @@ export function groupsOf(pieces, by) {
   return [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 }
 
-function grouped(pieces, by) {
+export function grouped(pieces, by) {
   return groupsOf(pieces, by).map(([name, of]) => {
     const label = by === "folder" ? name ? folderName(name) : "no files yet" : name;
     return more(`${by} ${name}`, `${label} · ${plural(of.length, "piece")}`, ...of.map(p => work(p)));
@@ -227,6 +251,7 @@ export function listStretch(data, stretch, pieces, by) {
   const title = el("h2", "", stretch.name, el("span", "detail", ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
   const left = stretch.key === "drafts" ? closed(pieces) : [];
   if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
+  if (stretch.key === "checking") return landing(data, stretch, pieces, by);
   if (by) return [title, ...grouped(of, by)];
   if (stretch.batches) {
     const ahead = of[0].ahead;

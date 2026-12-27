@@ -8,6 +8,7 @@ export const phone = [
 
 export const wide = [
   ["a stretch of the river", ".band", () => Boolean($("list").querySelector(".piece"))],
+  ["the same stretch again", ".band", () => $("work").classList.contains("picked") && Boolean($("list").querySelector(".piece"))],
   ["a work row highlights its dot", () => document.querySelector("#list .piece > summary").focus(), () => Boolean($("dots").querySelector(".pip.pointed"))],
   ["a dot highlights its row", () => {
     const band = document.querySelector(".band");

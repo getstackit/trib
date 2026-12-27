@@ -115,6 +115,18 @@ export const busy = change => snapshot((d, o) => {
   change?.(d, o);
 });
 
+// together is a group of work that lands at once, with a stack of which one step is still queued.
+// The checks get what is given besides.
+const together = (...checks) => snapshot((d, { queue: q }) => {
+  const at = { since: ago(95) }, on = (name, below, title, state) => request(name, title, "ann", state, { ...at, on: below, time: minutes(14) });
+  q.requests = [request("cart/total", "Round totals in the cart", "sam", "checking", { ...at, time: minutes(21) }),
+    request("search/index", "Index products by name", "ann", "checking", { ...at, time: minutes(16) }), on("search/box", "search/index", "Add a search box to the header", "checking"),
+    on("search/filters", "search/box", "Filter results by size and color", "waiting"), request("stock/api", "Read stock from the new API", "lee", "checking", { ...at, time: minutes(9) }), request("mail/queue", "Send mail from a queue", "kim", "waiting")];
+  q.worker.checks = [{ name: "format", state: "passed", seconds: 1.4, typical_seconds: 1.2, tape: "format" }, { name: "vet", state: "passed", reused: true }, ...checks];
+  q.worker.pool = { ...pool(), waiting: {}, next: [] };
+});
+const typically = (seconds, check) => ({ ...check, typical_seconds: seconds });
+
 // sessionsAt is work of n sessions, of which plan puts some at each place in the river.
 const verbs = ["Add", "Fix", "Speed up", "Test", "Rename", "Simplify", "Log", "Document"], things = ["the basket total", "search filters", "card errors", "the price list", "stock imports", "mail retries", "the login page", "address lookup", "refunds", "invoice exports", "gift cards", "the order history", "delivery slots"];
 const sessionsAt = (n, plan) => busy((d, { queue: q }) => {
@@ -222,6 +234,9 @@ export const states = {
       Array.from({ length: 8 - i }, (_, j) => ({ check, by: "land", branch: "cart/total", commit: at(j), time: minutes(70 + j * 200), failed: 1 })));
   }),
   busy: () => busy(),
+  landing: () => together(typically(101, running("test", 40)), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })),
+  landingSlow: () => together(typically(30, running("test", 94)), typically(30, { name: "browsers", state: "passed", seconds: 41, tape: "browsers" })),
+  landingFailed: () => together(typically(101, running("test", 90)), typically(80, { name: "browsers", state: "failed", seconds: 38, tape: "browsers" })),
   fewSessions, manySessions,
   fourWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(4)); }),
   manyWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(16)); }),
