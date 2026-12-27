@@ -117,8 +117,13 @@ func (r Repository) output(ctx context.Context, env []string, input string, args
 	}
 	cmd.Stdin = strings.NewReader(input)
 	// Killed outright, git leaves its lock files behind, and nothing can change those refs again.
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	cmd.WaitDelay = time.Second // git's helpers can outlive it and hold its output open
+	cmd.Cancel = func() error {
+		cmd.WaitDelay = time.Second // nobody wants the answer any more
+		return cmd.Process.Signal(syscall.SIGTERM)
+	}
+	// Git's helpers can outlive it and hold its output open. On a busy machine the last of what
+	// git said can also take more than a second to get here.
+	cmd.WaitDelay = 10 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	run := r.Exec

@@ -124,6 +124,22 @@ func TestTreeFilesPackedAndMissing(t *testing.T) {
 	}
 }
 
+// Something can hold on to git's output for a moment after git is done. The answer is good.
+func TestLateOutputCounts(t *testing.T) {
+	t.Parallel()
+	r := Repository{Dir: t.TempDir(), Exec: func(cmd *exec.Cmd) error {
+		sh, err := exec.LookPath("sh")
+		if err != nil {
+			return err
+		}
+		cmd.Path, cmd.Args = sh, []string{"sh", "-c", "(sleep 1.5; echo late) & echo said"}
+		return cmd.Run()
+	}}
+	if out, err := r.Run(t.Context(), "log"); err != nil || out != "said\nlate" {
+		t.Errorf("got %q, %v", out, err)
+	}
+}
+
 // A fetch that is stopped while it holds the locks on refs has to give them back, or no
 // later fetch can change those refs.
 func TestAStoppedFetchLeavesNoLocks(t *testing.T) {
