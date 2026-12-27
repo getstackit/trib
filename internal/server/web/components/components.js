@@ -327,7 +327,7 @@ const components = [
       ["One commit", () => says("0001", "Show delivery dates in the basket")], ["Several landed as one", () => says("0002", "Cache the price list")]] },
     { name: "Events", about: "What happened, newest first. An icon says what sort of thing it is, and is red if that failed. Its words are like all others, because it is over.", code: "events.js draw", examples: [
       ["Single ones, one picked", list(happened.single, { spot: { n: happened.single[2].n, found: true } })], ["Something with steps", list(happened.steps)], ["Its steps", list(happened.steps, { open: "details" })],
-      ["Landing runs", list(happened.runs)], ["Each step of a run", list(happened.runs, { about: { run: "4" } })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],
+      ["Run outcomes", list(happened.outcomes)], ["Landing runs", list(happened.runs)], ["Each step of a run", list(happened.runs, { about: { run: "4" } })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],
       ["None yet", list([])], ["A search without matches", list([], { find: "x" })], ["More can’t be loaded", list(happened.single.slice(0, 2), { more: true, breaks: true })]] },
     { name: "Worker list", about: "What each worker runs, and what waits.", code: "workers.js view", examples: [
       ["Busy", () => listed(workers(pooled()))], ["Sixteen workers", () => listed(workers(pooled(crew(16))))], ["More parts than workers", () => listed(workers(pooled({ crowded: 4, room: 2 })))], ["No worker takes a check", () => listed(workers(pooled({ waiting: { soak: 1 }, no_taker: ["soak"], next: [{ check: "soak", kind: "soak", commit: "", since: ago(131) }] })))],

@@ -347,6 +347,18 @@ func (o *observer) changed(before, handed map[string]string, open map[string]ope
 				e.Time = q.Time
 			}
 		case c.drops == tip.branch:
+			// On branch-only remotes publishRequest can hide the notice with
+			// a drop marker. It reappears after the request lands. A real
+			// drop of unmerged work can also lack a start time.
+			if a := tip.notice; a != nil && a.dropped && a.title == "" && !seen {
+				landed, err := o.repo.contains(head, a.head)
+				if err != nil {
+					return nil, err
+				}
+				if landed {
+					continue
+				}
+			}
 			e.Kind, e.Landing = WorkDropped, over(tip.branch)
 			e.did(c.by, c.author)
 		case started != nil && started.sha == tip.sha:

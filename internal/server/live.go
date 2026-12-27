@@ -406,6 +406,19 @@ func (w wanted) about(events []engine.Event, of [][]string) map[string]bool {
 		return around(events, w.run)
 	}
 	things := map[string]bool{}
+	if w.stage != "" {
+		// The stage names checks, but the work and the outcome name only the run.
+		for i, e := range events {
+			if e.Stage == w.stage {
+				for _, key := range of[i] {
+					if strings.HasPrefix(key, "run ") {
+						things[key] = true
+					}
+				}
+			}
+		}
+		return things
+	}
 	if w.work == "" && w.commit == "" {
 		return things
 	}

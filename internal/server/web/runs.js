@@ -2,14 +2,16 @@
 // some work: it goes on top of the branch, is checked once, and then it lands or it doesn't.
 import { clock, length, list, pieceIs } from "./words.js";
 
-const ends = { "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
+export const runIcon = state => ({ landed: "merged", passed: "passed", interrupted: "returned", postponed: "held", running: "started" })[state] ?? "failed";
+
+const ends = { "hotfix-landed": "landed", "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
 
 // around says the same as in groups.go: a run, those that checked its work, the one it was split from, and those that what
 // it left undone was tried in next. It takes all events, newest first.
 export function around(id, all) {
   const found = new Set([id]), left = new Set();
   for (const e of all.toReversed()) {
-    if (e.run === id && e.branch) left[["work-landed", "work-returned"].includes(e.kind) ? "delete" : "add"](e.branch);
+    if (e.run === id && e.branch) left[["work-landed", "hotfix-landed", "work-returned"].includes(e.kind) ? "delete" : "add"](e.branch);
     else if (e.run && left.delete(e.branch)) found.add(e.run);
     if (e.run === id) for (const before of [e.from, ...e.checked ?? []]) if (before) found.add(before);
     if (e.from === id) found.add(e.run);
@@ -64,6 +66,9 @@ export function runOf(id, steps, all = steps) {
       }
       continue;
     }
+    if (e.kind === "run-started") {
+      for (const branch of e.branches ?? []) if (!work.has(branch)) work.set(branch, { branch, title: branch });
+    }
     if (!e.branch) continue;
     const w = work.get(e.branch) ?? { branch: e.branch };
     work.set(e.branch, Object.assign(w, { title: e.title || w.title || e.branch, by: e.by || w.by }));
@@ -90,6 +95,7 @@ export const failedRun = run => ["split", "failed", "stopped"].includes(run.stat
 // headlineOf says in one line what became of it.
 export function headlineOf(run) {
   const n = run.work.length, one = run.work[0]?.title ?? "Nothing", them = n === 1 ? one : `${n} together`;
+  if (!n) return "Landing run";
   const failed = run.failed.length ? `failed ${list(run.failed)}` : "couldn’t land";
   switch (run.state) {
     case "landed": {

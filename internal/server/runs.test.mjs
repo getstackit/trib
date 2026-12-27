@@ -116,3 +116,11 @@ test("a check that was stopped says after how long and why", () => {
   const steps = [event("check-started", "10", { check: "test", branch: "d" }), event("check-stopped", "10", { check: "test", branch: "d", seconds: 5, why: "vet failed" })].reverse();
   assert.equal(noteOf(runOf("10", steps).checks[0]), "stopped after 5.0s: vet failed");
 });
+
+test("hotfixes finish their run and only passes earn a checkmark", async () => {
+  const { runIcon } = await import("./web/runs.js");
+  const hotfix = event("hotfix-landed", "h", { branch: "fix", title: "Restore checkout", stage: "production" });
+  assert.equal(headlineOf(runOf("h", [hotfix])), "Landed Restore checkout");
+  assert.equal(runIcon("passed"), "passed");
+  for (const state of ["interrupted", "postponed"]) assert.equal(runIcon(state) === "passed", false);
+});
