@@ -114,6 +114,16 @@ func writeTests(wr io.Writer, s engine.TestSummary, ref string, now time.Time) e
 	}
 	part("muted, so their failures don't count", s.Muted, func(t engine.TestNews) string {
 		said := fmt.Sprintf("until %s, by %s: %s", t.Mute.Until.Local().Format("Mon 2 Jan 15:04"), t.Mute.By, t.Mute.Why)
+		if t.Mute.Until.Sub(now) <= 24*time.Hour {
+			said += ", expires within a day"
+		}
+		if t.Streak > 0 {
+			prefix := ""
+			if t.AtLeast {
+				prefix = "at least "
+			}
+			said += fmt.Sprintf(", passed %s%s in a row", prefix, plural(t.Streak, "time"))
+		}
 		if t.Let > 0 {
 			said += fmt.Sprintf("; %s let through", plural(t.Let, "failure"))
 		}
@@ -131,6 +141,13 @@ func writeTests(wr io.Writer, s engine.TestSummary, ref string, now time.Time) e
 			said += fmt.Sprintf("; %d more failed for good", more)
 		}
 		return said
+	})
+	part("previous failures in tests no longer reported", s.Inactive, func(t engine.TestNews) string {
+		label := fmt.Sprintf("%s, %d intermittent, last %s ago", plural(t.Failed, "failure"), t.Flaky, seconds(now.Sub(t.Last.Time).Seconds()))
+		if t.Group != "" {
+			label += " in " + t.Group
+		}
+		return label
 	})
 	part("got slower", s.Slower, func(t engine.TestNews) string {
 		return fmt.Sprintf("%s lately, %s before", seconds(t.Lately), seconds(t.Usually))

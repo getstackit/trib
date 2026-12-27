@@ -205,3 +205,30 @@ func TestFailureDetailsStayWithTheirAttemptAfterARename(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestMuteStreakStartsAtMuteAndRestartsAfterFailure(t *testing.T) {
+	var book TestBook
+	book.add(ran(bookStart, "k", "-a"))
+	book.add(ran(bookStart, "k", "a"))
+	since := bookStart.Add(time.Hour)
+	mutes := []Mute{{Time: since, Until: since.Add(muteTime), Check: "test", Group: "g", Name: "a"}}
+	muted := func() TestNews { return book.summary(since.Add(2*time.Hour), mutes).Muted[0] }
+	if muted().Streak != 0 {
+		t.Fatal("counted a pass before muting")
+	}
+	for i := range mostRuns + 1 {
+		book.add(ran(since.Add(time.Duration(i)*time.Second), "k", "a"))
+	}
+	if n := muted(); !n.AtLeast || n.Streak != mostRuns {
+		t.Fatal(n)
+	}
+	failure := ran(since.Add(time.Hour), "k", "-a")
+	failure.muted = []string{"g:a"}
+	failure.passed = true
+	book.add(failure)
+	book.add(ran(since.Add(time.Hour), "k", "a"))
+	book.add(ran(since.Add(time.Hour), "k", "~a"))
+	if n := muted(); n.Streak != 1 || n.AtLeast || n.Let != 1 {
+		t.Fatal(n)
+	}
+}

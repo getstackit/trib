@@ -115,11 +115,17 @@ export async function act({ do: what, about }, typed, changed) {
   changed();
 }
 
+export function muteProgress(t) {
+  const streak = t.streak ? `${t.at_least ? "At least " : ""}${t.streak} ${t.streak === 1 ? "pass" : "passes"} in a row.` : "";
+  const letThrough = t.let ? `${plural(t.let, "failure")} didn’t hold up work.` : "No failures were let through.";
+  return [streak, letThrough].filter(Boolean).join(" ");
+}
+
 function muted(data, t) {
   const m = t.mute, whole = m.name === t.name ? "" : `, with all of ${m.name}`;
   const d = more(`test ${t.check} ${t.name}`, line("summary", { sign: dot("closed"), title: broken(t.name), by: left(m.until), time: t.last ? day(t.last.time) : "" }),
     el("p", "detail", `Muted by ${m.by} ${age(since(m.time))} ago${whole}${m.why ? `: ${m.why}` : ""}`),
-    el("p", "detail", t.let ? `Since then ${plural(t.let, "failure")} didn’t hold up work.` : "It hasn’t failed since then."),
+    el("p", "detail", muteProgress(t)),
     t.last ? el("p", "detail", lastTime(t.last)) : null, history(t), t.last?.said ? el("pre", "", t.last.said) : null,
     el("p", "detail", `In ${t.check}${t.group ? `, ${t.group}` : ""}`), decide(data, t));
   d.className = "piece";
@@ -136,6 +142,14 @@ function random(data, t) {
   return d;
 }
 
+function inactive(t) {
+  const d = more(`inactive ${t.check} ${t.name} ${t.group ?? ""}`, line("summary", { sign: dot("trouble"), title: broken(t.name), by: t.check, time: day(t.last.time) }),
+    el("p", "detail", `${plural(t.failed, "failure")}, ${t.flaky} intermittent. ${lastTime(t.last)}`),
+    t.group ? el("p", "detail", t.group) : null, history(t), t.last.said ? el("pre", "", t.last.said) : null);
+  d.className = "piece";
+  return d;
+}
+
 const slower = t => line("div", { sign: dot("late"), title: broken(t.name), by: `${length(t.usually)} before · ${t.check}`, time: length(t.lately) });
 const skipped = t => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why, t.check].filter(Boolean).join(" · "), loud: true });
 
@@ -143,13 +157,14 @@ const part = (title, note, all, draw) => all.length ? [el("h3", "part", title, n
 
 // listOf draws the list.
 export function listOf(report, data) {
-  const muting = report.muted ?? [];
+  const muting = report.muted ?? [], previous = report.inactive ?? [];
   const nodes = [el("h2", "", "Tests"), el("p", "detail", `${plural(report.known, "test")} in ${plural(report.checks.length, "check")}. In 14 days ${report.flaky || "none"} of ${plural(report.runs, "run")} failed at random${report.wasted ? `, which cost ${cost(report.wasted)} of worker time` : ""}.`),
     ...part("Muted", "can fail without holding up work", muting, t => muted(data, t)),
     ...part("Fail at random", "failed, then passed on the same files", report.random, t => random(data, t)),
+    ...part("Previous failures", "tests no longer reported", previous, inactive),
     ...part("Got slower", "", report.slower, slower),
     ...part("Never run", "", report.skipped, skipped)];
-  if (!muting.length && !report.random.length && !report.slower.length && !report.skipped.length) nodes.push(el("p", "none", "None of them needs a look."));
+  if (!previous.length && !muting.length && !report.random.length && !report.slower.length && !report.skipped.length) nodes.push(el("p", "none", "None of them needs a look."));
   return nodes;
 }
 

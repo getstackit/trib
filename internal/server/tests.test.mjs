@@ -10,3 +10,9 @@ test("the last failure says when it was, where and for what", () => {
   assert.match(lastTime({ time, commit: "0123456789".repeat(4) }), /, for 01234567\.$/);
   assert.match(lastTime({ time: new Date() }), /^Last at .*:.*\.$/);
 });
+
+test("a muted test reports passes and failures let through separately", async () => {
+  const { muteProgress } = await import("./web/tests.js");
+  assert.equal(muteProgress({ streak: 60, at_least: true }), "At least 60 passes in a row. No failures were let through.");
+  assert.equal(muteProgress({ streak: 1, let: 2 }), "1 pass in a row. 2 failures didn’t hold up work.");
+});
