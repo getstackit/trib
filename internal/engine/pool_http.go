@@ -62,6 +62,8 @@ func (p *Pool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.serve(w, r)
 	case r.Method != http.MethodPost:
 		http.Error(w, "only POST", http.StatusMethodNotAllowed)
+	case r.URL.Path == LoadPath:
+		p.tellLoad(w, r)
 	case r.URL.Path == NextPath:
 		p.next(w, r)
 	case strings.HasPrefix(r.URL.Path, AnswerPath):

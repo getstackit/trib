@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"sync"
@@ -153,19 +154,28 @@ func (t *Trib) Scale(name string, scale Scale) error {
 	if !ok {
 		return fmt.Errorf("-scale needs -workers")
 	}
+	if err := checkScaler(name); err != nil {
+		return err
+	}
+	pool.most = scale.Max
+	pool.scale = func(ctx context.Context) { pool.keep(ctx, scale, askForWorkers(ctx, t.repo, name, pool.password)) }
+	return nil
+}
+
+func checkScaler(name string) error {
 	if !cfg.ValidName(name) {
 		return fmt.Errorf("-scale-with needs the name of an adapter, in lowercase letters, digits, - or _, and not %q", name)
 	}
-	pool.most = scale.Max
-	pool.scale = func(ctx context.Context) {
-		pool.keep(ctx, scale, func(want int) (adapter.WorkersAnswer, error) {
-			var answer adapter.WorkersAnswer
-			err := t.repo.askAdapter(ctx, "trib-workers-"+name, adapter.WorkersRequest{Version: adapter.Version, Ask: "workers", Want: want}, &answer,
-				WorkPasswordVariable+"="+pool.password)
-			return answer, err
-		})
-	}
 	return nil
+}
+
+func askForWorkers(ctx context.Context, repo Repo, name, password string) func(int) (adapter.WorkersAnswer, error) {
+	return func(want int) (adapter.WorkersAnswer, error) {
+		var answer adapter.WorkersAnswer
+		err := repo.askAdapter(ctx, "trib-workers-"+name, adapter.WorkersRequest{Version: adapter.Version, Ask: "workers", Want: want}, &answer,
+			WorkPasswordVariable+"="+password)
+		return answer, err
+	}
 }
 
 // startScaling returns a shutdown function that waits for the last adapter
@@ -183,22 +193,28 @@ func (p *Pool) startScaling(ctx context.Context) func() {
 // keep makes sure that there are as many workers as there should be, until ctx is cancelled.
 // Those that are there then stay, for the next trib watch.
 func (p *Pool) keep(ctx context.Context, scale Scale, ask func(want int) (adapter.WorkersAnswer, error)) {
+	keepWorkers(ctx, scale, p.out, p.load, func(want int) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.wanted = &want
+	}, ask)
+}
+
+func keepWorkers(ctx context.Context, scale Scale, out io.Writer, look func() load, wants func(int), ask func(want int) (adapter.WorkersAnswer, error)) {
 	// Workers that are still there from before connect first. They may talk to the last trib
 	// watch until that ends, and to ask for fewer meanwhile would replace them all for nothing.
 	began := time.Now()
 	pause(ctx, scaleAfter)
-	for ctx.Err() == nil && p.load().workers == 0 && time.Since(began) < scaleAgain {
+	for ctx.Err() == nil && look().workers == 0 && time.Since(began) < scaleAgain {
 		pause(ctx, scaleEvery)
 	}
 	pause(ctx, scaleEvery) // for the others, which come at about the same time
-	s := scaler{Scale: scale, want: p.load().workers}
+	s := scaler{Scale: scale, want: look().workers}
 	asked, said, trouble := time.Time{}, -1, ""
 	for ctx.Err() == nil {
-		l := p.load()
+		l := look()
 		want := s.decide(time.Now(), l)
-		p.mu.Lock()
-		p.wanted = &want
-		p.mu.Unlock()
+		wants(want)
 		if want != said || time.Since(asked) >= scaleAgain {
 			answer, err := ask(want)
 			if ctx.Err() != nil {
@@ -215,10 +231,10 @@ func (p *Pool) keep(ctx context.Context, scale Scale, ask func(want int) (adapte
 				why = err.Error()
 			}
 			if want != said {
-				fmt.Fprintf(p.out, "wants %s\n", plural(want, "worker"))
+				fmt.Fprintf(out, "wants %s\n", plural(want, "worker"))
 			}
 			if why != trouble && why != "" {
-				fmt.Fprintf(p.out, "about starting workers: %s\n", why)
+				fmt.Fprintf(out, "about starting workers: %s\n", why)
 			}
 			asked, said, trouble = time.Now(), want, why
 		}

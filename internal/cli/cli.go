@@ -176,7 +176,8 @@ var commands = []command{
                                          already passed; 0 for never
 `, verifyCommand},
 	{"work", `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
-                                         clone or an empty repository; it fetches from there
+                                         clone or an empty repository; it fetches from there;
+                                         for a trib host -watch, those of all its projects
       -take fast=4,soak=3                how many checks of which stages to run at once;
                                          other=1 is for the rest, and all if left out;
                                          release=1 takes only the steps of deployments
@@ -285,6 +286,17 @@ var commands = []command{
                                          with a trib watch that runs elsewhere
       -people name                       with -pages, let people sign in and see the
                                          projects that they have access to
+      -watch                             only run a trib watch for each of the projects in
+                                         TRIB_PROJECTS; -addr is where workers connect, and
+                                         each one takes work from all projects
+      -page http://...                   with -watch, the page of trib host -pages
+      -keys dir                          with -watch, SSH keys that are for one project,
+                                         in files with the projects' names
+      -share TRIB_ADAPTER_...            with -watch, which TRIB_ADAPTER_ variables all
+                                         projects get, by how they begin; the first project
+                                         gets all of them
+      -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
+      -- -land ...                       with -watch, flags for each trib watch
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]
                                          look into the trib watch that runs in this clone, or

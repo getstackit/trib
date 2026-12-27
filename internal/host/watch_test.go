@@ -1,0 +1,148 @@
+package host_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/getstackit/trib/internal/host"
+)
+
+const forWorkers = "a password for all workers"
+
+func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Host, *httptest.Server) {
+	t.Helper()
+	out := new(output)
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.WorkPassword = forWorkers
+	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: out, Program: program, Watching: &w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range projects {
+		if err := h.Put(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); h.Run(ctx) }()
+	srv := httptest.NewServer(h.Handler())
+	t.Cleanup(func() {
+		stop()
+		<-done
+		srv.CloseClientConnections()
+		srv.Close()
+		if t.Failed() {
+			t.Log(out)
+		}
+	})
+	return h, srv
+}
+
+// One worker does the checks of two projects, and work lands in both.
+func TestOneWorkerForAllProjects(t *testing.T) {
+	one, cloneOfOne := project(t, "'true'")
+	two, cloneOfTwo := project(t, "'true'")
+	keys := t.TempDir()
+	if err := os.WriteFile(filepath.Join(keys, "two"), []byte("a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, srv := watching(t, host.Watching{Flags: []string{"-land"}, Keys: keys}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
+
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	program, _ := os.Executable()
+	cmd := exec.Command(program, "work", "-for", srv.URL)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "TRIB_WORK_PASSWORD="+forWorkers)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+
+	for _, clone := range []string{cloneOfOne, cloneOfTwo} {
+		git(t, clone, "checkout", "-q", "-b", "more")
+		git(t, clone, "commit", "-q", "--allow-empty", "-m", "more")
+		eventually(t, "it lands", func() bool {
+			land := exec.Command(program, "land", "-wait", "5s")
+			land.Dir = clone
+			land.Env = append(os.Environ(), "GIT_AUTHOR_NAME=a", "GIT_COMMITTER_NAME=a", "GIT_AUTHOR_EMAIL=a@example.invalid", "GIT_COMMITTER_EMAIL=a@example.invalid")
+			said, err := land.CombinedOutput()
+			return err == nil && strings.Contains(string(said), "landed on main")
+		})
+	}
+
+	ssh := func(name string) string {
+		out, _ := exec.Command("git", "-C", h.Clone(name), "config", "core.sshCommand").Output()
+		return strings.TrimSpace(string(out))
+	}
+	if got := ssh("one"); got != "" {
+		t.Error("a project without a key of its own uses", got)
+	}
+	if got := ssh("two"); !strings.HasSuffix(got, "-i '"+filepath.Join(keys, "two")+"'") {
+		t.Error("a project with a key of its own uses", got)
+	}
+}
+
+func TestWhatWorkersCanReach(t *testing.T) {
+	one, _ := project(t, "'true'")
+	h, srv := watching(t, host.Watching{}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: one})
+	refs := "/work/git/info/refs?service=git-upload-pack"
+	eventually(t, "both listen", func() bool {
+		a, _ := ask(t, "GET", srv.URL+"/p/one"+refs, forWorkers, "")
+		b, _ := ask(t, "GET", srv.URL+"/p/two"+refs, forWorkers, "")
+		return a == http.StatusOK && b == http.StatusOK
+	})
+	for _, tt := range []struct {
+		path, password string
+		want           int
+	}{
+		{"/work/projects", forWorkers, http.StatusOK},
+		{"/work/projects", h.WorkPassword("one"), http.StatusUnauthorized},
+		{"/work/projects", "", http.StatusUnauthorized},
+		{refs, forWorkers, http.StatusOK}, // the first project
+		{refs, h.WorkPassword("two"), http.StatusUnauthorized},
+		{"/p/two" + refs, h.WorkPassword("two"), http.StatusOK},
+		{"/p/two" + refs, h.WorkPassword("one"), http.StatusUnauthorized},
+		{"/p/three" + refs, forWorkers, http.StatusUnauthorized},
+		{"/", forWorkers, http.StatusNotFound},
+		{"/projects.json", forWorkers, http.StatusNotFound},
+	} {
+		if code, said := ask(t, "GET", srv.URL+tt.path, tt.password, ""); code != tt.want {
+			t.Errorf("%s with %q: %d, want %d: %s", tt.path, tt.password, code, tt.want, said)
+		}
+	}
+}
+
+// What deploys the first project doesn't reach the others.
+func TestOnlyTheFirstProjectCanDeploy(t *testing.T) {
+	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN", "deploys")
+	t.Setenv("TRIB_ADAPTER_GITHUB_TOKEN", "reads")
+	t.Setenv("TRIB_WORK_PASSWORD", forWorkers)
+	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: &host.Watching{WorkPassword: forWorkers, Shared: "TRIB_ADAPTER_GITHUB_"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one", "two"} {
+		if err := h.Put(host.Project{Name: name, URL: "https://example.invalid/" + name}); err != nil {
+			t.Fatal(err)
+		}
+		env := h.Environment(name)
+		if got := slices.Contains(env, "TRIB_ADAPTER_RAILWAY_TOKEN=deploys"); got != (name == "one") {
+			t.Errorf("%s has the token that deploys: %v", name, got)
+		}
+		if !slices.Contains(env, "TRIB_ADAPTER_GITHUB_TOKEN=reads") || slices.Contains(env, "TRIB_WORK_PASSWORD="+forWorkers) {
+			t.Errorf("%s has the wrong secrets", name)
+		}
+	}
+}

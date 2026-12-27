@@ -2518,6 +2518,34 @@ trib-start pages`. Tell each `trib watch` where its page is, such as `-page
 https://trib.example.com/p/one`. You can put it where the page of one project was: name that one first,
 and links to it, its webhook and its `trib watch` still get there.
 
+**One watcher and the same workers for all projects** is `trib host -watch`. It has no page, only a
+`trib watch` for each project in `TRIB_PROJECTS`, and one address where workers connect:
+
+```sh
+export TRIB_PROJECTS="one=git@github.com:you/one.git two=git@github.com:you/two.git"
+export TRIB_WORK_PASSWORD=...
+trib host -watch -addr :7338 -page https://trib.example.com -keys keys -- -land -ahead
+trib work -for http://watcher.internal:7338 -take fast=2,soak=1
+```
+
+- What comes after `--` goes to each `trib watch`.
+- `-page` is the address of `trib host -pages` with the same projects in the same order. It takes
+  its password from `TRIB_PASSWORD`.
+- A worker takes work from all of these projects, and what it takes at once counts for all together.
+  It follows when a project comes or goes. So it needs the tools of every project: have
+  [mise](#projects-using-mise) install what each one asks for, rather than an image for each.
+- `-scale 1-4 -scale-with railway` starts and stops workers for all projects together.
+- A file in `-keys`, named after a project, is the SSH key for that one alone.
+
+Checks of all projects run on the same machines, so put only projects together whose people trust each
+other. What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, goes to the first
+project alone. `-share TRIB_ADAPTER_GITHUB_` gives the variables that begin like that to all, and the
+image does so.
+
+In the image, set `TRIB_PROJECTS` for `trib-start watch` and `trib-start serve`, and they do this and
+`trib host -pages` instead of looking after one project. `TRIB_DEPLOY_KEY_TWO` is the deploy key of the
+project `two`, and `TRIB_DEPLOY_KEY` is for those that have none of their own.
+
 `trib host -pages -people github`, or `TRIB_PEOPLE=github` in the image, has people
 [sign in with GitHub](#signing-in-with-github). They see the projects whose repositories they can push
 to, or read if they are private, and hear nothing of the others. Install the app on all of those

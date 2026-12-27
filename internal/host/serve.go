@@ -23,13 +23,20 @@ var web embed.FS
 
 // Serve runs the host and its page until ctx is cancelled.
 func (h *Host) Serve(ctx context.Context, addr string) error {
-	if err := httpx.CheckPassword(h.Password, engine.PasswordVariable); err != nil {
+	password, variable := h.Password, engine.PasswordVariable
+	if h.Watching != nil {
+		password, variable = h.Watching.WorkPassword, engine.WorkPasswordVariable
+		if password == "" {
+			return fmt.Errorf("workers need a password in %s", variable)
+		}
+	}
+	if err := httpx.CheckPassword(password, variable); err != nil {
 		return err
 	}
 	if err := h.openPeople(ctx); err != nil {
 		return err
 	}
-	listener, err := httpx.Listen(addr, h.Password, engine.PasswordVariable)
+	listener, err := httpx.Listen(addr, password, variable)
 	if err != nil {
 		return err
 	}
@@ -67,6 +74,9 @@ type Work struct {
 
 // Handler answers for the page, for each project's page under /p/, and for their workers.
 func (h *Host) Handler() http.Handler {
+	if h.Watching != nil {
+		return h.forWorkers()
+	}
 	files, err := fs.Sub(web, "web")
 	if err != nil {
 		panic(err) // the files are built in
@@ -296,13 +306,14 @@ func (h *Host) fromForge(w http.ResponseWriter, r *http.Request) {
 // toWork passes on what a worker sends. The project's trib watch looks at its password, but
 // nobody without one gets to know which projects there are.
 func (h *Host) toWork(w http.ResponseWriter, r *http.Request) {
-	run := h.runner(r.PathValue("name"))
-	if _, given, _ := r.BasicAuth(); run == nil || !httpx.SameSecret(given, h.WorkPassword(r.PathValue("name"))) {
+	name := r.PathValue("name")
+	run := h.runner(name)
+	if run == nil || !h.worksFor(r, name) {
 		http.Error(w, "wrong password", http.StatusUnauthorized)
 		return
 	}
 	_, work, problem := run.at()
-	h.pass(w, r, work, problem, nil)
+	h.pass(w, r, work, problem, func(out *http.Request) { out.SetBasicAuth("trib-work", h.WorkPassword(name)) })
 }
 
 func (h *Host) pass(w http.ResponseWriter, r *http.Request, to, problem string, change func(*http.Request)) {
