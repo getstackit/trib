@@ -86,8 +86,7 @@ func (f *fixture) answers(ask, answer string) {
 // onTop commits a file on a new branch that starts at another, and pushes it.
 func (f *fixture) onTop(branch, on, file string) {
 	f.t.Helper()
-	f.git("fetch", "-q", "origin")
-	f.git("switch", "-q", "-c", branch, on)
+	f.branchOff(branch, on)
 	f.write(file, "")
 	f.recordStaged("add " + file)
 	f.git("push", "-q", "origin", branch)

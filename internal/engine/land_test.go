@@ -65,8 +65,7 @@ func (f *fixture) handOver() {
 // work commits a file on a new branch off the remote's main.
 func (f *fixture) work(branch, file, content string) {
 	f.t.Helper()
-	f.git("fetch", "-q", "origin")
-	f.git("switch", "-q", "-c", branch, "origin/main")
+	f.branchOff(branch, "origin/main")
 	f.write(file, content)
 	f.recordStaged("add " + file)
 }
