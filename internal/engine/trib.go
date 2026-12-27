@@ -170,6 +170,7 @@ type plannedCheck struct {
 	outside  bool            // whether it is about an environment, which can change by itself
 	rank     int             // that stage's place
 	miss     string          // why matching evidence was rejected
+	began    time.Time       // when it was first asked, which its other tries keep
 }
 
 // plan looks at the newest commit that has reached a stage. The config on the
@@ -287,6 +288,7 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 		} else {
 			c.miss = why
 		}
+		c.began = t.searches.beganAt(c.Asks())
 		checks = append(checks, c)
 	}
 	return checks, nil

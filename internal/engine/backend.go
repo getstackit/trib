@@ -400,6 +400,9 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if job.Env != nil {
 		cmd.Env = onlyEnv(cmd.Env, job.Env)
 	}
+	if !job.Began.IsZero() {
+		cmd.Env = append(cmd.Env, BeganVariable+"="+job.Began.UTC().Format(time.RFC3339))
+	}
 	if l.numbers != nil {
 		cmd.Env = append(cmd.Env, SlotVariable+"="+job.slot, "TMPDIR="+temp)
 	}

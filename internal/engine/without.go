@@ -67,6 +67,7 @@ func (t checkRun) onBase(c plannedCheck) (*plannedCheck, error) {
 	if err != nil || !checks[0].Equal(c.Check) {
 		return nil, err
 	}
+	checks[0].began = c.began // so that both answer the same question
 	return &checks[0], nil
 }
 
