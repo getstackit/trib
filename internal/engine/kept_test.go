@@ -367,3 +367,37 @@ func TestKeptFilesCantGetACommitReverted(t *testing.T) {
 		}
 	}, a, b)
 }
+
+func TestKeptOrigin(t *testing.T) {
+	f := newFixture(t)
+	l := newLocal(f.repo, 1)
+	job := Job{Check: "origin", Command: "true", Commit: f.git("rev-parse", "HEAD")}
+	keep := func(fresh bool, url string) {
+		t.Helper()
+		k, err := l.keep(t.Context(), job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer k.release(true)
+		r := Repo{Dir: k.dir}
+		got, err := r.run("config", "--get", "--default=", "remote.origin.url")
+		if err != nil || got != url || k.fresh != fresh {
+			t.Fatalf("fresh=%t, origin %q, want %t, %q: %v", k.fresh, got, fresh, url, err)
+		}
+		if _, err := r.run("config", "--get", "extra.value"); err == nil {
+			t.Fatal("URL became a second config section")
+		}
+	}
+	keep(true, "")
+	before := gitRuns(f.repo.Dir)
+	keep(false, "")
+	if gitRuns(f.repo.Dir) != before {
+		t.Fatal("looked up the missing origin again")
+	}
+	url := " path # x ; $HOME %s \\ \"\n[extra]\nvalue = \tbad\b "
+	f.git("config", "remote.origin.url", url)
+	job.Command = "another check"
+	keep(true, url)
+	f.git("config", "remote.origin.url", "changed")
+	keep(false, "changed")
+}
