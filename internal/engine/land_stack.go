@@ -384,7 +384,7 @@ func (t *Trib) awaitStack(ctx context.Context, target, local string, s localStac
 	waiting, cancel := wait.context(ctx)
 	defer cancel()
 	lands := s.lands()
-	err := t.await(waiting, target, lands.Branch, lands.Commit, wait.Interval)
+	err := t.await(waiting, target, lands.Branch, lands.Commit, wait.Interval, refreshQueue)
 	switch {
 	case err == nil:
 		return t.finishStack(ctx, target, local, s, true)

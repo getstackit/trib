@@ -103,10 +103,11 @@ func requestFor(markers []marker, branch, head string) (marker, bool) {
 // submissionState shares the refs read after a sync. Each ref is read only
 // when needed. After another fetch, start with a fresh state.
 type submissionState struct {
-	target  git.BranchName
-	markers func() ([]marker, error)
-	report  func() (*QueueReport, error)
-	worker  func() (Worker, error)
+	published bool // a push made the initial sync stale
+	target    git.BranchName
+	markers   func() ([]marker, error)
+	report    func() (*QueueReport, error)
+	worker    func() (Worker, error)
 }
 
 func (r Repo) submissionState(target string) *submissionState {
@@ -239,6 +240,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 	if err := t.publishRequest(ctx, target, request, trailers...); err != nil {
 		return "", err
 	}
+	state.published = true
 	fmt.Fprintf(t.out, "handed over %s, to land on %s\n", branch, target)
 	return head, nil
 }

@@ -76,7 +76,7 @@ func (t *Trib) LandHotfix(ctx context.Context, main, stage string, opts HotfixOp
 	}
 	ctx, cancel := wait.context(ctx)
 	defer cancel()
-	if err := t.await(ctx, target, branch, request, wait.Interval); err != nil {
+	if err := t.await(ctx, target, branch, request, wait.Interval, refreshQueue); err != nil {
 		return err
 	}
 	fmt.Fprintf(t.out, "it isn't on %s yet; to see what would change and put it there, run\n  trib promote %s\n", stage, stage)

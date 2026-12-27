@@ -238,6 +238,7 @@ func TestSimulationVerificationLeases(t *testing.T) {
 
 func simulationMirror(args []string) bool {
 	return slices.Equal(args, fetchArgs("main", protocol.FetchRefspecs())) ||
+		slices.Equal(args, fetchArgs("main", protocol.SubmissionRefspecs())) ||
 		slices.Equal(args, fetchArgs("main", protocol.QueueRefspecs()))
 }
 

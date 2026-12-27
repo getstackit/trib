@@ -44,6 +44,11 @@ func QueueRefspecs() []string {
 	return mirrors("", Workers, Requests, Queue)
 }
 
+// SubmissionRefspecs also picks up the announcement removed by a successful push.
+func SubmissionRefspecs() []string {
+	return mirrors("", Workers, Requests, Queue, Announcements)
+}
+
 // AnswerRefspecs refreshes the queue reports and both kinds of request marker.
 func AnswerRefspecs() []string {
 	return mirrors(RequestBranches, Queue, Requests)

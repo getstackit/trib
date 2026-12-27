@@ -914,7 +914,7 @@ func TestWaitingFetchesOnlyQueueRefs(t *testing.T) {
 	a.git("push", "-q", "origin", "topic", "HEAD:main", "HEAD:"+refs[0], "HEAD:"+refs[1], "HEAD:"+refs[2], "HEAD:"+event)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	if err := b.await(ctx, "main", "topic", head, time.Millisecond); err != nil {
+	if err := b.await(ctx, "main", "topic", head, time.Millisecond, refreshQueue); err != nil {
 		t.Fatal(err)
 	}
 	for _, ref := range append(refs, protocol.Branches+"topic", remoteBranchRef("main")) {
@@ -1013,4 +1013,24 @@ func TestWorkThatWasHandedBackKeepsItsPlace(t *testing.T) {
 	a.git("switch", "-q", "two")
 	a.handOver()
 	line("four two")
+}
+
+func TestRepeatLandUsesInitialSync(t *testing.T) {
+	a, b := gitTransferMachines(t)
+	a.work("topic", "x", "")
+	a.start("topic")
+	a.handOver()
+	if notice, err := a.repo.notice("topic"); err != nil || notice != nil {
+		t.Fatalf("stale announcement after push: %v, %v", notice, err)
+	}
+	log := filepath.Join(t.TempDir(), "fetches")
+	a.git("config", "remote.origin.uploadpack", "echo fetch >> '"+log+"'; git-upload-pack")
+	a.handOver() // already pending
+	b.mustTick()
+	if err := a.Land(t.Context(), "main", LandOptions{Wait: WaitOptions{Timeout: 5 * time.Second, Interval: time.Second}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(log); err != nil || string(got) != "fetch\nfetch\n" {
+		t.Fatalf("want one sync per call, got %q, %v", got, err)
+	}
 }

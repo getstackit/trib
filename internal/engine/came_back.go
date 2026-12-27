@@ -157,9 +157,6 @@ func (r Repo) fetchAnswers(ctx context.Context) error {
 
 // sayQueued says where work that was just handed over is in line, for whoever doesn't wait.
 func (t *Trib) sayQueued(ctx context.Context, target, branch, request string) error {
-	if err := t.repo.fetch(ctx, target); err != nil {
-		return ctx.Err() // it was handed over, and only the answer is missing
-	}
 	progress := newLandProgress(t.out)
 	done, err := t.answer(ctx, target, branch, request, progress, true)
 	progress.clear()
