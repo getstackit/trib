@@ -72,6 +72,7 @@ type world struct {
 	cut      bool          // it was given up, because the real time for it was over
 
 	originRefs simRefWriter
+	originView *simRefView
 	initial    string // main in the immutable starting checkout
 
 	mu            sync.Mutex
@@ -137,9 +138,10 @@ func (w *world) hasPassed(by time.Time) bool {
 // party is somebody with a clone. All of its git commands go through run.
 type party struct {
 	*world
-	name string
-	repo Repo
-	refs *simRefWriter // clients and watchers keep one per clone
+	name      string
+	repo      Repo
+	localView simRefView
+	refs      *simRefWriter // clients and watchers keep one per clone
 	// The rest is for the watcher. It dies at a push of the kind in dieAt.
 	dead       atomic.Bool
 	die        func()
@@ -322,13 +324,25 @@ func (p *party) arrived(kind string, refs []pushed) {
 
 // start runs git, if it takes git to do that.
 func (p *party) start(cmd *exec.Cmd) error {
+	if cmd.Args[1] == "push" && p.world != nil && p.originView != nil {
+		defer p.originView.writing()()
+	}
 	// Plan a mirror just once. The generic fixture would read both
 	// repositories before finding it needs a prune or a new commit.
 	if cmd.Args[1] == "fetch" && simulationMirror(cmd.Args[1:]) {
 		if p.fetchMirrors(cmd.Args[1:]) {
 			return nil
 		}
+		// A fallback fetch writes outside the normal update-ref path.
+		defer p.localView.writing()()
 		return p.invoke(cmd)
+	}
+	// A mirror that changes its clone comes back through here as
+	// update-ref. Other fetches and pushes may also write tracking refs.
+	switch cmd.Args[1] {
+	case "log", "cat-file", "rev-parse", "rev-list", "diff", "merge-base", "for-each-ref", "ls-remote":
+	default:
+		defer p.localView.writing()()
 	}
 	return fixtureTransport(func(cmd *exec.Cmd) error {
 		if cmd.Args[1] == "push" && p.pushTransaction(cmd.Args[2:]) {
@@ -579,6 +593,12 @@ func (w *world) join(name string) *party {
 
 // setUp runs git without anything getting in the way.
 func (w *world) setUp(dir string, args ...string) string {
+	if value, ok := parties.Load(dir); ok {
+		defer value.(*party).localView.writing()()
+	}
+	if args[0] == "push" && w.originView != nil {
+		defer w.originView.writing()()
+	}
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	onTime(cmd)

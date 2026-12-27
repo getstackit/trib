@@ -322,6 +322,8 @@ func TestSimulationMirrorsMatchGit(t *testing.T) {
 	a, b, p := simulationClones(t)
 	p.refs = new(simRefWriter)
 	defer p.refs.close()
+	p.t = t
+	p.originView = new(simRefView)
 	other := b.again()
 	other.git("remote", "set-url", "origin", "file://"+b.git("remote", "get-url", "origin"))
 	check := func(specs []string) {
@@ -350,7 +352,13 @@ func TestSimulationMirrorsMatchGit(t *testing.T) {
 	a.git("push", "-q", "origin", "topic", "main:refs/tags/confidence/fast")
 	check(protocol.QueueRefspecs())
 	check(protocol.FetchRefspecs())
-	a.git("push", "-q", "origin", ":refs/heads/topic", ":refs/tags/confidence/fast")
+	check(protocol.FetchRefspecs()) // warm both views
+	p.setUp(a.repo.Dir, "push", "-q", "origin", ":refs/heads/topic", ":refs/tags/confidence/fast")
+	check(protocol.FetchRefspecs())
+	check(protocol.FetchRefspecs())
+	parties.Store(p.repo.Dir, p)
+	p.setUp(b.repo.Dir, "update-ref", "-d", remoteBranchRef("main"))
+	parties.Delete(p.repo.Dir)
 	check(protocol.FetchRefspecs())
 }
 
