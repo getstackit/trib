@@ -279,3 +279,39 @@ func TestWhatWasAskedIsDoneOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestMutedFailureCannotRestoreDisprovedEvidence(t *testing.T) {
+	a, b := muteFixture(t)
+	now := time.Now()
+	publishMutes(t, a, []Mute{{Check: "good", Group: "s", Name: "shaky", Time: now, Until: now.Add(muteTime)}})
+	if _, _, err := b.sync(t.Context(), "main"); err != nil {
+		t.Fatal(err)
+	}
+	b.write("fail-shaky", "")
+	b.git("commit", "-q", "-m", "fails when muted")
+	head := b.git("rev-parse", "HEAD")
+	cfg, err := b.repo.config(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks, err := b.planChecks(cfg, cfg.Stages[0], head, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := checks[0]
+	b.live = &reporter{stage: c.kind, wake: make(chan struct{}, 1)}
+	b.live.report.Disproved = []Disproof{{Key: c.key, Check: c.name}}
+	b.history.recordFailure(c, "earlier failure")
+	lines, err := b.runChecks(t.Context(), head, checks, nil)
+	if err != nil || len(lines) != 1 || !strings.Contains(lines[0], "muted=") {
+		t.Fatalf("%q %v\n%s", lines, err, b.out)
+	}
+	if !b.doubts(c) || len(b.live.report.Flaky) > 0 {
+		t.Fatalf("accepted a muted failure as a fresh pass: %+v", b.live.report)
+	}
+	b.git("commit", "-q", "--allow-empty", "-m", "with proof", "--trailer", lines[0])
+	flakes, err := b.flakes("HEAD", cfg.Stages[0], nil)
+	if err != nil || len(flakes) > 0 {
+		t.Fatalf("reported a recovery from muted evidence: %+v %v", flakes, err)
+	}
+}

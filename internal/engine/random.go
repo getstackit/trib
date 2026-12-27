@@ -140,6 +140,8 @@ func (t checkRun) failsAgain(ctx context.Context, c plannedCheck, job Job, first
 	}
 	verdict := fmt.Sprintf("it %s with your change", n)
 	switch {
+	case last.Passed && len(last.Muted) > 0:
+		return last, failed, "the retry counts only while the failing tests are muted", nil
 	case last.Passed:
 		return last, failed, verdict + ", so it fails at random. That counts as a pass, but your change may be why it is random", nil
 	case n.random():

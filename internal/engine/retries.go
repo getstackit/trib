@@ -117,9 +117,9 @@ func retryReport(since time.Time, local []LocalRetries, past []*pastCommit, even
 			landed[p.sha] = p
 		}
 		for _, e := range p.proofs {
-			if e.failed > 0 {
+			if e.failed > 0 && len(e.muted) == 0 {
 				group("proof "+p.sha, "evidence", p.sha, p.when, e.check)
-				if len(e.muted) == 0 && !recovered[e.key] {
+				if !recovered[e.key] {
 					recovered[e.key] = true
 					r.Recovered[e.failed]++
 				}
@@ -156,7 +156,7 @@ func retryReport(since time.Time, local []LocalRetries, past []*pastCommit, even
 				continue
 			}
 			g := group("after "+e.Commit, "after landing", e.Commit, e.Time, e.Check)
-			if slices.ContainsFunc(landed[e.Commit].proofs, func(p evidence) bool { return p.check == e.Check && p.failed > 0 }) {
+			if slices.ContainsFunc(landed[e.Commit].proofs, func(p evidence) bool { return p.check == e.Check && p.failed > 0 && len(p.muted) == 0 }) {
 				g.Hint = "a check that recovered failed again"
 			}
 		}
