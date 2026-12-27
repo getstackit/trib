@@ -3,9 +3,11 @@ package engine
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // Parent links in an object describe the effective graph only in a
@@ -16,21 +18,24 @@ func (r Repo) plainHistory() bool {
 			return false
 		}
 	}
-	for _, name := range []string{"shallow", "info/grafts"} {
-		if data, ok := r.shared(name); !ok || data != "" {
-			return false
-		}
-	}
 	dirs, ok := r.gitDirs()
 	if !ok {
 		return false
 	}
-	// Don't enumerate all branches to establish that none are replacements.
-	if _, err := os.Stat(filepath.Join(dirs.Common, "refs", "replace")); !os.IsNotExist(err) {
-		return false
-	}
-	if _, err := os.Stat(filepath.Join(dirs.Common, "reftable")); !os.IsNotExist(err) {
-		return false
+	// These paths are usually absent. Check each time without allocating
+	// FileInfo and PathError values or enumerating the repository's refs.
+	for _, name := range []string{"shallow", "info/grafts", "refs/replace", "reftable"} {
+		var info syscall.Stat_t
+		err := syscall.Stat(filepath.Join(dirs.Common, name), &info)
+		if errors.Is(err, syscall.ENOENT) {
+			continue
+		}
+		if err != nil || name == "refs/replace" || name == "reftable" {
+			return false
+		}
+		if data, ok := dirs.Shared(name); !ok || data != "" {
+			return false
+		}
 	}
 	return r.answers().noPackedReplacements(filepath.Join(dirs.Common, "packed-refs"))
 }
