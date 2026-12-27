@@ -1381,9 +1381,10 @@ the combined tree. Matching evidence counts as usual.
 being checked, and tests it on top of that one, as if it had landed already. If it does
 land, the next batch has a head start, or lands at once. If it doesn't, what was tried on
 top of it is given up. The watcher rebuilds the merge and checks the new plan.
-For up to 30 minutes it can carry over an individual completed pass from a
-discarded group when the check still has the same inputs and the platform
-and trust rules allow it. This stays in the watcher that ran the check.
+When a group is interrupted or its speculative merge is discarded, the
+same watcher can reuse individual checks that finished and passed. Each
+pass must be at most 30 minutes old and match the new check's inputs,
+stage and settings. The usual platform and trust rules still apply.
 
 In queue order, the next batch must have at least six compatible requests
 (change this with `-ahead-min`) and at least the median size of the last 20
@@ -1392,7 +1393,8 @@ waits for more work.
 
 This only uses workers that landing leaves idle, and gives them back when something
 urgent comes. While more than a quarter of the last eight batches failed, trib doesn't do
-it. The landing still requires a pass for every check on its exact inputs.\nTRIB pauses speculation while investigating a failure.
+it. Every check must pass on the inputs that will land. TRIB pauses speculation
+while investigating a failure.
 
 Even without `-ahead`, work already covered by evidence can pass a running
 batch if it leaves that batch's check inputs unchanged.
