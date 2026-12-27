@@ -44,3 +44,23 @@ func TestReportsFromAnExpiredAttemptAreIgnored(t *testing.T) {
 		}
 	})
 }
+
+// A worker that is told to stop gives its job back while its call for another one is still open.
+func TestAJobDoesNotGoBackToAWorkerThatStops(t *testing.T) {
+	p := newPool(Repo{}, testPassword, io.Discard)
+	offer := func(name string) (asks chan attemptID) {
+		asks = make(chan attemptID, 1)
+		p.register(Offer{Name: name, Most: 1, Take: map[string]int{Other: 1}}, asks)
+		return asks
+	}
+	first := offer("stops")
+	go p.Run(t.Context(), Job{Check: "a", Kind: Other}, io.Discard)
+	id := <-first
+	again := offer("stops")
+	p.report(id, JobNews{Leaves: true})
+	select {
+	case <-again:
+		t.Fatal("the worker that stops got it again")
+	case <-offer("goes on"):
+	}
+}

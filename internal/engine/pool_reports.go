@@ -52,7 +52,9 @@ func (p *Pool) report(id attemptID, news JobNews) (done bool) {
 		return true
 	}
 	t.worker.seen = time.Now()
-	if news.Closing && !t.worker.closing {
+	// A worker that is stopping may still have an open call that asks for work. Nobody would
+	// hear the answer to that, so the job that it gives back mustn't go there.
+	if (news.Closing || news.Leaves && !news.Full) && !t.worker.closing {
 		t.worker.closing = true
 		p.tell()
 	}
