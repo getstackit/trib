@@ -1,6 +1,7 @@
-# No check or service here uses the documents, or GitHub's workflows, which only publish
-# them. Railway's staging service has watch paths for all the rest, so a new folder at the
-# top has to be added there, or staging doesn't deploy a change to only that.
+# No service here uses the documents, or GitHub's workflows, which only publish them. Of the
+# checks only events-doc and docs do, and they name them. Railway's staging service has watch
+# paths for all the rest, so a new folder at the top has to be added there, or staging doesn't
+# deploy a change to only that.
 ignore: ["*.md", LICENSE, doc, .github]
 
 # Production's trib may not know these yet.
@@ -56,6 +57,12 @@ checks:
     mise: test:events-doc
     anywhere: true
     files: [go.mod, go.sum, mise.toml, EVENTS.md, doc/events_test.go, internal/engine/events.go, internal/engine/reasons.go]
+  # The site that GitHub publishes has to build. The page with the output of trib help is left
+  # without it, or this would compile trib for every change to its code.
+  docs:
+    mise: test:docs
+    anywhere: true
+    files: [mise.toml, README.md, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/events_test.go"]
   # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core
@@ -85,7 +92,7 @@ checks:
 
 stages:
   - name: fast
-    checks: [format, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, page]
+    checks: [format, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
   - name: soak
     checks: [soak]
   - name: staging
