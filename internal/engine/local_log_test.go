@@ -35,7 +35,7 @@ func TestLocalLogMatchesGit(t *testing.T) {
 	work(true, one, one)
 	check(true, "log", "-z", "--format=%H %P%n%B", "^"+base, two)
 	check(true, "log", "-1", "--format=%B", two)
-	work(false, two, one)
+	work(true, two, one)
 	for _, msg := range []string{"one\ntwo", "topic\n\nTrIb-StArT: topic", "work\n\nTrib-Agent: name\n session=1"} {
 		work(false, base, f.git("commit-tree", base+"^{tree}", "-p", base, "-m", msg))
 	}
@@ -136,11 +136,31 @@ func TestStackLogMatchesGit(t *testing.T) {
 	for _, tips := range [][]string{{a, b}, {b, a}, {a, b, c}, {c, b, a}, {b, c, d, e}, {a, e, d, c}, {e, c, b, d}, {a, b, b}, {base, a}} {
 		check(tips...)
 	}
+	// The target now has a and b, while c and d are still queued.
+	root := base
+	base = f.git("commit-tree", root+"^{tree}", "-p", root, "-p", b, "-m", "land b")
+	check(a, b, root)
+	check(a, b, c)
+	check(d, b, a, d)
+	check(e, b)
+	check(base, a, e)
+	next := create(base, "next", 5)
+	base = create(base, "advanced", 6)
+	check(next)
+	check(next, next)
+	// Distinct boundaries need Git's ordering. A merge that isn't on
+	// the target must also stay on Git.
+	for _, tips := range [][]string{{c, d}, {c, e}, {next, e}} {
+		if _, ok := f.repo.stackLog(base, tips, true); ok {
+			t.Fatal("expected fallback for different boundaries", tips)
+		}
+	}
+	base = root
 	other := create(base, "other", 4)
 	merge := f.git("commit-tree", base+"^{tree}", "-p", b, "-p", other, "-m", "merge")
 	marker := create(a, "work\n\nTrib-Start: branch", 2)
 	for _, tips := range [][]string{{merge, b}, {a, marker}, {b, "missing"}} {
-		if _, ok := f.repo.stackLog(base, tips); ok {
+		if _, ok := f.repo.stackLog(base, tips, true); ok {
 			t.Fatal("expected Git fallback", tips)
 		}
 	}
@@ -161,17 +181,26 @@ func BenchmarkStackLog(b *testing.B) {
 	for i := range 5 {
 		args = append(args, makeCommit("-p", parent, "-m", fmt.Sprint(i)))
 	}
-	for _, method := range []string{"git", "native"} {
-		b.Run(method, func(b *testing.B) {
-			for b.Loop() {
-				if method == "git" {
-					if _, err := r.run(args...); err != nil {
-						b.Fatal(err)
+	other := makeCommit("-p", base, "-m", "other")
+	advanced := makeCommit("-p", base, "-p", other, "-m", "land other")
+	for _, target := range []string{base, advanced} {
+		args[4] = "^" + target
+		name := "direct"
+		if target == advanced {
+			name = "advanced"
+		}
+		for _, method := range []string{"git", "native"} {
+			b.Run(name+"/"+method, func(b *testing.B) {
+				for b.Loop() {
+					if method == "git" {
+						if _, err := r.run(args...); err != nil {
+							b.Fatal(err)
+						}
+					} else if _, ok := r.localLog(args[1:]); !ok {
+						b.Fatal("unexpected fallback")
 					}
-				} else if _, ok := r.localLog(args[1:]); !ok {
-					b.Fatal("unexpected fallback")
 				}
-			}
-		})
+			})
+		}
 	}
 }

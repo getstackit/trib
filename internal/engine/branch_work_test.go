@@ -36,7 +36,20 @@ func TestBranchScanSharesWalkWithWork(t *testing.T) {
 		t.Fatalf("got %+v, want %+v (%v)", scan.tips, want, err)
 	}
 	u, err := f.repo.indexTips("main", head, scan)
-	if err != nil || len(u.work) != 2 || gitRuns(f.repo.Dir)-before != 1 {
-		t.Fatalf("expected one walk for both commits: %v, %v", u, err)
+	if err != nil || len(u.work) != 2 || gitRuns(f.repo.Dir) != before {
+		t.Fatalf("expected both commits without Git: %v, %v", u, err)
+	}
+
+	// A multiline subject still needs Git. The scan and index must
+	// share that one walk, including the two existing commits.
+	ref("topic/three", f.git("commit-tree", two+"^{tree}", "-p", two, "-m", "long\nsubject"))
+	before = gitRuns(f.repo.Dir)
+	scan, err = f.repo.scanBranches("main", head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err = f.repo.indexTips("main", head, scan)
+	if err != nil || len(u.work) != 3 || gitRuns(f.repo.Dir)-before != 1 {
+		t.Fatalf("expected one walk for all three commits: %v, %v", u, err)
 	}
 }
