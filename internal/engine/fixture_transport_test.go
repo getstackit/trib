@@ -316,7 +316,7 @@ func planFetch(r Repo, args []string, mirror bool) (updates map[string]string, r
 		return nil, remote, false
 	}
 	remote = Repo{Dir: url}
-	there, ok := remote.refs(source...)
+	there, ok := fixtureRefs(remote, source...)
 	if !ok {
 		return nil, remote, false
 	}
