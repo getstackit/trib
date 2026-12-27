@@ -136,6 +136,32 @@ func (w *world) hasPassed(by time.Time) bool {
 	return slices.ContainsFunc(w.moves, func(m move) bool { return m.ref == "refs/tags/confidence/fast" && m.at.Before(by) })
 }
 
+// doubted says whether trib had reason to doubt the last commit to pass, in the minute that
+// it takes to try some work. A check that failed from nothing gives it that, for example in an
+// outage. Then it doesn't quarantine what came after that commit until the check passes again.
+func (w *world) doubted(by time.Time) bool {
+	for _, m := range slices.Backward(w.moves) {
+		if m.ref != protocol.Live+"fast" || m.at.After(by) {
+			continue
+		}
+		var rep Report
+		if blobs, err := w.judge.repo.reportBlobs([]string{m.commit}); err != nil {
+			w.fail("reading the report %.8s: %v", m.commit, err)
+			return false
+		} else if err := json.Unmarshal([]byte(blobs[0]), &rep); err != nil {
+			w.fail("reading the report %.8s: %v", m.commit, err)
+			return false
+		}
+		if rep.Clean != nil && len(rep.Clean.Failed) > 0 {
+			return true
+		}
+		if m.at.Before(by.Add(-time.Minute)) {
+			return false // this is what it knew when that minute began
+		}
+	}
+	return false
+}
+
 // party is somebody with a clone. All of its git commands go through run.
 type party struct {
 	*world
@@ -1107,8 +1133,23 @@ func TestQuarantineOnlyMovesMainOutOfLine(t *testing.T) {
 	}
 }
 
-func TestHandingBackForABrokenMainIsOnlyFairBeforeItEverPassed(t *testing.T) {
+func TestWhenHandingBackForABrokenMainIsFair(t *testing.T) {
 	passed := time.Now()
+	f := newFixture(t)
+	report := func(failed ...string) string {
+		data, err := json.Marshal(Report{Clean: &CleanCheck{Failed: failed}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.write(reportFile, string(data))
+		f.git("commit", "-q", "--allow-empty", "-m", "report")
+		return f.git("rev-parse", "HEAD")
+	}
+	doubts, trusts := report("a"), report()
+	tag := move{ref: "refs/tags/confidence/fast", at: passed}
+	says := func(commit string, after time.Duration) move {
+		return move{ref: protocol.Live + "fast", commit: commit, at: passed.Add(after)}
+	}
 	for _, tc := range []struct {
 		name  string
 		moves []move
@@ -1117,10 +1158,14 @@ func TestHandingBackForABrokenMainIsOnlyFairBeforeItEverPassed(t *testing.T) {
 		{"nothing passed", nil, true},
 		{"it passed afterwards", []move{{ref: "refs/tags/confidence/fast", at: passed.Add(2 * time.Minute)}}, true},
 		{"only main moved", []move{{ref: "refs/heads/main", at: passed}}, true},
-		{"it passed before", []move{{ref: "refs/tags/confidence/fast", at: passed}}, false},
+		{"it passed before", []move{tag}, false},
+		{"it failed from nothing since", []move{tag, says(trusts, 0), says(doubts, time.Second)}, true},
+		{"it passes from nothing again", []move{tag, says(doubts, -2*time.Minute), says(trusts, -time.Minute)}, false},
+		{"it passes from nothing just now", []move{tag, says(doubts, time.Second), says(trusts, 50*time.Second)}, true},
+		{"it failed from nothing afterwards", []move{tag, says(trusts, 0), says(doubts, 2*time.Minute)}, false},
 	} {
 		w := &world{quarantines: true, seen: map[string]int{}, moves: tc.moves, start: passed}
-		w.judge = &party{world: w}
+		w.judge = &party{world: w, repo: f.repo}
 		w.rightly(Verdict{Request: "a7b17df4", Time: passed.Add(time.Minute), Why: "a failed once merged with main at 31eef342, where a fails without this work too"})
 		if fair := len(w.wrong) == 0; fair != tc.fair {
 			t.Errorf("%s: fair = %v, want %v", tc.name, fair, tc.fair)
