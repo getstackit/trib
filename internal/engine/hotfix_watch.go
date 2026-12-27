@@ -173,8 +173,8 @@ func (t *Trib) deploying(stage string) (bool, error) {
 }
 
 // advancesHotfix keeps the branch when deployment moves forward along
-// its first-parent history. A rollback or a release from another line
-// retires the branch. The caller filters out unchanged deployments.
+// its first-parent history. A release from another line or a rollback
+// to one retires the branch. The caller filters out unchanged deployments.
 func advancesHotfix(newestFirst []string, base, previous, running string) bool {
 	line := append(slices.Clone(newestFirst), base)
 	current, prior := slices.Index(line, running), slices.Index(line, previous)
@@ -182,7 +182,8 @@ func advancesHotfix(newestFirst []string, base, previous, running string) bool {
 }
 
 // track ends the hotfix branch once the environment has moved on from it, to something that
-// came another way or back to what it ran before. It reports whether it did that.
+// came another way or back to what it ran before. If it went back to an earlier hotfix, the
+// branch goes back to that, which main still needs. It reports whether it did either.
 func (s *stageHotfixes) track(ctx context.Context, ref, tip, running string) (gone bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -201,8 +202,15 @@ func (s *stageHotfixes) track(ctx context.Context, ref, tip, running string) (go
 	if advancesHotfix(own, base, was, running) {
 		return false, s.keep(ctx, next, nil)
 	}
-	next.Runs = nil
 	name := git.Branch(s.branch)
+	if slices.Contains(own, running) {
+		if err := s.keep(ctx, next, git.Transaction{{Ref: name, Old: tip, New: running}}); err != nil {
+			return false, err
+		}
+		fmt.Fprintf(s.out, "%s went back to %s, and so does its hotfix branch\n", s.hotfix, short(running))
+		return true, nil
+	}
+	next.Runs = nil
 	with := git.Transaction{{Ref: name, Old: tip}}
 	if err := s.keep(ctx, next, with); err != nil {
 		return false, err

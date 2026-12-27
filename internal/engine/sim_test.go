@@ -258,7 +258,9 @@ func (w *world) settle(clients []*client) (why string) {
 			why = "clients are still working"
 			continue
 		}
-		if why = w.open(clients); why != "" {
+		why = w.open(clients)
+		w.calm.Store(why == "") // a pool that never gets a break never shrinks
+		if why != "" {
 			calm = 0
 		} else if calm++; calm >= 5 {
 			w.mu.Lock()

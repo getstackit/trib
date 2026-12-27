@@ -343,6 +343,9 @@ func (w *world) elsewhere(ctx context.Context, shop *workshop, n int) {
 			return time.Duration(pick(w.seed, shop.offer.Name, n, what, k) % uint64(most))
 		}
 		pause(ctx, draw("idle", 4*time.Minute))
+		if w.calm.Load() && ctx.Err() == nil {
+			continue
+		}
 		lane, _ := shop.offer.lane("fast")
 		if ctx.Err() != nil || !shop.bench.begin(ctx, other, lane, 0) {
 			return

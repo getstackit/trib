@@ -93,6 +93,7 @@ type world struct {
 	nextMachine   int
 	workerJobs    sync.WaitGroup
 	busy          atomic.Int32
+	calm          atomic.Bool // nothing is open, so other projects have nothing to do either
 	racing        int
 	sorting       bool // a quarantine is open
 	stopped       bool // the line is

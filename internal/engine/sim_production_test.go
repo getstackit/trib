@@ -195,6 +195,16 @@ func (c *client) operate() {
 			}
 			continue
 		}
+		// A hotfix is offered first. If it can't go, for example because a mute that it passed
+		// with has ended, main may have it by now.
+		if m.Hotfix && m.Refused != "" {
+			if _, passed, err := c.repo.tag("confidence/" + m.After); err == nil && passed != "" {
+				if other, err := t.Manifest(ref, "production", passed); err == nil && other.Refused == "" {
+					c.count("promotions from main in place of a hotfix")
+					m = other
+				}
+			}
+		}
 		to := m.To.SHA
 		if backs > 0 && len(past) > 0 && c.busy.Load() > 0 && c.one(3) {
 			if to = past[c.IntN(len(past))]; to == m.From {
