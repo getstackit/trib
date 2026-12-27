@@ -7,8 +7,8 @@ import (
 
 // A group can be tried ahead of its turn: on top of work that is still being checked, as
 // if that had landed already. If it does land, the branch has the same files that the
-// group was tried on, so what passed counts. If not, all of that was for nothing. So it only
-// gets workers that landing leaves idle, and trib only does that while most batches pass.
+// group was tried on, so what passed counts. Otherwise, replan and keep only individual
+// passes whose inputs still match. Use idle workers while most batches pass.
 
 // aheadOf is the work that a group builds on, until that has landed.
 type aheadOf struct {
@@ -97,6 +97,7 @@ func (g *groups) settle(head string, waiting []Request) error {
 	for _, r := range gone {
 		r.stop()
 		<-r.done
+		g.keepGroupPasses(r)
 		g.running = slices.DeleteFunc(g.running, func(o *group) bool { return o == r })
 		fmt.Fprintf(g.out, "gave up on %s, because what it was tried on top of didn't land like that\n", describe(r.work))
 		g.end(r, RunPostponed, "the work it was tried on top of didn't land like that")

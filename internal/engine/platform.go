@@ -62,12 +62,16 @@ func (t *Trib) proofReason(c plannedCheck, found passes) (string, string) {
 			}
 			continue
 		}
-		if c.Anywhere || p.on == "" || len(places) == 0 || slices.Contains(places, p.on) {
+		if c.acceptsPlatform(p.on, places) {
 			return p.commit, ""
 		}
 		why = "the earlier pass was on another platform"
 	}
 	return "", why
+}
+
+func (c plannedCheck) acceptsPlatform(on Platform, places []Platform) bool {
+	return c.Anywhere || on == "" || len(places) == 0 || slices.Contains(places, on)
 }
 
 // platformsOf returns the platforms on which a backend runs a kind of check, if it is there to

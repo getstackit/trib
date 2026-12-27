@@ -89,6 +89,7 @@ func (g *groups) drop() {
 	}
 	for _, r := range g.running {
 		<-r.done
+		g.keepGroupPasses(r)
 		g.end(r, RunPostponed, "something else has to be dealt with first")
 	}
 	g.finishSplit()
@@ -438,6 +439,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 	}
 	if r.primary() {
 		r.checkpoint.Store(g.recoverChecks(r.attempt, r.checks))
+		g.reuseGroupPasses(r.checks)
 	}
 	t := g.parallelChecks(g.backend)
 	r.trib = t
