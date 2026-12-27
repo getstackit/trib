@@ -199,8 +199,7 @@ const components = [
       ["Link", () => button("fold", "Other versions")],
       ["Link that can’t be used", () => button("fold", "Following pay/wallet · No recent activity", { disabled: true })]] },
     { name: "Fields", code: "#find #me #by #choice", examples: [
-      ["Search", () => own("#browse")],
-      ["Search, filled in", () => own("#browse", n => { n.querySelector("input").setAttribute("value", "basket"); })],
+      ["Search", () => own("#browse", n => { n.querySelector("input").setAttribute("value", "basket"); })],
       ["Whose work stands out", () => own(".pick:has(#me)", n => n.firstElementChild.append(new Option("Highlight my work"), new Option("Highlight ann")))],
       ["Order of a list", () => own("#lanes .pick")]] },
     { name: "Line", about: "One thing in a list. It takes one row where there is room, and two if somebody should read what it says.", code: "parts/line.js", examples: [

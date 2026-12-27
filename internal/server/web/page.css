@@ -88,7 +88,7 @@ body {
 code, .sha { font: var(--small)/1.5 ui-monospace, monospace; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
-header { --press-height: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--beside); }
+header { --press-height: 32px; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--beside); }
 header img { align-self: center; margin-right: .125rem; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
@@ -243,12 +243,23 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #pane { margin-top: var(--apart); scroll-margin-top: 0; }
 #tools { float: right; position: relative; z-index: 1; display: flex; gap: var(--around); margin: -.625rem 0 var(--near) var(--around); }
 #close { gap: var(--near); min-height: 44px; }
-#browse { position: relative; display: flex; align-items: center; gap: var(--between); margin-top: var(--far); }
-#find { flex: 1; width: 100%; }
 @media (max-width: 480px) { .typed.typed { flex-basis: 100%; } }
 .typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
-#find { height: var(--press-height); padding: 0 .75rem 0 2.25rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
-#browse > .icon { position: absolute; left: .75rem; color: var(--quiet); pointer-events: none; }
+/* The search is for all of the page, so it is in the header. */
+#browse { position: relative; flex: 0 1 16rem; display: flex; align-items: center; }
+#find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
+#browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
+/* With less room it is a sign, until somebody types in it. Then it is the whole row. */
+@media (max-width: 1343px) {
+  #browse { position: static; flex: none; }
+  #browse:not(:focus-within):has(:placeholder-shown) { position: relative; width: var(--press-height); justify-content: center; }
+  #browse:not(:focus-within):has(:placeholder-shown) > .icon { left: auto; }
+  #browse:not(:focus-within):has(:placeholder-shown) > #find { padding: 0; border: 0; background: none; cursor: pointer; }
+  #browse:not(:focus-within):has(:placeholder-shown) > #find:hover { background: var(--picked); }
+  #browse:not(:focus-within):has(:placeholder-shown) > #find::placeholder { color: transparent; }
+  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > .icon { z-index: 1; }
+  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > #find { position: absolute; inset: calc((var(--high, var(--press-height)) - var(--press-height)) / 2) 0 auto; }
+}
 #find::placeholder, .typed::placeholder { color: var(--quiet); opacity: 1; }
 .part { padding: var(--apart) 0 var(--near); font-size: var(--text); font-weight: 600; }
 h4.part { margin: 0; padding-top: var(--beside); }
@@ -336,15 +347,20 @@ html:not(.raised) #happened .part { display: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
   body, .raised body { max-width: none; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
-  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow find" auto "flow pane" auto "flow events" 1fr / 27rem minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
+  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" auto "flow events" 1fr / 27rem minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
   #asks { grid-area: asks; margin-top: var(--beside); }
   #offers { grid-area: offers; margin-top: var(--far); }
   #asks:empty + #offers { margin-top: .3125rem; }
-  #browse { grid-area: find; }
   /* What is picked must not push the events out of sight. */
-  #pane { grid-area: pane; margin-top: var(--apart); }
-  .picked #pane { max-height: 60dvh; margin: var(--around) -.5rem 0; padding-inline: .5rem; padding-top: var(--beside); overflow: auto; }
+  #pane { grid-area: pane; margin-top: var(--far); }
+  #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
+  .picked > #asks:empty + #offers:empty + #pane { margin-top: 0; }
+  .picked #pane { max-height: 60dvh; margin: calc(var(--far) - var(--beside)) -.5rem 0; padding-inline: .5rem; padding-top: var(--beside); overflow: auto; }
+  /* What was found is first, below the field. */
+  .finding #pane { grid-area: asks; margin-top: var(--beside); }
+  .finding #asks { grid-area: offers; margin-top: var(--far); }
+  .finding #offers, .finding #asks:empty + #offers { grid-area: pane; margin-top: var(--far); }
   #events, .raised #events { grid-area: events; position: static; display: block; height: auto; margin-top: var(--far); padding: 0; border: 0; box-shadow: none; }
   html:not(.raised) #happened .part { display: block; }
   #happened, .raised #happened { overflow: visible; }
@@ -357,7 +373,7 @@ html:not(.raised) #happened .part { display: none; }
 }
 /* With room for a third column the events are in it, beside what is picked and not below that. */
 @media (min-width: 84rem) {
-  #work { grid-template: "flow asks events" auto "flow offers events" auto "flow find events" auto "flow pane events" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 4fr) minmax(0, 3fr); }
+  #work { grid-template: "flow asks events" auto "flow offers events" auto "flow pane events" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 4fr) minmax(0, 3fr); }
   #events, .raised #events { align-self: start; margin-top: var(--beside); }
   .picked #pane { max-height: none; overflow: visible; }
 }
@@ -536,10 +552,11 @@ body { font-variant-numeric: tabular-nums; }
   :is(#asks, .offer) > .line, #asks > ul > li > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
   :is(#asks, .offer) > .line > .title, #asks > ul > li > .line > .title { font-weight: 600; }
   .offer + .offer { margin-top: 0; }
-  #browse { margin-top: var(--beside); }
   #flow { margin-top: var(--beside); }
+  #work.finding { display: flex; flex-direction: column; }
+  .finding #pane { order: -1; margin-top: var(--beside); }
 }
-@media (pointer: coarse) { :root, header { --press-height: 44px; } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
+@media (pointer: coarse) { :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
 header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }
