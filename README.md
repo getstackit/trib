@@ -2763,6 +2763,9 @@ in gets those two. Each project's `trib watch` gets a login that works for an ho
 repository. Don't use the app that people sign in with: the page has that one's key, and nobody who
 gets into the page should be able to push.
 
+If a rule on `main` requires GitHub's own checks, it refuses what the app pushes, since those checks
+never ran on it. Take that requirement out, or move it to a ruleset with the app on its bypass list.
+
 `trib host -pages -people github`, or `TRIB_PEOPLE=github` in the image, has people
 [sign in with GitHub](#signing-in-with-github). They see the projects whose repositories they can push
 to, or read if they are private, and hear nothing of the others. Install the app on all of those
