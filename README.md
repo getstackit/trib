@@ -3311,6 +3311,11 @@ or `--all` to check the full tree without Git history. The script uses
 mise when available and falls back to building the same linter with Go.
 The fast stage runs `script/lint --all` on every candidate tree.
 
+Compiling the engine with its tests takes more memory than anything else here.
+Checks that need it start through `script/with-engine`, which compiles it once
+for all of them. Use it for a new check that compiles the engine too, and keep
+its flags the same in each, or a worker compiles the engine again.
+
 For the documentation site, see [Building the docs](doc/README.md).
 
 TRIB's worker image links its bundled tools into mise for the `checks` user.

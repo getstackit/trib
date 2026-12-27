@@ -35,13 +35,15 @@ RUN setpriv --reuid=checks --regid=checks --clear-groups \
 	mise link "golangci-lint@$(/opt/lint/bin/golangci-lint version --short)" /opt/lint'
 
 # Fill their build cache, or the first check after every deploy compiles the
-# standard library. Engine shards and soak use a separate -trimpath cache
-# entry. Run as the checks user so the runner and both builds stay warm.
+# standard library. What needs the engine has flags of its own, which are in
+# script/with-engine, so this fills the cache for both. Run as the checks user
+# so the runner and both builds stay warm.
 RUN setpriv --reuid=checks --regid=checks --clear-groups \
-	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go vet ./... && \
-	go test -run "^$" ./... && \
-	go test -trimpath -vet=off -run "^$" ./internal/engine && \
-	go tool gotestsum --version'
+	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go test -vet=off -run "^$" ./adapters/... ./internal/server/design && \
+	go tool gotestsum --version && \
+	script/with-engine both go vet ./... && \
+	script/with-engine both go test -vet=off -run "^$" ./... && \
+	script/with-engine both go tool gotestsum --version'
 
 # The images for other projects have no default, see deploy/images.
 ENV TRIB_REPO=git@github.com:getstackit/trib.git

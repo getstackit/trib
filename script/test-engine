@@ -15,8 +15,8 @@ case "${1:-}" in
     *) echo "usage: script/test-engine 1|2|3|4" >&2; exit 2 ;;
 esac
 # TRIB already reuses passes. Go's test cache would save a large access
-# log for every throwaway checkout. Share compiled packages across paths.
-set -- -count=1 -trimpath "$@"
+# log for every throwaway checkout.
+set -- -count=1 "$@"
 # A worker with two CPUs runs two pieces at once, and trib commit as many as there are CPUs.
 # Limit nested test parallelism when several shards share a small machine.
 parallel=4
@@ -27,6 +27,6 @@ case ${GOMAXPROCS:-} in
     1|2) parallel=$GOMAXPROCS ;;
 esac
 set -- -vet=off -parallel "$parallel" "$@" ./internal/engine
-if [ "$output" = -json ]; then exec go test -json "$@"; fi
+if [ "$output" = -json ]; then exec script/with-engine tests go test -json "$@"; fi
 # trib reads the names of the tests that failed from the report.
-exec go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- "$@"
+exec script/with-engine tests go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- "$@"

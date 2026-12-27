@@ -31,7 +31,7 @@ fi
 
 [tasks.vet]
 description = "Run go vet on every package"
-run = "go vet ./..."
+run = "script/with-engine both go vet ./..."
 
 [tasks.lint]
 description = "Lint the full tree, including in checkouts without Git history"
@@ -74,7 +74,7 @@ description = "Test every Go package outside the engine shards and adapters"
 run = '''
 all=$(go list ./...) || exit 1
 packages=$(printf '%s\n' "$all" | grep -Ev '^github\.com/getstackit/trib/(internal/engine$|adapters(/|$))')
-test -n "$packages" && go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off $packages
+test -n "$packages" && script/with-engine imported go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off $packages
 '''
 
 [tasks.test]
@@ -97,6 +97,6 @@ depends = ["fmt:check", "vet", "lint", "test"]
 [tasks.soak]
 description = "Run engine simulations using this hour's seed, for the time in budget"
 run = '''
-nice -n "${nice:-10}" go test -trimpath -vet=off ./internal/engine -count=1 -run '^TestSimulation$' \
+nice -n "${nice:-10}" script/with-engine tests go test -vet=off ./internal/engine -count=1 -run '^TestSimulation$' \
   -parallel "${parallel:-2}" -timeout 1h -v -sim.budget "${budget:-75s}" -sim.from "$(date -u +%Y%m%d%H)00"
 '''

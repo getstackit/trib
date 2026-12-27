@@ -14,7 +14,7 @@ set -- run --config script/lint.yml --allow-parallel-runners --concurrency=2 --t
     "$@" ./...
 
 if command -v mise >/dev/null; then
-    exec mise x "golangci-lint@$version" -- golangci-lint "$@"
+    exec script/with-engine both mise x "golangci-lint@$version" -- golangci-lint "$@"
 fi
 # Hosted checks have only Go and a snapshot of the source tree.
-exec go run -p=2 "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$version" "$@"
+exec script/with-engine both go run -p=2 "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$version" "$@"
