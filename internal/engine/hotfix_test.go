@@ -455,6 +455,35 @@ func TestGoingBackDropsAHotfix(t *testing.T) {
 	}
 }
 
+// The first hotfix is still in production then, so main needs it, and more can go on top of it.
+func TestGoingBackToAnEarlierHotfixKeepsThat(t *testing.T) {
+	a, _, _, production, first, _ := inAHurry(t)
+	var fixes []string
+	at := first
+	for _, name := range []string{"one", "two"} {
+		a.hotfix("fix/"+name, name, "x")
+		if err := a.landHotfix(); err != nil {
+			t.Fatalf("%v\n%s", err, a.out)
+		}
+		fixes = append(fixes, a.hotfixTip())
+		a.ship(production, at, fixes[len(fixes)-1])
+		at = fixes[len(fixes)-1]
+		eventually(t, "production passes with "+name, func() bool { return a.shared("confidence/production") == at })
+	}
+	a.ship(production, fixes[1], fixes[0])
+	eventually(t, "the hotfix branch goes back too", func() bool { return a.hotfixTip() == fixes[0] })
+	a.hotfix("fix/three", "three", "x")
+	if err := a.landHotfix(); err != nil {
+		t.Fatalf("%v\n%s", err, a.out)
+	}
+	if on, err := a.repo.contains(a.hotfixTip(), fixes[0]); err != nil || !on {
+		t.Errorf("the next hotfix isn't on top of the first (%v)", err)
+	}
+	if on, err := a.repo.contains(a.hotfixTip(), fixes[1]); err != nil || on {
+		t.Errorf("the hotfix that was taken away is back (%v)", err)
+	}
+}
+
 func TestWhatCountsAsAHotfixOnMain(t *testing.T) {
 	f := newFixture(t)
 	base := f.git("rev-parse", "main")
