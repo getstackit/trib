@@ -23,6 +23,7 @@ import { landingOf } from "../landing.js";
 import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
+import { message } from "../parts/message.js";
 import { askedShort, asks, checksOf, offered, offeredShort, put, row, times } from "../parts.js";
 import { act, offers, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
@@ -36,7 +37,7 @@ import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
 import { clashes, sheetsAt } from "./clashes.js";
 import { faultsOf, report, styleFaults } from "./design.js";
-import { answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
+import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
 
 const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
 // A sheet made here leaves out what page.css imports, so those are put before it.
@@ -139,6 +140,7 @@ const stretch = (key, open, change, data = states.busy) => () => looking({ show:
   const d = data(), pieces = piecesOf(d);
   return listed(opened(open ? `[data-key="piece ${open}"]` : ".none", listStretch(d, upperOf(d, pieces, key).find(s => s.key === key), pieces, view.by)));
 });
+const says = (of, title) => message(JSON.parse(messages(new URLSearchParams({ of: of.repeat(10) }))), title);
 const shorter = d => ({ ...d, commits: d.commits.slice(0, 8) });
 const past = (data, show = "", unfold = []) => box => looking({ show, unfold: new Set(unfold) }, () => {
   const d = shorter(data()), lines = rows(d, view.unfold), river = place("div", "river", svg("water"), place("div", "rows"));
@@ -321,6 +323,8 @@ const components = [
     { name: "History", about: "What happened on the branch, a line for each commit.", code: "parts.js row, river.js", examples: [
       ["Healthy", past(quiet)], ["A commit is picked", past(quiet, `commit ${quiet().commits[1].sha}`)], ["A stage is picked", past(quiet, "stage production")], ["Many checks, most with evidence", past(states.proven, `commit ${quiet().commits[0].sha}`)], ["Which ones", past(states.proven, "stage fast")], ["A stage failed", past(states.stageFailed, "stage soak")], ["Being checked", past(states.waiting)], ["Broken", past(states.broken)], ["The cause is known", past(states.found)],
       ["Repaired", past(states.repaired)], ["In quarantine", past(states.quarantine)], ["Production runs a hotfix", past(states.hotfix)]] },
+    { name: "Message", about: "What a commit says, below its title. Lines that were broken for a terminal are joined.", code: "parts/message.js", examples: [
+      ["One commit", () => says("0001", "Show delivery dates in the basket")], ["Several landed as one", () => says("0002", "Cache the price list")]] },
     { name: "Events", about: "What happened, newest first. An icon says what sort of thing it is, and is red if that failed. Its words are like all others, because it is over.", code: "events.js draw", examples: [
       ["Single ones, one picked", list(happened.single, { spot: { n: happened.single[2].n, found: true } })], ["Something with steps", list(happened.steps)], ["Its steps", list(happened.steps, { open: "details" })],
       ["Landing runs", list(happened.runs)], ["Each step of a run", list(happened.runs, { about: { run: "4" } })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],

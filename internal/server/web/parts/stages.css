@@ -8,6 +8,7 @@
 .says > .fold { gap: .125rem; min-height: 24px; color: var(--quiet); font-size: var(--small); }
 .says > .fold:hover { color: var(--ink); }
 .says > .fold > .icon { width: .75rem; height: .75rem; }
+.proven > .icon { width: .875rem; height: .875rem; margin-right: var(--near); vertical-align: -.125rem; }
 .proofs { margin-block: var(--near); }
 .proofs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--beside); }
 .each > span { white-space: nowrap; }

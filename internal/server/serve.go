@@ -297,6 +297,15 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(code)
 	})
+	mux.HandleFunc("GET /message.json", func(w http.ResponseWriter, r *http.Request) {
+		messages, err := t.Messages(r.Context(), branch, r.FormValue("of"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(messages)
+	})
 	mux.HandleFunc("GET /file.txt", func(w http.ResponseWriter, r *http.Request) {
 		text, err := t.CodeFile(r.Context(), branch, r.FormValue("commit"), r.FormValue("path"))
 		if err != nil {

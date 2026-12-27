@@ -340,6 +340,9 @@ func CheckPromoteOnThePage(t *testing.T, handler func(context.Context, *Trib, st
 	if code, m := ask("GET", "/code.json?of="+first, ""); code != 200 || !strings.Contains(m, `"to":"`+first) {
 		t.Errorf("code: %d %s", code, m)
 	}
+	if code, m := ask("GET", "/message.json?of="+first, ""); code != 200 || !strings.Contains(m, `"sha":"`+first) {
+		t.Errorf("message: %d %s", code, m)
+	}
 	if code, _ := ask("GET", "/file.txt?path=x&commit="+first, ""); code != 400 {
 		t.Errorf("got a file that isn't there: %d", code)
 	}

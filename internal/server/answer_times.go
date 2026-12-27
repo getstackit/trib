@@ -12,7 +12,7 @@ import (
 // timedAnswers are what people wait for when they open the page or something on it. What goes
 // on, such as /live, has no time to speak of. Metrics name only these, never an address that
 // somebody made up.
-var timedAnswers = []string{"page", "status", "events", "history", "away", "releases", "manifest", "tests", "code"}
+var timedAnswers = []string{"page", "status", "events", "history", "away", "releases", "manifest", "tests", "code", "message"}
 
 var answerBounds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30}
 

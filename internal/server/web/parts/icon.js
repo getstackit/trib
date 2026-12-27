@@ -16,6 +16,7 @@ const shapes = {
   // How it went
   passed: "M3 8.5l3.3 3.3L13 4.7",
   failed: "M4 4l8 8M12 4l-8 8",
+  evidence: "M8 1.8l5 1.9v3.9q0 4.6 -5 6.6q-5 -2 -5 -6.6v-3.9zM5.7 8l1.7 1.7l3 -3.3",
   running: "M8 2a6 6 0 1 1 -6 6",
   waiting: "M8 2a6 6 0 1 1 0 12a6 6 0 1 1 0 -12z",
   // What happened
