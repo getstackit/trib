@@ -1,5 +1,5 @@
 // Lists what happened, newest first. trib says it in the same words as trib events does.
-import { activity, checkText, isBad, isCheck, outcome, problemEvent } from "./activity.js";
+import { activity, checkText, isBad, isCheck, namesLanding, outcome, problemEvent } from "./activity.js";
 import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
@@ -251,8 +251,7 @@ const stepEntry = e => isCheck(e) ? el("li", colorOf(e), said("div", { text: ste
 
 // One handover can wait, fail in a batch, then land in another run.
 function requestEntry(it, spot) {
-  const id = it.of.slice(8), now = it.steps.find(e => e.landing === id && (e.kind.startsWith("work-") || e.kind === "hotfix-landed"));
-  if (!now) return it.steps[0].run ? runEntry({ of: "run " + it.steps[0].run, steps: it.steps }) : single(it.steps[0], spot);
+  const id = it.of.slice(8), now = it.steps.find(e => e.landing === id && namesLanding(e));
   if (it.steps.length === 1) return single(now, spot);
   const runs = [...new Set(it.steps.map(e => e.run).filter(Boolean))];
   const latest = new Map();

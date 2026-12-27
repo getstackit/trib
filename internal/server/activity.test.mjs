@@ -33,3 +33,15 @@ test("titles and CLI wording do not determine the status or the duration", () =>
   assert.equal(outcome({ kind: "work-landed", title: "landed", seconds: 487, commit: "012345678" }), "landed as 01234567 · 8m 7s total");
   assert.equal(checkText({ kind: "check-failed", text: "old wording", check: "test", tests: ["Tax"] }), "test failed · Tax");
 });
+
+test("a partial batch shows the run once until the work is known", () => {
+  const events = [
+    { kind: "check-failed", run: "batch", landing: "a" },
+    { kind: "run-started", run: "batch", landings: ["a", "b"] },
+  ];
+  assert.deepEqual(activity(events), [{ of: "run batch", steps: events }]);
+  events.push({ kind: "work-handed-over", landing: "b" });
+  assert.deepEqual(activity(events), [{ of: "request b", steps: events }]);
+  events.push({ kind: "work-handed-over", landing: "a" });
+  assert.deepEqual(activity(events).map(it => it.of), ["request a", "request b"]);
+});

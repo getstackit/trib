@@ -35,15 +35,20 @@ export function checkText(e) {
   return [`${e.check} ${how}`, e.try > 1 && `try ${e.try}`, e.seconds && length(e.seconds), names, e.why].filter(Boolean).join(" · ");
 }
 
+export const namesLanding = e => e.landing && (e.kind.startsWith("work-") || e.kind === "hotfix-landed");
+
 export function activity(events, problems = false) {
+  // A page can cut through a batch. Only build a landing row for work
+  // we can name. Otherwise the same run would appear once per missing row.
+  const named = new Set(events.filter(namesLanding).map(e => e.landing));
   const runs = new Map(), cleaned = new Set(), landed = new Set(), groups = new Map();
   for (const e of events) {
     if (e.kind === "branches-deleted") for (const name of e.branches ?? []) cleaned.add(name + new Date(e.time).toDateString());
     if (e.kind === "work-landed") landed.add(e.branch + " " + e.time);
     if (!e.run) continue;
     if (!runs.has(e.run)) runs.set(e.run, new Set());
-    for (const id of e.landings ?? []) if (id) runs.get(e.run).add(id);
-    if (e.landing) runs.get(e.run).add(e.landing);
+    for (const id of e.landings ?? []) if (named.has(id)) runs.get(e.run).add(id);
+    if (named.has(e.landing)) runs.get(e.run).add(e.landing);
   }
   function add(key, e) {
     if (!groups.has(key)) groups.set(key, { of: key, steps: [] });
@@ -62,10 +67,10 @@ export function activity(events, problems = false) {
     }
     const run = e.run ?? e.of?.find(k => k.startsWith("run "))?.slice(4);
     const ids = runs.get(run)?.size ? runs.get(run) : runs.get(checked.get(run));
-    if (e.landing && (e.kind.startsWith("work-") || e.kind === "hotfix-landed")) add("request " + e.landing, e);
+    if (namesLanding(e)) add("request " + e.landing, e);
     else if (ids?.size) for (const id of ids) add("request " + id, e);
-    else if (e.landing) add("request " + e.landing, e);
     else if (checked.has(run)) continue;
+    else if (run) add("run " + run, e);
     else if (e.of?.length) for (const key of e.of) add(key, e);
     else add("event " + e.n, e);
   }
