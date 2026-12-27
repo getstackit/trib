@@ -26,8 +26,8 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 		here, args := Repo{Dir: cmd.Dir}, cmd.Args[2:]
 		switch cmd.Args[1] {
 		case "fetch":
-			if simulationMirror(cmd.Args) {
-				if remote, ok := plainOrigin(here); ok && transferMirrors(here, remote, cmd.Args, copyLooseHistory) {
+			if simulationMirror(cmd.Args[1:]) {
+				if remote, ok := plainOrigin(here); ok && transferMirrors(here, remote, cmd.Args[1:], copyLooseHistory) {
 					return nil
 				}
 			}
@@ -51,7 +51,7 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 func plainOrigin(here Repo) (Repo, bool) {
 	config, _ := here.shared("config")
 	remote := Repo{Dir: fixtureOrigin(config)}
-	if remote.Dir == "" || strings.Contains(config, "pushurl") {
+	if remote.Dir == "" || strings.Contains(config, "pushurl") || strings.Contains(config, "uploadpack") || strings.Contains(config, "receivepack") {
 		return Repo{}, false
 	}
 	_, err := os.Stat(filepath.Join(remote.Dir, "hooks"))
@@ -449,9 +449,12 @@ func TestFixtureVerificationTransfer(t *testing.T) {
 		t.Fatal("verification needs no push")
 	}
 	a.push("more")
-	remote, ok := plainOrigin(b.repo)
-	if !ok || !transferMirrors(b.repo, remote, fetchArgs("main", protocol.FetchRefspecs()), copyLooseHistory) {
-		t.Fatal("expected a local mirror transfer")
+	// Exercise dispatch with the executable in argv, just as the runner does.
+	cmd := exec.Command("git", fetchArgs("main", protocol.FetchRefspecs())...)
+	cmd.Dir = b.repo.Dir
+	run := fixtureTransport(func(*exec.Cmd) error { return errors.New("unexpected Git fallback") })
+	if err := run(cmd); err != nil {
+		t.Fatal(err)
 	}
 	if b.git("rev-parse", "origin/main") != a.git("rev-parse", "main") || b.git("rev-parse", history) != pass || b.git("rev-parse", tag) != head {
 		t.Fatal("incomplete transfer")
