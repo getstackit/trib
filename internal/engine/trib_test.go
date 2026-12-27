@@ -119,8 +119,10 @@ func newSerialFixture(t *testing.T) *fixture {
 	f := &fixture{newTrib(repo, newLocal(repo, 2), out), t, out, filepath.Join(t.TempDir(), "log")}
 	t.Cleanup(f.environments.wg.Wait) // a question still under way writes to the repository
 	f.copy(filepath.Join(templates(), "work"), repo.Dir)
-	f.write("trib.yaml", "checks:\n  good: echo ran >> "+f.log+"; test ! -e broken\nstages:\n  - name: fast\n    checks: [good]\n")
-	f.git("commit", "-q", "-m", "first")
+	settings := "checks:\n  good: echo ran >> " + f.log + "; test ! -e broken\nstages:\n  - name: fast\n    checks: [good]\n"
+	if err := firstCheckout(t.Context(), repo, []byte(settings)); err != nil {
+		t.Fatal(err)
+	}
 	return f
 }
 
