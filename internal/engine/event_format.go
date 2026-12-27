@@ -131,6 +131,8 @@ func (e Event) String() string {
 		if e.Worker != "" {
 			said += " on " + e.Worker
 		}
+	case CheckStopped:
+		said = fmt.Sprintf("%s: %s was stopped after %s", where, e.Check, seconds(e.Seconds))
 	case StagePassed:
 		said = fmt.Sprintf("%s: %s passed", e.Stage, short(e.Commit))
 	case StageFailed:

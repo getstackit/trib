@@ -53,6 +53,11 @@ type Report struct {
 	Skipped []string `json:"skipped,omitempty"`
 }
 
+// stop says that a check won't go on, and why.
+func (s *CheckStatus) stop(why string) {
+	s.State, s.Started, s.why, s.lost = CheckStateWaiting, nil, why, Turn{}
+}
+
 // CheckStatus is how far one check has got on one commit.
 type CheckStatus struct {
 	why            string     // passed to the event recorder only

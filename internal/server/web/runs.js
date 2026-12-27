@@ -41,8 +41,9 @@ export function runOf(id, steps, all = steps) {
         if (c.state === "running" && c.started) interrupt(c, { seconds: (new Date(e.time) - new Date(c.started)) / 1000 });
         const last = c.again?.at(-1);
         if (last && !last.at) last.at = e.time;
-        Object.assign(c, { state: "running", started: e.time, reused: false });
+        Object.assign(c, { state: "running", started: e.time, reused: false, stopped: undefined });
       } else if (e.kind === "check-interrupted") interrupt(c, { seconds: e.seconds, why: e.why, worker: e.worker });
+      else if (e.kind === "check-stopped") Object.assign(c, { state: "waiting", started: undefined, stopped: { seconds: e.seconds, why: e.why } });
       else if (e.kind === "check-skipped") {
         // Without evidence it passed on the same files before, maybe in this run.
         if (!e.evidence) Object.assign(c, c.state === "passed" ? {} : { state: "passed", reused: true, seconds: undefined });
@@ -105,6 +106,7 @@ export function outcomeOf(w, run) {
 export function noteOf(c) {
   if (c.reused) return c.failed ? "failed, but had passed before" : "had passed already";
   if (c.evidence) return c.own ? "had passed already" : `skipped, evidence in ${c.evidence.slice(0, 8)}`;
+  if (c.stopped) return `stopped after ${length(c.stopped.seconds ?? 0)}${c.stopped.why ? `: ${c.stopped.why}` : ""}`;
   if (c.state === "waiting") return "not finished";
   const took = c.seconds ? `${c.state} in ${length(c.seconds)}` : c.state;
   return c.state === "passed" && c.failed ? `failed, then ${took}` : c.state === "running" && c.failed ? "failed, trying again" : took;

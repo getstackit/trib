@@ -25,11 +25,12 @@ type recorder struct {
 	mu       sync.Mutex
 	pending  []Event
 	previous map[requestCheck]EvidenceKey // diagnostics only, guarded by mu
+	tries    checkTries                   // guarded by mu
 	wake     chan struct{}
 }
 
 func newRecorder(repo Repo, branch string) *recorder {
-	return &recorder{log: newEventLog(repo, branch), wake: make(chan struct{}, 1)}
+	return &recorder{log: newEventLog(repo, branch), wake: make(chan struct{}, 1), tries: checkTries{}}
 }
 
 // record notes that something happened. Events without a time happened now.
@@ -38,7 +39,14 @@ func (r *recorder) record(events ...Event) {
 		return
 	}
 	r.mu.Lock()
-	r.pending = follow(r.pending, events)
+	var all []Event
+	for _, e := range events {
+		if e.Time.IsZero() {
+			e.Time = time.Now() // before what it takes for granted gets one
+		}
+		all = append(all, r.tries.follow(e)...)
+	}
+	r.pending = follow(r.pending, all)
 	if extra := len(r.pending) - maxPending; extra > 0 {
 		r.pending = slices.Delete(r.pending, 0, extra)
 	}

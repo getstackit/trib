@@ -40,6 +40,7 @@ type Event struct {
 	Why      string   `json:"why,omitempty"`
 	Worker   string   `json:"worker,omitempty"` // the one that a check was interrupted on
 	Seconds  float64  `json:"seconds,omitempty"`
+	Try      int      `json:"try,omitempty"`     // which run of the check it is, for that landing run or for the stage and its commit
 	Memory   Memory   `json:"memory,omitempty"`  // the most that a check needed
 	Among    int      `json:"among,omitempty"`   // how many commits, or pieces of work, it is one of
 	Commits  []string `json:"commits,omitempty"` // others that it deals with
@@ -111,6 +112,7 @@ const (
 	CheckFailed        = "check-failed"
 	CheckSkipped       = "check-skipped"
 	CheckInterrupted   = "check-interrupted" // after Seconds, for what Why says. It starts again
+	CheckStopped       = "check-stopped"     // after Seconds, for what Why says. It doesn't go on
 	StagePassed        = "stage-passed"      // its tag moved
 	StageFailed        = "stage-failed"
 	StageStuck         = "stage-stuck"
