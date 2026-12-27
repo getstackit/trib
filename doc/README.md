@@ -28,6 +28,15 @@ For another host, change `site_url` before building. To publish on GitHub,
 select GitHub Actions as the Pages source. The **Publish documentation**
 workflow then runs on every push to `main`, and you can also run it by hand.
 
+## Usage measurement
+
+The published site reports visits to the same Umami as Stackit's docs, as a website of its own.
+Only builds with `CI` set include the script, so previews on your machine count nothing.
+
+`quickstart` and `adopt` count clicks through to those pages from the homepage, and `adopt` also
+from the product tour. `copy-install` counts copies of the install command. It doesn't
+say whether the installation worked.
+
 ## Refresh the examples
 
 From this directory, use Go, Git, VHS 2, ffmpeg and DejaVu Sans Mono for

@@ -13,8 +13,8 @@ hide: [navigation, toc]
 
 Your coding agents check their work, hand it over and start on the next thing. TRIB [reuses the checks they already ran](why.md) and lands their branches together. What fails goes back with what the agent needs to fix it.
 
-[Try it locally →](quickstart.md){ .md-button .md-button--primary }
-[Adopt TRIB →](adopt.md){ .md-button }
+[Try it locally →](quickstart.md){ .md-button .md-button--primary data-umami-event="quickstart" }
+[Adopt TRIB →](adopt.md){ .md-button data-umami-event="adopt" }
 
 ```sh
 go install github.com/getstackit/trib@main
@@ -133,7 +133,7 @@ Before you promote, see each change, how it was checked and what is worth a look
 
 You need Git and one command that tests your project. No server, account or remote. People and agents use the same commands.
 
-[Your first verified commit →](quickstart.md)
+[Your first verified commit →](quickstart.md){ data-umami-event="quickstart" }
 
 </div>
 <div class="terminal" markdown>
