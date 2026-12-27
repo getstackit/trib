@@ -90,7 +90,7 @@ func TestRiskyWorkGetsAGroupOfItsOwn(t *testing.T) {
 		var m merging
 		if m, waiting, err = g.fill(merging{lander: g.lander, head: head}, waiting); err == nil {
 			var names []string
-			for _, q := range m.work {
+			for _, q := range m.merges.requests() {
 				names = append(names, q.Branch)
 			}
 			groups = append(groups, strings.Join(names, " "))

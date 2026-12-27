@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/getstackit/trib/internal/engine/scheduler"
 )
@@ -30,7 +29,7 @@ type finding struct {
 
 // isolate first rules out work that didn't change the failed checks' inputs.
 // If a quick check can narrow the list further, try it on earlier merges.
-func (t *Trib) isolate(ctx context.Context, batch batchInputs, tip string, failed, checks []plannedCheck) ([]Request, *finding, error) {
+func (t *Trib) isolate(ctx context.Context, batch batchInputs, failed, checks []plannedCheck) ([]Request, *finding, error) {
 	suspects, err := t.suspects(batch, failed)
 	if err != nil {
 		return nil, nil, err
@@ -39,25 +38,20 @@ func (t *Trib) isolate(ctx context.Context, batch batchInputs, tip string, faile
 	if !pinpoints(c, checks) {
 		return suspects, nil, nil
 	}
-	among := suspectPositions(batch.work, suspects)
+	among := suspectPositions(batch.merges.requests(), suspects)
 	if len(among) < 2 {
 		return suspects, nil, nil
 	}
-	found, err := t.search(ctx, tip, len(batch.work), among, c)
+	found, err := t.search(ctx, batch.merges, among, c)
 	return suspects, found, err
 }
 
-// search bisects the candidate positions in the merge chain ending at tip.
-func (t *Trib) search(ctx context.Context, tip string, size int, among []int, c plannedCheck) (*finding, error) {
-	out, err := t.repo.git("rev-list", "--first-parent", "--reverse", "-n", fmt.Sprint(size), tip)
-	if err != nil {
-		return nil, err
-	}
-	merges := strings.Fields(out)
+// search bisects the temporary commits in their original merge order.
+func (t *Trib) search(ctx context.Context, merges mergedBatch, among []int, c plannedCheck) (*finding, error) {
 	good, bad := -1, len(among)-1 // the last one known to pass, and the first known not to
 	for bad-good > 1 {
 		mid := (good + bad) / 2
-		ok, err := t.passesAt(ctx, c, merges[among[mid]])
+		ok, err := t.passesAt(ctx, c, string(merges[among[mid]].commit))
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}

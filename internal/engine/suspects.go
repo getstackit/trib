@@ -12,10 +12,9 @@ import (
 // batchInputs describes the original merges even if the queue has moved
 // while checks ran. Each tree is the result of adding one request in order.
 type batchInputs struct {
-	head  string
-	work  []Request
-	trees []string
-	below map[string][]Request
+	head   string
+	merges mergedBatch
+	below  map[string][]Request
 }
 
 // suspects finds the work that can be to blame for a failed batch: what changed files that
@@ -31,7 +30,12 @@ func (t *Trib) suspects(batch batchInputs, failed []plannedCheck) ([]Request, er
 	if err != nil {
 		return nil, err
 	}
-	settings := t.repo.settingsIDs(append([]string{before}, batch.trees...))
+	trees := make([]string, 1, len(batch.merges)+1)
+	trees[0] = before
+	for _, merge := range batch.merges {
+		trees = append(trees, string(merge.tree))
+	}
+	settings := t.repo.settingsIDs(trees)
 	seen := func(tree string) (inputs, error) {
 		keys := make([]EvidenceKey, 0, len(failed))
 		for _, c := range failed {
@@ -48,8 +52,9 @@ func (t *Trib) suspects(batch batchInputs, failed []plannedCheck) ([]Request, er
 		return nil, err
 	}
 	var found []Request
-	for i, q := range batch.work {
-		now, err := seen(batch.trees[i])
+	for _, merge := range batch.merges {
+		q := merge.request
+		now, err := seen(string(merge.tree))
 		if err != nil {
 			return nil, err
 		}

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
 // LandingTiming is one timed handover. Older watchers recorded only the total.
@@ -37,9 +39,9 @@ func (c landingClock) split(handed, now time.Time, gate time.Duration) (time.Dur
 	return total, LandingPhases{Approval: approval, Queue: before - approval, Verification: verification, Merge: total - before - verification}
 }
 
-func (l *lander) commitTimed(clock landingClock, tree, head string, q Request, together int, run string, trailers []string) (string, error) {
+func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.CommitID, q Request, together int, run string, trailers []string) (string, error) {
 	// Main's history says who made each piece of work, without a look at its branch.
-	work, err := l.repo.work(head, q.SHA)
+	work, err := l.repo.work(string(head), q.SHA)
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +49,7 @@ func (l *lander) commitTimed(clock landingClock, tree, head string, q Request, t
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
 	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), landedBy(l.version, clock.checked))
-	return l.repo.makeLanding(tree, head, q, together, trailers, waited, fields)
+	return l.repo.makeLanding(string(tree), string(head), q, together, trailers, waited, fields)
 }
 
 // failedFor adds the time that a run took which failed to what its work has lost that way.

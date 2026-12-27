@@ -53,9 +53,9 @@ func TestFillSkipsConflictsInQueueOrder(t *testing.T) {
 	_, b, g, waiting := grouping(t, parts, "web/a", "x", "x", "api/a", "web/b")
 	g.batch.limit = 3
 	m, left, err := g.fill(merging{lander: g.lander, head: b.git("rev-parse", "origin/main")}, waiting)
-	if err != nil || !slices.Equal(batchIDs(m.work), batchIDs([]Request{waiting[0], waiting[1], waiting[3]})) ||
+	if err != nil || !slices.Equal(batchIDs(m.merges.requests()), batchIDs([]Request{waiting[0], waiting[1], waiting[3]})) ||
 		!slices.Equal(batchIDs(left), batchIDs([]Request{waiting[2], waiting[4]})) {
-		t.Fatalf("filled %v, left %v: %v", batchIDs(m.work), batchIDs(left), err)
+		t.Fatalf("filled %v, left %v: %v", batchIDs(m.merges.requests()), batchIDs(left), err)
 	}
 }
 
@@ -221,7 +221,7 @@ func TestOrdinaryWorkUsesOneOrderedBatch(t *testing.T) {
 	head := b.git("rev-parse", "origin/main")
 	g.batch.limit = 3
 	chosen, err := g.choose(head, waiting)
-	work := chosen.work
+	work := chosen.requests()
 	if err != nil || !slices.Equal(batchIDs(work), batchIDs(waiting[:3])) || len(g.running) != 0 {
 		t.Fatalf("got %s with %d groups, %v", describe(work), len(g.running), err)
 	}
@@ -232,22 +232,28 @@ func TestPlanReusesOnlyTheChosenMerges(t *testing.T) {
 	g.stage = "fast"
 	head := b.git("rev-parse", "origin/main")
 	chosen, err := g.choose(head, waiting)
-	if err != nil || chosen.tip == "" || len(chosen.trees) != 2 ||
-		!slices.Equal(batchIDs(chosen.work), batchIDs([]Request{waiting[0], waiting[2]})) {
-		t.Fatalf("chose %s with %d trees: %v", describe(chosen.work), len(chosen.trees), err)
+	if err != nil || len(chosen.merges) != 2 || chosen.merges.tip() == "" ||
+		!slices.Equal(batchIDs(chosen.requests()), batchIDs([]Request{waiting[0], waiting[2]})) {
+		t.Fatalf("chose %s with %d trees: %v", describe(chosen.requests()), len(chosen.merges), err)
 	}
 	plan, err := g.planLanding(chosen, &attempt{head: head})
 	if err != nil || plan == nil {
 		t.Fatal("planning", err)
 	}
-	if plan.head != head || plan.verification.target != chosen.tip || plan.result.tree != chosen.trees[1] ||
-		&plan.trees[0] != &chosen.trees[0] || len(plan.result.conflicts) != 0 || len(plan.verification.checks) == 0 {
+	if plan.head != head || plan.verification.target != chosen.merges.tip() || plan.result.tree != chosen.merges.tree() ||
+		&plan.merges[0] != &chosen.merges[0] || len(plan.result.conflicts) != 0 || len(plan.verification.checks) == 0 {
 		t.Fatal("lost the chosen trees, included a skipped conflict, or skipped verification")
+	}
+	for i, merge := range plan.merges {
+		commit := string(merge.commit)
+		if b.git("rev-parse", commit+"^{tree}") != string(merge.tree) || b.git("rev-parse", commit+"^2") != merge.request.SHA {
+			t.Fatalf("merge %d does not match the selected request and tree", i)
+		}
 	}
 	// A retry on a different base must include the new files.
 	b.git("switch", "-q", "--detach", head)
 	next := b.more("later")
-	retry, err := g.planLanding(chosenWork{head: next, work: chosen.work}, &attempt{head: next})
+	retry, err := g.planLanding(chosenWork{head: next, work: chosen.requests()}, &attempt{head: next})
 	if err != nil || retry == nil {
 		t.Fatal("replanning", err)
 	}
@@ -264,7 +270,7 @@ func TestSplitsOnlyInvestigateTheFailedCheck(t *testing.T) {
 	head := b.git("rev-parse", "origin/main")
 	g.divide("failed", waiting, waiting[:2], []string{"web"})
 	chosen, err := g.choose(head, waiting)
-	work := chosen.work
+	work := chosen.requests()
 	if err != nil || !slices.Equal(batchIDs(work), batchIDs(waiting[2:])) || len(g.running) != 2 {
 		t.Fatalf("landing %v, running %d: %v", batchIDs(work), len(g.running), err)
 	}
@@ -304,13 +310,13 @@ func TestParallelSplitShrinksTheNextOrdinaryBatch(t *testing.T) {
 	g.rejected = true
 	g.batch.accept(waiting[4:]) // a cleared part, before the investigation ended
 	chosen, err := g.assemble(head, nil, waiting)
-	work := chosen.work
+	work := chosen.requests()
 	if err != nil || len(work) != 4 {
 		t.Fatalf("took %d, want 4: %v", len(work), err)
 	}
 	g.batch.accept(work)
 	chosen, err = g.assemble(head, nil, waiting)
-	work = chosen.work
+	work = chosen.requests()
 	if err != nil || len(work) != 8 {
 		t.Fatalf("took %d, want 8: %v", len(work), err)
 	}
