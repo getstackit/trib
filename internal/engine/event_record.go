@@ -20,11 +20,12 @@ var recorded atomic.Int64
 // recorder writes events down without holding up whatever they are about. A nil recorder
 // does nothing.
 type recorder struct {
-	log     *eventLog
-	sending sync.Mutex // so that they are written down in order
-	mu      sync.Mutex
-	pending []Event
-	wake    chan struct{}
+	log      *eventLog
+	sending  sync.Mutex // so that they are written down in order
+	mu       sync.Mutex
+	pending  []Event
+	previous map[requestCheck]EvidenceKey // diagnostics only, guarded by mu
+	wake     chan struct{}
 }
 
 func newRecorder(repo Repo, branch string) *recorder {
@@ -166,4 +167,39 @@ func (r *recorder) poke() {
 	case r.wake <- struct{}{}:
 	default:
 	}
+}
+
+type requestCheck struct {
+	id           RequestID
+	stage, check string
+}
+
+// Compare inputs across regroupings, including work that wasn't first in a batch.
+// These observations can explain a rerun but can never authorize skipping one.
+func (r *recorder) landingCheck(e Event, work []Request, key EvidenceKey) {
+	if r == nil {
+		return
+	}
+	if key != "" {
+		r.mu.Lock()
+		for _, q := range work {
+			id := requestCheck{q.id(), e.Stage, e.Check}
+			switch e.Kind {
+			case CheckStarted:
+				if prev := r.previous[id]; e.Why == "" && prev != "" {
+					e.Why = "check inputs changed since " + q.Branch + " passed"
+					if prev == key {
+						e.Why = "no reusable pass for the same inputs that passed with " + q.Branch
+					}
+				}
+			case CheckPassed, CheckSkipped:
+				if r.previous == nil || len(r.previous) >= maxPending {
+					r.previous = make(map[requestCheck]EvidenceKey)
+				}
+				r.previous[id] = key
+			}
+		}
+		r.mu.Unlock()
+	}
+	r.record(e)
 }

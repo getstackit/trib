@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWatcherLogsChecks(t *testing.T) {
@@ -49,5 +50,51 @@ func TestWatcherLogsChecks(t *testing.T) {
 	}
 	if reused := run(nil); reused["event"] != "check.skipped" || reused["reason"] != "history" {
 		t.Fatal(reused)
+	}
+}
+
+func TestLandingCheckReasons(t *testing.T) {
+	r := newRecorder(Repo{}, "main")
+	work := []Request{{Branch: "a", SHA: "1"}, {Branch: "b", SHA: "2"}}
+	record := func(kind EventKind, key EvidenceKey, why string) string {
+		r.landingCheck(Event{Kind: kind, Stage: "fast", Check: "lint", Why: why}, work, key)
+		return r.pending[len(r.pending)-1].Why
+	}
+	if why := record(CheckStarted, "first", ""); why != "" {
+		t.Fatal(why)
+	}
+	record(CheckPassed, "first", "")
+	work = work[1:]
+	if why := record(CheckStarted, "other", ""); !strings.Contains(why, "inputs changed") {
+		t.Fatal(why)
+	}
+	if why := record(CheckStarted, "first", ""); !strings.Contains(why, "same inputs") {
+		t.Fatal(why)
+	}
+	if why := record(CheckStarted, "first", "another platform"); why != "another platform" {
+		t.Fatal(why)
+	}
+	work[0].marker = "resubmitted"
+	if why := record(CheckStarted, "first", ""); why != "" {
+		t.Fatal(why)
+	}
+}
+
+func TestTimeoutDiagnostics(t *testing.T) {
+	var logs bytes.Buffer
+	logCheckResult(serviceLogger(&logs, "watcher"), "test", Result{Late: time.Minute, joined: true})
+	var event map[string]any
+	if err := json.Unmarshal(logs.Bytes(), &event); err != nil || event["result"] != "timeout" || event["shared"] != true {
+		t.Fatalf("%v: %s", err, logs.String())
+	}
+	for _, tc := range []struct {
+		limit time.Duration
+		want  string
+	}{{0, "usually takes"}, {time.Minute, "trib.yaml"}} {
+		c := plannedCheck{name: "test", late: time.Minute, typical: 20, Limit: tc.limit}
+		e, ok := checkEvent(CheckStatus{}, CheckStatus{Name: c.name, State: CheckStateFailed, why: c.cutOff()})
+		if !ok || !strings.Contains(e.String(), tc.want) {
+			t.Fatal(e)
+		}
 	}
 }

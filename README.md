@@ -2067,6 +2067,16 @@ Below that are the checks that failed and then passed on the same files, out of 
 times that happened. Leaving out environments, that means a check that isn't reliable, or one that
 needed something a machine didn't have at first.
 
+### Why a check ran again
+
+In `trib events`, a check starting again can say that its inputs changed, a
+pass on the same inputs was unavailable, or a platform, mute or trust rule
+prevented reuse. The watcher compares recent passes for the same request
+in memory. An absent explanation can mean it has no earlier observation.
+A shared result says that another group was running the check already.
+When a check times out the event names either its configured limit or
+its usual duration. The worker and watcher logs use `result=timeout`.
+
 ### Finding what to speed up
 
 `trib times` has single runs. `trib bottlenecks` says where to spend your time if landing takes

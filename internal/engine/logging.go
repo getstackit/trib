@@ -80,7 +80,12 @@ func logCheckResult(logger *slog.Logger, check string, res Result) {
 	said := func(word string) slog.Attr {
 		return linef("  %s  %-12s run %s, setup %s, queue %s", word, check, round(res.Run), round(res.Setup), round(res.Queue))
 	}
-	if res.Passed {
+	if res.joined {
+		logger = logger.With("shared", true)
+	}
+	if res.Late > 0 {
+		logger.Error("Check timed out", "result", "timeout", "limit_elapsed_ms", res.Late.Milliseconds(), said("TIME"))
+	} else if res.Passed {
 		logger.Info("Check passed", "result", "passed", said("pass"))
 	} else {
 		logger.Error("Check failed", "result", "failed", said("FAIL"))

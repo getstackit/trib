@@ -946,11 +946,11 @@ func (l *lander) noteChecks(run Run, work []Request, p *plan) func(int, func(*Ch
 // them are doing.
 func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]CheckStatus)) func(int, func(*CheckStatus)) {
 	checks := checkStatuses(p.checks)
-	record := func(was, now CheckStatus) {
+	record := func(i int, was, now CheckStatus) {
 		if e, ok := checkEvent(was, now); ok {
 			q := work[0]
 			e.Stage, e.Commit, e.Branch, e.Title, e.Among, e.Run = p.stage.Name, q.SHA, q.Branch, q.Title, len(work), run.ID
-			l.events.record(e)
+			l.events.landingCheck(e, work, p.checks[i].key)
 		}
 	}
 	// If none has to run, the stage says the same about the commit that lands.
@@ -958,7 +958,7 @@ func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]Check
 	for i := range checks {
 		checks[i].TypicalSeconds = p.checks[i].typical
 		if some {
-			record(CheckStatus{}, checks[i])
+			record(i, CheckStatus{}, checks[i])
 		}
 	}
 	var mu sync.Mutex
@@ -968,7 +968,7 @@ func (l *lander) noteRun(run Run, work []Request, p *plan, progress func([]Check
 		was := checks[i]
 		change(&checks[i])
 		progress(checks)
-		record(was, checks[i])
+		record(i, was, checks[i])
 	}
 }
 

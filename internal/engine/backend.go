@@ -63,6 +63,7 @@ type Job struct {
 // Result is the answer to a job, and where the time went.
 type Result struct {
 	// The pool fills these in locally to match watcher logs to the worker's attempt.
+	joined bool // this group waited for an existing execution
 	worker string
 	jobID  string
 	on     Platform // the machine that it ran on, if that is known
