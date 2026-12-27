@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs what the checks need in a cloud container: mise, and the versions of Go and
-# golangci-lint in mise.toml. Those containers often can't reach mise.run or the files of
-# GitHub releases, so all of it comes from npm and Go's module proxy. What is there already
+# Installs what the checks need in a cloud container: mise, and the versions of Go,
+# golangci-lint and uv in mise.toml. Those containers often can't reach mise.run or the files of
+# GitHub releases, so all of it comes from npm, Go's module proxy and PyPI. What is there already
 # is kept. script/trib runs this in Claude's cloud sessions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,4 +37,11 @@ if ! has "golangci-lint@${lint:?}"; then
   GOTOOLCHAIN="go$go" GOBIN="$dir/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$lint" 9>&- 2>"$cache/golangci-lint.log" ||
     { tail -n 20 "$cache/golangci-lint.log" >&2; exit 1; }
   mise link --quiet "golangci-lint@$lint" "$dir"
+fi
+uv=$(sed -n 's/^tools = {uv = "\(.*\)"}$/\1/p' mise.toml) # only the docs' task has it
+if ! has "uv@${uv:?}"; then
+  echo "setting up uv $uv" >&2
+  dir="$cache/uv-$uv"
+  python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore --target "$dir" --upgrade "uv==$uv" >&2
+  mise link --quiet "uv@$uv" "$dir"
 fi

@@ -73,6 +73,16 @@ run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --ju
 description = "Check that EVENTS.md has every event and field"
 run = "go test -vet=off ./doc"
 
+[tasks."test:docs"]
+description = "Build the docs site and fail on what is broken, such as a link that leads nowhere"
+dir = "doc"
+tools = {uv = "0.11.32"}
+env = {DOCS_WITHOUT_CLI = "1", NO_MKDOCS_2_WARNING = "1"}
+run = '''
+uv sync --quiet --frozen || exit 75 # only a failed download gets here, which says nothing about the docs
+uv run --quiet --locked mkdocs build --strict # with --quiet it would miss broken links
+'''
+
 [tasks."test:core"]
 description = "Test every Go package outside the engine shards and adapters"
 run = '''

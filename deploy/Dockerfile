@@ -5,6 +5,7 @@ FROM golang:1.27.5-trixie
 
 COPY --from=jdxcode/mise:2026.12.16 /usr/local/bin/mise /usr/local/bin/mise
 COPY --from=golangci/golangci-lint:v2.16.0 /usr/bin/golangci-lint /opt/lint/bin/golangci-lint
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /opt/uv/bin/uv
 
 # The check of the page's design opens it in this browser. Debian's own package is twice as large.
 COPY --from=chromedp/headless-shell:160.0.8195.45 /headless-shell /opt/headless-shell
@@ -32,7 +33,13 @@ RUN chromium-headless-shell --version && useradd --create-home checks \
 RUN setpriv --reuid=checks --regid=checks --clear-groups \
 	env -i PATH="$PATH" HOME=/home/checks sh -ec 'cd "$HOME" && \
 	mise link "go@$(go env GOVERSION | cut -c3-)" /usr/local/go && \
-	mise link "golangci-lint@$(/opt/lint/bin/golangci-lint version --short)" /opt/lint'
+	mise link "golangci-lint@$(/opt/lint/bin/golangci-lint version --short)" /opt/lint && \
+	mise link "uv@$(/opt/uv/bin/uv --version | cut -d" " -f2)" /opt/uv'
+
+# The same for what the docs check gets from PyPI.
+RUN setpriv --reuid=checks --regid=checks --clear-groups \
+	env -i PATH="$PATH" HOME=/home/checks UV_PROJECT_ENVIRONMENT=/tmp/docs sh -ec \
+	'cd doc && /opt/uv/bin/uv sync --quiet --frozen && rm -r /tmp/docs'
 
 # Fill their build cache, or the first check after every deploy compiles the
 # standard library. What needs the engine has flags of its own, which are in

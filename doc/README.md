@@ -13,6 +13,9 @@ Build the static site in `_site/` with the same strict validation used for publi
 uv run --locked mkdocs build --strict
 ```
 
+`mise run test:docs` does the same, but leaves out the output of `trib help`. It is TRIB's `docs`
+check, which runs when a page, `README.md`, `ADAPTERS.md` or `EVENTS.md` changes.
+
 Edit the [homepage](src/index.md), [product tour](src/why.md),
 [quickstart](src/quickstart.md), [team adoption guide](src/adopt.md) and the [release](src/releasing.md)
 [pages](src/release-script.md) in `src/`.

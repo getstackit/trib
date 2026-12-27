@@ -1,5 +1,6 @@
 """Expose the repository guides and current CLI help as searchable pages."""
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -89,8 +90,15 @@ and `smoke` is three behind. Select a stage label to inspect its history.
     events = (ROOT / "EVENTS.md").read_text()
     add("events", re.sub(r"\]\(README\.md#([^)]+)\)", link, events))
 
-    help_text = subprocess.check_output(["go", "run", "./apps/trib", "help"], cwd=ROOT, text=True)
+    if os.environ.get("DOCS_WITHOUT_CLI"):  # the docs check, which hasn't got trib's code
+        help_text = "Left out of this build."
+    else:
+        help_text = subprocess.check_output(["go", "run", "./apps/trib", "help"], cwd=ROOT, text=True)
     add("cli", f"# CLI commands\n\nOutput of `trib help` from this checkout.\n\n```text\n{help_text}\n```")
+
+
+def on_serve(server, **_):
+    server.watch(str(ROOT / "internal/cli"))
 
 
 def on_page_markdown(markdown, **_):

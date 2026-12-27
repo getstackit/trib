@@ -89,7 +89,7 @@ announcement that the general skill describes as optional.
   `trib/requests/`. The maintainer allows that, also for agents that are told to
   push only to their own branch. Don't push there by hand.
 - Use `script/trib explain` to investigate failures.
-- Documents listed under `ignore` in `trib.yaml` need no checks or deployment.
+- Documents listed under `ignore` in `trib.yaml` need no deployment, and only the checks that name them.
   If you add any other file or folder at the top of the repository, add it to
   the watch paths of the staging service on Railway, or say that it is needed.
 

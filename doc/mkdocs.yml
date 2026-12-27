@@ -72,7 +72,7 @@ plugins:
         Releases: [releasing.md, release-script.md, stages.md]
         Reference: [cli.md, events.md, adapters.md, development.md]
 hooks: [pages.py]
-watch: [../README.md, ../ADAPTERS.md, ../EVENTS.md, ../internal/cli]
+watch: [../README.md, ../ADAPTERS.md, ../EVENTS.md]
 markdown_extensions:
   - attr_list
   - md_in_html
