@@ -86,3 +86,7 @@ test("checks that the rules let run later aren't called skipped", () => {
   assert.match(later(), /landed before soak$/);
   assert.match(later({ checks: [{ name: "soak", state: "passed" }] }), /landed before soak, which passed since/);
 });
+
+test("a stage that trib deploys by itself asks nobody to", () => {
+  assert.equal(offers(report({ automatic: true })).length, 0);
+});

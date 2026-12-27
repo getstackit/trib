@@ -168,3 +168,13 @@ steps:
 		t.Error(err)
 	}
 }
+
+func TestAnAutomaticStageHasToDeploy(t *testing.T) {
+	stage := "checks: {a: run}\nstages:\n  - {name: fast, checks: [a]}\n  - {name: qa, environment: 'https://qa.example/version', checks: [a], automatic: true"
+	if c, err := Parse([]byte(stage + ", deploy: railway}\n")); err != nil || !c.Stages[1].Automatic {
+		t.Errorf("%+v, %v", c, err)
+	}
+	if _, err := Parse([]byte(stage + "}\n")); err == nil {
+		t.Error("nothing says how commits get there")
+	}
+}

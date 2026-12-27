@@ -23,6 +23,8 @@ key() {
 	# The image only knows the key of github.com's server.
 	[ -z "${TRIB_KNOWN_HOSTS:-}" ] || printf '%s\n' "$TRIB_KNOWN_HOSTS" >~/.ssh/known_hosts
 }
+# Railway's token for one more environment is in a variable that ends with the stage's name.
+railway=$(env | sed -n 's/^\(TRIB_ADAPTER_RAILWAY_\(TOKEN\|SERVICES\)_[A-Z0-9_]*\)=.*/\1/p')
 if [ "$1" = host ]; then
 	shift
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
@@ -54,6 +56,11 @@ if [ "$1" = watches ]; then
 	: "${TRIB_WORKERS:?set it to where workers connect, such as :7338}"
 	: "${TRIB_WORK_PASSWORD:?set it to at least 20 random characters}"
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
+	set -- trib host -watch -dir "$HOME/watches" ${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:+-connect github} -share TRIB_ADAPTER_GITHUB_ -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
+		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} -- -drain 20s -check-user checks "$@"
+	for name in $railway; do
+		set -- "$name=$(printenv "$name")" "$@"
+	done
 	exec env -i TRIB_LOG_FORMAT="${TRIB_LOG_FORMAT:-json}" PATH="$PATH" HOME="$HOME" TRIB_PROJECTS="$TRIB_PROJECTS" \
 		TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
 		TRIB_ADAPTER_GITHUB_TOKEN="${TRIB_ADAPTER_GITHUB_TOKEN:-}" \
@@ -63,9 +70,7 @@ if [ "$1" = watches ]; then
 		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
 		TRIB_ADAPTER_LOGIN_GITHUB_APP_ID="${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:-}" \
 		TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY="${TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY:-}" \
-		TRIB_WORK_PASSWORD="$TRIB_WORK_PASSWORD" TRIB_PASSWORD="${TRIB_PASSWORD:-}" \
-		trib host -watch -dir "$HOME/watches" ${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:+-connect github} -share TRIB_ADAPTER_GITHUB_ -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
-		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} -- -drain 20s -check-user checks "$@"
+		TRIB_WORK_PASSWORD="$TRIB_WORK_PASSWORD" TRIB_PASSWORD="${TRIB_PASSWORD:-}" "$@"
 fi
 # A restarted container still has its old clone.
 rm -rf repo
@@ -81,16 +86,20 @@ command=$1
 shift
 # Start again with nothing from the host in the environment. Checks inherit it.
 case $command in
-watch) exec env -i TRIB_LOG_FORMAT="${TRIB_LOG_FORMAT:-json}" PATH="$PATH" HOME="$HOME" \
+watch)
+	set -- trib watch -drain 20s -check-user checks ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
+		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} ${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} "$@"
+	for name in $railway; do
+		set -- "$name=$(printenv "$name")" "$@"
+	done
+	exec env -i TRIB_LOG_FORMAT="${TRIB_LOG_FORMAT:-json}" PATH="$PATH" HOME="$HOME" \
 	TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
 	TRIB_ADAPTER_GITHUB_TOKEN="${TRIB_ADAPTER_GITHUB_TOKEN:-}" \
 	TRIB_ADAPTER_RAILWAY_TOKEN="${TRIB_ADAPTER_RAILWAY_TOKEN:-}" \
 	TRIB_ADAPTER_RAILWAY_SERVICES="${TRIB_ADAPTER_RAILWAY_SERVICES:-page,watcher}" \
 	TRIB_ADAPTER_RAILWAY_WORKER="${TRIB_ADAPTER_RAILWAY_WORKER:-}" \
 	TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
-	TRIB_PASSWORD="${TRIB_PASSWORD:-}" trib watch -drain 20s -check-user checks ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
-	${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} \
-	${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} "$@" ;;
+	TRIB_PASSWORD="${TRIB_PASSWORD:-}" "$@" ;;
 work)
 	set -- trib work -check-user checks -for "$TRIB_WATCHER" \
 		${TRIB_TAKE:+-take "$TRIB_TAKE"} ${TRIB_MOST:+-most "$TRIB_MOST"} ${TRIB_WITH:+-with "$TRIB_WITH"} "$@"

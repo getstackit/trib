@@ -52,6 +52,7 @@ type simOptions struct {
 	mutes                int   // how often somebody mutes the test that fails at random
 	production           bool  // there is one, and somebody who promotes
 	staged               bool  // it has a staging in front of it, which gets all of main
+	automatic            bool  // trib deploys there by itself, instead
 	fixes                int   // how many hotfixes there are
 	backs                int   // how often production goes back to what it ran before
 	rules                bool  // its hotfixes wait only for the first stage, and need an answer
@@ -461,7 +462,7 @@ func (p *party) moved(kind, ref, commit string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.moves = append(p.moves, move{p.name, kind, ref, commit, time.Now()})
-	if ref == "refs/heads/main" && p.staging != nil {
+	if ref == "refs/heads/main" && p.staging != nil && !p.automatic {
 		p.staging.deploy(commit, 20*time.Second+time.Duration(pick(p.seed, "staging", commit)%uint64(2*time.Minute)))
 	}
 	if kind == "quarantine" {
@@ -849,7 +850,11 @@ func (w *world) config() string {
 			address = "whats-live"
 		}
 		if w.staged {
-			stages += "  - {name: staging, checks: [smoke], environment: \"" + w.staging.url + "\"}\n"
+			by := ""
+			if w.automatic {
+				by = ", deploy: sim, automatic: true"
+			}
+			stages += "  - {name: staging, checks: [smoke], environment: \"" + w.staging.url + "\"" + by + "}\n"
 		}
 		stages += "  - {name: production, checks: [smoke], environment: \"" + address + "\", deploy: " + deploy + rules + "}\n"
 	}

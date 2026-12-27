@@ -107,7 +107,11 @@ func simulatedPrograms(others func(*exec.Cmd) error) func(*exec.Cmd) error {
 		if err := json.NewDecoder(cmd.Stdin).Decode(&asked); err != nil {
 			return err
 		}
-		answer, err := p.live.answer(asked)
+		at := p.live
+		if asked.Stage == "staging" {
+			at = p.staging
+		}
+		answer, err := at.answer(asked)
 		if err != nil {
 			return err
 		}
@@ -166,8 +170,12 @@ func (s *site) answer(asked adapter.DeployRequest) (any, error) {
 			s.count("deployments failed")
 			return adapter.DeployAnswer{State: adapter.Failed, Why: "it didn't start"}, nil
 		}
-		s.count("deployments")
-		s.afterStep(asked.Commit)
+		if s == s.staging {
+			s.count("deployments by trib itself")
+		} else {
+			s.count("deployments")
+			s.afterStep(asked.Commit)
+		}
 		s.say(s.name, "gets "+short(asked.Commit)+" in place of "+short(now))
 		s.deploy(asked.Commit, 10*time.Second+time.Duration(pick(s.seed, "deploy", asked.Commit)%uint64(3*time.Minute)))
 		return adapter.DeployAnswer{State: adapter.Deploying}, nil

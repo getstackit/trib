@@ -1799,6 +1799,18 @@ production runs 5db743e8, and it passed there
 - Anyone who can push that can promote, agents too, and the name is the one in their git
   settings.
 
+For an environment that nobody has to decide about, such as staging, add `automatic: true` beside
+`deploy`. trib then promotes each commit there once it passed the stage before, one deployment at a
+time, so on a busy branch it goes straight to the newest. Leave it out for production if people
+decide about that.
+
+- If a deployment fails, trib tries that commit again after 5 minutes, up to 3 times in all.
+- If somebody goes back to an older commit, it stays there until a newer one is ready.
+- Have nothing else deploy there. A cloud that follows the branch by itself would be faster than the
+  stage before, or may hold what an app pushed until a person approves it.
+- Versions of trib that don't know the setting can go on without it: list `stages.automatic` under
+  `optional` until the one that watches knows it.
+
 The links at the top of the page open a section beside the river, or over it on a phone:
 **History** is what landed, **Environments** what runs where, **Speed** how long work takes and
 **Workers** what checks run on. **River** closes them.
@@ -2560,7 +2572,9 @@ github` to `trib.yaml`, after everything that reads it runs a version that knows
 
 To let it promote on Railway, set `TRIB_ADAPTER_RAILWAY_TOKEN` to a project token for the
 production environment. `TRIB_ADAPTER_RAILWAY_SERVICES` has the services to deploy, and is
-`page,watcher` if you leave it out. For promoting from the page, set `TRIB_PAGE` to its address
+`page,watcher` if you leave it out. For another environment, such as a stage called `staging`, set
+the same two with its name at the end: `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING` and
+`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. For promoting from the page, set `TRIB_PAGE` to its address
 and `TRIB_PASSWORD` to its password.
 
 trib itself does hold the key. It is built into the image rather than from main,

@@ -466,6 +466,8 @@ An adapter that can't tell exits with an error, as for any question it doesn't k
 - `TRIB_ADAPTER_RAILWAY_SERVICES` has the services to deploy, such as `page,watcher`. Each has to
   run the commit before the next one starts, and if one fails the rest stay as they are. If
   `trib watch` is one of them, put it last.
+- For a second environment, set the same two variables with the stage's name at the end, in capitals
+  and with `_` for `-`, such as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`. That stage then uses only those.
 - The services have to be connected to the repository, and shouldn't deploy new commits by
   themselves.
 - Where Railway has a commit saved for a service, it goes back to that one when somebody changes

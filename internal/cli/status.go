@@ -171,6 +171,8 @@ func writeEnvironment(out io.Writer, s engine.StageSnapshot) {
 		fmt.Fprintf(out, "  %s passed %s and is %s newer\n", short(e.Ready), e.After, commits(e.Newer))
 		if e.Refused != "" {
 			fmt.Fprintf(out, "  it can't be promoted: %s\n", e.Refused)
+		} else if e.Automatic {
+			fmt.Fprintln(out, "  trib deploys it by itself")
 		} else if e.Deploys {
 			fmt.Fprintf(out, "  see what that would change with trib promote %s\n", s.Name)
 		}

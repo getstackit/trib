@@ -30,6 +30,7 @@ var settings = map[string]bool{
 	"stages.checks":        false,
 	"stages.environment":   false,
 	"stages.deploy":        true,
+	"stages.automatic":     true, // people promote, as without it
 	"stages.notice":        true,
 	"stages.lands":         false, // it would pass before that
 	"stages.hotfix":        false, // nobody would have to answer its questions

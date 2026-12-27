@@ -41,6 +41,8 @@ type Ask struct {
 	From   string    `json:"from"` // what they saw running there, or empty if that wasn't known
 	By     string    `json:"by"`   // who they said they are
 	Time   time.Time `json:"time"`
+	// Automatic says that trib asked by itself, because the stage says so.
+	Automatic bool `json:"automatic,omitempty"`
 }
 
 type PromotionState string
@@ -415,7 +417,10 @@ func (p *promoter) round(ctx context.Context, every time.Duration) error {
 			}
 		}
 		if stage.Deploys() {
-			err := p.advance(ctx, config, head, stage)
+			err := p.askItself(ctx, config, head, stage)
+			if err == nil {
+				err = p.advance(ctx, config, head, stage)
+			}
 			if err == nil {
 				err = p.findStrays(ctx, config, stage)
 			}
