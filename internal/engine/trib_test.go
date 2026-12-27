@@ -166,7 +166,7 @@ func (f *fixture) git(args ...string) string {
 	f.t.Helper()
 	// Tests query Git while Watch initializes the settler. Only the
 	// directory belongs to this independent Git invocation.
-	out, err := (Repo{Dir: f.repo.Dir}).git(args...)
+	out, err := (Repo{Dir: f.repo.Dir}).fixtureGit(args...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -473,7 +473,7 @@ func (f *fixture) atRemote(ref string) string {
 // remote runs git in the remote.
 func (f *fixture) remote(args ...string) string {
 	f.t.Helper()
-	out, err := Repo{Dir: f.git("remote", "get-url", "origin")}.git(args...)
+	out, err := Repo{Dir: f.git("remote", "get-url", "origin")}.fixtureGit(args...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
