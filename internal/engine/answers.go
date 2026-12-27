@@ -152,7 +152,11 @@ func (r Repo) about(args []string) (about string, ok bool) {
 			return "", false
 		}
 		return asked, true
-	case "log", "rev-list", "merge-base", "ls-tree":
+	case "ls-tree":
+		if layoutListing(args) {
+			return asked, r.plainHistory()
+		}
+	case "log", "rev-list", "merge-base":
 	default:
 		return "", false
 	}
@@ -221,6 +225,9 @@ func (r Repo) read(args []string) (string, bool) {
 	}
 	if args[0] == "log" {
 		return r.localLog(args[1:])
+	}
+	if args[0] == "ls-tree" && layoutListing(args[1:]) {
+		return r.treeNames(args[4])
 	}
 	if args[0] != "rev-parse" && args[0] != "cat-file" {
 		return "", false
