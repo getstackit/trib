@@ -71,7 +71,11 @@ func parseEvents(datas []string) (all []Event, err error) {
 		if err := json.Unmarshal([]byte(data), &some); err != nil {
 			return nil, fmt.Errorf("reading events: %w", err)
 		}
-		all = append(all, some...)
+		if len(all) == 0 && len(some) > 0 {
+			all = some
+		} else {
+			all = append(all, some...)
+		}
 	}
 	return all, nil
 }

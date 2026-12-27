@@ -18,6 +18,30 @@ func TestInvalidEventListEdits(t *testing.T) {
 	}
 }
 
+func TestReplayKeepsVisibleEventsAfterLastReset(t *testing.T) {
+	h := newEventHistory()
+	if err := h.take([]Event{{N: 5, Kind: WorkLanded}}); err != nil {
+		t.Fatal(err)
+	}
+	before := h.events
+	batch := []Event{
+		{N: 6, Kind: CheckStarted},
+		{N: 1, Kind: Noted},
+		{N: 2, Kind: WorkPushed},
+		{N: 3, Kind: Noted},
+		{N: 4, Kind: WorkLanded},
+	}
+	if err := h.take(batch); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(h.events, []Event{batch[2], batch[4]}) || h.since != 4 {
+		t.Fatalf("after reset: %v, since %d", h.events, h.since)
+	}
+	if before[0].N != 5 {
+		t.Fatal("replay changed an earlier reader's events")
+	}
+}
+
 // Reports must agree whether a reader catches up one commit at a time or all at once.
 func FuzzEventReplay(f *testing.F) {
 	f.Add(`[{"n":1,"changes":{"q":[{"to":["a"]}]}}]`, `[{"n":2,"changes":{"q":[{"at":[0],"to":"b"}]}}]`)
