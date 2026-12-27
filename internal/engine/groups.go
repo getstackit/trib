@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,18 +47,19 @@ type splitPart struct {
 // group is some work whose checks run, on the branch as it was then.
 type group struct {
 	*attempt
-	trees  []string
-	tip    string   // the last merge
-	ahead  *aheadOf // set until what it builds on has landed
-	trib   *Trib    // its own, since the landing uses the other one at the same time
-	checks []plannedCheck
-	sound  []plannedCheck // those that passed without the work
-	why    *failure       // of work that is alone, if this runs its checks without it
-	stop   func()
-	began  time.Time
-	found  *finding // which of the work is to blame, if a quick check showed that
-	done   chan struct{}
-	err    error
+	checkpoint atomic.Pointer[interruptedBatch]
+	trees      []string
+	tip        string   // the last merge
+	ahead      *aheadOf // set until what it builds on has landed
+	trib       *Trib    // its own, since the landing uses the other one at the same time
+	checks     []plannedCheck
+	sound      []plannedCheck // those that passed without the work
+	why        *failure       // of work that is alone, if this runs its checks without it
+	stop       func()
+	began      time.Time
+	found      *finding // which of the work is to blame, if a quick check showed that
+	done       chan struct{}
+	err        error
 }
 
 // Trial is a group in the report.
@@ -358,13 +360,10 @@ func (g *groups) begin(m merging, why *failure, run Run) error {
 // beginOn is that for a group which may be ahead of its turn.
 func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []string) error {
 	r := &group{tip: m.tip, ahead: on, attempt: &attempt{run: run, head: m.head, work: m.work, tree: m.tree()}, trees: m.trees, why: why, began: time.Now(), done: make(chan struct{})}
-	t := g.parallelChecks(g.backend)
-	r.trib = t
 	commit := m.tip
 	var note func(int, func(*CheckStatus))
 	if why != nil {
 		commit, r.checks = m.head, slices.Clone(why.checks)
-		t.history.passed = nil // it has to run
 		for i := range r.checks {
 			in, err := g.input(r.checks[i], commit)
 			if err != nil {
@@ -437,10 +436,21 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 			r.checks[i].turn = on.turn
 		}
 	}
+	if r.primary() {
+		r.checkpoint.Store(g.recoverChecks(r.attempt, r.checks))
+	}
+	t := g.parallelChecks(g.backend)
+	r.trib = t
+	if why != nil {
+		t.history.passed = nil // it has to run
+	}
 	g.Trib.giveWay()
 	ctx, cancel := context.WithCancel(g.ctx)
 	r.stop = cancel
 	runChecks := checkRun{Trib: t}
+	if why == nil && run.From == "" && !g.clean && g.hotfix == "" {
+		runChecks.onPass = r.completed
+	}
 	if why == nil {
 		runChecks.shared = &g.checks
 		if slices.ContainsFunc(r.checks, func(c plannedCheck) bool { return c.telling }) {

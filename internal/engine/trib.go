@@ -360,7 +360,7 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	defer queue.risk.drop()
 	if land && (t.together > 1 || t.ahead) {
 		queue.groups = &groups{lander: queue, most: max(t.together, 1), ahead: t.ahead, ctx: ctx, done: make(bell, 1)}
-		defer queue.groups.drop()
+		defer queue.groups.shutdown()
 		if p, ok := t.backend.(*Pool); ok {
 			p.tries(queue.groups.most)
 		}

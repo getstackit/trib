@@ -111,3 +111,66 @@ func TestDrainFinishesActiveLanding(t *testing.T) {
 		t.Fatalf("started new work during drain: %v", err)
 	}
 }
+
+func TestInterruptedGroup(t *testing.T) {
+	for _, shutdown := range []bool{true, false} {
+		t.Run(map[bool]string{true: "shutdown", false: "takeover"}[shutdown], func(t *testing.T) {
+			a, b := twoMachines(t)
+			a.withParts(parts)
+			a.git("push", "-q", "origin", "main")
+			a.work("feature", "web/x", "ok")
+			a.handOver()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			ref, _, err := b.sync(ctx, "main")
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := &lander{Trib: newTrib(b.repo, interruptedBackend{b.backend, make(chan struct{}), func() {}}, b.out), branch: "main"}
+			first.events = newRecorder(b.repo, "main")
+			first.groups = &groups{lander: first, ctx: ctx, ahead: true, done: make(bell, 1)}
+			defer first.groups.drop()
+			if _, err := first.turn(ctx, ref); err != nil {
+				t.Fatal(err)
+			}
+			eventually(t, "the first check passed", func() bool { return first.groups.checkpoint() != nil })
+			if shutdown {
+				cancel()
+				first.groups.shutdown()
+				a.wantState("waiting", "")
+			} else {
+				if _, err := first.turn(ctx, ref); err != nil {
+					t.Fatal(err)
+				}
+				// No last report from the old watcher.
+				first.groups.drop()
+			}
+			if ran := a.ran(); ran != "web" {
+				t.Fatalf("before restart: %q", ran)
+			}
+			next := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
+			next.version = strings.Repeat("b", 40)
+			next.events = newRecorder(b.repo, "main")
+			next.groups = &groups{lander: next, ctx: t.Context(), ahead: true, done: make(bell, 1)}
+			defer next.groups.drop()
+			if _, err := next.turn(t.Context(), ref); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-next.groups.done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("replacement did not finish the group")
+			}
+			if _, err := next.turn(t.Context(), ref); err != nil {
+				t.Fatal(err)
+			}
+			a.wantLanded("feature")
+			if ran := a.ran(); ran != "api" {
+				t.Fatalf("after restart: %q, %s", ran, b.out)
+			}
+			if message := a.git("log", "-1", "--format=%B", "origin/main"); !strings.Contains(message, " trib="+next.version+" checked=1") {
+				t.Fatalf("wrong credit for recovered checks: %s", message)
+			}
+		})
+	}
+}
