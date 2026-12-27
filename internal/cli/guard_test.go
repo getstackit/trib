@@ -2,14 +2,18 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/setup"
+	"github.com/getstackit/trib/skills"
 )
 
 // The hooks run this binary as trib.
@@ -329,4 +333,56 @@ func TestGuardSharesPassesAcrossClones(t *testing.T) {
 		t.Fatal(err, string(out))
 	}
 	g.off()
+}
+
+func TestDoctorSaysWhatKeepsWorkFromLanding(t *testing.T) {
+	ruleset := adapter.Obstacle{What: "a ruleset requires checks", URL: "https://example.com/rules", Refuses: true}
+	merging := adapter.Obstacle{What: "auto-merge is allowed"}
+	for name, c := range map[string]struct {
+		forge       *engine.ForgeObstacles
+		says, fails string
+	}{
+		"not asked": {nil, "didn't say", ""},
+		"no answer": {&engine.ForgeObstacles{Error: "no token"}, "no token", ""},
+		"nothing":   {&engine.ForgeObstacles{}, "lets the watcher land", ""},
+		"both":      {&engine.ForgeObstacles{Obstacles: []adapter.Obstacle{ruleset, merging}}, "Gets in the way: auto-merge", "requires checks: https://example.com/rules"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out strings.Builder
+			err := errors.Join(forgeAdvice(engine.Worker{Forge: c.forge}, &out)...)
+			if !strings.Contains(out.String(), c.says) || (err != nil) != (c.fails != "") || err != nil && !strings.Contains(err.Error(), c.fails) {
+				t.Errorf("%s%v", out.String(), err)
+			}
+		})
+	}
+}
+
+func TestDoctorFindsAnOldSkill(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	for name, text := range map[string]string{".claude/skills/trib/SKILL.md": "old", ".agents/skills/trib/SKILL.md": skills.Trib} {
+		if err := os.MkdirAll(filepath.Join(g.dir, filepath.Dir(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		g.write(filepath.Join(g.dir, name), text)
+	}
+	var out strings.Builder
+	if err := diagnose(t.Context(), g.Repo, "main", &out); err != nil || !strings.Contains(out.String(), ".claude/skills/trib/SKILL.md differs") || strings.Contains(out.String(), ".agents") {
+		t.Fatal(out.String(), err)
+	}
+}
+
+func TestSlowestChecksWhereWorkLands(t *testing.T) {
+	timing := func(by string, checks ...engine.CheckTime) engine.Timing {
+		return engine.Timing{By: by, Checks: checks}
+	}
+	check := func(name string, seconds float64) engine.CheckTime {
+		return engine.CheckTime{Name: name, State: engine.CheckStatePassed, Seconds: seconds}
+	}
+	st := engine.StageSnapshot{Timings: []engine.Timing{timing("commit", check("test", 1)), timing("land", check("lint", 60), check("test", 400)), timing("land", check("test", 900))}}
+	if said := slowest(st); !strings.Contains(said, "test 6m40s, lint 1m0s") {
+		t.Error(said)
+	}
+	if said := slowest(engine.StageSnapshot{Timings: []engine.Timing{timing("commit", check("test", 1))}}); !strings.Contains(said, "isn't known") {
+		t.Error(said)
+	}
 }

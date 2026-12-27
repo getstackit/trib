@@ -44,6 +44,8 @@ type Worker struct {
 	Checks     []CheckStatus `json:"checks,omitempty"`
 	// Pool has the machines that run the checks, if this one doesn't.
 	Pool *PoolStatus `json:"pool,omitempty"`
+	// Forge is what the forge has against landing here, if it was asked.
+	Forge *ForgeObstacles `json:"forge,omitempty"`
 }
 
 func (r Repo) readWorker(branch string) (Worker, error) {
@@ -56,6 +58,7 @@ type workerReporter struct {
 	mu      sync.Mutex
 	request RequestID
 	checks  []CheckStatus
+	forge   *ForgeObstacles
 	wake    chan struct{}
 }
 
@@ -69,6 +72,10 @@ func (w *workerReporter) progress(request RequestID, checks []CheckStatus) {
 		return
 	}
 	w.request, w.checks = request, slices.Clone(checks)
+	w.changed()
+}
+
+func (w *workerReporter) changed() {
 	select {
 	case w.wake <- struct{}{}:
 	default:
@@ -84,6 +91,11 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	w := &workerReporter{wake: make(chan struct{}, 1)}
 	l.worker = w
+	var asking sync.WaitGroup
+	if lands {
+		repo := l.repo
+		asking.Go(func() { w.askForge(ctx, repo, l.branch) })
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -130,7 +142,7 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 				continue
 			}
 			w.mu.Lock()
-			report := Worker{Version: Version(), Updated: last.Updated, Capabilities: []string{"progressive-stacks", goesOn, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, "request-evidence"}, Request: w.request, Checks: w.checks}
+			report := Worker{Version: Version(), Updated: last.Updated, Capabilities: []string{"progressive-stacks", goesOn, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, "request-evidence"}, Request: w.request, Checks: w.checks, Forge: w.forge}
 			w.mu.Unlock()
 			if !lands {
 				// Requests wait until somebody turns landing on, but nobody does the rest.
@@ -163,7 +175,7 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 			timer.Reset(beat)
 		}
 	}()
-	return func() { cancel(); <-done }
+	return func() { cancel(); <-done; asking.Wait() }
 }
 
 func (r Repo) workerStatus(branch string, checking *Verdict) *Worker {

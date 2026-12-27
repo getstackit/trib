@@ -3,10 +3,14 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
+	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/engine"
 )
+
+func obstacle(o adapter.Obstacle) string { return strings.TrimSpace(o.What + ": " + o.URL) }
 
 func writeQueue(out io.Writer, q *engine.Queue) {
 	if q == nil {
@@ -19,6 +23,13 @@ func writeQueue(out io.Writer, q *engine.Queue) {
 		}
 		if detail := q.Worker.ProgressText(); detail != "" {
 			fmt.Fprintln(out, "  "+detail)
+		}
+		if f := q.Worker.Forge; f != nil {
+			for _, o := range f.Obstacles {
+				if o.Refuses {
+					fmt.Fprintf(out, "  can't land here: %s\n", obstacle(o))
+				}
+			}
 		}
 	}
 	writeBranches(out, q.Branches, q.Requests)

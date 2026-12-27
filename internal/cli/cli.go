@@ -82,7 +82,8 @@ var commands = []command{
                                          Repeat for separate checks. Tasks in one flag
                                          run in order in the same checkout.
 `, initCommand},
-	{"doctor", `  trib doctor [-ref main]                inspect configuration, hooks and the last worker report
+	{"doctor", `  trib doctor [-ref main]                say whether the project is ready to land work: its
+                                         settings, hooks, the forge and the watcher
 `, doctorCommand},
 	{"start", `  trib start "what it is"                show that work on the current branch has begun,
                                          before there is anything to push
