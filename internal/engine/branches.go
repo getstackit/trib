@@ -81,6 +81,51 @@ type tip struct {
 	notice               *announcement
 }
 
+// The same log walk that finds the unlanded commits also tells us which
+// branch tips are unmerged. Read the refs once, including aliases, and
+// pass each distinct commit to Git once, in readWork order.
+func (r Repo) scanBranches(target, head string) (queueScan, error) {
+	if isID(head) && !isHotfixBranch(target) {
+		if refs, ok := r.refList(protocol.Branches); ok && strings.Count(refs, "\n") <= 64 {
+			if scan, ok := r.branchWork(target, head, refs); ok {
+				return scan, nil
+			}
+		}
+	}
+	tips, err := r.tips(head)
+	return queueScan{tips: tips}, err
+}
+
+func (r Repo) branchWork(target, head, refs string) (queueScan, bool) {
+	var scan queueScan
+	for line := range strings.Lines(refs) {
+		id, ref, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		name := strings.TrimPrefix(ref, protocol.Branches)
+		if id == head || strings.HasPrefix(name, protocol.RequestBranches) {
+			continue
+		}
+		if name == target {
+			return queueScan{}, false // the caller is comparing with a different base
+		}
+		scan.tips = append(scan.tips, tip{sha: id, branch: name})
+	}
+	if err := scan.readWork(r, target, head); err != nil {
+		return queueScan{}, false
+	}
+	scan.tips = slices.DeleteFunc(scan.tips, func(t tip) bool {
+		_, found := scan.commits[t.sha]
+		return !found
+	})
+	for i := range scan.tips {
+		t := &scan.tips[i]
+		c := scan.commits[t.sha]
+		t.author, t.email, t.title, t.time = c.author, c.email, c.title, c.committed
+	}
+	// refList already broke ties by ref name.
+	slices.SortStableFunc(scan.tips, func(a, b tip) int { return a.time.Compare(b.time) })
+	return scan, true
+}
+
 // tips lists the branches with something that head doesn't have, oldest first.
 func (r Repo) tips(head string) ([]tip, error) {
 	out, err := r.git("for-each-ref", "--no-merged="+head, "--sort=refname", "--sort=committerdate",

@@ -103,11 +103,10 @@ type unlanded struct {
 }
 
 func (r Repo) unlanded(target, head string) (*unlanded, error) {
-	tips, err := r.tips(head)
+	scan, err := r.scanBranches(target, head)
 	if err != nil {
 		return nil, err
 	}
-	scan := queueScan{tips: tips}
 	if !isHotfixBranch(target) {
 		markers, err := r.markers(target)
 		if err != nil {
