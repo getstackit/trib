@@ -200,6 +200,11 @@ passed on the same files in this repository aren't run again. With `-wait 90s` i
 waiting after that time, and the same command goes on waiting and then commits. Staging
 something else, or Ctrl-C, stops the checks. So does nobody asking for half an hour.
 
+While you are still working on something, `trib check page` runs only the check `page` on
+the staged files, and commits nothing. It stops at the first failure, without making sure of it.
+`trib commit` doesn't run again what passed there, unless files that the check sees changed
+since. A check that you run by hand has to run once more.
+
 If you don't want to run slow checks yourself, use plain `git commit`. The machine that
 lands your work then runs them.
 
@@ -1115,16 +1120,25 @@ your programs when something happens to work.
 
 ### Hearing of conflicts early
 
-`trib commit` and `trib land` warn when your work conflicts with the main branch, with work
-in line, or with a branch that someone else is working on:
+`trib commit` and `trib land` stop if your work conflicts with the main branch. It can't land
+like that, and whatever passed would have to run again once you merged main:
+
+- `trib commit` looks while the checks begin, stops them, and commits nothing. Commit with
+  `git commit`, merge main or restack, settle the conflicts, and run `trib commit` on the result.
+  If the work is for another branch, name that with `-ref`.
+- `trib land` looks before it hands the work over. `trib land -again` hands it over anyway.
+
+Neither stops if `trib.yaml` names a [merge tool](ADAPTERS.md#merging), which may settle the
+conflict when the work lands. Then they only warn.
+
+They also warn when your work conflicts with work in line, or with a branch that someone else is
+working on:
 
 ```
 warning: conflicts with fix/login, which is in line to land, in auth.go. If that lands first, merge origin/main after it has
 ```
 
-`trib commit` looks while the checks begin, so that you can stop and merge before you have
-waited for them. `trib land` looks before it hands the work over. Neither stops for a
-conflict: what to do about it is up to you. A conflict that a whole stack has is one warning,
+What to do about those is up to you. A conflict that a whole stack has is one warning,
 about the lowest branch that has it. Files that merge cleanly aren't mentioned.
 
 They compare the 50 pieces of work that matter most, those in line first, and go on without

@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// ErrConflicts means that work can't land until its conflicts with the target are settled.
+const ErrConflicts RejectionError = "it conflicts with the branch that it is for"
+
 const (
 	// warnLimit is how long looking for conflicts may take before trib goes on without.
 	warnLimit = 10 * time.Second
@@ -22,8 +25,9 @@ const (
 	hotfixSetting = "tribHotfix"
 )
 
-// warnBeforeCommit compares what is staged with the work of others.
-func (t *Trib) warnBeforeCommit(ctx context.Context, s *staged, target string, shadow bool) (predictions map[string]prediction) {
+// warnBeforeCommit compares what is staged with the work of others. It is stuck if it can't
+// land before its conflicts with the target are settled.
+func (t *Trib) warnBeforeCommit(ctx context.Context, s *staged, target string, shadow bool) (predictions map[string]prediction, stuck bool) {
 	branch, err := t.repo.commands().CurrentBranch(ctx)
 	if err != nil {
 		return // a detached HEAD isn't on its way anywhere
@@ -51,11 +55,11 @@ func (t *Trib) warnBeforeCommit(ctx context.Context, s *staged, target string, s
 		t.sayUnwarned(ctx, err)
 		return
 	}
-	tip, q := t.warnOfConflicts(ctx, target, ref, head, branch)
-	if shadow && q != nil && len(s.skip) == 0 && s.stage.Name == s.config.Stages[0].Name {
-		return t.predict(ctx, s, tip, q, head, branch)
+	tip, q, stuck := t.warnOfConflicts(ctx, target, ref, head, branch)
+	if shadow && !stuck && q != nil && len(s.skip) == 0 && s.stage.Name == s.config.Stages[0].Name {
+		predictions = t.predict(ctx, s, tip, q, head, branch)
 	}
-	return nil
+	return predictions, stuck
 }
 
 func (t *Trib) sayUnwarned(ctx context.Context, err error) {
@@ -70,8 +74,9 @@ func (t *Trib) sayUnwarned(ctx context.Context, err error) {
 }
 
 // warnOfConflicts says which other work a commit on a branch conflicts with, by what was
-// last fetched. It never stops anything: whoever does the work decides what to do about it.
-func (t *Trib) warnOfConflicts(ctx context.Context, target, ref, head, branch string) (tip string, q *Queue) {
+// last fetched. It is stuck if it conflicts with the target, and no merge tool may settle that.
+// What to do about other work is up to whoever does this.
+func (t *Trib) warnOfConflicts(ctx context.Context, target, ref, head, branch string) (tip string, q *Queue, stuck bool) {
 	ctx, cancel := context.WithTimeout(ctx, warnLimit)
 	defer cancel()
 	tip, err := t.repo.commit(ref)
@@ -110,6 +115,12 @@ func (t *Trib) warnOfConflicts(ctx context.Context, target, ref, head, branch st
 		}
 		switch c.State {
 		case "target":
+			// The one that counts is what the target names, as when work lands.
+			if config, err := t.repo.config(tip); err != nil || config.Adapters.Merge != "" {
+				fmt.Fprintf(t.out, "warning: conflicts with %s in %s. Unless a merge tool settles that, it can't land before you merge %s, or restack if this is part of a stack\n", target, where, newest)
+				continue
+			}
+			stuck = true
 			fmt.Fprintf(t.out, "warning: conflicts with %s in %s, so it can't land like this. Merge %s, or restack if this is part of a stack\n", target, where, newest)
 		case "below":
 			fmt.Fprintf(t.out, "warning: conflicts with %s, which this is built on and which changed, in %s. Restack this\n", c.Branch, where)
@@ -124,7 +135,7 @@ func (t *Trib) warnOfConflicts(ctx context.Context, target, ref, head, branch st
 	if more := others - warnLines; more > 0 {
 		fmt.Fprintf(t.out, "warning: conflicts with %d more branches; trib conflicts lists them all\n", more)
 	}
-	return tip, q
+	return tip, q, stuck
 }
 
 // conflicting returns the target, if a commit conflicts with it, and then other work with

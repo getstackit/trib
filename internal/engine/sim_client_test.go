@@ -228,6 +228,9 @@ func (c *client) deliver(w *work) {
 		case c.ctx.Err() != nil:
 			return
 		case errors.Is(err, ErrWaiting):
+		case errors.Is(err, ErrConflicts):
+			c.count("stopped by a conflict")
+			c.mendBranch(w)
 		case errors.Is(err, ErrReturned):
 			c.count("handed back")
 			if !c.mendBranch(w) {

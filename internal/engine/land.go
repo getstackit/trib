@@ -15,7 +15,7 @@ import (
 // LandOptions says how to hand work over.
 type LandOptions struct {
 	Title string
-	Again bool // even if the same commits were handed back
+	Again bool // even if the same commits were handed back, or conflict with the target
 	Wait  WaitOptions
 }
 
@@ -63,7 +63,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 	}
 	head, err = t.submit(ctx, state, submission{
 		Head: git.CommitID(head), Base: git.Revision(ref),
-		Branch: git.BranchName(branch), Title: opts.Title, Warn: true,
+		Branch: git.BranchName(branch), Title: opts.Title, Warn: true, Anyway: opts.Again,
 	})
 	if err != nil {
 		return err

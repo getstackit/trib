@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (f *fixture) warnings() (lines []string) {
@@ -67,10 +69,14 @@ func TestCommitWarnsOfConflictsUntilTheyAreMerged(t *testing.T) {
 
 	b.mustTick()
 	a.write("other", "more")
-	if err := a.commitFor("main"); err != nil {
-		t.Fatal(err)
+	head := a.git("rev-parse", "HEAD")
+	for range 2 { // it isn't a matter of asking twice
+		if err := a.commitFor("main"); !errors.Is(err, ErrConflicts) || a.git("rev-parse", "HEAD") != head {
+			t.Fatalf("err = %v, said\n%s", err, a.out)
+		}
+		a.wantWarnings("main in file, so it can't land like this. Merge origin/main")
 	}
-	a.wantWarnings("main in file, so it can't land like this. Merge origin/main")
+	a.git("commit", "-qm", "work")
 
 	// The merge that settles it has main as its other parent only once it is committed.
 	if _, err := a.repo.git("merge", "-q", "origin/main"); err == nil {
@@ -92,10 +98,82 @@ func TestCommitWarnsAboutTheSelectedTarget(t *testing.T) {
 
 	a.git("switch", "-qc", "mine")
 	a.write("file", "mine")
-	if err := a.commitFor("release"); err != nil {
+	if err := a.commitFor("release"); !errors.Is(err, ErrConflicts) {
 		t.Fatal(err)
 	}
 	a.wantWarnings("release in file, so it can't land like this. Merge origin/release")
+}
+
+// Nothing is left of checks that a conflict stopped, not even if they are slow to begin.
+func TestCommitStopsChecksOfWorkThatCannotLand(t *testing.T) {
+	a, b := twoMachines(t)
+	b.work("theirs", "file", "theirs")
+	b.handOver()
+	b.mustTick()
+	a.git("switch", "-qc", "mine")
+	a.checking("echo ran >>LOG; sleep 60; echo done >>LOG")
+	a.write("file", "mine")
+	began := time.Now()
+	if err := a.commitFor("main"); !errors.Is(err, ErrConflicts) {
+		t.Fatalf("err = %v, said\n%s", err, a.out)
+	}
+	if took := time.Since(began); took > 30*time.Second {
+		t.Errorf("it waited %s for a check that doesn't matter", took)
+	}
+	at, err := a.repo.steps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, _, err := at.running(); id != "" || err != nil {
+		t.Errorf("%q still runs, %v", id, err)
+	}
+	if _, err := os.Stat(at.log); !os.IsNotExist(err) {
+		t.Errorf("the next try would read what the stopped one said: %v", err)
+	}
+}
+
+// A merge tool may settle it, and only the machine that lands work has that.
+func TestAConflictForAMergeToolStopsNothing(t *testing.T) {
+	a, b := twoMachines(t)
+	b.git("switch", "-qc", "tool", "origin/main")
+	b.write("trib.yaml", b.git("show", "HEAD:trib.yaml")+"\nadapters:\n  merge: some\n")
+	b.git("commit", "-qm", "name a merge tool")
+	b.git("push", "-q", "origin", "tool:main")
+	b.work("theirs", "file", "theirs")
+	b.git("push", "-q", "origin", "theirs:main")
+	a.git("switch", "-qc", "mine")
+	a.write("file", "mine")
+	if err := a.commitFor("main"); err != nil {
+		t.Fatalf("%v\n%s", err, a.out)
+	}
+	a.wantWarnings("main in file. Unless a merge tool settles that")
+	if err := a.Land(t.Context(), "main", LandOptions{Wait: WaitOptions{NoWait: true}}); err != nil {
+		t.Fatal(err)
+	}
+	a.wantWarnings("main in file. Unless a merge tool settles that")
+}
+
+func TestLandKeepsWorkThatConflictsWithTheTarget(t *testing.T) {
+	a, b := twoMachines(t)
+	a.work("mine", "file", "mine")
+	b.work("theirs", "file", "theirs")
+	b.handOver()
+	b.mustTick()
+	land := func(again bool) error {
+		return a.Land(t.Context(), "main", LandOptions{Again: again, Wait: WaitOptions{NoWait: true}})
+	}
+	if err := land(false); !errors.Is(err, ErrConflicts) || !strings.Contains(a.out.String(), "Merge origin/main or restack") {
+		t.Fatalf("err = %v, said\n%s", err, a.out)
+	}
+	if q := a.queued(); len(q.Requests) != 0 {
+		t.Fatalf("it was handed over: %+v", q.Requests)
+	}
+	if err := land(true); err != nil {
+		t.Fatal(err)
+	}
+	if q := a.queued(); len(q.Requests) != 1 {
+		t.Fatalf("-again didn't hand it over: %+v", q.Requests)
+	}
 }
 
 func TestLandWarnsOnceWhenItHandsWorkOver(t *testing.T) {
