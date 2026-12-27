@@ -35,7 +35,7 @@ func (f *fixture) waiting(branch, file string) {
 	f.t.Helper()
 	f.git("switch", "-q", "-c", branch, "confidence/fast")
 	f.write(file, file+"\n")
-	f.git("commit", "-q", "-m", "add "+file)
+	f.recordStaged("add " + file)
 	f.handOver()
 }
 
