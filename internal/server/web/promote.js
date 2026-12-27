@@ -49,7 +49,7 @@ export function lacking(data, s) {
 
 // offers says what could be promoted to each destination, where it comes from,
 // and why the rest can't. A hotfix and the branch can both be ready, and people choose.
-export function offers(data, stages = data.stages.filter(s => s.environment?.deploys)) {
+export function offers(data, stages = data.stages.filter(s => s.environment?.deploys && !s.environment.automatic)) {
   const main = data.branch.replace(/^origin\//, ""), place = sha => data.commits.findIndex(c => c.sha === sha);
   return stages.map(s => {
     const e = s.environment, busy = underWay(data, s), fixes = waitingFixes(s), from = [], ready = place(e.ready);

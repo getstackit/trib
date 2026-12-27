@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/getstackit/trib/adapter"
 )
@@ -23,6 +24,12 @@ type Client struct{ API, Token string }
 // New returns a client with the token from the environment, which may be empty.
 func New() Client {
 	return Client{"https://backboard.railway.com/graphql/v2", os.Getenv(TokenVariable)}
+}
+
+// ForStage returns the name of a variable that is for one stage alone, such as
+// TRIB_ADAPTER_RAILWAY_TOKEN_STAGING. A token works for one environment, so each needs its own.
+func ForStage(variable, stage string) string {
+	return variable + "_" + strings.ToUpper(strings.ReplaceAll(stage, "-", "_"))
 }
 
 // Ask sends a query.

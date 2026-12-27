@@ -4,7 +4,8 @@
 // Railway makes under a project's settings. The environment has to have the name of the
 // stage, so that nothing goes to the wrong one. TRIB_ADAPTER_RAILWAY_SERVICES has the names
 // of the services to deploy, in order: each has to run the commit before the next one
-// starts. If trib watch is one of them, put it last.
+// starts. If trib watch is one of them, put it last. For a second environment, the same two with
+// the stage's name at the end, such as TRIB_ADAPTER_RAILWAY_TOKEN_STAGING.
 package main
 
 import (
@@ -28,13 +29,13 @@ const (
 
 func main() {
 	adapter.DeployWithRunning(func(ctx context.Context, req adapter.DeployRequest) (adapter.DeployAnswer, error) {
-		r, services, err := settings()
+		r, services, err := settings(req.Stage)
 		if err != nil {
 			return adapter.DeployAnswer{}, err
 		}
 		return r.deploy(ctx, req, services)
 	}, func(ctx context.Context, req adapter.RunningRequest) (adapter.RunningAnswer, error) {
-		r, services, err := settings()
+		r, services, err := settings(req.Stage)
 		if err != nil {
 			return adapter.RunningAnswer{}, err
 		}
@@ -42,9 +43,15 @@ func main() {
 	})
 }
 
-func settings() (r railway, services []string, err error) {
+// settings are those of the stage, or the ones without a stage in their name. Token and services
+// go together, so that one stage's token never meets another's services.
+func settings(stage string) (r railway, services []string, err error) {
 	r.Client = api.New()
-	services = strings.FieldsFunc(os.Getenv(servicesVariable), func(c rune) bool { return c == ',' || c == ' ' })
+	named := os.Getenv(servicesVariable)
+	if token := os.Getenv(api.ForStage(api.TokenVariable, stage)); token != "" {
+		r.Token, named = token, os.Getenv(api.ForStage(servicesVariable, stage))
+	}
+	services = strings.FieldsFunc(named, func(c rune) bool { return c == ',' || c == ' ' })
 	if r.Token == "" || len(services) == 0 {
 		return r, nil, fmt.Errorf("set %s to a project token of Railway, and %s to the services to deploy", api.TokenVariable, servicesVariable)
 	}

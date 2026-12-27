@@ -233,3 +233,20 @@ func TestResumeWatcherDeployment(t *testing.T) {
 		t.Fatalf("retry: %v", f.started)
 	}
 }
+
+func TestEachStageHasItsOwnToken(t *testing.T) {
+	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN", "live")
+	t.Setenv("TRIB_ADAPTER_RAILWAY_SERVICES", "page,watcher")
+	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN_PRE_PROD", "early")
+	t.Setenv("TRIB_ADAPTER_RAILWAY_SERVICES_PRE_PROD", "early-page")
+	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN_QA", "qa")
+	for stage, want := range map[string]string{"production": "live [page watcher]", "pre-prod": "early [early-page]"} {
+		r, services, err := settings(stage)
+		if got := fmt.Sprint(r.Token, " ", services); err != nil || got != want {
+			t.Errorf("%s: got %s, %v", stage, got, err)
+		}
+	}
+	if _, _, err := settings("qa"); err == nil {
+		t.Error("it deploys the services of production with the token for qa")
+	}
+}
