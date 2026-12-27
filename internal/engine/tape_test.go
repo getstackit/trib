@@ -59,12 +59,12 @@ const end64 = 1 << 40
 
 func TestTapesKeepTheLastOnes(t *testing.T) {
 	var ts tapes
-	first := ts.open(Job{Check: "a", Commit: "1"})
-	if ts.open(Job{Check: "a", Commit: "1", Turn: func(Turn) {}}) != first {
+	first := ts.open(CheckJob{Check: "a", Commit: "1"})
+	if ts.open(CheckJob{Check: "a", Commit: "1", Turn: func(Turn) {}}) != first {
 		t.Error("the same job has another tape")
 	}
 	for i := range mostTapes {
-		ts.open(Job{Check: "b", Commit: strings.Repeat("x", i)})
+		ts.open(CheckJob{Check: "b", Commit: strings.Repeat("x", i)})
 	}
 	if ts.find(first.id) != nil || len(ts.last) != mostTapes {
 		t.Errorf("kept %d", len(ts.last))

@@ -17,7 +17,7 @@ func TestACheckCanSayThatItCouldNotTell(t *testing.T) {
 	var out strings.Builder
 	for _, keep := range []bool{false, true} {
 		out.Reset()
-		job := Job{Check: "good", Command: "echo starting; echo; echo no database; exit 75", Commit: f.git("rev-parse", "HEAD"), Keep: keep}
+		job := CheckJob{Check: "good", Command: "echo starting; echo; echo no database; exit 75", Commit: f.git("rev-parse", "HEAD"), Keep: keep}.scheduled()
 		_, err := f.backend.Run(t.Context(), job, &out)
 		u := untold(err)
 		if u == nil || u.Error() != "good couldn't tell (exit status 75): starting / no database" || !strings.Contains(out.String(), "no database") {

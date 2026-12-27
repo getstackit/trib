@@ -59,9 +59,10 @@ func (p *Pool) report(id attemptID, news JobNews) (done bool) {
 		p.tell()
 	}
 	t.job.Tape.Write(news.Printed)
-	if news.Doubt != nil && t.job.Doubt != nil {
+	check, isCheck := t.job.check()
+	if news.Doubt != nil && isCheck && check.Doubt != nil {
 		p.mu.Unlock()
-		t.job.Doubt(news.Doubt, news.Took)
+		check.Doubt(news.Doubt, news.Took)
 		return false
 	}
 	defer p.mu.Unlock()
@@ -75,7 +76,7 @@ func (p *Pool) report(id attemptID, news JobNews) (done bool) {
 		p.retry(t, false, "it is stopping")
 	case news.Error != "":
 		t.errs++
-		if t.errs < mostErrors && !t.job.Step {
+		if t.errs < mostErrors && isCheck {
 			p.retry(t, false, "it couldn't run it: "+news.Error)
 		} else {
 			name := t.worker.Name

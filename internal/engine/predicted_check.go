@@ -106,7 +106,7 @@ func (t *Trib) tryPrediction(ctx context.Context, s *staged, c plannedCheck, fou
 	// Only try for spare capacity while there is time for a full run.
 	var res Result
 	for {
-		res, err = local.run(ctx, job, io.Discard, true)
+		res, err = local.run(ctx, job.scheduled(), io.Discard, true)
 		if !errors.Is(err, errBusy) {
 			break
 		}

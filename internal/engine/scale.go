@@ -115,7 +115,7 @@ func (p *Pool) load() (l load) {
 	l.pending = len(p.questions) > 0
 	asks := map[*poolWorker]int{}
 	for _, t := range p.running {
-		if t.job.Asks && t.worker != nil {
+		if step, ok := t.job.step(); ok && step.Asks && t.worker != nil {
 			asks[t.worker]++
 			l.asks = true
 		}
@@ -133,9 +133,10 @@ func (p *Pool) load() (l load) {
 		}
 	}
 	for _, t := range p.waiting {
+		step, _ := t.job.step()
 		switch {
 		case l.workers > 0 && !p.served(t.job):
-		case t.job.Asks:
+		case step.Asks:
 			l.asks = true
 		case t.job.Aside:
 			l.aside = true

@@ -29,7 +29,7 @@ func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests
 		job.attempts, job.comparison = attempts, true
 		var res Result
 		if err == nil {
-			res, err = t.backend.Run(ctx, job, io.Discard)
+			res, err = t.backend.Run(ctx, job.scheduled(), io.Discard)
 		}
 		if err != nil {
 			return false, false, fmt.Sprintf("couldn't run %s without your change: %v", c.name, err)

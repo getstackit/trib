@@ -26,7 +26,7 @@ type checkExecution struct {
 	keep, once, restrictedEnv   bool
 }
 
-func executionOf(job Job) checkExecution {
+func executionOf(job CheckJob) checkExecution {
 	return checkExecution{
 		priority: job.Priority, check: job.Check, kind: job.Kind,
 		commit: job.Commit, command: job.Command, files: fmt.Sprintf("%q", job.Files),
@@ -48,7 +48,7 @@ type runningCheck struct {
 
 type checkWaiter struct{ turn func(Turn) }
 
-func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBackend, job Job, output *bytes.Buffer, queued chan struct{}) (Result, error) {
+func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBackend, job CheckJob, output *bytes.Buffer, queued chan struct{}) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		if queued != nil {
 			close(queued)
@@ -85,9 +85,9 @@ func (r *runningChecks) run(ctx context.Context, backend Backend, queue queuedBa
 		go func() {
 			defer cancel()
 			if current.submitted != nil {
-				current.result, current.err = queue.runQueued(run, job, &current.output, current.submitted)
+				current.result, current.err = queue.runQueued(run, job.scheduled(), &current.output, current.submitted)
 			} else {
-				current.result, current.err = backend.Run(run, job, &current.output)
+				current.result, current.err = backend.Run(run, job.scheduled(), &current.output)
 			}
 			r.mu.Lock()
 			defer r.mu.Unlock()

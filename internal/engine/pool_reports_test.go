@@ -11,7 +11,7 @@ func TestReportsFromAnExpiredAttemptAreIgnored(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPool(Repo{}, testPassword, io.Discard)
 		claimed := 0
-		task := &task{ctx: t.Context(), job: Job{Check: "test", Doubt: func([]byte, time.Duration) { claimed++ }}, ended: make(chan outcome, 1)}
+		task := &task{ctx: t.Context(), job: CheckJob{Check: "test", Doubt: func([]byte, time.Duration) { claimed++ }}.scheduled(), ended: make(chan outcome, 1)}
 		p.put(task)
 		claim := func(name string) attemptID {
 			t.Helper()

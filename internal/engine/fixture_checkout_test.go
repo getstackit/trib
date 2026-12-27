@@ -132,7 +132,7 @@ func TestFixtureResetMatchesGit(t *testing.T) {
 		populated = done
 		return done, err
 	}
-	k, err := l.keep(t.Context(), Job{Check: "fixture", Command: "true", Commit: head})
+	k, err := l.keep(t.Context(), CheckJob{Check: "fixture", Command: "true", Commit: head})
 	if err != nil {
 		t.Fatal(err)
 	}

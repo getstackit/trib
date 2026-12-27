@@ -15,15 +15,25 @@ type SentJob struct {
 }
 
 func (j Job) wire() protocol.WorkerJob {
-	return protocol.WorkerJob{JobSpec: j.JobSpec, Rank: j.Rank, Aside: j.Aside, Limit: j.Limit}
+	w := protocol.WorkerJob{Check: j.Check, Command: j.Command, Commit: j.Commit, Files: j.Files,
+		Env: j.Env, Kind: j.Kind, Began: j.Began, Rank: j.Rank, Aside: j.Aside, Limit: j.Limit}
+	if step, ok := j.step(); ok {
+		w.Step, w.Secrets, w.Gives = true, step.Secrets, step.Gives
+	} else if check, ok := j.check(); ok {
+		w.Keep, w.Once, w.Forget = check.Keep, check.Once, check.Forget
+		w.Tests, w.Muted = check.Tests, check.Muted
+	}
+	return w
 }
 
 func (sent SentJob) execution() Job {
-	return Job{
-		JobSpec: sent.Job.JobSpec,
-		Rank:    sent.Job.Rank,
-		Aside:   sent.Job.Aside,
-		Limit:   sent.Job.Limit,
-		Since:   sent.Since,
+	w := sent.Job
+	command := jobCommand{Check: w.Check, Command: w.Command, Commit: w.Commit, Files: w.Files,
+		Env: w.Env, Kind: w.Kind, Began: w.Began, Rank: w.Rank, Aside: w.Aside, Limit: w.Limit, Since: sent.Since}
+	// Even a contradictory legacy message cannot give a step retry options
+	// or a check access to secrets.
+	if w.Step {
+		return StepJob{jobCommand: command, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
+	return CheckJob{jobCommand: command, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
 }

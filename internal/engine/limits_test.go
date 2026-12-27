@@ -171,7 +171,8 @@ func (b *slowBatchBackend) Run(_ context.Context, j Job, _ io.Writer) (Result, e
 	if b.api.Add(1) == 1 {
 		return b.first, nil
 	}
-	b.kept.Store(j.Keep)
+	check, _ := j.check()
+	b.kept.Store(check.Keep)
 	return b.retry, nil
 }
 

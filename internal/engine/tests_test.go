@@ -169,8 +169,8 @@ func TestAnOldReportDoesNotCount(t *testing.T) {
 	f.write(".gitignore", "junit.xml\n")
 	f.git("commit", "-q", "-m", "ignore it")
 	mark := filepath.Join(t.TempDir(), "mark")
-	job := Job{Check: "c", Commit: f.git("rev-parse", "HEAD"), Kind: "fast", Keep: true, Tests: "junit.xml",
-		Command: "test -e " + mark + ` || echo '<testsuite><testcase name="a"/></testsuite>' > junit.xml; touch ` + mark}
+	job := CheckJob{Check: "c", Commit: f.git("rev-parse", "HEAD"), Kind: "fast", Keep: true, Tests: "junit.xml",
+		Command: "test -e " + mark + ` || echo '<testsuite><testcase name="a"/></testsuite>' > junit.xml; touch ` + mark}.scheduled()
 	for i := range 2 {
 		res, err := f.backend.Run(context.Background(), job, io.Discard)
 		if err != nil || !res.Passed || (len(res.Tests.Results) == 1) != (i == 0) || (res.Tests.Trouble != "") != (i == 1) {

@@ -3,6 +3,8 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,7 +43,12 @@ func TestWorkerJobCompatibility(t *testing.T) {
 			j.TypicalSeconds = 12
 			j.Turn = func(Turn) {}
 			j.Hurry = make(chan struct{})
-			j.Doubt = func([]byte, time.Duration) {}
+			check, ok := j.check()
+			if !ok {
+				t.Fatal("decoded a check as a step")
+			}
+			check.Doubt = func([]byte, time.Duration) {}
+			j = check.scheduled()
 			j.Tape = new(Tape)
 			j.Since, j.scratch, j.slot = "local reset", "scratch", "slot"
 
@@ -54,5 +61,35 @@ func TestWorkerJobCompatibility(t *testing.T) {
 				t.Fatalf("encoded job:\n got %s\nwant %s", got, wire)
 			}
 		})
+	}
+}
+
+func TestWorkerJobAlternatives(t *testing.T) {
+	check := CheckJob{Check: "tests", Command: "test", Commit: "abc", Kind: "fast", Keep: true, Once: true, Forget: true,
+		Tests: "junit.xml", Muted: []string{"flaky"}, Began: time.Unix(1, 0)}.scheduled()
+	step := StepJob{Check: "deploy", Command: "publish", Commit: "def", Kind: "release",
+		Secrets: []string{"TOKEN"}, Gives: []string{"version"}}.scheduled()
+	for _, original := range []Job{check, step} {
+		sent := SentJob{Job: original.wire()}
+		if got := sent.execution(); !reflect.DeepEqual(got, original) {
+			t.Fatalf("round trip: got %+v, want %+v", got, original)
+		}
+	}
+
+	// A worker might receive fields meant for the other kind of job.
+	mixed := SentJob{Job: check.wire(), Doubts: true}
+	mixed.Job.Secrets, mixed.Job.Gives = []string{"TOKEN"}, []string{"version"}
+	if got := mixed.execution(); got.isStep() || !reflect.DeepEqual(got, check) {
+		t.Fatalf("a check accepted step settings: %+v", got)
+	}
+	mixed.Job.Step = true
+	got := mixed.execution()
+	if c, ok := got.check(); ok || c.Command != "" {
+		t.Fatalf("step available for retry: %+v", c)
+	}
+	w := got.wire()
+	if !w.Step || w.Keep || w.Once || w.Forget || w.Tests != "" || len(w.Muted) > 0 ||
+		!slices.Equal(w.Secrets, mixed.Job.Secrets) || !slices.Equal(w.Gives, mixed.Job.Gives) {
+		t.Fatalf("step accepted check settings or lost its inputs: %+v", w)
 	}
 }

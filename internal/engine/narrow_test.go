@@ -38,7 +38,8 @@ func (b clashBackend) Run(ctx context.Context, job Job, out io.Writer) (Result, 
 	if job.Check == "vet" {
 		b.vets.Add(1)
 	}
-	return Result{Passed: !bad, Run: took, Twice: bad && !job.Once}, nil
+	check, _ := job.check()
+	return Result{Passed: !bad, Run: took, Twice: bad && !check.Once}, nil
 }
 
 func clashing(t *testing.T) (a, b *fixture, backend clashBackend, down *bool) {

@@ -63,7 +63,7 @@ func TestOrdinaryChecksShareTheirExecution(t *testing.T) {
 			go func() {
 				var output bytes.Buffer
 				var turns []bool
-				job := Job{Check: "format", Commit: "commit", Turn: func(turn Turn) {
+				job := CheckJob{Check: "format", Commit: "commit", Turn: func(turn Turn) {
 					turns = append(turns, turn.Running)
 				}}
 				res, err := shared.run(ctx, backend, backend, job, &output, queued)
@@ -113,7 +113,7 @@ func TestSharedCheckStopsWhenItsLastWaiterLeaves(t *testing.T) {
 		start := func(ctx context.Context) <-chan error {
 			done := make(chan error, 1)
 			go func() {
-				job := Job{Commit: "commit", Turn: func(Turn) {}}
+				job := CheckJob{Commit: "commit", Turn: func(Turn) {}}
 				_, err := shared.run(ctx, backend, nil, job, new(bytes.Buffer), nil)
 				done <- err
 			}()

@@ -453,7 +453,7 @@ func TestWhatWasGivenUpIsGivenUpEverywhere(t *testing.T) {
 	worker(t, a, address, "fast=1", 1)
 	run := func() bool {
 		t.Helper()
-		job := Job{Check: "c", Command: "test -e built && warm=yes; touch built; echo ${warm:-no}", Commit: b.git("rev-parse", "main"), Kind: "fast", Keep: true}
+		job := CheckJob{Check: "c", Command: "test -e built && warm=yes; touch built; echo ${warm:-no}", Commit: b.git("rev-parse", "main"), Kind: "fast", Keep: true}.scheduled()
 		var out bytes.Buffer
 		if res, err := p.Run(context.Background(), job, &out); err != nil || !res.Passed {
 			t.Fatalf("%+v, %v", res, err)

@@ -163,7 +163,7 @@ func TestAMutedFailureIsNotTriedAgain(t *testing.T) {
 	command := `echo ran >> ` + f.log + `; echo '<testsuite name="s"><testcase name="shaky"><failure/></testcase></testsuite>' > junit.xml; exit 1`
 	for _, muted := range [][]string{nil, {testID("s", "shaky")}} {
 		f.git("commit", "-q", "--allow-empty", "-m", "next")
-		job := Job{Check: "c", Command: command, Commit: f.git("rev-parse", "HEAD"), Kind: "fast", Tests: "junit.xml", Muted: muted, Sure: true}
+		job := CheckJob{Check: "c", Command: command, Commit: f.git("rev-parse", "HEAD"), Kind: "fast", Tests: "junit.xml", Muted: muted, Sure: true}.scheduled()
 		before := f.runs()
 		res, err := f.backend.Run(t.Context(), job, f.out)
 		want := 2
