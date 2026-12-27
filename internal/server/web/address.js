@@ -35,7 +35,7 @@ function pathOf({ show, stage, commit }) {
   return kinds[kind] ? `${kinds[kind]}/${readable(encodeURIComponent(kind === "commit" ? hash(name) : name))}` : "";
 }
 
-const single = ["track", "find", "by", "me", "code"];
+const single = ["track", "find", "feed", "by", "me", "code"];
 // The code of a commit, or of all between two, goes by hashes.
 const brief = { code: name => name.split("..").map(hash).join("..") };
 

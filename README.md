@@ -2181,9 +2181,12 @@ The merges that a run lands have its id in their `Trib-Landed` trailer.
 
 A landing is one piece of work on its way, from being handed over once until it lands, comes back
 or is withdrawn (`work-withdrawn`), such as when it is handed over again. Events about it have its id in `landing`, and so has the trailer. `run-started`
-has those of all the work in the run in `landings`. Work that is handed over again is on a new one. The page shows a run
-as one event, which leads to its work, its checks, why any of them started again and what became
-of them. Landing is that same view, of the run that is being checked now.
+has those of all the work in the run in `landings`. Work that is handed over again is on a new one. In Events, Activity groups each landing and folds routine branch deletions by day.
+Open a landing for its runs, checks, failures and commit. Total time starts at handover.
+Run time starts with checking, including earlier runs whose passes it used. Problems keeps
+groups with failures, interruptions, holds and recoveries. All events shows each recorded
+step and its number. Follow a number or the time of an expanded step to share a link to it.
+Search by field with `kind:check-failed stage:fast` or `run:c0e2b8b19b51` as in [EVENTS.md](EVENTS.md). Landing is that same view, of the run that is being checked now.
 
 The events are where trib's state comes from. Each one also has what it changed about the
 queue, a stage or its promotions, so all of them together say how things are now. What is

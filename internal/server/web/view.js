@@ -6,7 +6,7 @@ import { below, layout, parse, root, write } from "./address.js";
 // show is what someone picked in the river, "promote" for what a promotion would change, or
 // "events" if it is nothing. A promotion is about a stage and a commit. Open has the keys of
 // what someone opened, by is what all work is grouped by, me is whose work stands out, code is whose code is in the drawer, and unfold those of the history that they unfolded.
-export const view = { show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", code: "", open: new Set(), unfold: new Set() };
+export const view = { show: "", track: "", stage: "", commit: "", find: "", feed: "", by: "", me: "", code: "", open: new Set(), unfold: new Set() };
 
 // What isn't in the address is in the browser's history: how the page is laid out, and what it
 // opened on if the address doesn't say. So a reload and the back button keep that too, and a
@@ -126,4 +126,9 @@ export function code(name) {
 export function promotion(commit, step = false) {
   view.commit = commit;
   save(step);
+}
+
+export function feed(name) {
+  view.feed = name;
+  save(true);
 }

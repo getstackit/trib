@@ -165,8 +165,9 @@ function drawWork(bad, measured) {
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
   $("close").hidden = Boolean(looked.quiet);
   sheet(mobile.matches && !looked.quiet && !matches);
+  $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(spot));
-  $("raise").textContent = view.open.has("events") ? "Show less" : "All events";
+  $("raise").textContent = view.open.has("events") ? "Show less" : "Events";
   document.documentElement.classList.toggle("raised", view.open.has("events"));
   put($("list"), content);
   cursor = at;
@@ -555,6 +556,11 @@ $("asks").addEventListener("click", e => {
   navigation.toggle("asks");
   draw();
 });
+$("feed").addEventListener("change", () => {
+  navigation.feed($("feed").value);
+  $("happened").scrollTop = 0;
+  draw();
+});
 $("raise").addEventListener("click", () => {
   navigation.toggle("events");
   draw();
@@ -562,7 +568,7 @@ $("raise").addEventListener("click", () => {
 $("happened").addEventListener("click", e => {
   const act = e.target.closest("[data-events]")?.dataset.events, n = Number(e.target.closest("[data-event]")?.dataset.event);
   if (act) return void events[act](draw);
-  if (!n || e.target.closest("ol, .what")) return;
+  if (!n || e.target.closest("ol, .what, .links")) return;
   // Something with steps opens and closes with it.
   const entry = e.target.closest("details");
   spotted = entry ? entry.open ? 0 : n : spotted === n ? 0 : n;

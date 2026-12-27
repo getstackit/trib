@@ -384,6 +384,15 @@ const event = (kind, minute, text, more) => ({ n: ++count, time: minutes(minute)
 const newest = events => events.toSorted((a, b) => b.n - a.n);
 const landed = "0001".repeat(10);
 export const events = {
+  activity: newest([
+    event("work-handed-over", 16, "handed over: Round totals", { branch: "cart/total", landing: "a", title: "Round totals" }),
+    event("work-checking", 14, "trying to land: Round totals", { branch: "cart/total", landing: "a", run: "one" }),
+    event("check-failed", 12, "test failed", { check: "test", run: "one", tests: ["TestTax"] }),
+    event("run-ended", 12, "split to find out why", { run: "one", state: "split" }),
+    event("check-passed", 10, "test passed", { check: "test", run: "two", seconds: 81 }),
+    event("work-landed", 9, "landed: Round totals", { branch: "cart/total", title: "Round totals", by: "sam", landing: "a", run: "two", seconds: 420, commit: landed }),
+    event("branches-deleted", 5, "deleted 2 landed branches", { branches: ["cart/total", "help/page"], commits: [landed, landed] }),
+    event("promotion-changed", 1, "production: promotion refused", { stage: "production", state: "refused", url: "https://example.org/deploy" })]),
   outcomes: newest([
     event("run-ended", 12, "didn’t land, waiting to retry", { state: "postponed" }),
     event("run-ended", 9, "didn’t land, interrupted", { state: "interrupted" }),

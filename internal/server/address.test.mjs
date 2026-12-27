@@ -4,11 +4,12 @@ const { below, parse, root, write } = await import("./web/address.js");
 const { names } = await import("./web/names.js");
 
 const sha = "74d9a485df147ac2412d91cc924878a8a2941018";
-const looking = change => ({ show: "", track: "", stage: "", commit: "", find: "", by: "", me: "", code: "", open: new Set(), unfold: new Set(), ...change });
+const looking = change => ({ show: "", track: "", stage: "", commit: "", find: "", feed: "", by: "", me: "", code: "", open: new Set(), unfold: new Set(), ...change });
 
 test("the path says what people look at", () => {
   for (const [change, address] of [
     [{}, ""],
+    [{ feed: "problems" }, "?feed=problems"],
     [{ show: "main" }, "history"],
     [{ show: "checking" }, "landing"],
     [{ show: "recovery" }, names.recovery.path],
