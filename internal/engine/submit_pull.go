@@ -1,0 +1,82 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
+)
+
+const pullTrailer = "Trib-Pull"
+
+// selected fails closed if the adapter stopped answering or the pull was
+// replaced. Normal approval rules still apply to the entire proposed merge.
+func (l *lander) selected(q Request) bool {
+	p := l.report.Pulls
+	if p == nil || p.Error != "" {
+		return false
+	}
+	a := p.Open[q.Branch]
+	return a.Submit && a.Number == q.autoPull && a.Head == q.SHA && a.Into == l.branch && !a.Draft && !a.Stacked
+}
+
+// submitPulls only creates a request. It never pushes the source branch,
+// checks out a PR or replaces a manual submission. The next fetch sees it.
+func (l *lander) submitPulls(ctx context.Context, ref string, u *unlanded, requests []Request) {
+	p := l.report.Pulls
+	if l.hotfix != "" || p == nil || p.Error != "" || ctx.Err() != nil {
+		return
+	}
+	for _, q := range requests {
+		if q.autoPull != 0 && !l.selected(q) {
+			l.cleanRequests(ctx, []marker{{ref: q.markerRef, id: q.marker}})
+		}
+	}
+	if l.report.Pause.refuses() {
+		return
+	}
+	for _, branch := range slices.Sorted(maps.Keys(p.Open)) {
+		a := p.Open[branch]
+		if !a.Submit || a.Head == "" || a.Head != u.tips[branch] || branch == l.branch || isHotfixBranch(branch) || contains(requests, a.Head) || slices.ContainsFunc(requests, func(q Request) bool { return q.work() == branch }) {
+			continue
+		}
+		if !l.selected(Request{Branch: branch, SHA: a.Head, autoPull: a.Number}) {
+			continue
+		}
+		pull, err := l.repo.pull(p, branch, a.Head)
+		if err != nil || pull == nil || pull.State != "approved" {
+			continue
+		}
+		if err := l.submitPull(ctx, ref, branch, a.Head, pull); err != nil {
+			fmt.Fprintf(l.out, "could not queue %s: %v\n", pull, err)
+		}
+	}
+}
+
+func (l *lander) submitPull(ctx context.Context, ref, branch, head string, pull *Pull) error {
+	if err := l.checkLanding(head, ref, l.repo.submissionState(l.branch)); err != nil {
+		return err
+	}
+	notice, err := l.repo.notice(branch)
+	if err != nil || notice != nil && notice.dropped && notice.head == head {
+		return err
+	}
+	title := strings.Join(strings.Fields(pull.Title), " ")
+	if title == "" {
+		title = pull.String()
+	}
+	msg := fmt.Sprintf("%s\n\n%s: %d\n", title, pullTrailer, pull.Number)
+	id, err := l.repo.emptyCommit(ctx, head, msg)
+	if err != nil {
+		return err
+	}
+	tx := git.Transaction{{Ref: git.Ref(protocol.RequestPrefix(l.branch) + branch), New: id}}
+	if notice != nil {
+		tx = append(tx, git.RefUpdate{Ref: git.Ref(notice.ref), Old: notice.id})
+	}
+	return l.repo.commands().Push(ctx, remoteName, tx)
+}

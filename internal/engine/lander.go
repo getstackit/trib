@@ -211,6 +211,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 	if err := l.learn(ctx, head, u, requests); err != nil {
 		return false, err
 	}
+	l.submitPulls(ctx, ref, u, requests)
 	if err := l.holdBack(u, head, requests); err != nil {
 		return false, err
 	}

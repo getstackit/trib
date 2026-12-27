@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,7 @@ type marker struct {
 	when            time.Time
 	by              Makers
 	stack           *adapter.StackPlan // what it says about a stack, if it lands a whole one
+	pull            int                // forge submission bound to this pull request
 	first           *First             // what it says about its priority
 }
 
@@ -78,6 +80,9 @@ func (r Repo) markers(target string) ([]marker, error) {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(f[0], protocol.Branches)
 		} else {
 			m.name = strings.TrimPrefix(f[0], refs)
+		}
+		if ids := said(f[5], pullTrailer); len(ids) > 0 {
+			m.pull, _ = strconv.Atoi(ids[0])
 		}
 		m.branch = m.name
 		if of := said(f[5], branchTrailer); len(of) > 0 {
@@ -365,6 +370,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
 			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
 			handedBy: m.by, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
+		q.autoPull = m.pull
 		if !contains(found, q.SHA) {
 			found = append(found, q)
 		}
@@ -407,7 +413,7 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 		if q.reverts != "" || len(q.restores) > 0 {
 			continue
 		}
-		if q.consolidated() || l.hotfix != "" {
+		if q.autoPull != 0 || q.consolidated() || l.hotfix != "" {
 			want[git.Branch(q.Branch)] = git.CommitID(q.SHA)
 		} else {
 			below[q.work()] = append(below[q.work()], q.SHA)

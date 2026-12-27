@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,5 +112,26 @@ func TestApproves(t *testing.T) {
 		if got := approves(text); got != want {
 			t.Errorf("%q: got %v", text, got)
 		}
+	}
+}
+
+func TestSelectSameRepositoryPull(t *testing.T) {
+	data := maps.Clone(answers)
+	data["/pulls"] = strings.Replace(data["/pulls"], "\"Work\"", "\"Work\", \"labels\":[{\"name\":\"trib:land\"}]", 1)
+	repo := serve(t, data)
+	for _, tc := range []struct {
+		mode     string
+		selected bool
+	}{{"", false}, {"label", true}, {"approved", true}, {"unknown", false}} {
+		t.Setenv(adapter.PrivatePrefix+"GITHUB_SUBMIT", tc.mode)
+		got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+		if err != nil || len(got.Pulls) != 1 || got.Pulls[0].Number != 7 || got.Pulls[0].Submit != tc.selected {
+			t.Fatal(tc.mode, got, err)
+		}
+	}
+	t.Setenv(adapter.PrivatePrefix+"GITHUB_SUBMIT", "label")
+	got, err := answer(t.Context(), serve(t, answers), adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+	if err != nil || got.Pulls[0].Submit {
+		t.Fatal(got, err)
 	}
 }

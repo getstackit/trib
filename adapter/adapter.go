@@ -80,6 +80,8 @@ type Pull struct {
 	Title  string `json:"title"`
 	URL    string `json:"url"`
 	Draft  bool   `json:"draft,omitempty"`
+	// Submit requests automatic submission of this exact head. Review still applies.
+	Submit bool `json:"submit,omitempty"`
 	// Stacked says that the forge has it in a stack, and so doesn't let its base change.
 	Stacked bool `json:"stacked,omitempty"`
 	// Ended is when a closed one was closed, and Merged says that it was merged then.

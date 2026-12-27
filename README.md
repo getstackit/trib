@@ -1462,6 +1462,22 @@ index can land while the search box waits for approval.
 
 [![TRIB shows the four search branches and the two changes waiting on review #32](doc/src/assets/demos/review.png)](doc/src/assets/demos/review.png)
 
+For GitHub, you can let the watcher submit approved pull requests. Set
+`adapters.forge: github` in the project and set `TRIB_ADAPTER_GITHUB_SUBMIT`
+on the watcher to `label` for pull requests with the `trib:land` label, or
+`approved` for every eligible pull request. Leave it unset for manual submission.
+Both modes require approval under the rules below. Only enable this on a watcher
+and GitHub adapter that understand automatic submission, after retiring older
+watchers. It applies to every project using that adapter in the process.
+
+The pull request must come from this repository, target the landing branch
+directly, be ready for review and be outside a GitHub stack. The watcher queues
+the exact tip. It checks the pull request again before pushing. Removing the
+label in label mode, closing the pull request or marking it draft withdraws the
+automatic request. A new head needs a matching review. A failed check leaves
+the request handed back until a fix is pushed or you withdraw and resubmit.
+Manual requests still follow the ordinary approval rules.
+
 trib can hold work until a person has approved its pull request. That takes an adapter for
 your forge, and the first one is for GitHub:
 
