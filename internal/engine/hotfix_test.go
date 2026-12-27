@@ -25,7 +25,7 @@ func inAHurry(t *testing.T, rules ...string) (a, b *fixture, staging, production
 	}
 	a.write("trib.yaml", config)
 	a.write("code", "one\n")
-	a.git("commit", "-q", "-m", "soak it")
+	a.recordStaged("soak it")
 	a.git("push", "-q", "origin", "main")
 	first = a.git("rev-parse", "main")
 	staging.running.Store(first)

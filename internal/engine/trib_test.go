@@ -316,7 +316,7 @@ func shareFixture(t *testing.T, a *fixture) (*fixture, *fixture) {
 func (f *fixture) push(file string) {
 	f.t.Helper()
 	f.write(file, "")
-	f.git("commit", "-q", "-m", file)
+	f.recordStaged(file)
 	f.git("push", "-q", "origin", "main")
 }
 

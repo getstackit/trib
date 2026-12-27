@@ -17,7 +17,7 @@ import (
 func withForge(t *testing.T, more string) (a, b *fixture) {
 	a, b = twoMachines(t)
 	a.write("trib.yaml", a.git("show", "HEAD:trib.yaml")+"\nadapters:\n  forge: test\n"+more)
-	a.git("commit", "-q", "-m", "use a forge")
+	a.recordStaged("use a forge")
 	a.git("push", "-q", "origin", "main")
 	b.pulls()
 	return a, b

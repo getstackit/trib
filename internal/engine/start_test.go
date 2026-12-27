@@ -28,7 +28,7 @@ func (f *fixture) drop() {
 func (f *fixture) add(file string) {
 	f.t.Helper()
 	f.write(file, "")
-	f.git("commit", "-q", "-m", "add "+file)
+	f.recordStaged("add " + file)
 	f.git("push", "-q", "origin", "HEAD")
 }
 

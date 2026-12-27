@@ -30,7 +30,7 @@ func (f *fixture) pushAll(files ...string) {
 	f.t.Helper()
 	for _, file := range files {
 		f.write(file, file+"\n")
-		f.git("commit", "-q", "-m", "add "+file)
+		f.recordStaged("add " + file)
 	}
 	f.git("push", "-q", "origin", "main")
 }
