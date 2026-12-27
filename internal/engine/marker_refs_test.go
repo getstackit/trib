@@ -7,7 +7,7 @@ import (
 	"github.com/getstackit/trib/internal/protocol"
 )
 
-func TestLooseMarkersMatchGit(t *testing.T) {
+func TestNativeMarkersMatchGit(t *testing.T) {
 	f := newFixture(t)
 	r := f.repo
 	refs, branches := protocol.RequestPrefix("main"), protocol.Branches+protocol.RequestBranchPrefix("main")
@@ -16,21 +16,21 @@ func TestLooseMarkersMatchGit(t *testing.T) {
 	same := func(a, b string) bool {
 		return strings.ReplaceAll(a, "+00:00\x00", "Z\x00") == strings.ReplaceAll(b, "+00:00\x00", "Z\x00")
 	}
-	check := func(loose bool) {
+	check := func(native bool) {
 		t.Helper()
 		want, err := r.run(args...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, ok := r.read(args); ok != loose || ok && !same(got, want) {
-			t.Fatalf("loose = %v, got %q, Git returned %q", ok, got, want)
+		if got, ok := r.read(args); ok != native || ok && !same(got, want) {
+			t.Fatalf("native = %v, got %q, Git returned %q", ok, got, want)
 		}
 		before := gitRuns(r.Dir)
 		if got, err := r.git(args...); err != nil || !same(got, want) {
 			t.Fatalf("got %q, %v, want %q", got, err, want)
 		}
-		if n := gitRuns(r.Dir) - before; loose && n != 0 {
-			t.Fatalf("ran Git %d times for loose markers", n)
+		if n := gitRuns(r.Dir) - before; native && n != 0 {
+			t.Fatalf("ran Git %d times for native markers", n)
 		}
 	}
 	check(true)
@@ -53,5 +53,7 @@ func TestLooseMarkersMatchGit(t *testing.T) {
 	f.git("update-ref", "-d", refs+"d")
 	add(refs+"e", "@1700000040 +0000", "Packed")
 	f.git("repack", "-ad")
+	check(true)
+	f.git("replace", f.git("rev-parse", refs+"a"), "HEAD")
 	check(false)
 }

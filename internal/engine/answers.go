@@ -124,7 +124,8 @@ func (r Repo) about(args []string) (about string, ok bool) {
 		if len(under) == 0 {
 			return "", false
 		}
-		refs, ok := r.refList(under...)
+		// Replacement objects can change commit fields without moving a ref.
+		refs, ok := r.refList(append(under, "refs/replace/")...)
 		if !ok {
 			return "", false
 		}
@@ -203,7 +204,7 @@ func (r Repo) about(args []string) (about string, ok bool) {
 // anything else, and for objects that are in a pack.
 func (r Repo) read(args []string) (string, bool) {
 	if len(args) == 5 && args[0] == "for-each-ref" && args[1] == "--sort=-committerdate" && args[2] == markerFormat {
-		return r.looseMarkers(args[3:]...)
+		return r.readMarkers(args[3:]...)
 	}
 	rev := args[len(args)-1]
 	i := strings.IndexAny(rev, ":^~")

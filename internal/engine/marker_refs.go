@@ -1,16 +1,22 @@
 package engine
 
 import (
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
-// looseMarkers answers the marker listing for ordinary commits made by
+// readMarkers answers the marker listing for ordinary commits made by
 // publishRequest. Keep the batch together: if any commit needs Git, let
 // for-each-ref read and sort the whole set.
-func (r Repo) looseMarkers(under ...string) (string, bool) {
+func (r Repo) readMarkers(under ...string) (string, bool) {
+	if os.Getenv("GIT_REPLACE_REF_BASE") != "" {
+		return "", false
+	}
 	refs, ok := r.refList(append(slices.Clone(under), "refs/replace/")...)
 	if !ok || refs == "" {
 		return "", ok
@@ -28,10 +34,16 @@ func (r Repo) looseMarkers(under ...string) (string, bool) {
 		when time.Time
 		text string
 	}
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return "", false
+	}
+	reader := git.ObjectReader{Dirs: dirs}
+	defer reader.Close()
 	var found []entry
 	for line := range strings.Lines(refs) {
 		id, ref, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
-		kind, data, ok := r.object(id)
+		kind, data, ok := reader.Read(id)
 		if !ok || kind != "commit" {
 			return "", false
 		}
