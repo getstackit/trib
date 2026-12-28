@@ -92,6 +92,12 @@ type Pull struct {
 	Draft  bool   `json:"draft,omitempty"`
 	// Submit requests automatic submission of this exact head. Review still applies.
 	Submit bool `json:"submit,omitempty"`
+	// Cancelled is when a person last asked there to take it out of the queue. trib withdraws what
+	// was handed over before then, whoever did that.
+	Cancelled time.Time `json:"cancelled,omitzero"`
+	// Again is when a person last asked there to land it. If trib handed it back before then, it
+	// tries the same commit once more.
+	Again time.Time `json:"again,omitzero"`
 	// Stacked says that the forge has it in a stack, and so doesn't let its base change.
 	Stacked bool `json:"stacked,omitempty"`
 	// Ended is when a closed one was closed, and Merged says that it was merged then.

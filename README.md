@@ -1609,6 +1609,25 @@ automatic request. A new head needs a matching review. A failed check leaves
 the request handed back until a fix is pushed or you withdraw and resubmit.
 Manual requests still follow the ordinary approval rules.
 
+**From a comment.** With `adapters.forge: github`, people can also do this on the pull request
+itself, without any setting. Each goes on a line of its own, and `/trib land` does the same as
+`@trib-bot land`:
+
+| Comment | What it does |
+|---|---|
+| `@trib-bot land` | Approves these commits and queues them. The author can say it too. |
+| `@trib-bot cancel` | Takes the work out of the queue, even while its checks run and whoever queued it. An approval stays, but doesn't queue it again until somebody says `land` or approves once more. |
+| `@trib-bot retry` | Queues the same commits again after they were handed back. `land` does that as well. |
+
+Only people who can push to the repository count, and only accounts of people. `land` approves
+what was on the branch when it was said, so newer commits need another one. Editing a comment
+doesn't change when it was said. Comments are read when trib next asks GitHub, which with a
+[webhook](#watching-from-a-server) is within seconds.
+
+`@trib-bot` is only a name. Whoever has it on GitHub is told about each comment, so
+`/trib` is the safe way to say it in public. To use a name of your own, such as your GitHub App's,
+set `TRIB_ADAPTER_GITHUB_BOT` on the watcher.
+
 If approved work isn't queued, `trib status` and the dashboard say why and what to do.
 That can be `trib land`, changing the pull request's base, or waiting for the watcher.
 

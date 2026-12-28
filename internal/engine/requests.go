@@ -55,6 +55,12 @@ const stackTrailer = "Trib-Stack"
 // for work which is handed over while something else from its branch is in line.
 const branchTrailer = "Trib-Branch"
 
+const submittedTrailer = "Submitted"
+
+// submittedNow makes a request differ from every other one. A retry in the same second must not
+// inherit the previous verdict.
+func submittedNow() string { return fmt.Sprintf("%s: %d", submittedTrailer, time.Now().UnixNano()) }
+
 const markerFormat = "--format=%(authorname)%00" + markerRefFields
 const markerRefFields = "%(refname)%00%(objectname)%00%(parent)%00%(committerdate:iso-strict)%00%(contents:subject)%00%(contents:body)%01"
 
@@ -262,8 +268,7 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 	for _, proof := range t.localProofs(m.head, target) {
 		trailers = append(trailers, proof+"\n")
 	}
-	// A retry in the same second must not inherit the previous verdict.
-	message := fmt.Sprintf("%s\n\nSubmitted: %d\n%s", title, time.Now().UnixNano(), strings.Join(trailers, ""))
+	message := fmt.Sprintf("%s\n\n%s\n%s", title, submittedNow(), strings.Join(trailers, ""))
 	by := t.by
 	if m.notice != nil {
 		by = m.notice.by

@@ -98,6 +98,8 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 			}
 		}
 	}
+	bot := botName()
+	heard := make([][]review, len(chosen))
 	said := make([][]adapter.Review, len(chosen))
 	if err := each(ctx, len(chosen), func(ctx context.Context, i int) error {
 		reviews, err := github.List[review](ctx, repo, fmt.Sprintf("/pulls/%d/reviews", chosen[i].Number))
@@ -109,17 +111,21 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 			reviews = append(reviews, review{User: c.User, State: "COMMENTED", Body: c.Body, Time: c.Time})
 		}
 		slices.SortStableFunc(reviews, func(a, b review) int { return a.Time.Compare(b.Time) })
-		said[i] = lastWords(reviews)
+		heard[i], said[i] = reviews, lastWords(reviews, bot)
 		return err
 	}); err != nil {
 		return a, err
 	}
 	// Anyone can approve a pull request in a public repository.
 	var people []string
-	for _, reviews := range said {
+	for i, reviews := range said {
+		who := speakers(heard[i], bot)
 		for _, r := range reviews {
-			if !slices.Contains(people, r.By) {
-				people = append(people, r.By)
+			who = append(who, r.By)
+		}
+		for _, name := range who {
+			if !slices.Contains(people, name) {
+				people = append(people, name)
 			}
 		}
 	}
@@ -130,6 +136,10 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 	}); err != nil {
 		return a, err
 	}
+	mayPush := func(login string) bool {
+		i := slices.Index(people, login)
+		return i >= 0 && trusted[i]
+	}
 	a.Pulls = []adapter.Pull{}
 	mode := os.Getenv(adapter.PrivatePrefix + "GITHUB_SUBMIT")
 	for i, p := range chosen {
@@ -137,9 +147,11 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		if p.User != nil {
 			author = p.User.Login
 		}
+		asked := whatWasAsked(heard[i], bot, mayPush)
 		submit := mode == "approved" || mode == "label" && slices.ContainsFunc(p.Labels, func(l struct{ Name string }) bool { return l.Name == "trib:land" })
-		a.Pulls = append(a.Pulls, adapter.Pull{Submit: submit, Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Author: author, Draft: p.Draft, Stacked: p.Stack != nil,
-			Reviews: slices.DeleteFunc(said[i], func(r adapter.Review) bool { return !trusted[slices.Index(people, r.By)] })})
+		submit = (submit || asked.land) && !asked.stop
+		a.Pulls = append(a.Pulls, adapter.Pull{Submit: submit, Cancelled: asked.cancel, Again: asked.again, Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Author: author, Draft: p.Draft, Stacked: p.Stack != nil,
+			Reviews: slices.DeleteFunc(said[i], func(r adapter.Review) bool { return !mayPush(r.By) })})
 	}
 	return a, nil
 }
@@ -154,9 +166,9 @@ func choose(pulls []github.Pull, target string) *github.Pull {
 }
 
 // lastWords returns what each person last decided. The reviews are oldest first.
-func lastWords(all []review) (last []adapter.Review) {
+func lastWords(all []review, bot string) (last []adapter.Review) {
 	for _, r := range all {
-		if r.User == nil || r.User.Type != "User" {
+		if !r.byPerson() {
 			continue
 		}
 		says := ""
@@ -167,7 +179,7 @@ func lastWords(all []review) (last []adapter.Review) {
 			says = adapter.Changes
 		case "DISMISSED":
 		case "COMMENTED":
-			if !approves(r.Body) {
+			if !r.approves() && r.asks(bot) != askLand {
 				continue
 			}
 			says = adapter.Approved

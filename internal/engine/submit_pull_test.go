@@ -1,8 +1,11 @@
 package engine
 
 import (
-	"github.com/getstackit/trib/adapter"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestSelectedPullNeedsApprovalAndCurrentHead(t *testing.T) {
@@ -73,5 +76,66 @@ func TestWithdrawSelectedPullDefersChangedBranch(t *testing.T) {
 	l.submitPulls(t.Context(), "origin/main", &unlanded{}, requests)
 	if got := a.atRemote(requests[0].markerRef); got == "" || RequestID(got) != requests[0].marker {
 		t.Fatalf("request changed before the next scan: %q", got)
+	}
+}
+
+func TestCancelledOnThePullRequest(t *testing.T) {
+	a, b := withForge(t, "")
+	a.onTop("work", "origin/main", "one")
+	tip := a.git("rev-parse", "HEAD")
+	p := adapter.Pull{Branch: "work", Head: tip}
+	b.pulls(p)
+	a.handOver() // by hand, so that nobody has selected it
+	b.mustTick()
+	a.wantState("held", "approval")
+
+	p.Cancelled = time.Now().Add(-time.Hour)
+	b.pulls(p)
+	b.mustTick()
+	a.wantState("held", "approval") // that was about what came before
+
+	p.Cancelled = time.Now()
+	p.Reviews = approved(tip)
+	b.pulls(p)
+	b.mustTick()
+	b.mustTick()
+	q := a.queued()
+	if len(q.Requests) != 0 || len(q.Landed) != 0 {
+		t.Fatal(q)
+	}
+	if next := q.Branches[0].Next; !strings.Contains(next, "somebody cancelled that on pull request #1") {
+		t.Error(next)
+	}
+}
+
+func TestAskedForAgainOnThePullRequest(t *testing.T) {
+	a, b := withForge(t, "")
+	a.onTop("work", "origin/main", "broken")
+	tip := a.git("rev-parse", "HEAD")
+	p := adapter.Pull{Branch: "work", Head: tip, Submit: true, Reviews: approved(tip)}
+	b.pulls(p)
+	b.mustTick()
+	b.mustTick()
+	back := a.queued().Requests
+	if len(back) != 1 || back[0].State != QueueStateReturned {
+		t.Fatal(back, b.out)
+	}
+	b.mustTick()
+	if got := a.queued().Requests; got[0].marker != back[0].marker {
+		t.Fatal("nobody asked for that")
+	}
+	time.Sleep(time.Until(back[0].Time.Add(1100 * time.Millisecond))) // git has only seconds
+	p.Again = back[0].Time
+	b.pulls(p)
+	b.mustTick()
+	now := a.queued().Requests
+	if len(now) != 1 || now[0].marker == back[0].marker || now[0].autoPull != 1 || now[0].Title != back[0].Title {
+		t.Fatal(now, b.out)
+	}
+	for range 3 {
+		b.mustTick()
+	}
+	if got := a.queued().Requests; len(got) != 1 || got[0].marker != now[0].marker || got[0].State != QueueStateReturned {
+		t.Fatal("asking once is good for one more try", got)
 	}
 }

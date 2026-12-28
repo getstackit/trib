@@ -13,7 +13,7 @@ import (
 // The script starts trib with nothing from the host in the environment, so a setting that isn't
 // passed on by name does nothing, and nobody is told.
 func TestWatchersGetTheirSettings(t *testing.T) {
-	settings := []string{"TRIB_ADAPTER_GITHUB_SUBMIT=approved", "TRIB_ADAPTER_GITHUB_TOKEN=one", "TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=two"}
+	settings := []string{"TRIB_ADAPTER_GITHUB_SUBMIT=approved", "TRIB_ADAPTER_GITHUB_BOT=me", "TRIB_ADAPTER_GITHUB_TOKEN=one", "TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=two"}
 	for name, how := range map[string][]string{
 		"one project":      {"TRIB_REPO=a", "TRIB_DEPLOY_KEY=b"},
 		"several projects": {"TRIB_PROJECTS=a=b", "TRIB_WORKERS=:1", "TRIB_WORK_PASSWORD=c"},

@@ -159,7 +159,10 @@ Removing the label withdraws the automatic request. Forks, drafts and GitHub
 stacks are excluded.
 
 Set `TRIB_ADAPTER_GITHUB_SUBMIT=approved` to submit every eligible approved PR.
-Leave it unset for manual submission. This setting affects every project
+Leave it unset for manual submission. Either way, somebody who can push can comment
+`/trib land` on a pull request to approve and queue it, `/trib cancel` to take it out
+again and `/trib retry` to have another go. See
+[all comments](landing.md#asking-for-a-persons-approval). This setting affects every project
 using the GitHub adapter in that watcher process.
 To require review even for manual submissions, see
 [approval rules](landing.md#asking-for-a-persons-approval).

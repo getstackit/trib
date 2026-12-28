@@ -135,6 +135,9 @@ func (r Repo) toQueue(q *queueRead, b Branch, target, head string) (string, erro
 		}
 		return fmt.Sprintf("It isn't queued, because it goes into %s. To land it on %s, change its base and %s.", pull.Into, target, then), nil
 	}
+	if !open.Cancelled.IsZero() {
+		return fmt.Sprintf("It isn't queued, because somebody cancelled that on %s. Ask for it there again, or run %s on %s.", pull, land, b.Name), nil
+	}
 	return fmt.Sprintf("It isn't queued, and approval alone doesn't do that here. Run %s on %s.", land, b.Name), nil
 }
 

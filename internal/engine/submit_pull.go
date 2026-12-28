@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -35,16 +36,24 @@ func (l *lander) submitPulls(ctx context.Context, ref string, u *unlanded, reque
 	}
 	var withdrawn []staleRequest
 	for _, q := range requests {
-		if q.autoPull != 0 && !l.selected(q) {
-			withdrawn = append(withdrawn, staleRequest{
-				branch: q.Branch, ref: q.markerRef, id: q.marker,
-				tip: q.SHA,
-			})
+		if q.autoPull != 0 && !l.selected(q) || l.cancelled(q) {
+			tip := q.SHA
+			if q.Of != "" {
+				tip = u.tips[q.Of]
+			}
+			withdrawn = append(withdrawn, staleRequest{branch: q.work(), ref: q.markerRef, id: q.marker, tip: tip})
 		}
 	}
 	l.cleanRequests(ctx, withdrawn)
 	if l.report.Pause.refuses() {
 		return
+	}
+	for _, q := range requests {
+		if l.wantsAgain(q) {
+			if err := l.handOverAgain(ctx, q); err != nil {
+				fmt.Fprintf(l.out, "could not queue %s again: %v\n", q.Branch, err)
+			}
+		}
 	}
 	for _, branch := range slices.Sorted(maps.Keys(p.Open)) {
 		a := p.Open[branch]
@@ -58,18 +67,61 @@ func (l *lander) submitPulls(ctx context.Context, ref string, u *unlanded, reque
 		if err != nil || pull == nil || pull.State != "approved" {
 			continue
 		}
-		if err := l.submitPull(ctx, ref, branch, a.Head, pull); err != nil {
+		if err := l.submitPull(ctx, ref, branch, a, pull); err != nil {
 			fmt.Fprintf(l.out, "could not queue %s: %v\n", pull, err)
 		}
 	}
 }
 
-func (l *lander) submitPull(ctx context.Context, ref, branch, head string, pull *Pull) error {
+// cancelled says whether a person asked on its pull request to take work out of the queue, after
+// it was handed over. A stack that lands at once has trib land --stack --abort for that.
+func (l *lander) cancelled(q Request) bool {
+	p := l.report.Pulls
+	if p == nil || q.marker == "" || q.consolidated() {
+		return false
+	}
+	a := p.Open[q.work()]
+	return a.Into == l.branch && !a.Cancelled.IsZero() && !q.Time.After(a.Cancelled)
+}
+
+// wantsAgain says whether a person asked for another try on the pull request of work that was
+// handed back. That counts once, since the new request is newer than what they said.
+func (l *lander) wantsAgain(q Request) bool {
+	a := l.report.Pulls.Open[q.Branch]
+	return q.marker != "" && !q.consolidated() && l.report.returned(q.id()) != nil && !l.cancelled(q) &&
+		a.Into == l.branch && a.Head == q.SHA && !a.Again.IsZero() && !q.Time.After(a.Again)
+}
+
+// handOverAgain replaces a request by one that says the same. The verdict was about the old one.
+func (l *lander) handOverAgain(ctx context.Context, q Request) error {
+	message, err := l.repo.git("show", "--no-patch", "--format=%B", string(q.marker))
+	if err != nil {
+		return err
+	}
+	var kept []string
+	for line := range strings.Lines(strings.TrimSpace(message)) {
+		// Its place in line was from the first try.
+		if name, _, _ := strings.Cut(line, ":"); name != submittedTrailer && name != placeTrailer {
+			kept = append(kept, strings.TrimRight(line, "\n"))
+		}
+	}
+	if !slices.Contains(kept, "") {
+		kept = append(kept, "")
+	}
+	id, err := l.repo.emptyCommit(ctx, q.SHA, strings.Join(append(kept, submittedNow()), "\n")+"\n")
+	if err != nil {
+		return err
+	}
+	return l.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Ref(q.markerRef), string(q.marker), id)})
+}
+
+func (l *lander) submitPull(ctx context.Context, ref, branch string, a adapter.Pull, pull *Pull) error {
+	head := a.Head
 	if err := l.checkLanding(head, ref, l.repo.submissionState(l.branch)); err != nil {
 		return err
 	}
 	notice, err := l.repo.notice(branch)
-	if err != nil || notice != nil && notice.dropped && notice.head == head {
+	if err != nil || notice != nil && notice.dropped && notice.head == head && !a.Again.After(notice.when) {
 		return err
 	}
 	title := strings.Join(strings.Fields(pull.Title), " ")

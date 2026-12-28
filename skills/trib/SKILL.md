@@ -50,7 +50,8 @@ merge once that has landed. `trib conflicts` looks again.
 If someone should look at the work first, open a pull request before `trib land`. trib then
 holds the work until a person approves it, and lands it after that, so say that it waits
 for them and stop. If trib says that the work needs an approval, open one too. Never
-approve work yourself, and don't close a pull request to get around it.
+approve work yourself or write `/trib land` on a pull request, and don't close one to get
+around it.
 
 If a person asks you to prioritize a change, or to get it in before the others, run
 `trib prioritize -by "their name" -why "their reason"` on its branch, or add the branch's name at
