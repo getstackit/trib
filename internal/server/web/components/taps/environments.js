@@ -14,7 +14,7 @@ export const everywhere = [
 export const candidate = [
   ["Review candidate", "#list .environment [data-promote=production][data-commit^='0003']", () => location.pathname === `/promote/production/${"0003".repeat(3)}` && text($("list")).includes("to production")],
   ["Missing evidence", "#list .review-notes summary", () => text($("list").querySelector(".review-notes[open]")).includes("opens")],
-  ["Check destination", "#list [data-act=sure]", () => text($("list")).includes("production will run 00030003 instead of 00060006")],
-  ["Cancel", "#list [data-act=no]", () => Boolean($("list").querySelector("[data-act=sure]"))],
+  ["Check destination", "#list [data-do=sure]", () => text($("list")).includes("production will run 00030003 instead of 00060006")],
+  ["Cancel", "#list [data-do=no]", () => Boolean($("list").querySelector("[data-do=sure]"))],
   ["Back to all four", () => history.back(), () => $("list").querySelectorAll(".environment").length === 4],
 ];

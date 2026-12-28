@@ -27,3 +27,12 @@ test("a lane replaces the previous group without adding a history step", () => {
   assert.equal(select(view, "events", { lane: "session two" }), false);
   assert.deepEqual([...view.open], []);
 });
+
+test("a review opens on the requested commit and another version gets a history step", () => {
+  const view = parse(below("environments"));
+  assert.equal(select(view, "promote", { stage: "production", commit: "abcd" }), true);
+  assert.equal(write(view), "promote/production/abcd");
+  assert.equal(select(view, "promote", { stage: "production", commit: "abcd" }), false);
+  assert.equal(select(view, "promote", { stage: "production", commit: "1234" }), true);
+  assert.equal(write(view), "promote/production/1234");
+});

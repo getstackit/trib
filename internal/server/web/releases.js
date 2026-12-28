@@ -91,7 +91,7 @@ export function listOf(report) {
   if (!report.releases.length) nodes.push(el("p", "none", `trib hasn’t deployed anything to ${report.stage} yet.`));
   if (report.older) {
     const b = Object.assign(el("button", "fold", `Show ${Math.min(report.older, step)} older`), { type: "button" });
-    b.dataset.release = b.dataset.key = "older";
+    b.dataset.do = b.dataset.key = "older";
     nodes.push(b);
   }
   return nodes;
