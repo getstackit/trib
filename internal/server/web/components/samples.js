@@ -330,6 +330,16 @@ export const states = {
     soak.outages = [{ commit: at(0), checks: ["soak"], began: minutes(5) }];
     soak.searches = [{ check: "soak", among: 4 }];
   }),
+  // Trib looks for what broke soak while it checks a newer commit there.
+  triaging: () => snapshot((d, { soak, staging, production, at }) => {
+    for (const stage of [soak, staging, production]) back(stage, 6, at(6));
+    for (const { environment: e } of [staging, production]) Object.assign(e, { running: at(6), behind: 6, ready: "", newer: 0 });
+    checking(soak, at(0), running("soak", 85));
+    soak.outages = [{ commit: at(1), checks: ["soak"], began: minutes(9) }];
+    soak.searches = [{ check: "soak", among: 5, left: [at(1), at(2), at(3)], trying: at(2) }];
+  }),
+  // An older trib watch only says how many commits it can be.
+  triagingAll: () => { const d = states.triaging(); for (const s of d.stages) for (const q of s.searches) delete q.left, delete q.trying; return d; },
   hotfix: () => snapshot((d, { production }) => fix(d, production, [{ live: true }], { merge: { state: "checking" } })),
   hotfixReady: () => snapshot((d, { production, at }) => {
     fix(d, production, [{ live: false, skipped: ["soak"], checks: [running("soak", 30)] }], { merge: { state: "checking" } });

@@ -4,10 +4,12 @@ import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
 import { lacking, underWay } from "./promote.js";
 import { failing, gateOf, isLive, openQuarantine, outage, quarantineOf, troubled } from "./rows.js";
-import { clock, el, personOf, plural } from "./words.js";
+import { clock, el, personOf, placeName, plural } from "./words.js";
 
 // More commits than this between two stages fold up, except for the newest few.
 const unfolded = 4, newest = 2;
+// So many that are being triaged stay unfolded.
+const suspected = 8;
 
 const doing = { stuck: "can’t be checked", quiet: "gone quiet" };
 
@@ -25,9 +27,10 @@ export function logOf(data, me, picked) {
     note: !gate ? "" : broken ? failed(gate) : ["stuck", "quiet"].includes(gate.state) ? doing[gate.state] : !gate.tagged ? "nothing has passed yet"
       : gate.behind && !lanes.some(l => l.gate) ? `${plural(gate.behind)} to check` : "" });
   stages.forEach((s, level) => {
-    const e = s.environment, is = { key: `stage ${s.name}`, name: s.name, level, environment: Boolean(e), live: isLive(stages, level), bad: troubled(s) }, lane = lanes.find(l => l.name === s.name);
+    const e = s.environment, is = { key: `stage ${s.name}`, name: s.name, level, environment: Boolean(e), live: isLive(stages, level), bad: troubled(s) }, lane = lanes.find(l => l.key === `next ${s.name}`), triage = lanes.find(l => l.key === `triage ${s.name}`);
     // How it is going is said where it is going.
-    const next = lane && { ...is, key: `next ${s.name}`, show: is.key, next: lane.how, bad: lane.how === "failed", note: lane.note };
+    const next = lane && { ...is, key: `next ${s.name}`, show: is.key, next: lane.how, bad: ["failed", "triage"].includes(lane.how), note: lane.note };
+    if (triage) label(triage.to, { ...is, key: triage.key, show: s.name === gate?.name ? "main" : is.key, name: placeName("recovery"), next: "triage", bad: true, note: triage.note });
     if (s.name === gate?.name) {
       // While they are together, the branch speaks for it.
       if (gate.tagged && gate.behind) label(gate.behind, { ...is, key: "gate", show: "main", bad: false });
@@ -67,6 +70,8 @@ export function logOf(data, me, picked) {
     const n = commits.slice(from, to + 1).filter(owns).length;
     return n ? `, ${n} ${picked ? "of this session" : `by ${me}`}` : "";
   };
+  // What is being triaged is about each commit, so those don't fold up.
+  const suspects = new Map(lanes.flatMap(l => l.triage && l.triage.all.length <= suspected ? l.triage.all.map(i => [i, i === l.triage.trying ? "trying" : l.triage.left.includes(i) ? "maybe" : "cleared"]) : []));
   const places = [...at.keys()].sort((a, b) => a - b), quarantine = openQuarantine(data);
   const left = quarantine ? quarantine.suspects.length : quarantineOf(data)?.out?.length ?? 0;
   places.forEach((i, n) => {
@@ -78,16 +83,17 @@ export function logOf(data, me, picked) {
     });
     lines.push({ key: `at ${i}`, brought: fixes.some(h => h.fixes.some(f => f.in && place(f.in) === i)), fixes: commits[i]?.hotfixes, labels: at.get(i).length ? at.get(i) : undefined, sha: commits[i]?.sha, title: commits[i]?.title ?? "", from: i, to: i, say: say(i, at.get(i)), level: level(i), water: water(i) });
     if (!i && left) lines.push({ key: "quarantine", side: true, labels: [{ key: "quarantine", name: `${left} in quarantine`, bad: true, note: quarantine ? "being sorted out" : "to be fixed" }], level: level(0), water: water(0) });
-    const between = (places[n + 1] ?? i + 1) - i - 1, show = between > unfolded ? newest : between;
+    const between = (places[n + 1] ?? i + 1) - i - 1, last = Math.max(0, ...[...suspects.keys()].filter(j => j < (places[n + 1] ?? i + 1))) - i, show = between > unfolded ? Math.max(newest, last) : between;
     for (let j = i + 1; j <= i + show; j++) lines.push({ key: `commit ${j}`, fixes: commits[j]?.hotfixes, sha: commits[j]?.sha, from: j, to: j, title: commits[j]?.title ?? "", level: level(j), water: water(j) });
     if (between > show) lines.push({ key: `more ${i}`, more: true, from: i + show + 1, to: i + between, title: `${between - show} more commits${mine(i + show + 1, i + between)}`, level: level(i + show + 1), water: water(i + show + 1) });
   });
+  for (const l of lines) if (!l.more && !l.side) l.suspect = suspects.get(l.from);
   for (const l of lines) l.mine = !l.more && Boolean(commits[l.from] ?? l.fix) && owns(commits[l.from] ?? l.fix);
   if (unknown.length) lines.push({ key: "nowhere", labels: unknown, title: "", nowhere: true });
   return lines;
 }
 
-const keysOf = line => [...(line.labels ?? []).map(l => l.next && l.show !== "main" ? l.show : l.key), line.sha ? `commit ${line.sha}` : ""];
+const keysOf = line => [...(line.labels ?? []).map(l => l.key.startsWith("next ") && l.show !== "main" ? l.show : l.key), line.sha ? `commit ${line.sha}` : ""];
 
 // shows says whether something in the log can be chosen by this key.
 export const shows = (lines, key) => key !== "" && key !== "gate" && lines.some(l => keysOf(l).includes(key));
@@ -127,7 +133,7 @@ export function logLine(line, chosen, spotted, lanes) {
     b.dataset.show = l.show ?? l.key;
     b.setAttribute("aria-pressed", String((l.next && l.show !== "main" ? l.show : l.key) === chosen));
     if (l.next) {
-      const at = lanes.findIndex(o => l.key === `next ${o.name}`);
+      const at = lanes.findIndex(o => l.key === o.key);
       b.setAttribute("aria-label", l.note);
       b.dataset.lane = at;
       b.style.setProperty("--out", lanes[at].out);
@@ -139,10 +145,11 @@ export function logLine(line, chosen, spotted, lanes) {
   const notes = labels.map(([l]) => l.note).filter(Boolean), bad = labels.some(([l]) => l.bad);
   const folded = line.folded ?? [], here = beside.filter(([l]) => !l.next && !folded.includes(l)).map(([, b]) => b), next = beside.filter(([l]) => l.next).map(([, b]) => b);
   if (folded.length || line.all) here.push(rest(folded));
-  const node = el("div", `commit${labels.length ? " at" : ""}${keysOf(line).includes(chosen) ? " chosen" : ""}${spotted ? " spotted" : ""}${line.mine ? " mine" : ""}`,
+  const node = el("div", `commit${labels.length ? " at" : ""}${keysOf(line).includes(chosen) ? " chosen" : ""}${spotted ? " spotted" : ""}${line.mine ? " mine" : ""}${line.suspect ? ` ${line.suspect}` : ""}`,
     beside.length ? el("span", "tags", here.length ? el("span", `here${line.all ? " all" : ""}`, ...here) : null, ...next) : null,
     ...labels.filter(l => !beside.includes(l)).map(([, b]) => b),
     line.title ? title(line) : null,
+    (line.suspect === "trying" || line.suspect === "cleared" && !line.labels) ? el("span", `detail ${line.suspect}`, line.suspect === "trying" ? "being tested" : "ruled out") : null,
     line.brought ? el("span", "detail hotfix", "has the hotfix") : null,
     labels.length && (line.say || notes.length && !bad) ? el("span", "detail", [line.say, ...bad ? [] : notes].filter(Boolean).join(" · ")) : null,
     bad && notes.length ? el("span", "detail note bad", notes.join(" · ")) : null);

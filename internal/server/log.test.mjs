@@ -66,3 +66,15 @@ test("a stage's line ends at the commit that it is on its way to", async () => {
   const failed = drawn({ from: 5, to: 0, how: "failed" })[0];
   assert.ok(failed.d.endsWith(`V${failed.label}`), "it didn't get there");
 });
+
+test("what is being triaged has a line of its own, and its commits don't fold", () => {
+  const triaged = (change, search) => logOf(report(12, stage("fast", 0), { ...stage("soak", 8), target: "c0", checks: [{ name: "soak", state: change }], state: change, searches: [{ check: "soak", among: 6, ...search }] }));
+  const labels = lines => lines.flatMap(l => (l.labels ?? []).filter(o => o.next).map(o => [l.title, o.name, o.next]));
+  const lines = triaged("checking", { left: ["c2", "c3", "c4"], trying: "c3" });
+  assert.deepEqual(labels(lines), [["Change 0", "soak", "moving"], ["Change 2", "triaging", "triage"]]);
+  assert.deepEqual(lines.filter(l => l.suspect).map(l => [l.from, l.suspect]), [[2, "maybe"], [3, "trying"], [4, "maybe"], [5, "cleared"], [6, "cleared"], [7, "cleared"]]);
+  assert.ok(!lines.some(l => l.more));
+  assert.ok(triaged("checking", {}).filter(l => l.suspect).every(l => l.suspect === "maybe"), "an older trib watch doesn't say more");
+  assert.deepEqual(labels(triaged("failed", { among: 8 })), [["Change 0", "soak", "triage"]], "one line is enough for the same commit");
+  assert.deepEqual(labels(triaged("checking", { answer: "c3 broke it" })), [["Change 0", "soak", "moving"]], "it is over");
+});

@@ -105,12 +105,12 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
   bands.style.paddingBottom = `${plan.tail}px`;
   bands.classList.toggle("empty", empty);
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));
-  plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === `next ${l.name}`))));
+  plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === l.key))));
   // Labels get about a third of the width, so that the titles keep the rest.
   const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines);
   log = log.map(line => line.labels ? { ...line, folded: view.open.has("labels") ? [] : foldLabels(line.labels, wide, room, chosen), all: view.open.has("labels") && foldLabels(line.labels, wide, room).length > 0 } : line);
   // What is at a commit already is above what is on its way there.
-  for (const lane of plan.lanes) lane.down += rowsOf(log.find(line => line.labels?.some(o => o.key === `next ${lane.name}`)));
+  for (const lane of plan.lanes) lane.down += rowsOf(log.find(line => line.labels?.some(o => o.key === lane.key)));
   lines.style.setProperty("--more", Math.max(0, plan.lanes.length - 1) + (log.some(l => l.side) ? 1 : 0));
   put(lines, log.map(line => logLine(line, chosen, line.key === spotted?.key, plan.lanes)));
   // The labels are left of the lines, so the longest says where those run.

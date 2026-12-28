@@ -267,6 +267,10 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .commit.mine .title.title, .piece.mine > summary .title, .row.mine > .head .title { color: var(--ink); font-weight: 600; }
 .commit .detail.hotfix { flex: none; }
 .commit:not(.at) .title { color: var(--quiet); }
+/* What trib is triaging: what it tests now is blue, and what can still be to blame is easy to read. */
+.commit:not(.at):is(.maybe, .trying) .title { color: var(--ink); }
+.commit > .detail:is(.trying, .cleared) { flex: none; }
+.commit > .detail.trying { color: var(--link); font-weight: 600; }
 .commit .note.bad { color: var(--bad); }
 .labels { display: flex; flex-wrap: wrap; max-width: 100%; }
 .label { min-height: 44px; padding: 0 .25rem 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
