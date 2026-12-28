@@ -100,6 +100,7 @@ header { --press-height: 32px; position: relative; display: flex; flex-wrap: wra
 /* On a phone what is at the two ends of the header shares its rows with the search. */
 .side { display: contents; }
 header img { align-self: center; margin-right: .125rem; }
+#repo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
@@ -111,7 +112,7 @@ h1 { flex: 1; font-size: var(--body); }
 #sheet-title { display: none; }
 #sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
-#hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
+#hosted #project { max-width: min(100%, 12rem); color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
 /* What needs people, with how much that is. */
 #inbox { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); text-decoration: none; }
@@ -313,16 +314,19 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #find:not(:focus) { background-color: var(--surface); }
 #find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
 #browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
-/* With less room it is a sign, until somebody types in it. Then it is the whole row. */
-@media (max-width: 1199px) {
-  #browse { position: static; flex: none; }
-  #browse:not(:focus-within):has(:placeholder-shown) { position: relative; width: var(--press-height); justify-content: center; }
-  #browse:not(:focus-within):has(:placeholder-shown) > .icon { left: auto; }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find { padding: 0; border: 0; background: none; cursor: pointer; }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find:hover { background: var(--picked); }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find::placeholder { color: transparent; }
-  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > .icon { z-index: 1; }
-  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > #find { position: absolute; inset: calc((var(--high, var(--press-height)) - var(--press-height)) / 2) 0 auto; }
+#begin-search, #end-search { display: none; }
+#result-count { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+/* Compact search takes the place of the other controls in its row. Nothing is behind it. */
+@media (max-width: 1399px) {
+  #browse { gap: var(--between); }
+  #begin-search { flex: none; display: block; width: var(--press-height); height: var(--press-height); border: 0; border-radius: var(--round); background: none; cursor: pointer; }
+  #begin-search:hover { background: var(--picked); }
+  #browse:not(.editing):has(:placeholder-shown) > #find { display: none; }
+  #browse:not(.editing):has(:placeholder-shown) > .icon { left: 50%; transform: translateX(-50%); }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) { flex: 1; grid-column: 1 / -1; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #begin-search { display: none; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #end-search { display: inline-flex; flex: none; min-height: var(--press-height); }
+  header:has(#browse.editing, #find:not(:placeholder-shown)) > .side { display: none; }
 }
 #find::placeholder, .typed::placeholder { color: var(--quiet); opacity: 1; }
 .part { padding: var(--apart) 0 var(--near); font-size: var(--text); font-weight: 600; }
@@ -397,7 +401,9 @@ html:not(.raised) #happened .part { display: none; }
 #pane, #happened { container-type: inline-size; }
 
 @media (min-width: 900px) {
-  h1:has(~ #sections) { flex: none; }
+  #repo { flex: 0 1 auto; max-width: 12rem; }
+  #hosted { max-width: clamp(6rem, 100vw - 51rem, 12rem); }
+  header img { flex: none; }
   /* The sections stay in reach of who reads what one of them opened. */
   /* One line from edge to edge, and the section that people are in is marked on its end. */
   header:has(#sections) { --high: 3.5rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
@@ -434,8 +440,12 @@ html:not(.raised) #happened .part { display: none; }
   .band > * { max-width: 9rem; }
 }
 @media (min-width: 900px) { #sections { gap: var(--around); } }
-@media (min-width: 900px) and (max-width: 1099px) { #sections { gap: var(--between); } }
-@media (min-width: 1200px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
+@media (min-width: 900px) and (max-width: 1199px) {
+  header:has(#sections) { column-gap: var(--beside); }
+  #sections { gap: var(--beside); }
+  #repo { max-width: clamp(6rem, 100vw - 51rem, 12rem); }
+}
+@media (min-width: 1400px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
 /* The names of the sections are enough where their icons would push the search out of the middle. */
 @media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
 /* With room for it, everything else makes way for the events. */

@@ -275,6 +275,9 @@ const components = [
       n.querySelector("#fresh").textContent = "";
       n.querySelector("#me").append(new Option("Highlight my work"));
       showAccount(n, "ann");
+    })], ["Searching", () => own("header", n => {
+      n.querySelector("#find").value = "cart";
+      n.querySelector("#fresh").textContent = "";
     })], ["The sign-in ended", () => own("header", n => {
       n.querySelector("#repo").textContent = "shop";
       n.querySelector("#fresh").textContent = "";

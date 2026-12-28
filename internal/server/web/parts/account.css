@@ -4,19 +4,26 @@
 :is(#person, .enter):hover, #person:has(+ :popover-open) { background: var(--picked); }
 #person:hover, #person:has(+ :popover-open) { box-shadow: var(--bleed); }
 .enter { color: var(--link); font-weight: 600; }
-#person { gap: var(--beside); margin-left: var(--beside); padding: 0; color: var(--ink); font-weight: 500; }
+#person { gap: var(--beside); min-width: var(--press-height); justify-content: center; padding: 0; color: var(--ink); font-weight: 500; }
 #person .name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .face { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ground); font-size: var(--label); font-weight: 600; line-height: 1; }
 #account .name { display: none; }
 /* With less room the name is in the menu. */
-@media (max-width: 1199px) {
-  #person { justify-content: flex-end; }
+@media (max-width: 1599px) {
   #person .name { display: none; }
   #account .name { display: block; }
 }
 /* The name of a project makes room for the rest, so that this stays one row. */
 @media (max-width: 899px) {
   #hosted { flex: 1 1 0; }
-  #project { max-width: 100%; }
-  #hosted:not([hidden]) ~ #whose #me { max-width: 9.5rem; }
+}
+#whose .filter { display: none; }
+/* Give the project the space first. The same native picker still has the full names. */
+@media (max-width: 499px), (min-width: 900px) and (max-width: 1199px) {
+  #whose { position: relative; justify-content: center; }
+  #whose .filter { display: block; position: absolute; margin: 0; }
+  #whose .icon:last-child { display: none; }
+  #whose #me { width: var(--press-height); padding: 0; color: transparent; }
+  #me option { color: var(--ink); }
+  #whose:has(option:checked:not([value=""])) .filter { color: var(--link); }
 }

@@ -38,6 +38,8 @@ let spotted = 0; // the number of the event that someone picked
 
 let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
+const narrow = matchMedia("(max-width: 374px)");
+narrow.addEventListener("change", () => draw());
 const river = riverControls(() => plan, mobile, show);
 const explained = tooltips(() => data);
 keyboard({ mobile, show, river, togglePanel });
@@ -60,7 +62,7 @@ function drawWork(bad, measured) {
     : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : view.find.trim() ? `with “${view.find.trim()}”` : "";
   const spot = render.spotOf(page, spotted);
   plan = render.stream(page, spot);
-  section = render.sections(page);
+  section = render.sections(page, narrow.matches);
   views.follow(looked, data, draw);
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
@@ -216,6 +218,7 @@ new ResizeObserver(() => {
 // fill puts the view in the fields.
 function fill() {
   $("find").value = view.find;
+  if (!view.find) $("browse").classList.remove("editing");
   $("by").value = view.by;
   if ($("by").selectedIndex < 0) $("by").value = view.by = "";
   $("more").open = view.open.has("times");
@@ -352,12 +355,33 @@ mobile.addEventListener("change", () => {
   pin();
   draw();
 });
+$("find").addEventListener("focus", () => $("browse").classList.add("editing"));
+$("find").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing || !view.find.trim()) return;
+  const heading = $("list").querySelector("h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+});
+$("begin-search").addEventListener("click", () => {
+  $("browse").classList.add("editing");
+  $("find").focus();
+});
+$("end-search").addEventListener("click", () => {
+  if (view.find) show("events");
+  $("browse").classList.remove("editing");
+  $("begin-search").focus();
+});
+$("browse").addEventListener("focusout", e => {
+  if (!$("browse").contains(e.relatedTarget)) $("browse").classList.remove("editing");
+});
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);
   if (current && current.data === data) drawWork(false, current.measured);
   else draw();
   const { top } = $("pane").getBoundingClientRect();
-  if (view.find && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
+  if (view.find && !(mobile.matches && document.activeElement === $("find")) && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
 });
 $("me").addEventListener("change", () => {
   navigation.highlight($("me").value);
@@ -397,7 +421,11 @@ $("sign-out").addEventListener("click", async () => {
     console.warn("trib: not signed out:", err);
   }
 });
-$("close").addEventListener("click", () => show("events"));
+$("close").addEventListener("click", () => {
+  const searching = Boolean(view.find);
+  show("events");
+  if (searching) ($("begin-search").offsetWidth ? $("begin-search") : $("find")).focus();
+});
 // Going to what something in the inbox is about is reading it, also in another tab.
 for (const type of ["click", "auxclick"]) $("list").addEventListener(type, e => {
   const id = e.target.closest("[data-read]")?.dataset.read;

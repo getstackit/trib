@@ -27,7 +27,7 @@ const sectionOf = show => sections.find(s => s.has?.test(show)) ?? sections[0];
 
 // links draws them all, with the one that somebody is in marked. They are real links, so that
 // one can be opened in another tab.
-export function sectionsFor(page, show) {
+export function sectionsFor(page, show, limit = 4) {
   const here = sectionOf(show);
   const links = sections.map(s => {
     const to = s.opens(page);
@@ -39,8 +39,9 @@ export function sectionsFor(page, show) {
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
   });
-  const primary = links.slice(0, 4).filter(Boolean), more = links.slice(4).filter(Boolean);
-  if (!page.mobile || primary.length + more.length <= 4) return { primary: [...primary, ...more], more: [], name: here.name };
+  // Inbox has its own place. At the narrowest widths, Environments goes under More too.
+  const primary = links.slice(0, limit).filter(Boolean), more = links.slice(limit).filter(Boolean);
+  if (!page.mobile || primary.length + more.length <= limit) return { primary: [...primary, ...more], more: [], name: here.name };
   const button = el("button", "", "More", icon("down"));
   button.type = "button";
   button.id = button.dataset.key = "more-button";
