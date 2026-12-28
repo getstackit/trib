@@ -78,8 +78,9 @@ create and restack branches. Keep each change independently shippable.
 When `trib status` lists `progressive-stacks` for the worker, submit each ready
 branch with `trib land`, starting with the parent. Start the next
 branch as soon as submission succeeds. Submit it when ready, even if its
-parent is still checking. The queue lands them in order. Submitting only
-the tip can land unsubmitted ancestors with it. Without `progressive-stacks`,
+parent is still checking. The queue lands them in order. If `trib land` stops because
+a branch below isn't handed over, submit that one first. Add `-with-below` only if
+all of it is ready to land. Without `progressive-stacks`,
 keep developing but wait for the parent to land before submitting a child
 for a separate release.
 

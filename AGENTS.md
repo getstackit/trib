@@ -80,9 +80,7 @@ announcement that the general skill describes as optional.
   them with evidence. Use this for follow-up commits too.
 - In Claude's cloud sessions `script/trib` installs mise and the pinned tools by itself. In other
   cloud containers, or to run `mise` before the first commit, run `script/cloud-setup`.
-- Before submitting, check that every ancestor is ready and in scope.
-  Landing a branch can include unsubmitted ancestors. Use
-  `script/trib land -wait 90s` when you need to confirm the final result.
+- Use `script/trib land -wait 90s` when you need to confirm the final result.
   Never merge or push directly to main.
 - `script/trib land` pushes the task branch and a request to land it. Where only
   branches can be pushed, as in cloud sessions, the request is a branch under

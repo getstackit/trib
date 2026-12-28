@@ -51,13 +51,13 @@ func TestSubmitRecognizesMergedTipFromWork(t *testing.T) {
 
 // land hands over f's branch and waits for the answer.
 func (f *fixture) land() error {
-	return f.Land(context.Background(), "main", LandOptions{Again: true, Wait: WaitOptions{Interval: 20 * time.Millisecond}})
+	return f.Land(context.Background(), "main", LandOptions{Again: true, Below: true, Wait: WaitOptions{Interval: 20 * time.Millisecond}})
 }
 
 // handOver is land without the waiting.
 func (f *fixture) handOver() {
 	f.t.Helper()
-	if err := f.Land(context.Background(), "main", LandOptions{Again: true, Wait: WaitOptions{NoWait: true}}); err != nil {
+	if err := f.Land(context.Background(), "main", LandOptions{Again: true, Below: true, Wait: WaitOptions{NoWait: true}}); err != nil {
 		f.t.Fatal(err)
 	}
 }
