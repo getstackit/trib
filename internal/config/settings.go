@@ -66,6 +66,22 @@ func init() {
 	}
 }
 
+// commandsOnly has the settings that only trib's commands use, so that trib watch misses
+// nothing if it doesn't know them. trib status doesn't warn about these. Add a new one here if
+// trib watch never reads it.
+var commandsOnly = []string{"announce"}
+
+// MissedByWatch returns the settings that matter to trib watch, out of those that it doesn't
+// know. One that is new here too may matter.
+func MissedByWatch(unknown []string) (missed []string) {
+	for _, name := range unknown {
+		if !slices.Contains(commandsOnly, name) {
+			missed = append(missed, name)
+		}
+	}
+	return missed
+}
+
 // sections are the settings that hold others.
 var sections = []string{"checks", "stages", "stages.hotfix", "stages.promotion", "adapters", "dials", "hooks", "hooks.risk"}
 
