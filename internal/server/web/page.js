@@ -22,7 +22,7 @@ import { logOf, refreshLog } from "./log.js";
 import { model } from "./model.js";
 import { pickedRow } from "./render.js";
 import * as render from "./render.js";
-import { refreshBands } from "./stream.js";
+import { refreshBands, riverKey } from "./stream.js";
 import { workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, troubled } from "./rows.js";
@@ -408,6 +408,7 @@ $("enter").addEventListener("click", () => location.reload()); // which asks the
 const { person } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
 dropdowns();
+riverKey($("symbols"));
 closeOnMove($("symbols"));
 $("symbols").addEventListener("toggle", () => {
   if ($("symbols").matches(":popover-open")) placeMenu($("symbols"), $("key"));

@@ -18,6 +18,8 @@ function opens(name, path, words) {
 }
 
 export const everywhere = [
+  ["River key", "#key", () => $("symbols").matches(":popover-open")],
+  ["Hide the key", "#key", () => !$("symbols").matches(":popover-open")],
   ["History", link("History"), () => current() === "History" && location.pathname === "/history" && !$("river").hidden],
   ["Close History", "#close", () => current() === "River" && $("river").hidden],
   ...opens("Speed", "/dials/wait", "Every landing"),
@@ -27,8 +29,6 @@ export const everywhere = [
 ];
 
 export const wide = [
-  ["River key", () => $("key").click(), () => $("symbols").matches(":popover-open")],
-  ["Hide the key", () => $("key").click(), () => !$("symbols").matches(":popover-open")],
   ["Workers beside the river", link("Workers"), () => current() === "Workers"],
   ["River", link("River"), () => current() === "River" && !text($("list")).includes("Waiting for a worker")],
 ];

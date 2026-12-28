@@ -70,12 +70,13 @@
     <div id="flow">
       <div id="lanes">
         <h2>River</h2>
-        <button class="fold" type="button" id="key" popovertarget="symbols">Key</button>
-        <div class="pop" id="symbols" popover>
+        <button class="fold" type="button" id="key" aria-label="River key" popovertarget="symbols">Key</button>
+        <div class="pop" id="symbols" popover aria-labelledby="key-title">
+          <h3 id="key-title">River key</h3>
           <p>Each dot is one change. Larger dots change more lines. Lines join changes that build on each other.</p>
-          <p>A hollow dot is work in progress. The ring fills as checks pass. A red cross marks a failure or conflict.</p>
-          <p>Squares are worker slots. Stripes show a running check.</p>
-          <p>Choose a row to see its work. With a keyboard, use ← and → to pick a change.</p>
+          <ul></ul>
+          <p>Lane colors match the groups in the list.</p>
+          <p>Choose a row to see its work. Use ← and → to pick a change.</p>
         </div>
         <span class="pick plain"><select id="by" aria-label="Group work by" autocomplete="off">
           <option value="" data-name="Nothing">Group by</option>

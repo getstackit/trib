@@ -236,8 +236,9 @@ export function pageFaults() {
     const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
     if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
   }
-  const first = $("lanes").hidden ? $("bands").firstElementChild : $("by"), beside = sections[0]?.querySelector("h2");
-  if (wide && first && beside) {
+  const first = $("key"), beside = sections[0]?.querySelector("h2");
+  if (shown(river) && !shown(first)) found.push("The River key is missing");
+  if (wide && shown(first) && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };
     const middleOf = b => (b.top + b.bottom) / 2, middle = node => middleOf(node === first ? box(node) : firstLine(node)), heads = [first, beside].map(middle);
     const off = Math.max(...heads) - Math.min(...heads);
