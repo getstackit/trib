@@ -109,7 +109,7 @@ func (p *Pool) follow(w http.ResponseWriter, r *http.Request, id attemptID) {
 			http.Error(w, "nobody waits for that any more", http.StatusGone)
 			return
 		}
-		var news JobNews
+		var news jobNews
 		if err := lines.Decode(&news); err != nil {
 			why := "it hung up"
 			if slow, ok := errors.AsType[net.Error](err); ok && slow.Timeout() {
@@ -119,7 +119,13 @@ func (p *Pool) follow(w http.ResponseWriter, r *http.Request, id attemptID) {
 			http.Error(w, "nobody waits for that any more", http.StatusGone)
 			return
 		}
-		if p.report(id, news) {
+		event := news.event()
+		if event == nil {
+			p.lose(id, true, "invalid worker report")
+			http.Error(w, "invalid worker report", http.StatusBadRequest)
+			return
+		}
+		if p.report(id, event) {
 			return
 		}
 	}
