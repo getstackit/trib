@@ -13,7 +13,7 @@
 //            has that. It gets the dataset, and what was typed.
 //   draw     what is in the list, given the page and the name
 //
-// The page is what drawWork in page.js has worked out: data, upper, pieces and so on.
+// The page is what model.js has worked out: data, upper, pieces and so on.
 import away from "./views/away.js";
 import dial from "./views/dial.js";
 import environments from "./views/environments.js";
@@ -54,9 +54,9 @@ export function lookedAt(show, upper, searching) {
 }
 
 // aboutOf returns what the events are about, for what people picked.
-export function aboutOf(show) {
+export function aboutOf(show, view) {
   const v = views.find(o => matches(o, show));
-  if (v) return v.about?.(nameOf(v, show)) ?? {};
+  if (v) return v.about?.(nameOf(v, show), view) ?? {};
   const [, kind, name] = show.match(/^(stage|commit) (.*)/) ?? [];
   return kind ? { [kind]: name } : {};
 }

@@ -40,14 +40,14 @@ test("every piece of work is in one lane, and has the number that the list says"
 test("the group opened last is the one that stands out", () => {
   const groups = groupsFor({ commits: [commit("a", "Ann", 2, { agents: [codex] }), commit("b", "Ann", 1, { agents: [claude] })] }, [], "session"), [a, b] = groups;
   view.open = new Set([b.key, a.key, "piece x"]);
-  assert.equal(openedOf(groups), a);
+  assert.equal(openedOf(groups, view.open), a);
   view.open = new Set();
-  assert.equal(openedOf(groups), undefined);
+  assert.equal(openedOf(groups, view.open), undefined);
 });
 
 const { layout } = await import("./web/geometry.js");
 const { piecesOf } = await import("./web/work.js");
-const { upperOf } = await import("./web/stream.js");
+const { upperOf } = await import("./web/work.js");
 const { states } = await import("./web/components/samples.js");
 
 const below = ["aside", "ahead", "recovery", "checking"];

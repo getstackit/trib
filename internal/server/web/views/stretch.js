@@ -3,14 +3,13 @@ import { landing } from "../landing.js";
 import { grouped, heading, lines, more, none } from "../lists.js";
 import { closedOf, runsOf } from "../work.js";
 import { el, plural } from "../words.js";
-import { view } from "../view.js";
 import { view as viewWorkers } from "../workers.js";
 
 export default {
   key: "stretch",
   draw(page, name) {
     const stretch = page.upper.find(s => s.key === name);
-    return [...listStretch(page.data, stretch, page.pieces, view.by), ...stretch.places && !stretch.pieces.length ? viewWorkers(page.data) : []];
+    return [...listStretch(page.data, stretch, page.pieces, page.view.by), ...stretch.workers && !stretch.pieces.length ? viewWorkers(page.data) : []];
   },
 };
 
