@@ -56,15 +56,16 @@ export function follow(view, upper, commits) {
 /**
  * @param {import("./model.js").View} view
  * @param {string} show
- * @param {{stage?: string, commit?: string, lane?: string}} [options]
+ * @param {{stage?: string, commit?: string, lane?: string, piece?: string}} [options]
  */
-export function select(view, show, { stage = "", commit = "", lane } = {}) {
+export function select(view, show, { stage = "", commit = "", lane, piece } = {}) {
   const list = key => key === "main" || key === "quarantine" || /^(stage|commit) /.test(key) ? "main" : key;
   const openLane = lane && !view.open.has(lane);
   if (list(show) !== list(view.show)) {
     view.open = new Set(layout.filter(key => view.open.has(key)));
     view.unfold.clear();
   }
+  if (piece) view.open.add(`piece ${piece}`);
   if (lane != null) {
     for (const key of view.open) if (key.startsWith(`${view.by} `)) view.open.delete(key);
     if (openLane) view.open.add(lane);

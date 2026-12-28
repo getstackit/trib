@@ -4,6 +4,8 @@ import { keyboard } from "./interactions/keyboard.js";
 import { raised, sheet } from "./interactions/sheets.js";
 import { placeAt, tooltips } from "./interactions/tooltips.js";
 import { riverControls } from "./interactions/river.js";
+import { highlight } from "./flow.js";
+import { matcher } from "./lists.js";
 import { updates } from "./live.js";
 import * as events from "./events.js";
 import { below, root } from "./address.js";
@@ -42,6 +44,12 @@ const explained = tooltips(() => data);
 keyboard({ mobile, show, river, togglePanel });
 let current, section;
 
+function describe(about, pieces) {
+  const find = view.find.trim();
+  $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
+    : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : find ? `with “${find}”` : "";
+}
+
 // drawWork draws the river of all work and the list beside it.
 function drawWork(bad, measured) {
   // What people look at stays, whatever happens in it.
@@ -55,8 +63,7 @@ function drawWork(bad, measured) {
   const restore = river.beforeDraw();
   render.overview(page);
   events.look(about, feed);
-  $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
-    : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : view.find.trim() ? `with “${view.find.trim()}”` : "";
+  describe(about, pieces);
   const spot = render.spotOf(page, spotted);
   plan = render.stream(page, spot);
   section = render.sections(page);
@@ -241,7 +248,7 @@ function revealRow() {
 // show lists another stretch, and one piece of work in it if that is given.
 function show(key, name, options) {
   spotted = 0;
-  navigation.go(key, options);
+  navigation.go(key, { ...options, piece: name });
   fill();
   draw();
   $("pane").scrollTop = 0;
@@ -349,8 +356,18 @@ mobile.addEventListener("change", () => {
 });
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);
-  if (current && current.data === data) drawWork(false, current.measured);
-  else draw();
+  if (!current || current.data !== data) draw();
+  else if (current.matches && view.find.trim() && !spotted && !current.about.work && !view.show.startsWith("run ")) {
+    const restore = river.beforeDraw();
+    current.view.find = view.find;
+    current.matches = matcher(view.find);
+    highlight(plan, current.matches, view.track);
+    events.look(current.about, feed);
+    describe(current.about, current.pieces);
+    put($("happened"), events.draw(null));
+    put($("list"), render.content(current, section));
+    restore();
+  } else drawWork(false, current.measured);
   const { top } = $("pane").getBoundingClientRect();
   if (view.find && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
 });
@@ -366,7 +383,8 @@ $("by").addEventListener("change", () => {
 document.addEventListener("toggle", e => {
   const key = e.target.dataset?.key;
   if (key == null || !navigation.toggle(key, e.target.open)) return;
-  if (/^(piece|author|session|folder) /.test(key)) draw(); // the events are about that one, and the river shows it
+  if (key.startsWith("rest ") && current) put($("list"), render.content(current, section));
+  else if (/^(piece|author|session|folder) /.test(key)) draw(); // the events are about that one, and the river shows it
 }, true);
 $("list").addEventListener("change", e => {
   if (e.target.matches("select[data-do]")) does(e.target, e.target.value);

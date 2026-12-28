@@ -30,6 +30,25 @@ func TestPagePerformance(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Log(metrics.Result.Value)
+
+			// Count both V8 and the browser objects it keeps alive, including
+			// detached nodes. Allow a fixed page cost plus space for each dot.
+			if err := b.call(b.tab, "HeapProfiler.collectGarbage", nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			var heap struct {
+				UsedSize             float64
+				EmbedderHeapUsedSize float64
+			}
+			if err := b.call(b.tab, "Runtime.getHeapUsage", nil, &heap); err != nil {
+				t.Fatal(err)
+			}
+			used := int(heap.UsedSize + heap.EmbedderHeapUsedSize)
+			budget := 8<<20 + count*(16<<10)
+			t.Logf("retained heap %d KiB, budget %d KiB", used/1024, budget/1024)
+			if used > budget {
+				t.Errorf("the dashboard retained %d bytes, budget %d", used, budget)
+			}
 		})
 	}
 }

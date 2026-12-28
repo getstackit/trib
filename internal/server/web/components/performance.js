@@ -1,6 +1,7 @@
 // Open whole.html?benchmark=1000 to see the same measurements as the page
 // check. Count element creation even when put discards an unchanged tree.
-import { $ } from "./taps/tools.js";
+import { drawn } from "./drawn.js";
+import { $, search } from "./taps/tools.js";
 
 function sample(act) {
   const create = document.createElement, svg = document.createElementNS;
@@ -46,6 +47,57 @@ export async function measure(count, tick) {
   // Use the median for time to tolerate a slow frame on a shared worker.
   // The element limits apply to every tick, independent of queue length.
   results.clock = check("Clock", clock, { ms: 20, html: 30, vector: 0 }, faults);
+  // Entering search can change the layout. Refinements keep it, even
+  // when half the dots and stack connections change their highlight.
+  search("item");
+  await drawn();
+  const broad = [], narrow = [], first = $("dots").querySelector(".tie");
+  for (let i = 0; i < 5; i++) {
+    narrow.push(sample(() => search("item blue")));
+    if ($("list").firstElementChild.textContent !== count / 2 + " matches" ||
+        $("dots").querySelectorAll(".pip:not(.dim)").length !== count / 2) faults.push("Narrow search missed work");
+    await drawn();
+    broad.push(sample(() => search("item")));
+    if ($("list").firstElementChild.textContent !== count - 1 + " matches" ||
+        $("dots").querySelectorAll(".pip.dim").length !== 1) faults.push("Broad search missed work");
+    await drawn();
+  }
+  if (!first?.isConnected) faults.push("A search refinement replaced the river");
+  const limits = { ms: 35 + count * .05, html: 360, vector: 64 };
+  results.broad = check("Broad search", broad, limits, faults);
+  results.narrow = check("Narrow search", narrow, limits, faults);
+
+  // A row beyond the first screen must still open, fold and release its nodes.
+  const key = '[data-key="rest found line"]';
+  const fold = () => $("list").querySelector(key + " > summary");
+  const hidden = () => $("list").querySelector(key + " .piece");
+  if (hidden() || !fold()) faults.push("Search should defer the rest of the list");
+  else {
+    fold().click();
+    await drawn();
+    if (!hidden()) faults.push("Show more did not draw the remaining work");
+    fold().click();
+    await drawn();
+    if (hidden()) faults.push("Folding the list kept the hidden work");
+  }
+  search("");
+  await drawn();
+  results.elements = document.querySelectorAll("*").length;
+  if (results.elements > 1100 + 6 * count) faults.push("Too many elements after clearing search: " + results.elements);
+
+  // ArrowLeft selects the last draft. It starts inside a folded list.
+  const drafts = $("bands").querySelector('[data-show="drafts"]');
+  drafts.focus();
+  const press = key => drafts.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  press("ArrowLeft");
+  press("Enter");
+  await drawn();
+  const picked = $("list").querySelector('details[open][data-key="rest drafts"] .piece[open]');
+  const name = "item/" + (count - 5);
+  if (picked?.dataset.key !== "piece " + name || new URL(location).searchParams.get("work") !== name)
+    faults.push("Keyboard navigation did not reveal and link the last draft");
+  $("close").click();
+  await drawn();
   const output = document.createElement("pre");
   output.id = "measurements";
   output.textContent = JSON.stringify({ count, ...results }, null, 2);
