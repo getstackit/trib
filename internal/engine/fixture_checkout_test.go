@@ -23,6 +23,16 @@ import (
 	"github.com/getstackit/trib/internal/git"
 )
 
+func fixtureStat(e *index.Entry, path string) error {
+	var st unix.Stat_t
+	if err := unix.Lstat(path, &st); err != nil {
+		return err
+	}
+	e.CreatedAt, e.ModifiedAt = time.Unix(st.Ctim.Unix()), time.Unix(st.Mtim.Unix())
+	e.Dev, e.Inode, e.UID, e.GID = uint32(st.Dev), uint32(st.Ino), st.Uid, st.Gid
+	return nil
+}
+
 func fixtureLocal(r Repo) *Local {
 	l := newLocal(r, 2)
 	l.populate = r.populateFixture
@@ -102,12 +112,9 @@ func (r Repo) populateFixture(dir, admin, commit string) (bool, error) {
 			return false, errors.Join(err, closeErr)
 		}
 		// Without stat data the next reset rewrites even unchanged files.
-		var st unix.Stat_t
-		if err := unix.Lstat(path, &st); err != nil {
+		if err := fixtureStat(e, path); err != nil {
 			return false, err
 		}
-		e.CreatedAt, e.ModifiedAt = time.Unix(st.Ctim.Unix()), time.Unix(st.Mtim.Unix())
-		e.Dev, e.Inode, e.UID, e.GID = uint32(st.Dev), uint32(st.Ino), st.Uid, st.Gid
 	}
 	if err := index.NewEncoder(&buf, newHash()).Encode(&idx); err != nil {
 		return false, err
@@ -194,6 +201,9 @@ func firstCheckout(ctx context.Context, r Repo, settings []byte) error {
 	var data bytes.Buffer
 	id, _ := plumbing.FromBytes(blob)
 	entry := &index.Entry{Name: name, Hash: id, Mode: filemode.Regular, Size: uint32(len(settings))}
+	if err := fixtureStat(entry, filepath.Join(r.Dir, name)); err != nil {
+		return err
+	}
 	if err := index.NewEncoder(&data, batch.newHash()).Encode(&index.Index{Version: 2, Entries: []*index.Entry{entry}}); err != nil {
 		return err
 	}
@@ -262,11 +272,14 @@ func stageFixture(r Repo, name string) bool {
 		if err != nil || !info.Mode().IsRegular() || info.Mode()&0111 != 0 {
 			return fs.ErrInvalid
 		}
-		data, err := os.ReadFile(at)
+		e, err := idx.Add(file)
 		if err != nil {
 			return err
 		}
-		e, err := idx.Add(file)
+		if err := fixtureStat(e, at); err != nil {
+			return err
+		}
+		data, err := os.ReadFile(at)
 		if err != nil {
 			return err
 		}

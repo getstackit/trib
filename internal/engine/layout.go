@@ -89,13 +89,30 @@ func layoutListing(args []string) bool {
 // speculative walk, including repeated subtrees, and never return a
 // partial listing. The caller has checked for replacement objects.
 func (r Repo) treeNames(tree string) (string, bool) {
-	dirs, ok := r.gitDirs()
+	var out strings.Builder
+	ok := r.walkSmallTree(tree, func(mode, name string, _ []byte) bool {
+		if out.Len() > 256<<10 {
+			return false
+		}
+		if mode != "40000" {
+			out.WriteString(name)
+			out.WriteByte(0)
+		}
+		return true
+	})
 	if !ok {
 		return "", false
 	}
+	return out.String(), true
+}
+
+func (r Repo) walkSmallTree(tree string, visit func(mode, path string, id []byte) bool) bool {
+	dirs, ok := r.gitDirs()
+	if !ok {
+		return false
+	}
 	reader := git.ObjectReader{Dirs: dirs}
 	defer reader.Close()
-	var out strings.Builder
 	remaining := shortWalk
 	var walk func(string, string) bool
 	walk = func(id, prefix string) bool {
@@ -109,7 +126,7 @@ func (r Repo) treeNames(tree string) (string, bool) {
 		}
 		for len(data) > 0 {
 			mode, name, raw, next, ok := git.NextTreeEntry(data, len(id))
-			if !ok || out.Len() > 256<<10 {
+			if !ok || !visit(mode, prefix+name, raw) {
 				return false
 			}
 			switch mode {
@@ -118,9 +135,6 @@ func (r Repo) treeNames(tree string) (string, bool) {
 					return false
 				}
 			case "100644", "100755", "120000", "160000":
-				out.WriteString(prefix)
-				out.WriteString(name)
-				out.WriteByte(0)
 			default:
 				return false
 			}
@@ -128,10 +142,7 @@ func (r Repo) treeNames(tree string) (string, bool) {
 		}
 		return true
 	}
-	if !walk(tree, "") {
-		return "", false
-	}
-	return out.String(), true
+	return walk(tree, "")
 }
 
 // lastLayout remembers the layout of the newest commit that was asked about. Every status asks,
