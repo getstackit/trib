@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -126,8 +127,9 @@ func (r *reporter) update(change func(*Report)) {
 	r.poke()
 }
 
-// recorded says whether the reports reach the others along with the events. It needs mu.
+// recorded says whether the reports reach the others along with the events.
 func (r *reporter) recorded() bool {
+	held.Must(&r.mu)
 	return r.events != nil && r.shared && r.stage != ""
 }
 

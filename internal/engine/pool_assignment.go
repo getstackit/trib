@@ -5,9 +5,9 @@ import (
 	"crypto/rand"
 	"slices"
 	"time"
-)
 
-// The caller holds the pool lock throughout assignment and preemption.
+	"github.com/getstackit/trib/internal/held"
+)
 
 func (t *task) first() bool { return t.job.First() }
 func (p *Pool) yields(t *task) bool {
@@ -16,6 +16,7 @@ func (p *Pool) yields(t *task) bool {
 
 // on returns the jobs of a worker that are like that.
 func (p *Pool) on(w *poolWorker, like func(*task) bool) (found []*task) {
+	held.Must(&p.mu)
 	for _, t := range p.running {
 		if t.worker == w && like(t) {
 			found = append(found, t)
@@ -27,6 +28,7 @@ func (p *Pool) on(w *poolWorker, like func(*task) bool) (found []*task) {
 // fits says whether a worker can take a job now. A slow check would hold up landing on the
 // same machine, so they don't share one, unless the slow one has waited for long enough.
 func (p *Pool) fits(t *task, w *poolWorker) bool {
+	held.Must(&p.mu)
 	switch {
 	case w.asks == nil || w.closing || !w.room(t.job.Kind) || !w.trusted(t.job):
 		return false
@@ -41,6 +43,7 @@ func (p *Pool) fits(t *task, w *poolWorker) bool {
 // clear stops jobs that give way to one that found no room, on the worker where that takes
 // the fewest and the least urgent ones.
 func (p *Pool) clear(t *task) {
+	held.Must(&p.mu)
 	var stops []*task
 	cost := func(jobs []*task) (sum int) {
 		for _, o := range jobs {
@@ -90,6 +93,7 @@ func (p *Pool) clear(t *task) {
 
 // put gives a job to a worker that waits for one, or else keeps it until one has room.
 func (p *Pool) put(t *task) {
+	held.Must(&p.mu)
 	var best *poolWorker
 	for _, w := range p.workers {
 		if !p.fits(t, w) {
@@ -111,6 +115,7 @@ func (p *Pool) put(t *task) {
 
 // offer finds a question or a job for a worker that waits for one.
 func (p *Pool) offer(w *poolWorker) {
+	held.Must(&p.mu)
 	if w.asks == nil || p.question(w) {
 		return
 	}
@@ -128,6 +133,7 @@ func (p *Pool) offer(w *poolWorker) {
 }
 
 func (p *Pool) give(t *task, w *poolWorker) {
+	held.Must(&p.mu)
 	t.id, t.worker, t.stop, t.given = attemptID(rand.Text()), w, nil, time.Now()
 	t.job.Tape.begin()
 	p.tell()
@@ -149,6 +155,7 @@ func (p *Pool) give(t *task, w *poolWorker) {
 
 // free takes a job away from the worker that has it.
 func (p *Pool) free(t *task) {
+	held.Must(&p.mu)
 	if t.worker == nil {
 		return
 	}

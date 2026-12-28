@@ -126,6 +126,13 @@ func TestAWorkerGetsWhatNoBranchHas(t *testing.T) {
 	}
 }
 
+// locked does what others do with the pool while they hold its lock.
+func (p *Pool) locked(do func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	do()
+}
+
 // pollingWith checks that a worker has had a chance to ask for another job.
 func (p *Pool) pollingWith(busy int) bool {
 	p.mu.Lock()
@@ -202,17 +209,17 @@ func TestWhatSomebodyWaitsForGoesFirst(t *testing.T) {
 	p := newPool(Repo{}, testPassword, &bytes.Buffer{})
 	w := &poolWorker{Name: "w", Take: map[string]int{Other: 1}, Most: 1, running: map[string]int{}}
 	for _, job := range []Job{{Check: "search", Aside: true}, {Check: "soak", Rank: 1}, {Check: "land"}, {Check: "land too"}, {Check: "hotfix", Urgent: true}} {
-		p.put(&task{job: job, ctx: context.Background()})
+		p.locked(func() { p.put(&task{job: job, ctx: context.Background()}) })
 	}
 	for _, want := range []CheckName{"hotfix", "land", "land too", "soak", "search"} {
 		asks := make(chan attemptID, 1)
 		w.asks = asks
-		p.offer(w)
+		p.locked(func() { p.offer(w) })
 		got := p.running[<-asks]
 		if got.job.Check != want {
 			t.Errorf("got %s, want %s", got.job.Check, want)
 		}
-		p.free(got)
+		p.locked(func() { p.free(got) })
 	}
 }
 
@@ -606,7 +613,7 @@ func TestWhatHasToMakeRoom(t *testing.T) {
 		p.workers["w"] = w
 		put := func(job Job, age time.Duration) {
 			w.asks = make(chan attemptID, 1)
-			p.put(&task{job: job, ctx: context.Background(), came: time.Now().Add(-age)})
+			p.locked(func() { p.put(&task{job: job, ctx: context.Background(), came: time.Now().Add(-age)}) })
 		}
 		for _, job := range c.running {
 			put(job, c.ages)
@@ -638,9 +645,9 @@ func TestHalvesOfACheckGoToDifferentWorkers(t *testing.T) {
 	p.warm["one"], p.warm["two"] = "a", "a" // from when there was only that one
 	ask("a")
 	ask("b")
-	p.put(one)
+	p.locked(func() { p.put(one) })
 	ask("a")
-	p.put(two)
+	p.locked(func() { p.put(two) })
 	defer one.silent.Stop()
 	defer two.silent.Stop()
 	if one.worker.Name != "a" || two.worker.Name != "b" {

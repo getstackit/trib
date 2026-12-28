@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/getstackit/trib/internal/held"
 )
 
 // The output of a check that runs goes from the worker to trib watch as it is printed, and
@@ -42,8 +44,8 @@ func (t *Tape) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// add needs the lock.
 func (t *Tape) add(p []byte) {
+	held.Must(&t.mu)
 	t.end += int64(len(p))
 	t.data = append(t.data, p...)
 	if cut := len(t.data) - mostTape; cut > 0 {

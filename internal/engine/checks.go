@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/held"
 )
 
 // A queued backend closes queued as soon as it has accepted a job. That
@@ -89,7 +90,8 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 	for i := range checks {
 		ctxs[i], stops[i] = context.WithCancel(ctx)
 	}
-	trim := func(all bool) { // needs the lock
+	trim := func(all bool) {
+		held.Must(&mu)
 		for i, c := range checks {
 			if all || !c.worthwhile(failed) {
 				cut[i] = true
@@ -97,7 +99,8 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			}
 		}
 	}
-	hurry := func() { // needs the lock
+	hurry := func() {
+		held.Must(&mu)
 		if late {
 			trim(false)
 		}

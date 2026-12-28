@@ -30,7 +30,7 @@ checks:
     mise: test:engine:1
     tests: junit.xml
     anywhere: true
-    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/httpx, internal/protocol, "internal/server/*.go", internal/server/web/favicon.svg]
+    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", internal/server/web/favicon.svg]
   test-2:
     mise: test:engine:2
     tests: junit.xml
@@ -81,6 +81,11 @@ checks:
     mise: soak
     files: *engine
     with: {budget: 75s, nice: 10, parallel: 2}
+  # Another quarter of the engine tests each hour, so that this doesn't hold up staging.
+  races:
+    mise: races
+    tests: junit.xml
+    files: *engine
   # The page is up, can read the repository, and keeps strangers out.
   staging-page: |
     url=https://staging-page-staging.up.railway.app
@@ -95,7 +100,7 @@ stages:
   - name: fast
     checks: [format, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
   - name: soak
-    checks: [soak]
+    checks: [soak, races]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page]

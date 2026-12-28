@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/held"
 )
 
 // maxPending is how many can wait while the remote can't be reached.
@@ -112,8 +113,9 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 	return err
 }
 
-// noteReturns remembers what the lander handed back, for the observer. It needs mu.
+// noteReturns remembers what the lander handed back, for the observer.
 func (r *recorder) noteReturns(events []Event) {
+	held.Must(&r.mu)
 	for _, e := range events {
 		switch {
 		case e.Landing == "":

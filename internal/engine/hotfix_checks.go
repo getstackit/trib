@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/getstackit/trib/internal/held"
 )
 
 // makeUp starts running the checks that hotfixes landed without, one hotfix at a time.
@@ -109,8 +111,9 @@ func (s *stageHotfixes) runSkipped(ctx context.Context, t *Trib, commit string, 
 	}
 }
 
-// noteRun puts a run into the report. It needs mu.
+// noteRun puts a run into the report.
 func (s *stageHotfixes) noteRun(ctx context.Context, run hotfixRun) error {
+	held.Must(&s.mu)
 	next := hotfixReport{Running: s.kept.Running, Runs: slices.Clone(s.kept.Runs)}
 	if old := next.run(run.Commit); old != nil {
 		*old = run

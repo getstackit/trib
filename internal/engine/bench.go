@@ -5,6 +5,8 @@ import (
 	"maps"
 	"sync"
 	"time"
+
+	"github.com/getstackit/trib/internal/held"
 )
 
 // bench is the room on a worker that takes jobs for several projects. Each project's trib watch
@@ -37,8 +39,8 @@ func (b *bench) elsewhere(w *workshop) (map[string]int, <-chan struct{}) {
 	return b.others(w), b.news[w]
 }
 
-// others needs the lock.
 func (b *bench) others(w *workshop) map[string]int {
+	held.Must(&b.mu)
 	var sum map[string]int
 	for o, lanes := range b.jobs {
 		for lane, n := range lanes {
@@ -102,8 +104,9 @@ func (b *bench) end(w *workshop, lane string) {
 	b.tell(w)
 }
 
-// tell lets the other projects know that something changed for them. It needs the lock.
+// tell lets the other projects know that something changed for them.
 func (b *bench) tell(w *workshop) {
+	held.Must(&b.mu)
 	maps.DeleteFunc(b.news, func(o *workshop, news chan struct{}) bool {
 		if o == w {
 			return false

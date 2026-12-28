@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -53,8 +54,9 @@ const observing = "observing"
 var errTakenOver = errors.New("a newer trib watch has taken over")
 
 // takenOver says whether a newer writer speaks for something. If that wasn't heard for long,
-// it may be gone, and then the older one goes on. It needs mu.
+// it may be gone, and then the older one goes on.
 func (l *eventLog) takenOver(name string) bool {
+	held.Must(&l.mu)
 	if l.writer == nil || name == "" {
 		return false
 	}
@@ -63,8 +65,9 @@ func (l *eventLog) takenOver(name string) bool {
 }
 
 // allowed leaves out what is no longer for this writer to say, and puts back what it said if
-// a trib that knows nothing of this wrote over it. It needs mu.
+// a trib that knows nothing of this wrote over it.
 func (l *eventLog) allowed(events []Event) ([]Event, error) {
+	held.Must(&l.mu)
 	if l.writer == nil {
 		return events, nil
 	}
@@ -94,8 +97,9 @@ func (l *eventLog) allowed(events []Event) ([]Event, error) {
 }
 
 // overwritten has the reports that say something else than what this writer said last, though
-// no newer one speaks for them. It needs mu.
+// no newer one speaks for them.
 func (l *eventLog) overwritten() (names []string) {
+	held.Must(&l.mu)
 	if l.writer == nil || !l.others {
 		return nil
 	}
@@ -112,8 +116,9 @@ func (l *eventLog) overwritten() (names []string) {
 	return names
 }
 
-// remember keeps what this writer wants the reports to say. It needs mu.
+// remember keeps what this writer wants the reports to say.
 func (l *eventLog) remember(events []Event) error {
+	held.Must(&l.mu)
 	if l.writer == nil {
 		return nil
 	}

@@ -113,6 +113,10 @@ run = "python3 -B -m unittest discover -s script -p 'test_*.py'"
 description = "Check formatting, vet, lint and run the Go tests"
 depends = ["fmt:check", "vet", "lint", "test"]
 
+[tasks.races]
+description = "Look for data races in the quarter of the engine tests whose turn it is this hour"
+run = 'nice -n "${nice:-10}" script/test-engine races'
+
 [tasks.soak]
 description = "Run engine simulations using this hour's seed, for the time in budget"
 run = '''

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run a Go command once the engine is compiled, which is by far the largest thing here. Say
-# first if the command needs it as others import it, with its own tests, or both:
+# first if the command needs it as others import it, with its own tests, both, or with
+# its tests and what finds data races:
 #
 #   script/with-engine both go vet ./...
 #
@@ -12,8 +13,9 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
     imported) compile="go build" ;;
     tests) compile="go test -vet=off -c -o /dev/null" ;; # links it too, which takes a second
+    races) compile="go test -race -vet=off -c -o /dev/null" ;;
     both) compile="go list -export -test" ;;
-    *) echo "usage: script/with-engine imported|tests|both COMMAND..." >&2; exit 2 ;;
+    *) echo "usage: script/with-engine imported|tests|races|both COMMAND..." >&2; exit 2 ;;
 esac
 
 engine=github.com/getstackit/trib/internal/engine
@@ -34,7 +36,7 @@ export GOGC="${GOGC:-50}"
     # Leave room for a second check on a 2 GB worker. Keep the compiler's
     # soft limit out of the tests, including the long-running simulations.
     case "$1" in
-        tests|both) export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}" ;;
+        tests|races|both) export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}" ;;
     esac
     $compile -p=1 ./internal/engine
 ) >/dev/null 2>&1 || true
