@@ -18,6 +18,7 @@ const (
 	ReasonBranchCameBack   Reason = "branch-came-back"
 	ReasonNeedsRestack     Reason = "needs-restack"
 	ReasonPaused           Reason = "paused"
+	ReasonLocked           Reason = "locked"
 
 	// What it waits for that ends by itself.
 	ReasonPullUnknown Reason = "pull-request-unknown"

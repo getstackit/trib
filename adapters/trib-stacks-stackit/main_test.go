@@ -27,9 +27,9 @@ func TestStacks(t *testing.T) {
 		"api":        `{"parentBranchName": "main", "parentBranchRevision": "abc", "prInfo": {"number": 1, "state": "OPEN"}, "branchType": "user"}`,
 		"ann/ui":     `{"parentBranchName": "api", "prInfo": null}`,
 		"anchor":     `{"parentBranchName": "main", "branchType": "worktree-anchor"}`,
-		"in-tree":    `{"parentBranchName": "anchor"}`,
+		"in-tree":    `{"parentBranchName": "anchor", "lockReason": "user"}`,
 		"merged":     `{"parentBranchName": "api", "prInfo": {"state": "MERGED"}}`,
-		"on-merged":  `{"parentBranchName": "merged"}`,
+		"on-merged":  `{"parentBranchName": "merged", "lockReason": "draining"}`,
 		"unasked":    `{"parentBranchName": "main"}`,
 		"round":      `{"parentBranchName": "round", "prInfo": {"state": "MERGED"}}`,
 		"parentless": `{}`,
@@ -49,7 +49,7 @@ func TestStacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []adapter.StackedBranch{{Name: "ann/ui", On: "api"}, {Name: "api", On: "main"}, {Name: "in-tree", On: "main"},
+	want := []adapter.StackedBranch{{Name: "ann/ui", On: "api"}, {Name: "api", On: "main"}, {Name: "in-tree", On: "main", Locked: "it is locked in Stackit. Run stackit unlock on in-tree"},
 		{Name: "on-merged", On: "api"}, {Name: "round", On: "round"}}
 	if !reflect.DeepEqual(got.Branches, want) {
 		t.Errorf("got %+v, want %+v", got.Branches, want)
