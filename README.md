@@ -2509,6 +2509,8 @@ separate random secret of at least 20 characters. This lets a scraper read only
 `GET /metrics`. Put the same token in the scraper's credentials file. Use HTTPS
 when scraping across a network.
 
+<!-- not tested: settings of Prometheus -->
+
 ```yaml
 scrape_configs:
   - job_name: trib
