@@ -185,6 +185,8 @@ Run `trib doctor` to check your setup and see advice for pre-commit,
 Husky, Lefthook and hk. For example, replace the matching check in
 `.pre-commit-config.yaml` with this entry under `repos`.
 
+<!-- not tested: settings of pre-commit -->
+
 ```yaml
 - repo: local
   hooks:

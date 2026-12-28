@@ -89,7 +89,7 @@ func TestEverySettingIsListed(t *testing.T) {
 	}
 	for _, name := range names {
 		if _, ok := settings[name]; !ok {
-			t.Errorf("settings.go doesn't have %s", name)
+			t.Errorf("settings.go doesn't have %s. Add it, and say whether a version that doesn't know it may go on without it", name)
 		}
 	}
 	for name := range settings {

@@ -70,7 +70,7 @@ description = "Test adapter implementations"
 run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit-adapters.xml -- -vet=off ./adapters/..."
 
 [tasks."test:events-doc"]
-description = "Check that EVENTS.md has every event and field"
+description = "Check EVENTS.md, and that the examples in all documents work"
 run = "go test -vet=off ./doc"
 
 [tasks."test:inputs"]

@@ -168,6 +168,8 @@ staging did. That also goes for an older commit that you go back to.
 If your app has no address that answers with its commit, `environment` can be a step. It asks
 something that knows, such as your deployment server or the app store:
 
+<!-- not tested: goes on from the file above -->
+
 ```yaml
 steps:
   whats-live:
@@ -178,6 +180,7 @@ steps:
 stages:
   - name: production
     environment: whats-live
+    checks: [production-up]
     deploy: release
 ```
 
