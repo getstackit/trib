@@ -312,8 +312,8 @@ func (c *Config) validAsks(s Stage) error {
 	if s.Automatic {
 		return errors.New("is automatic, so nobody is there to say what it asks for")
 	}
-	if !slices.ContainsFunc(s.Deploy, func(name string) bool { return c.IsStep(name) && !c.Shared(name) }) {
-		return errors.New("asks for something that nothing hears: only a step in its deploy does, unless other steps need that one")
+	if !slices.ContainsFunc(s.Deploy, func(name string) bool { return !c.IsStep(name) || !c.Shared(name) }) {
+		return errors.New("asks for something that nothing hears: only what is in its deploy does, and no step that others need")
 	}
 	return nil
 }
@@ -323,7 +323,7 @@ func (c *Config) IsStep(name string) bool {
 	return ok
 }
 
-// AsksStep says whether a step tells what the stage's environment runs. Otherwise it has an
+// AsksStep says whether a step, or the adapter that deploys, tells what the stage's environment runs. Otherwise it has an
 // address that does.
 func (s Stage) AsksStep() bool { return validName.MatchString(s.Environment) }
 
@@ -331,8 +331,10 @@ func (c *Config) validQuestion(s Stage) error {
 	name := s.Environment
 	step, ok := c.Steps[name]
 	switch {
+	case !ok && slices.Contains(s.Deploy, name):
+		return nil // the adapter that deploys there knows
 	case !ok:
-		return fmt.Errorf("is %q, which is neither a URL nor a step", name)
+		return fmt.Errorf("is %q, which is neither a URL, a step nor an adapter in its deploy", name)
 	case len(step.Needs) > 0:
 		return fmt.Errorf("is asked of step %q, which can't need others: it only says what runs there", name)
 	case slices.Equal(step.Gives, []string{"commit"}):

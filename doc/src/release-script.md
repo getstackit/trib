@@ -133,6 +133,12 @@ stages:
     environment: whats-released
     deploy: tag
     asks: [version, notes]
+    checks: [installs]
+checks:
+  installs: ./script/install-latest
+steps:
+  whats-released: {run: ./script/whats-released, gives: [commit]}
+  tag: ./script/tag "$TRIB_ASKED_version"
 ```
 
 Whoever promotes says each one. After an `@`, the value comes from a file:
@@ -141,6 +147,8 @@ Whoever promotes says each one. After an `@`, the value comes from a file:
 trib promote -from d5f8ce69 -with version=v1.4.0 -with notes=@notes.md published 5db743e8
 ```
 
+- For releases on GitHub [there is an adapter](adapters.md#deployment) that makes the tag, so you may
+  need no script.
 - The steps in `deploy` get them as `$TRIB_ASKED_version` and `$TRIB_ASKED_notes`. A step that others
   need doesn't, since it runs once for all stages.
 - TRIB doesn't know what they mean. The step decides whether a version is right, and fails if not.

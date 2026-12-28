@@ -575,7 +575,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	}
 	observation := deploymentObservation{adapter: stage.Deploy[0]}
 	observation.deployErr = p.repo.askAdapter(ctx, "trib-deploy-"+stage.Deploy[0], adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
-		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted}, &observation.answer)
+		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted, With: now.With}, &observation.answer)
 	if ctx.Err() != nil {
 		return nil // whoever comes next goes on from here
 	}

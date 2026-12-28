@@ -278,7 +278,7 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 	r := now.Rollout
 	var answer adapter.DeployAnswer
 	err := p.repo.askAdapter(ctx, "trib-deploy-"+name, adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
-		Stage: stage.Name, Commit: now.Commit, Since: *r.Began}, &answer)
+		Stage: stage.Name, Commit: now.Commit, Since: *r.Began, With: now.With}, &answer)
 	if ctx.Err() != nil {
 		return false
 	}
