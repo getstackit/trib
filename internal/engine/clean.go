@@ -66,7 +66,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			var n tries
 			var past checkHistory
 			if err == nil {
-				n.add(res.Passed, res.Tests)
+				n.add(res.Passed(), res.Tests)
 			}
 			for err == nil && n.again(res) {
 				t.saw(c, p.target, res, past.failed[c.key], true)
@@ -75,11 +75,11 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				past.recordFailure(was, failureOf(res.Tests, output.String()))
 				output.Reset()
 				if res, err = t.runForgiving(ctx, backend, c, job, &output); err == nil {
-					n.add(res.Passed, res.Tests)
+					n.add(res.Passed(), res.Tests)
 				}
 			}
 			before := past.failed[c.key]
-			if err == nil && n.failed > 0 && res.Passed && len(res.Muted) == 0 {
+			if err == nil && n.failed > 0 && res.Passed() && len(res.Muted) == 0 {
 				flake := t.flake(c, p.target, before)
 				flake.By = "clean"
 				t.live.flaked(flake)
@@ -87,7 +87,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				result.Random = append(result.Random, said)
 			}
 			var answer string
-			if err == nil && !res.Passed {
+			if err == nil && !res.Passed() {
 				if res.Late == 0 && t.uncertain(c, &n) {
 					answer = fmt.Sprintf("inconclusive after %d runs. Every failing test also passed on these files. A fresh pass is required", n.runs)
 				} else {
@@ -106,7 +106,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			}
 			t.saw(c, p.target, res, before, true)
 			state := CheckStatePassed
-			if !res.Passed {
+			if !res.Passed() {
 				state = "failed"
 				result.Failed = append(result.Failed, c.name)
 				wrong = append(wrong, Disproof{Check: c.name, Key: c.key, Commit: p.target, Time: time.Now()})
@@ -154,7 +154,7 @@ func (t *Trib) explain(ctx context.Context, c plannedCheck, passed, target strin
 		if err != nil {
 			return false, "", err
 		}
-		lacks = job.Files != nil && res.Passed
+		lacks = job.Files != nil && res.Passed()
 	}
 	if passed == "" {
 		return lacks, "", nil

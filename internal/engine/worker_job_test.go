@@ -93,3 +93,32 @@ func TestWorkerJobAlternatives(t *testing.T) {
 		t.Fatalf("step accepted check settings or lost its inputs: %+v", w)
 	}
 }
+
+func TestWorkerResultCompatibility(t *testing.T) {
+	const legacy = `{"Passed":%t,"Twice":%t,"Late":0,"First":"","Note":"","Queue":0,"Setup":0,"Run":123}`
+	var result Result
+	for _, tc := range []struct {
+		passed, twice bool
+		want          jobOutcome
+	}{
+		{true, false, jobPassed},
+		{false, true, jobFailedTwice},
+		{false, false, jobFailed},
+	} {
+		wire := fmt.Sprintf(legacy, tc.passed, tc.twice)
+		if err := json.Unmarshal([]byte(wire), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.outcome != tc.want || result.Run != 123 {
+			t.Fatalf("decoded %s as %+v", wire, result)
+		}
+		got, err := json.Marshal(result)
+		if err != nil || string(got) != wire {
+			t.Fatalf("round trip of %s: %s, %v", wire, got, err)
+		}
+	}
+	result = Result{outcome: jobPassed}
+	if err := json.Unmarshal([]byte(fmt.Sprintf(legacy, true, true)), &result); err == nil || result.Passed() {
+		t.Fatalf("conflicting worker flags: %+v, %v", result, err)
+	}
+}

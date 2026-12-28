@@ -76,7 +76,7 @@ func (t *Trib) undo(ctx context.Context, branch, target, culprit string, c plann
 	if err != nil {
 		return nil, "", err
 	}
-	if !res.Passed {
+	if !res.Passed() {
 		return nil, "the check fails without it too", nil
 	}
 	// With the evidence, landing it doesn't have to run the same check again.

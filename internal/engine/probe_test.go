@@ -268,7 +268,7 @@ type recoverBackend struct {
 
 func (b recoverBackend) Run(ctx context.Context, job Job, out io.Writer) (Result, error) {
 	res, err := b.Backend.Run(ctx, job, out)
-	if err == nil && !res.Passed && job.Commit == b.commit {
+	if err == nil && !res.Passed() && job.Commit == b.commit {
 		b.mend()
 	}
 	return res, err
@@ -314,11 +314,11 @@ stages: [{name: fast, checks: [a, b]}]
 			b.backend = hookBackend{b.backend, func(_ context.Context, job Job, out io.Writer) (Result, error) {
 				if job.Commit == main {
 					probed.Store(true)
-					return Result{Passed: true}, nil
+					return Result{outcome: jobPassed}, nil
 				}
 				runs.Add(1)
 				if tc.recovers && probed.Load() {
-					return Result{Passed: true}, nil
+					return Result{outcome: jobPassed}, nil
 				}
 				if tc.different {
 					io.WriteString(out, string(job.Check))
@@ -376,7 +376,7 @@ func TestSlowCheckRecoversDuringConfirmation(t *testing.T) {
 		b.backend = hookBackend{b.backend, func(ctx context.Context, job Job, out io.Writer) (Result, error) {
 			n := runs.Add(1)
 			time.Sleep(35 * time.Second)
-			return Result{Passed: n > 2, Run: 35 * time.Second}, nil
+			return Result{outcome: outcomeOf(n > 2), Run: 35 * time.Second}, nil
 		}}
 		a.work("one", "one", "")
 		a.handOver()

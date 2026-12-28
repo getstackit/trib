@@ -68,7 +68,7 @@ func TestAWorkerSharesItsRoomBetweenProjects(t *testing.T) {
 	}
 	os.WriteFile(dir+"/go", nil, 0o644)
 	for range 8 {
-		if o := <-results; o.err != nil || !o.res.Passed {
+		if o := <-results; o.err != nil || !o.res.Passed() {
 			t.Errorf("%+v, %v\n%s", o.res, o.err, o.output)
 		}
 	}
@@ -92,7 +92,7 @@ func TestAWorkerFollowsWhichProjectsThereAre(t *testing.T) {
 	defer func() { stop(); <-done }()
 	pass := func(p *Pool, f *fixture) {
 		t.Helper()
-		if res, err := p.Run(context.Background(), f.unpushed("true", "fast"), &bytes.Buffer{}); err != nil || !res.Passed {
+		if res, err := p.Run(context.Background(), f.unpushed("true", "fast"), &bytes.Buffer{}); err != nil || !res.Passed() {
 			t.Fatalf("%+v, %v", res, err)
 		}
 	}
@@ -144,7 +144,7 @@ func TestAJobThatFindsNoRoomGoesBack(t *testing.T) {
 		t.Fatal(sent, err)
 	}
 	w.do(t.Context(), t.Context(), sent)
-	if o := <-ended; o.err != nil || !o.res.Passed {
+	if o := <-ended; o.err != nil || !o.res.Passed() {
 		t.Errorf("%+v, %v", o.res, o.err)
 	}
 }

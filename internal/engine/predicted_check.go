@@ -126,7 +126,7 @@ func (t *Trib) tryPrediction(ctx context.Context, s *staged, c plannedCheck, fou
 	state := "failed"
 	if err != nil || ctx.Err() != nil || res.Late > 0 {
 		state = "stopped"
-	} else if res.Passed && len(res.Muted) == 0 {
+	} else if res.Passed() && len(res.Muted) == 0 {
 		state = "passed"
 	}
 	return predictionResult{c.name, c.key, state, res.Run, res.on, res.Memory}

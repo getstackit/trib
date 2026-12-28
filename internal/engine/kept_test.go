@@ -181,7 +181,7 @@ func TestRunsOfOneCheckDontShareACheckout(t *testing.T) {
 		}()
 	}
 	for range 2 {
-		if res := <-done; !res.Passed || res.Note != "" {
+		if res := <-done; !res.Passed() || res.Note != "" {
 			t.Errorf("got %+v", res)
 		}
 	}
@@ -201,7 +201,7 @@ func TestKeepingWorksInAShallowClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Fields(out.String()); !res.Passed || res.Note != "" || len(got) != 2 || got[0] != "1" || got[1] != "file://"+f.repo.Dir {
+	if got := strings.Fields(out.String()); !res.Passed() || res.Note != "" || len(got) != 2 || got[0] != "1" || got[1] != "file://"+f.repo.Dir {
 		t.Errorf("got %+v\n%s", res, out.String())
 	}
 }
@@ -229,7 +229,7 @@ func TestACleanCheckCatchesAPassThatOnlyKeptFilesExplain(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Something was built on the other machine too.
-		if res, err := a.backend.Run(context.Background(), CheckJob{Check: "good", Command: a.command(), Commit: "main", Keep: true}.scheduled(), discard{}); err != nil || !res.Passed {
+		if res, err := a.backend.Run(context.Background(), CheckJob{Check: "good", Command: a.command(), Commit: "main", Keep: true}.scheduled(), discard{}); err != nil || !res.Passed() {
 			t.Fatal(res, err)
 		}
 		a.push("broken")

@@ -173,7 +173,7 @@ func TestAnOldReportDoesNotCount(t *testing.T) {
 		Command: "test -e " + mark + ` || echo '<testsuite><testcase name="a"/></testsuite>' > junit.xml; touch ` + mark}.scheduled()
 	for i := range 2 {
 		res, err := f.backend.Run(context.Background(), job, io.Discard)
-		if err != nil || !res.Passed || (len(res.Tests.Results) == 1) != (i == 0) || (res.Tests.Trouble != "") != (i == 1) {
+		if err != nil || !res.Passed() || (len(res.Tests.Results) == 1) != (i == 0) || (res.Tests.Trouble != "") != (i == 1) {
 			t.Errorf("run %d: %+v %+v, %v", i, res, res.Tests, err)
 		}
 	}

@@ -32,7 +32,7 @@ func TestLaterStagesGiveWay(t *testing.T) {
 		done := make(chan Result, 1)
 		go func() {
 			res, err := b.Run(t.Context(), job, &out)
-			if err != nil || !res.Passed {
+			if err != nil || !res.Passed() {
 				t.Errorf("%s: %+v, %v", job.Check, res, err)
 			}
 			if job.Check == "slow" && strings.Count(out.String(), "started") != 1 {
@@ -80,7 +80,7 @@ type gatedChecks chan struct{}
 func (g gatedChecks) Run(ctx context.Context, _ Job, _ io.Writer) (Result, error) {
 	select {
 	case g <- struct{}{}:
-		return Result{Passed: true}, nil
+		return Result{outcome: jobPassed}, nil
 	case <-ctx.Done():
 		return Result{}, ctx.Err()
 	}

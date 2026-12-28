@@ -170,7 +170,7 @@ func TestAMutedFailureIsNotTriedAgain(t *testing.T) {
 		if muted != nil {
 			want = 1
 		}
-		if got := f.runs() - before; err != nil || res.Passed || got != want {
+		if got := f.runs() - before; err != nil || res.Passed() || got != want {
 			t.Errorf("with %q muted it ran %d times, want %d: %+v, %v", muted, got, want, res, err)
 		}
 	}

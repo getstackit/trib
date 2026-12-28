@@ -443,7 +443,7 @@ func (t *Trib) saw(c plannedCheck, commit string, res Result, before failures, c
 	if res.Tests == nil {
 		return
 	}
-	run := t.testRun(c, commit, res.on, res.Tests, res.Passed, res.Muted)
+	run := t.testRun(c, commit, res.on, res.Tests, res.Passed(), res.Muted)
 	if clean {
 		run.about.By = "clean"
 	}

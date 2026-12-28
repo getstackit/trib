@@ -40,7 +40,7 @@ func TestChecksRunThroughACommand(t *testing.T) {
 	local.with = []string{"env", "TOOLS=here"}
 	var out bytes.Buffer
 	res, err := local.Run(t.Context(), Job{Check: "tools", Commit: f.git("rev-parse", "HEAD"), Command: `test "$TOOLS" = here`}, &out)
-	if err != nil || !res.Passed {
+	if err != nil || !res.Passed() {
 		t.Fatalf("%+v, %v: %s", res, err, &out)
 	}
 }
@@ -82,7 +82,7 @@ stages: [{name: fast, checks: [web, broken]}]`))
 		job.Env = check.Env
 		var out bytes.Buffer
 		res, err := b.Run(t.Context(), job, &out)
-		if err != nil || res.Passed != pass || out.String() != want {
+		if err != nil || res.Passed() != pass || out.String() != want {
 			t.Fatalf("%+v, %v: %q", res, err, out.String())
 		}
 	}
@@ -111,7 +111,7 @@ func TestWorkerJobLogs(t *testing.T) {
 	if workErr := <-done; workErr != nil {
 		t.Fatal(workErr)
 	}
-	if err != nil || res.Passed || out.String() != "private-output\n" {
+	if err != nil || res.Passed() || out.String() != "private-output\n" {
 		t.Fatalf("%+v, %v: %q", res, err, &out)
 	}
 

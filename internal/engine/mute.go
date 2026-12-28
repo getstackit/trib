@@ -163,7 +163,7 @@ func (t *Trib) mutedOf(c plannedCheck) (ids []string) {
 // onlyMuted returns the IDs of the tests that failed, if those and nothing else are why a
 // check did.
 func onlyMuted(check string, res Result, ids []string) (failed []string, ok bool) {
-	if res.Passed || res.Late > 0 || res.Tests == nil || res.Tests.Trouble != "" || len(ids) == 0 {
+	if res.Passed() || res.Late > 0 || res.Tests == nil || res.Tests.Trouble != "" || len(ids) == 0 {
 		return nil, false
 	}
 	for _, r := range res.Tests.failed() {
@@ -193,7 +193,7 @@ func (t *Trib) forgive(c plannedCheck, res *Result) {
 		res.Note = strings.TrimPrefix(res.Note+"; "+mutedNames(failed)+" is muted, but this counts, because "+why, "; ")
 		return
 	}
-	res.Passed, res.Twice, res.Muted = true, false, failed
+	res.outcome, res.Muted = jobPassed, failed
 	res.Note = strings.TrimPrefix(res.Note+"; "+mutedNames(failed)+" failed, but is muted", "; ")
 }
 

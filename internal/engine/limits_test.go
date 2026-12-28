@@ -181,7 +181,7 @@ func TestTimeoutKeepsBatchTogether(t *testing.T) {
 		t.Run(map[bool]string{true: "group", false: "direct"}[ahead], func(t *testing.T) {
 			_, b, g, waiting := grouping(t, parts, "web/a", "api/b")
 			head := b.git("rev-parse", "origin/main")
-			backend := &slowBatchBackend{first: Result{Late: 5 * time.Minute}, retry: Result{Passed: true, Run: time.Second}, other: Result{Passed: true, Run: 2 * time.Second}}
+			backend := &slowBatchBackend{first: Result{Late: 5 * time.Minute}, retry: Result{outcome: jobPassed, Run: time.Second}, other: Result{outcome: jobPassed, Run: 2 * time.Second}}
 			g.backend = backend
 			g.stage, g.ctx, g.done, g.ahead = "fast", t.Context(), make(bell, 1), ahead
 			g.events = newRecorder(b.repo, "main")
@@ -227,7 +227,7 @@ func TestBatchTimeoutBoundaries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
-			backend := &slowBatchBackend{first: tc.first, retry: timeout, other: Result{Passed: !tc.mixed}}
+			backend := &slowBatchBackend{first: tc.first, retry: timeout, other: Result{outcome: outcomeOf(!tc.mixed)}}
 			f.backend = backend
 			checks := []plannedCheck{{name: "web", key: "web", Run: "true"}, {name: "api", key: "api", Run: "true", Limit: tc.limit, keep: true}}
 			r := checkRun{Trib: f.Trib, retryTimeouts: true}

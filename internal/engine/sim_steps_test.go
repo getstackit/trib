@@ -77,7 +77,7 @@ func (b simBackend) step(ctx context.Context, job StepJob, out io.Writer) (res R
 		b.count("steps failed")
 		io.WriteString(out, "no room\n")
 	default:
-		res.Passed = true
+		res.outcome = jobPassed
 	}
 	b.mu.Lock()
 	b.stepped[id] = end
@@ -108,7 +108,7 @@ func (b simBackend) makePackage(ctx context.Context, job StepJob) (res Result, e
 		return res, ctx.Err()
 	case <-time.After(5*time.Second + time.Duration(pick(b.seed, "package", commit)%uint64(time.Minute))):
 	}
-	res.Passed, res.Given = true, map[string]string{"id": "made of " + commit}
+	res.outcome, res.Given = jobPassed, map[string]string{"id": "made of " + commit}
 	return res, nil
 }
 
@@ -127,7 +127,7 @@ func (b simBackend) whatsLive(ctx context.Context) (res Result, err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	runs := b.live.running() // which another commit with the same files may have been made for
-	res.Passed, res.Given = true, map[string]string{"package_id": cmp.Or(b.stepped["package "+runs], "made of "+runs)}
+	res.outcome, res.Given = jobPassed, map[string]string{"package_id": cmp.Or(b.stepped["package "+runs], "made of "+runs)}
 	return res, nil
 }
 

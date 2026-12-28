@@ -128,6 +128,25 @@ type Turn struct {
 	Why, Worker string
 }
 
+// A backend error means no answer. With a nil error the zero outcome
+// is a failure, as it was for a worker that sent no pass flag.
+type jobOutcome uint8
+
+const (
+	jobFailed jobOutcome = iota
+	jobPassed
+	jobFailedTwice // also failed in a fresh checkout
+)
+
+func outcomeOf(passed bool) jobOutcome {
+	if passed {
+		return jobPassed
+	}
+	return jobFailed
+}
+
+func (r Result) Passed() bool { return r.outcome == jobPassed }
+
 // Result is the answer to a job, and where the time went.
 type Result struct {
 	// The pool fills these in locally to match watcher logs to the worker's attempt.
@@ -136,14 +155,13 @@ type Result struct {
 	jobID  string
 	on     Platform // the machine that it ran on, if that is known
 
-	Passed bool
-	Twice  bool          // it failed, and then failed again from nothing
-	Late   time.Duration // when it was stopped, if it failed by going on for too long
-	First  string        // the end of what it printed when it failed, if it then passed from nothing
-	Note   string        // anything odd about how the answer came about
-	Queue  time.Duration // waiting for somewhere to run
-	Setup  time.Duration // preparing the files
-	Tests  *Tests        `json:",omitempty"` // what its test reports say, if it has any
+	outcome jobOutcome
+	Late    time.Duration // when it was stopped, if it failed by going on for too long
+	First   string        // the end of what it printed when it failed, if it then passed from nothing
+	Note    string        // anything odd about how the answer came about
+	Queue   time.Duration // waiting for somewhere to run
+	Setup   time.Duration // preparing the files
+	Tests   *Tests        `json:",omitempty"` // what its test reports say, if it has any
 	// Before is what they said when it failed, if it then ran again from nothing.
 	Before   *Tests        `json:",omitempty"`
 	FirstRun time.Duration `json:",omitempty"` // the first attempt's share of Run
@@ -311,7 +329,7 @@ func (l *Local) runCheck(ctx context.Context, job CheckJob, out io.Writer, res R
 		return res, err
 	}
 	var first bytes.Buffer
-	if err := l.runOnce(ctx, job, &first, &res); err != nil || res.Passed || res.Twice || job.tolerates(res) {
+	if err := l.runOnce(ctx, job, &first, &res); err != nil || res.outcome != jobFailed || job.tolerates(res) {
 		first.WriteTo(out)
 		return res, err
 	}
@@ -326,11 +344,12 @@ func (l *Local) runCheck(ctx context.Context, job CheckJob, out io.Writer, res R
 	if err := l.runClean(ctx, job.scheduled(), out, &res); err != nil {
 		return res, err
 	}
-	if res.Passed {
+	if res.Passed() {
 		res.Note = "failed, and passed when it ran again on the same files"
 		res.First = cmp.Or(tail(first.String()), "It printed nothing.")
+	} else {
+		res.outcome = jobFailedTwice
 	}
-	res.Twice = !res.Passed
 	return res, nil
 }
 
@@ -370,7 +389,7 @@ func (l *Local) runKept(ctx context.Context, job CheckJob, k *kept, out io.Write
 		}
 		return err
 	}
-	if res.Passed || k.fresh || job.Once || res.Late > 0 || job.tolerates(*res) {
+	if res.Passed() || k.fresh || job.Once || res.Late > 0 || job.tolerates(*res) {
 		reusable = res.Late == 0 // trying again takes long, so whoever waits decides about that
 		_, err := out.Write(output.Bytes())
 		return err
@@ -382,11 +401,13 @@ func (l *Local) runKept(ctx context.Context, job CheckJob, k *kept, out io.Write
 	if err := l.runClean(ctx, job.scheduled(), out, res); err != nil {
 		return err
 	}
-	if res.Passed {
+	if res.Passed() {
 		res.Note = "failed with files kept from earlier runs, and passed without them"
 		res.First = cmp.Or(tail(output.String()), "It printed nothing.")
+	} else {
+		reusable = true
+		res.outcome = jobFailedTwice
 	}
-	reusable, res.Twice = !res.Passed, !res.Passed
 	return nil
 }
 
@@ -512,8 +533,8 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if exit != nil && exit.ExitCode() == untoldStatus {
 		return &Untold{Checks: []string{string(job.Check)}, Said: said.String()}
 	}
-	res.Passed = err == nil
-	if isStep && res.Passed {
+	res.outcome = outcomeOf(err == nil)
+	if isStep && res.Passed() {
 		res.Given, err = readGiven(given, step)
 		return err
 	}

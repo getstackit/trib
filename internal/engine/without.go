@@ -34,7 +34,7 @@ func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests
 		if err != nil {
 			return false, false, fmt.Sprintf("couldn't run %s without your change: %v", c.name, err)
 		}
-		same = !res.Passed
+		same = !res.Passed()
 		if ours, too := tests.failed(), res.Tests.failed(); same && len(ours) > 0 && len(too) > 0 {
 			left := slices.DeleteFunc(slices.Clone(ours), func(r TestResult) bool { return slices.ContainsFunc(too, r.same) })
 			if len(left) > 0 {

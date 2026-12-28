@@ -90,7 +90,7 @@ func logCheckResult(logger *slog.Logger, check string, res Result) {
 	}
 	if res.Late > 0 {
 		logger.Error("Check timed out", "result", "timeout", "limit_elapsed_ms", res.Late.Milliseconds(), said("TIME"))
-	} else if res.Passed {
+	} else if res.Passed() {
 		logger.Info("Check passed", "result", "passed", said("pass"))
 	} else {
 		logger.Error("Check failed", "result", "failed", said("FAIL"))

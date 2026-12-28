@@ -55,7 +55,7 @@ func TestAQuickCheckFinishesAfterAFailure(t *testing.T) {
 			d := durations[job.Check]
 			select {
 			case <-time.After(d):
-				return Result{Run: d, Twice: true}, nil
+				return Result{Run: d, outcome: jobFailedTwice}, nil
 			case <-ctx.Done():
 				return Result{}, ctx.Err()
 			}

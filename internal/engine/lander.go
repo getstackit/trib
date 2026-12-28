@@ -982,7 +982,7 @@ func (l *lander) failBefore(ctx context.Context, head string, failed []plannedCh
 			if err != nil {
 				return nil, err
 			}
-			if res.Passed {
+			if res.Passed() {
 				continue
 			}
 		}

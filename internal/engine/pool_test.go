@@ -116,12 +116,12 @@ func TestAWorkerGetsWhatNoBranchHas(t *testing.T) {
 	var out bytes.Buffer
 	job := b.unpushed("echo hello; test $TRIB_SLOT = 0 && test -d $TMPDIR && test ! -e broken", "fast")
 	res, err := p.Run(context.Background(), job, &out)
-	if err != nil || !res.Passed || out.String() != "hello\n" {
+	if err != nil || !res.Passed() || out.String() != "hello\n" {
 		t.Fatalf("%+v, %v:\n%s", res, err, &out)
 	}
 	job.Command = "echo why; exit 1"
 	out.Reset()
-	if res, err := p.Run(context.Background(), job, &out); err != nil || res.Passed || out.String() != "why\n" {
+	if res, err := p.Run(context.Background(), job, &out); err != nil || res.Passed() || out.String() != "why\n" {
 		t.Fatalf("%+v, %v:\n%s", res, err, &out)
 	}
 }
@@ -153,7 +153,7 @@ func TestWorkersKeepToTheirLimits(t *testing.T) {
 	run := func(job Job) {
 		go func() {
 			res, err := p.Run(context.Background(), job, &bytes.Buffer{})
-			if err == nil && !res.Passed {
+			if err == nil && !res.Passed() {
 				err = ErrChecksFailed
 			}
 			results <- err
@@ -238,7 +238,7 @@ func TestAJobSurvivesItsWorker(t *testing.T) {
 	worker(t, a, address, "fast=1", 1)
 	eventually(t, "it runs on the other", func() bool { return ran() == 2 })
 	os.WriteFile(dir+"/go", nil, 0o644)
-	if o := <-ended; o.err != nil || !o.res.Passed {
+	if o := <-ended; o.err != nil || !o.res.Passed() {
 		t.Errorf("%+v, %v", o.res, o.err)
 	}
 	close(turns)
@@ -290,7 +290,7 @@ func TestAJobCanTakeLongerThanACall(t *testing.T) {
 	defer func() { stop(); <-done }()
 	dir := t.TempDir()
 	res, err := p.Run(context.Background(), b.unpushed("echo ran >> "+dir+"/log; sleep 1.5; echo said", "fast"), &bytes.Buffer{})
-	if ran, _ := os.ReadFile(dir + "/log"); err != nil || !res.Passed || string(ran) != "ran\n" || calls.Load() < 5 {
+	if ran, _ := os.ReadFile(dir + "/log"); err != nil || !res.Passed() || string(ran) != "ran\n" || calls.Load() < 5 {
 		t.Errorf("%+v, %v, ran %q in %d calls", res, err, ran, calls.Load())
 	}
 
@@ -333,7 +333,7 @@ func TestAJobThatStopsWorkersFails(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if o := <-ended; o.err != nil || o.res.Passed || !strings.Contains(out.String(), "went away") {
+	if o := <-ended; o.err != nil || o.res.Passed() || !strings.Contains(out.String(), "went away") {
 		t.Errorf("%+v, %v:\n%s", o.res, o.err, &out)
 	}
 }
@@ -359,7 +359,7 @@ func TestAWorkerStopsWhatNobodyWaitsFor(t *testing.T) {
 		t.Errorf("Run returned %v", err)
 	}
 	eventually(t, "it was stopped", func() bool { return there("stopped") })
-	if res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{}); err != nil || !res.Passed {
+	if res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{}); err != nil || !res.Passed() {
 		t.Errorf("the worker takes nothing after that: %+v, %v", res, err)
 	}
 }
@@ -455,7 +455,7 @@ func TestWhatWasGivenUpIsGivenUpEverywhere(t *testing.T) {
 		t.Helper()
 		job := CheckJob{Check: "c", Command: "test -e built && warm=yes; touch built; echo ${warm:-no}", Commit: b.git("rev-parse", "main"), Kind: "fast", Keep: true}.scheduled()
 		var out bytes.Buffer
-		if res, err := p.Run(context.Background(), job, &out); err != nil || !res.Passed {
+		if res, err := p.Run(context.Background(), job, &out); err != nil || !res.Passed() {
 			t.Fatalf("%+v, %v", res, err)
 		}
 		return strings.TrimSpace(out.String()) == "yes"
@@ -498,7 +498,7 @@ func TestLandingAndSlowChecksDontShareAWorker(t *testing.T) {
 		}
 		go func() {
 			res, err := backend.Run(context.Background(), job, &bytes.Buffer{})
-			if err != nil || !res.Passed {
+			if err != nil || !res.Passed() {
 				t.Errorf("%s: %+v, %v", name, res, err)
 			}
 			done <- true
@@ -568,7 +568,7 @@ func TestASlowCheckDoesntGiveWayForever(t *testing.T) {
 	eventually(t, "it runs", func() bool { _, err := os.Stat(dir + "/runs"); return err == nil })
 	job := b.unpushed("true", "soak")
 	job.Rank = 1
-	if res, err := behindOf(p).Run(context.Background(), job, &bytes.Buffer{}); err != nil || !res.Passed || res.Queue < p.patience {
+	if res, err := behindOf(p).Run(context.Background(), job, &bytes.Buffer{}); err != nil || !res.Passed() || res.Queue < p.patience {
 		t.Errorf("%+v, %v", res, err)
 	}
 	os.WriteFile(dir+"/go", nil, 0o644)
@@ -658,7 +658,7 @@ func TestAWorkerFinishesWhatItHas(t *testing.T) {
 	ended := make(chan bool, 1)
 	go func() {
 		res, err := p.Run(context.Background(), b.unpushed("echo x >> "+dir+"/ran; until test -e "+dir+"/go; do sleep 0.02; done", "fast"), &bytes.Buffer{})
-		ended <- err == nil && res.Passed
+		ended <- err == nil && res.Passed()
 	}()
 	eventually(t, "it runs", func() bool { _, err := os.Stat(dir + "/ran"); return err == nil })
 	last()
@@ -666,7 +666,7 @@ func TestAWorkerFinishesWhatItHas(t *testing.T) {
 	next := make(chan bool, 1)
 	go func() {
 		res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{})
-		next <- err == nil && res.Passed
+		next <- err == nil && res.Passed()
 	}()
 	eventually(t, "the second job waits for a new worker", func() bool { return p.status().Waiting["fast"] == 1 })
 	if len(next) > 0 {

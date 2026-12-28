@@ -786,13 +786,15 @@ func (b simBackend) Run(ctx context.Context, scheduled Job, out io.Writer) (res 
 		if job.Tests != "" {
 			res.Tests = b.tests(real, shaky, key, n)
 		}
-		if res.Passed = why == ""; res.Passed {
-			res.Twice = false
+		if why == "" {
+			res.outcome = jobPassed
 			return res, nil
 		}
 		fmt.Fprintln(out, why)
 		if !job.Keep || job.Once || try > 0 || job.tolerates(res) {
-			res.Twice = try > 0
+			if try > 0 {
+				res.outcome = jobFailedTwice
+			}
 			return res, nil
 		}
 		res.Before = res.Tests

@@ -45,7 +45,7 @@ func (b *heldCheck) runQueued(ctx context.Context, job Job, out io.Writer, queue
 	case <-b.finish:
 	}
 	fmt.Fprint(out, "check failed")
-	return Result{Run: time.Second, Twice: true}, nil
+	return Result{Run: time.Second, outcome: jobFailedTwice}, nil
 }
 
 func TestOrdinaryChecksShareTheirExecution(t *testing.T) {
@@ -90,7 +90,7 @@ func TestOrdinaryChecksShareTheirExecution(t *testing.T) {
 		close(backend.finish)
 		for _, done := range []<-chan answer{second, third} {
 			got := <-done
-			if got.err != nil || !reflect.DeepEqual(got.result, Result{Run: time.Second, Twice: true, joined: true}) ||
+			if got.err != nil || !reflect.DeepEqual(got.result, Result{Run: time.Second, outcome: jobFailedTwice, joined: true}) ||
 				got.output != "check failed" || !slices.Equal(got.turns, []bool{true}) {
 				t.Fatalf("shared answer = %+v", got)
 			}

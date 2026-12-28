@@ -1,6 +1,11 @@
 package engine
 
-import "github.com/getstackit/trib/internal/protocol"
+import (
+	"encoding/json"
+	"errors"
+
+	"github.com/getstackit/trib/internal/protocol"
+)
 
 // SentJob is a job on its way to a worker.
 type SentJob struct {
@@ -36,4 +41,34 @@ func (sent SentJob) execution() Job {
 		return StepJob{jobCommand: command, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
 	return CheckJob{jobCommand: command, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
+}
+
+// Older workers send two flags for one outcome. Keep those flags at the
+// wire boundary so a confirmed failure can never count as a pass.
+type resultFields Result
+type workerResult struct {
+	Passed bool
+	Twice  bool
+	resultFields
+}
+
+func (r Result) MarshalJSON() ([]byte, error) {
+	return json.Marshal(workerResult{r.Passed(), r.outcome == jobFailedTwice, resultFields(r)})
+}
+
+func (r *Result) UnmarshalJSON(data []byte) error {
+	*r = Result{}
+	var w workerResult
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	if w.Passed && w.Twice {
+		return errors.New("a job cannot both pass and fail twice")
+	}
+	*r = Result(w.resultFields)
+	r.outcome = outcomeOf(w.Passed)
+	if w.Twice {
+		r.outcome = jobFailedTwice
+	}
+	return nil
 }

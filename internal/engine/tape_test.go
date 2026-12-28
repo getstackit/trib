@@ -96,7 +96,7 @@ func TestAWorkerPassesOnWhatAJobPrints(t *testing.T) {
 	worker(t, a, address, "fast=1", 1)
 	eventually(t, "it printed that again", printed("hello\n--- starts again ---\nhello\n"))
 	os.WriteFile(dir+"/go", nil, 0o644)
-	if o := <-ended; o.err != nil || !o.res.Passed || out.String() != "hello\nbye\n" {
+	if o := <-ended; o.err != nil || !o.res.Passed() || out.String() != "hello\nbye\n" {
 		t.Errorf("%+v, %v:\n%s", o.res, o.err, &out)
 	}
 	if !printed("hello\n--- starts again ---\nhello\nbye\n")() {
