@@ -163,7 +163,7 @@ export function pageFaults() {
   const river = $("flow"), lowest = .8;
   if (!wide && shown(river) && box(river).top + scrollY > lowest * innerHeight) found.push(`Positioning: the river starts ${px(box(river).top + scrollY)} down, and has to within ${px(lowest * innerHeight)}`);
   // What is in the header, and doesn't fit beside the sections.
-  const bar = [...document.querySelectorAll("header > :not(#sections, .pop), #sections > *")].filter(shown);
+  const bar = [...document.querySelectorAll("header > :not(.side), .side > :not(#sections, .pop), #sections > *")].filter(shown);
   for (const [i, node] of bar.entries()) {
     const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
     if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
