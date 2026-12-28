@@ -62,6 +62,9 @@ type PastLanding struct {
 	// Evidence is "some" if the work came with evidence of a check, and "none" if not. It is
 	// empty if no check needs what the work changed.
 	Evidence string `json:"evidence,omitempty"`
+	// Review is "reviewed" if somebody else approved its pull request, "own" if only the person
+	// who opened it did, and "none" if nobody was asked. It is empty if trib didn't record that.
+	Review string `json:"review,omitempty"`
 }
 
 // PastPhases is LandingPhases for the page, where Again isn't a part of Queue.
@@ -195,6 +198,9 @@ func (r Repo) pastLandings(head string) ([]PastLanding, error) {
 		_, body, _ := strings.Cut(fields[4], "\n")
 		title, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
 		p := PastLanding{Commit: fields[0], Title: title, Author: fields[2], Makers: readMakers(said(fields[4], agentTrailer), said(fields[4], personTrailer)).or(fields[2]), Seconds: l.Waited, Run: l.Run}
+		if pulls := readLandedPulls(said(fields[4], pullTrailer)); l.asked || len(pulls) > 0 {
+			p.Review = reviewOf(pulls)
+		}
 		p.Time, _ = time.Parse(time.RFC3339, fields[1])
 		if in := readPhases(fields[3], l.Waited); in != nil {
 			p.Phases = &PastPhases{Approval: in.Approval.Seconds(), Queue: (in.Queue - in.Retries).Seconds(), Again: in.Retries.Seconds(), Checks: (in.Verification + in.Merge).Seconds()}

@@ -2104,6 +2104,11 @@ whose last commit has no evidence, so nobody used `trib commit` for it and the c
 landing. Work that changes only what `ignore` lists doesn't count, and neither does a last commit that
 does only that. It doesn't ask whether the evidence was still good when the work landed.
 
+Behind "Since queue moved" is how many changes landed each day with a review, if the project uses an
+[adapter for the forge](#asking-for-a-persons-approval). A review means that somebody other than whoever
+opened the pull request approved it. Self-approved changes are counted apart. Work that landed before trib
+recorded this is left out, and so is what trib reverts or puts back by itself.
+
 If you didn't look at the page for half an hour, it says below the dials what happened while you were
 away: how much landed and from how many agents, and what went wrong and was fixed.
 "See all" lists it, by agent session. It goes once you have closed that list or hidden it, or after ten

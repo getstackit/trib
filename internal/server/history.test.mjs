@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { hours, landings, laterRuns, median, runs, saved, ticks, unproven, without } = await import("./web/history.js");
+const { hours, landings, laterRuns, median, reviews, runs, saved, ticks, unproven, without } = await import("./web/history.js");
 const at = (hour, minute = 0) => new Date(2026, 11, 25, hour, minute).toISOString();
 const landing = (time, seconds, more) => ({ time, seconds, title: "Work", ...more });
 
@@ -96,4 +96,12 @@ test("a landing that didn’t run a check counts once, also if it landed several
   assert.equal(without(all, "test", at(8, 59)), 2);
   assert.equal(without(all, "vet", at(9, 58)), 1);
   assert.equal(without(all, "test", at(12)), 0);
+});
+
+test("work of each day is counted by who approved it, without what has no record", () => {
+  const was = (time, review) => landing(time, 10, { review });
+  const c = reviews([was(new Date(2026, 11, 24, 23).toISOString(), "none"), was(at(1), "reviewed"), was(at(2)), was(at(3), "own"), was(at(4), "none")]);
+  assert.deepEqual(c.days.map(d => [d.reviewed, d.own, d.none, d.of]), [[0, 0, 1, 1], [1, 1, 1, 3]]);
+  assert.equal(c.missing, 1);
+  assert.equal(reviews([was(at(1))]), null);
 });

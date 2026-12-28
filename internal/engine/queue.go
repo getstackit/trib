@@ -98,6 +98,8 @@ type Landing struct {
 	Together int    `json:"together"`
 	Run      string `json:"run,omitempty"` // the landing run that they were in
 	ID       string `json:"id,omitempty"`  // of this landing, as the events have it. Older ones have none
+
+	asked bool // trib knew which pull requests there were
 }
 
 // Queue is the work on its way to a branch.
@@ -278,6 +280,8 @@ func (l *Landing) read(trailer string) (timed bool) {
 			l.Run = value
 		case name == "landing":
 			l.ID = value
+		case name == "pulls":
+			l.asked = true
 		case name == "together":
 			if n, err := strconv.Atoi(value); err == nil {
 				l.Together = n

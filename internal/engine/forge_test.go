@@ -156,6 +156,32 @@ func TestALandingNamesItsPullRequests(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
+	past, err := a.repo.pastLandings(a.git("rev-parse", "origin/main"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviews := map[string]string{}
+	for _, l := range past {
+		reviews[l.Title] = l.Review
+	}
+	if want := map[string]string{"add one": "reviewed", "add two": "none", "add three": "none"}; !reflect.DeepEqual(reviews, want) {
+		t.Errorf("reviews = %v, want %v", reviews, want)
+	}
+}
+
+func TestReviewsOfALanding(t *testing.T) {
+	alone, other, no := LandedPull{By: "kim", Approved: []string{"kim"}}, LandedPull{By: "kim", Approved: []string{"kim", "ann"}}, LandedPull{By: "kim"}
+	for _, c := range []struct {
+		pulls []LandedPull
+		want  string
+	}{
+		{nil, "none"}, {[]LandedPull{no}, "none"}, {[]LandedPull{alone}, "own"}, {[]LandedPull{other}, "reviewed"},
+		{[]LandedPull{no, other}, "reviewed"}, {[]LandedPull{other, alone}, "own"}, {[]LandedPull{{Approved: []string{"ann"}}}, "reviewed"},
+	} {
+		if got := reviewOf(c.pulls); got != c.want {
+			t.Errorf("%+v is %q, want %q", c.pulls, got, c.want)
+		}
+	}
 }
 
 func TestLandedPullsStayOnOneLine(t *testing.T) {
