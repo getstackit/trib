@@ -1,10 +1,36 @@
-@media (min-width: 900px) { body { max-width: 74rem; } }
-main { padding-top: 1rem; }
-#projects > li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { body { max-width: 74rem; padding-top: 1.5rem; } }
+main { padding-top: 1.5rem; }
+main > :is(section, ul):empty { display: none; }
+#needed .line { padding-block: var(--beside); }
+#needed .go.plain { border-color: var(--edge); background: var(--ground); color: var(--link); }
+#projects { container-type: inline-size; }
+#projects > li { padding: var(--apart) 0; }
+#needed + #projects { margin-top: var(--around); }
+#projects > li + li { border-top: 1px solid var(--line); }
+#projects .of { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--between); }
+/* A project's river, from left to right: what is on its way on wide water, then the branch.
+   Each has half of the width, so that the branches of all projects line up. */
+.course { display: grid; row-gap: var(--between); margin: var(--between) 0; }
+.course > ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--between); }
+.leg { display: grid; font-size: var(--text); grid-template-rows: 26px; align-content: start; justify-items: start; color: inherit; text-decoration: none; line-height: 1.35; padding-bottom: var(--near); }
+.leg > .pond { position: relative; display: flex; align-items: center; justify-self: stretch; gap: 3px; margin-bottom: var(--near); padding: 0 var(--beside); overflow: hidden; background: var(--shoal); white-space: nowrap; }
+.leg > .pond > .dot { flex: none; margin: 0; }
+.course li:first-child .pond { border-radius: var(--round) 0 0 var(--round); }
+.leg.pier > .pond { padding: 0; background: none; }
+.leg.pier > .pond::before { content: ""; position: absolute; inset: 9px 0; background: var(--shoal); }
+.course li:last-child .pond::before { right: calc(100% - 12px); }
+.leg.pier .dot { width: 14px; height: 14px; }
+.leg:hover b { color: var(--link); }
+.leg.vacant b { color: var(--quiet); font-weight: 400; }
+.leg.bad b { color: var(--bad); }
+.leg.bad > .pond { background: var(--bad-ground); }
+.leg.pier.bad > .pond { background: none; }
+@container (min-width: 44rem) { .course { display: flex; } .course > ul { flex: 1 1 0; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+.course .whole { grid-column: 1 / -1; }
+.latest { container-type: inline-size; }
 #projects h2 { font-size: var(--head); overflow-wrap: anywhere; }
 #projects h2 a { text-decoration: none; }
 #projects h2 a:hover { text-decoration: underline; }
-#projects .bad { color: var(--bad); }
 #projects p { overflow-wrap: anywhere; white-space: pre-wrap; }
 #projects details { margin-top: var(--near); }
 #projects summary { min-height: 44px; display: flex; align-items: center; width: fit-content; color: var(--link); font-size: var(--small); cursor: pointer; }

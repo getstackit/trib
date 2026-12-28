@@ -1,8 +1,8 @@
 // Lists the projects. Their names and addresses, and all that their pages say, only ever go on
 // the page as text.
 import { showAccount } from "./page/parts/account.js";
-import { headline } from "./page/rows.js";
-import { el, plural } from "./page/words.js";
+import { ask, asked as asksOf, at, calm, course, landed } from "./home.js";
+import { el } from "./page/words.js";
 
 const $ = id => document.getElementById(id);
 const image = "ghcr.io/getstackit/trib-worker:latest";
@@ -62,39 +62,35 @@ function setup(p) {
         : [button("Remove …", "drop", () => { asked.add(p.name); draw(); })]))));
 }
 
-// told is what people have to know about a project here. Its own page says the rest.
-const told = h => h.text || [h.facts?.at(-1).first, h.facts?.at(-1).text].filter(Boolean).join(" ");
+function heading(p) {
+  const link = el("a", "", p.name), s = p.state, workers = s?.queue?.worker?.pool?.workers;
+  link.href = at(p.name);
+  link.dataset.focus = `link ${p.name}`;
+  const said = p.problem ? p.problem === "starting" ? "starting" : "not running" : !s ? "loading" : s.problem ? s.problem : !s.stages ? "nothing is known yet" : [calm(s), p.landing ? "" : "only checks main", workers && !workers.length && s.queue.worker.pool.wanted == null ? "no workers yet" : ""].filter(Boolean).join(" · ");
+  return el("div", "of", el("h2", "", link), said ? el("span", "detail", said) : null);
+}
 
-function about(p) {
-  if (p.problem) return { title: p.problem === "starting" ? "Starting" : "Not running", text: p.problem === "starting" ? "" : p.problem, bad: p.problem !== "starting" };
-  const s = states.get(p.name);
-  if (!s) return { title: "Loading", text: "" };
-  if (s.problem) return { title: "Can't check this project", text: s.problem, bad: true };
-  return s.stages ? headline(s) : { title: "Nothing is known yet", text: "" };
+function settings(p, open) {
+  // If its trib watch runs elsewhere, there is nothing to set up here.
+  if (!p.work) return null;
+  const summary = el("summary", "", "Set up"), more = el("details", "", summary, el("p", "detail", p.url), setup(p));
+  summary.dataset.focus = `setup ${p.name}`;
+  more.dataset.name = p.name;
+  more.open = open.has(p.name);
+  return more;
 }
 
 function draw() {
   if (!projects) return;
   const open = new Set([...document.querySelectorAll("details[open]")].map(d => d.dataset.name));
-  const at = document.activeElement?.dataset?.focus;
-  $("fresh").textContent = plural(projects.length, "project");
+  const focused = document.activeElement?.dataset?.focus;
+  const all = projects.map(p => ({ ...p, state: p.problem ? null : states.get(p.name) })), asks = asksOf(all);
+  $("fresh").textContent = "";
   $("add").hidden = projects.some(p => !p.work);
   if (!$("add").hidden && !connected) connections();
-  $("projects").replaceChildren(...projects.map(p => {
-    const link = el("a", "", p.name), h = about(p), workers = states.get(p.name)?.queue?.worker?.pool?.workers;
-    link.href = `p/${encodeURIComponent(p.name)}/`;
-    link.dataset.focus = `link ${p.name}`;
-    // If its trib watch runs elsewhere, there is nothing to set up here.
-    const summary = el("summary", "", "Set up"), more = p.work ? el("details", "", summary, setup(p)) : null;
-    if (more) {
-      summary.dataset.focus = `setup ${p.name}`;
-      more.dataset.name = p.name;
-      more.open = open.has(p.name);
-    }
-    return el("li", "", el("h2", "", link), el("p", h.bad ? "bad" : "", h.title), told(h) ? el("p", "detail", told(h)) : null,
-      el("p", "detail", [p.url, !p.work ? "" : p.landing ? "lands work" : "only checks main", workers ? workers.length ? plural(workers.length, "worker") : "no workers yet" : ""].filter(Boolean).join(" · ")), more);
-  }));
-  if (at) document.querySelector(`[data-focus="${CSS.escape(at)}"]`)?.focus();
+  $("needed").replaceChildren(...asks.length ? [el("h2", "", "Needs attention", asks.length > 1 ? el("span", "number", ` ${asks.length}`) : null), el("ul", "", ...asks.map(ask))] : []);
+  $("projects").replaceChildren(...all.map(p => el("li", "", heading(p), ...p.state?.stages ? [course(p.name, p.state), landed(p.name, p.state)] : [], settings(p, open))));
+  if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
 // Whoever signed in is on the page itself.

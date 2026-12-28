@@ -2756,7 +2756,9 @@ export TRIB_PASSWORD=...                      # at least 20 characters
 docker run -d --name trib -p 8080:8080 -v trib:/data -e TRIB_PASSWORD ghcr.io/jonnii/trib host
 ```
 
-Open it and add a project by its address. For each one you get:
+Open it and add a project by its address. The first page starts with what needs somebody in any
+project, such as a pull request to approve or a version to promote. Below that is each project, with
+its work on the way, how far each environment is, and what landed last. For each one you get:
 
 - its own page, with a list on top to go to another one
 - a command that starts a worker for it on any machine with Docker
