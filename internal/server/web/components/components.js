@@ -32,11 +32,11 @@ import { act, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
-import { drawStream, tipOf, upperOf } from "../stream.js";
+import { drawStream, tipOf } from "../stream.js";
 import { idOf as askedOf, inbox, newOf } from "../inbox.js";
 import { sectionsFor } from "../sections.js";
 import { view } from "../view.js";
-import { needs, piecesOf } from "../work.js";
+import { needs, piecesOf, upperOf } from "../work.js";
 import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
 import { clashes, sheetsAt } from "./clashes.js";
@@ -313,7 +313,11 @@ const components = [
       ["Deploying", offer(states.deploying)], ["Deploying failed", offer(states.deployFailed)],
       ["On a phone, up to date", offer(states.current, offeredShort)], ["On a phone, ready", offer(states.hotfixReady, offeredShort)], ["On a phone, nothing is ready", offer(states.nothingReady, offeredShort)], ["On a phone, deploying failed", offer(states.deployFailed, offeredShort)]] },
     { name: "Inbox", about: "What only a person can move on. The biggest blocker comes first. What somebody opened in this browser is quieter.", code: "inbox.js", examples: [
-      ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky)], ["One of them was opened", attention(states.busy, all => all.slice(0, 1))], ["Empty", attention(states.healthy)]] },
+      ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky)], ["Pointed at in the river", () => {
+        const box = attention(states.busy)();
+        box.querySelector(".go[data-work]").classList.add("pointed");
+        return box;
+      }], ["One of them was opened", attention(states.busy, all => all.slice(0, 1))], ["Empty", attention(states.healthy)]] },
   ]],
   ["River", [
     { name: "Dots", about: "A dot is a piece of work. It is hollow until it is handed over, and larger if it changes more. The ring fills up with the checks that passed.", code: "flow.js dot", examples: [["", dots]] },

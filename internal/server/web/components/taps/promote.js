@@ -23,7 +23,7 @@ function hold() {
     const m = await reply.json();
     return Response.json({ ...m, to: m.choices[1] });
   };
-  $("list").querySelector("[data-act=yes]").click();
+  $("list").querySelector("[data-do=yes]").click();
 }
 
 export const wide = [
@@ -37,15 +37,15 @@ export const wide = [
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
   ["Close", "#close", () => !text($("list")).includes("Releases to production")],
   ["Other versions", "#offers [data-promote]", () => text($("list")).includes("to production")],
-  ["Confirm", "#list [data-act=sure]", () => Boolean(document.querySelector("[data-act=yes]"))],
+  ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
   ["Another version", () => {
     $("choice").selectedIndex = 1;
     $("choice").dispatchEvent(new Event("change", { bubbles: true }));
-  }, () => $("choice")?.selectedIndex === 1 && Boolean(document.querySelector("[data-act=sure]"))],
+  }, () => $("choice")?.selectedIndex === 1 && Boolean(document.querySelector("[data-do=sure]"))],
   ["The first reply leaves this review alone", () => {
     globalThis.fetch = fetchBefore;
     finish(new Response("ok"));
-  }, () => Boolean(document.querySelector("[data-act=sure]")) && !text($("list")).includes("Asked trib watch")],
+  }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
   ["Close", "#close", () => !text($("list")).includes("to production")],
 ];

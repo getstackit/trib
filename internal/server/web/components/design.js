@@ -111,6 +111,14 @@ function alignment(root) {
     const pair = boxes.flatMap((a, i) => boxes.slice(i + 1).map(b => [a, b])).find(([[, a], [, b]]) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near);
     if (pair) found.push(`Alignment: ${called(pair[1][0])} covers a part of ${called(pair[0][0])}`);
+    // An inset highlight paints inside the row without changing any child's box.
+    const action = boxes.find(([n]) => n.matches(".go") && shown(n));
+    if (action && getComputedStyle(node).boxShadow.includes("inset")) {
+      const [button, b] = action, row = node.getBoundingClientRect();
+      const gap = Math.min(b.left - row.left, row.right - b.right, b.top - row.top, row.bottom - b.bottom);
+      const space = parseFloat(getComputedStyle(node).getPropertyValue("--near")) * 16;
+      if (gap < space - near) found.push(`Alignment: ${called(button)} is ${px(gap)} from the row highlight and needs ${px(space)}`);
+    }
   }
   // Numbers in a chart can't be read below its dots.
   for (const plot of [...root.querySelectorAll(".plot")].filter(shown)) {

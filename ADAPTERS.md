@@ -87,6 +87,10 @@ rely on its form.
 
 Leave out branches the tool doesn't know. trib works those out from the commits.
 
+If somebody locked a branch in the tool, add why it must not land and what to do about it, as in
+`"locked": "it is locked in Stackit. Run stackit unlock on user-api"`. trib then holds its work
+until an answer comes without that. A lock that comes while the work is being checked is too late.
+
 Commits show a stack only until someone changes the lower branch. Then the upper one
 still has the old commits, and would land them. With an adapter, trib knows better:
 
@@ -168,6 +172,7 @@ when you also want to publish the stack for review.
 | Reads | what `stackit submit` pushed to `refs/stackit/metadata/` | the base of each open pull request |
 | Needs | only git | `TRIB_ADAPTER_GITHUB_TOKEN`, which can read pull requests |
 | Covers | stacks made with stackit, trees included | GitHub's stacks, and pull requests chained by hand |
+| Holds back | branches locked with `stackit lock` | none |
 | Landing it whole | with one more pull request | with the pull requests themselves |
 
 stackit can create GitHub's stacks too. Then either adapter will do, and `stackit` needs

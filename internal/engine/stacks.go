@@ -24,24 +24,36 @@ type StackSource struct {
 // Stacks is what the machine landing work last heard from the adapter.
 type Stacks struct {
 	StackSource
-	On map[string]string `json:"on,omitempty"` // for each branch the tool knows, what it builds on
+	On     map[string]string `json:"on,omitempty"`     // for each branch the tool knows, what it builds on
+	Locked map[string]string `json:"locked,omitempty"` // why a branch must not land yet
 }
 
-// askStacks asks a project's adapter what each branch builds on.
-func (r Repo) askStacks(ctx context.Context, name, target string, branches []string) (map[string]string, error) {
+// locked says why the tool doesn't let some work land, if somebody locked its branch there.
+func (s *Stacks) locked(q Request) string {
+	if s == nil || isHotfixBranch(q.Branch) {
+		return ""
+	}
+	return s.Locked[q.work()]
+}
+
+// askStacks asks a project's adapter what each branch builds on, and which are locked.
+func (r Repo) askStacks(ctx context.Context, name, target string, branches []string) (on, locked map[string]string, err error) {
 	var answer adapter.StacksAnswer
-	err := r.askAdapter(ctx, "trib-stacks-"+name, adapter.StacksRequest{
+	err = r.askAdapter(ctx, "trib-stacks-"+name, adapter.StacksRequest{
 		Version: adapter.Version, Ask: "stacks", Remote: remoteName, Target: target, Branches: branches}, &answer)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	on := map[string]string{}
+	on, locked = map[string]string{}, map[string]string{}
 	for _, b := range answer.Branches {
 		if slices.Contains(branches, b.Name) {
 			on[b.Name] = b.On
+			if b.Locked != "" {
+				locked[b.Name] = b.Locked
+			}
 		}
 	}
-	return on, nil
+	return on, locked, nil
 }
 
 // learn asks the project's adapters for what they know about the work.
@@ -70,14 +82,14 @@ func (l *lander) learnStacks(ctx context.Context, config *Config, u *unlanded, r
 	if len(u.tips) > 0 {
 		branches := u.branches()
 		var err error
-		if s.On, err = l.repo.askStacks(ctx, name, l.branch, branches); err != nil {
+		if s.On, s.Locked, err = l.repo.askStacks(ctx, name, l.branch, branches); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			s.Error = err.Error()
 			was := l.report.Stacks
 			if was != nil && was.From == name {
-				s.On = was.On
+				s.On, s.Locked = was.On, was.Locked
 			}
 			if was == nil || was.Error != s.Error {
 				fmt.Fprintf(l.out, "can't ask %s what builds on what: %v\n", name, err)
@@ -314,6 +326,9 @@ func (l *lander) waitsFor(u *unlanded, config *Config, head string, q Request) (
 		}
 	}
 	if on == "" {
+		if why := l.report.Stacks.locked(q); why != "" {
+			return &Verdict{Why: why, Reason: ReasonLocked}, nil
+		}
 		return l.approval(u, config, head, q)
 	}
 	why, reason := "it builds on "+on, ReasonBranchFirst
@@ -367,7 +382,7 @@ func (u *unlanded) foundations(requests []Request) map[string][]Request {
 // of after that. behind is the other work that has to wait.
 func (l *lander) joins(u *unlanded, q Request, v *Verdict, behind []Verdict) bool {
 	on := v.BlockedBy
-	if on == "" || v.Restack || l.hotfix != "" || q.consolidated() || u.asks[u.tips[on]] == "" || !u.has(q.SHA, on) {
+	if on == "" || v.Restack || l.hotfix != "" || q.consolidated() || u.asks[u.tips[on]] == "" || !u.has(q.SHA, on) || l.report.Stacks.locked(q) != "" {
 		return false
 	}
 	return len(l.below[q.SHA]) > 0 && !slices.ContainsFunc(l.below[q.SHA], func(p Request) bool {

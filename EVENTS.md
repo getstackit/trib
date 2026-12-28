@@ -305,6 +305,7 @@ Work waits, and a person has to do something:
 |---|---|
 | `needs-approval` | Its pull request needs an approval, or another one since it changed. The project's `risk` hook can ask for one too. |
 | `draft` | Its pull request is still a draft. |
+| `locked` | Somebody locked its branch in the tool for stacks, such as with `stackit lock`. |
 | `needs-pull-request` | It changes files that need an approval, or the `risk` hook asks for one, and it has no pull request. |
 | `changes-requested` | Somebody asked for changes. The work comes back for that. |
 | `pull-request-closed` | Its pull request was closed without merging. The work comes back for that. |

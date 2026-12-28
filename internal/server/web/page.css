@@ -189,13 +189,14 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .attention .go:hover, .offer .go:hover, #outdated .go:hover { background: var(--picked); }
 /* The same action column for every item that needs a person. */
 .attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
-.attention li + li { border-top: 1px solid var(--line); }
+.attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
 .attention .line { padding-block: var(--between); }
 /* What somebody opened already is quieter, as in a mailbox. */
 .attention .line .title { font-size: var(--body); }
 .attention .line.new .title { font-weight: 600; }
 .attention .go { min-width: 8rem; justify-content: center; }
-.attention .line:has(.pointed) { box-shadow: inset 0 0 0 2px var(--water); }
+/* The dot corresponds to the river. Only the action gets a focus ring. */
+.attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
 @container (max-width: 27rem) {
   .attention .line:has(.go) { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--indent) minmax(0, 1fr); }
   .attention .line > .go { grid-area: action; margin: var(--beside) 0 0; }

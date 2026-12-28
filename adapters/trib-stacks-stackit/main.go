@@ -31,6 +31,7 @@ const (
 type metadata struct {
 	Parent string `json:"parentBranchName"`
 	Type   string `json:"branchType"`
+	Lock   string `json:"lockReason"`
 	PR     struct {
 		State string `json:"state"`
 	} `json:"prInfo"`
@@ -49,7 +50,12 @@ func stacks(ctx context.Context, req adapter.StacksRequest) (a adapter.StacksAns
 	}
 	for _, name := range req.Branches {
 		if on := parent(known, name); on != "" {
-			a.Branches = append(a.Branches, adapter.StackedBranch{Name: name, On: on})
+			b := adapter.StackedBranch{Name: name, On: on}
+			// stackit sets its other reasons while it lands a stack, also when trib asks it to.
+			if known[name].Lock == "user" {
+				b.Locked = "it is locked in Stackit. Run stackit unlock on " + name
+			}
+			a.Branches = append(a.Branches, b)
 		}
 	}
 	return a, nil
