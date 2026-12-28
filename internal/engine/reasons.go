@@ -26,6 +26,7 @@ const (
 	ReasonMakingSure  Reason = "making-sure"
 	ReasonNoAnswer    Reason = "no-answer"
 	ReasonQuarantine  Reason = "quarantine"
+	ReasonRiskUnknown Reason = "risk-unknown"
 
 	// Why it came back.
 	ReasonConflict    Reason = "conflict"

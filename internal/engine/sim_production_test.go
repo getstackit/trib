@@ -142,7 +142,17 @@ func (p *party) risk(cmd *exec.Cmd) error {
 	}
 	answer := adapter.RiskAnswer{Work: []adapter.Risk{}}
 	for _, w := range asked.Work {
-		if p.chance(80, "risk of", w.Commit) {
+		if p.gated {
+			// People take a while, and so does a program that knows what to do.
+			r := adapter.Risk{Commit: w.Commit, Level: "some", Alone: p.chance(30, "alone", w.Commit)}
+			if p.chance(20, "approval", w.Commit, now) {
+				p.count("work held by the risk hook")
+				r.Approval = "somebody has to look at it"
+			}
+			if p.chance(90, "risk of", w.Commit, now) {
+				answer.Work = append(answer.Work, r)
+			}
+		} else if p.chance(80, "risk of", w.Commit) {
 			alone := p.chance(30, "alone", w.Commit)
 			if alone {
 				p.count("risky work")

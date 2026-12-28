@@ -78,6 +78,7 @@ func simulation(seed uint64) simOptions {
 	o.quick = seed > 3 && o.declared && draw("quick", 2) == 0
 	o.ahead = o.workers.Max > 0 && draw("ahead", 2) == 0
 	o.risk = seed > 3 && draw("risk", 2) == 0
+	o.gated = o.risk && draw("gated", 2) == 0
 	if seed > 3 && draw("production", 2) == 0 {
 		o.production, o.staged = true, draw("staged", 2) == 0
 		o.fixes, o.backs = draw("fixes", 4), draw("backs", 3)

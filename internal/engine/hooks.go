@@ -105,7 +105,7 @@ func (h *hooks) compare(ctx context.Context, config *Config, branch, ref string,
 	}
 	now := map[string]Break{}
 	fire := func(event string, b Break) {
-		if name := config.Hooks[event]; name != "" && h.known != nil {
+		if name := config.Hooks[event].Use; name != "" && h.known != nil {
 			in := HookInput{Version: adapter.Version, Event: event, Repo: e.Repo, Branch: e.Branch, Break: b}
 			if step, ok := config.Steps[name]; ok {
 				h.startStep(ctx, name, step, e.Commit, in)

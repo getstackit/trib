@@ -30,6 +30,7 @@ type simOptions struct {
 	groups               int  // batches of work tried at once
 	ahead                bool // the next batch is tried on top of the one that runs
 	risk                 bool // a hook says how risky work is
+	gated                bool // nothing lands without its answer, and it can ask for an approval
 	quarantines, reverts bool // what the watcher does about a broken main
 	declared             bool // checks say which files they need
 	quick                bool // one of those takes much less time than the other
@@ -876,7 +877,9 @@ func (w *world) config() string {
 		}
 		stages += "}\n"
 	}
-	if w.risk {
+	if w.gated {
+		stages += "hooks: {risk: {use: sim, required: true}}\n"
+	} else if w.risk {
 		stages += "hooks: {risk: sim}\n"
 	}
 	// The watcher is older than whoever wrote this.

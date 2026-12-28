@@ -42,6 +42,23 @@ commit=$(echo "$in" | sed 's/.*"commit":"\([0-9a-f]*\)".*/\1/')
 review=$(echo "$in" | sed 's/.*"review":"\([a-z]*\)".*/\1/')
 echo "{\"work\": [{\"commit\": \"$commit\", \"level\": \"$review\"}]}"
 `,
+		"trib-hook-careful": `#!/bin/sh
+printf '{"work": ['
+tr '{' '\n' | sed -n 's/.*"commit":"\([0-9a-f]*\)".*"files":\["\([a-z/]*\)"\].*/\1 \2/p' | while read -r commit file; do
+	case $file in pay) more=', "approval": "it is about money"' ;; *) more= ;; esac
+	echo "$comma{\"commit\": \"$commit\", \"level\": \"some\"$more}"
+	comma=,
+done
+echo ']}'
+`,
+		"trib-hook-gate": `#!/bin/sh
+in=$(cat)
+[ -e .git/broken-gate ] && { echo "no rules here" >&2; exit 1; }
+[ -e .git/silent-gate ] && { echo '{"work": []}'; exit; }
+commit=$(echo "$in" | sed 's/.*"commit":"\([0-9a-f]*\)".*/\1/')
+case $in in *'"review":"reviewed"'*) more= ;; *) more=', "approval": "needs somebody else"' ;; esac
+echo "{\"work\": [{\"commit\": \"$commit\", \"level\": \"high\"$more}]}"
+`,
 		"trib-step-test": `#!/bin/sh
 echo "purge $TRIB_STAGE $TRIB_WITH_zone $CDN $TRIB_SECRET_KEY$KEY$TRIB_ADAPTER_SECRET" >>"$TRIB_WITH_log"
 echo "with $CDN"

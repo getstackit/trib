@@ -312,6 +312,13 @@ func (p *Pull) ApprovalReason() string {
 // Opening a pull request asks for one, and a project can require one for changes to
 // some files. It covers everything that the work would land, branches below it too.
 func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (*Verdict, error) {
+	if v, err := l.pullApproval(u, config, head, q); v != nil || err != nil {
+		return v, err
+	}
+	return l.gate(u, config, q)
+}
+
+func (l *lander) pullApproval(u *unlanded, config *Config, head string, q Request) (*Verdict, error) {
 	if q.consolidated() {
 		return l.stackApproval(u, head, q)
 	}

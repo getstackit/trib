@@ -20,6 +20,8 @@ const (
 	riskGrace = 10 * time.Second
 	// riskRetry is how long trib leaves the hook alone after it failed.
 	riskRetry = 5 * time.Minute
+	// riskRetryRequired is that if nothing can land without its answer.
+	riskRetryRequired = 30 * time.Second
 	// risksAtOnce is how much work it is asked about in one go.
 	risksAtOnce = 100
 )
@@ -31,6 +33,9 @@ type Risk struct {
 	Alone  bool   `json:"alone,omitempty"` // it is tested by itself
 	// Told is what the hook heard about reviews, so that it is asked again once that changes.
 	Told string `json:"told,omitempty"`
+	Hook string `json:"hook,omitempty"` // the one that said so
+	// Approval is why the work is held, until the hook leaves this out.
+	Approval string `json:"approval,omitempty"`
 }
 
 // reviewed is what the hook hears about the pull requests of some work.
@@ -64,16 +69,19 @@ func (l *lander) reviewed(u *unlanded, q Request) (reviewed, error) {
 
 // risks asks the project's hook for risk about work in line, once for each
 // commit, and again when its reviews changed.
-// trib doesn't judge the answer, and only waits for it for a moment.
+// trib doesn't judge the answer. It only waits for it for a moment, unless it is required.
 type risks struct {
-	done  bell // rings when there is an answer
-	began time.Time
-	about map[string]string // the commits that it is being asked about, with what it is told of reviews
-	found chan riskAnswer   // where that answer comes
-	stop  func()            // gives up on it
-	again time.Time         // when to ask next, after it failed
-	mute  map[string]muted  // commits that it said nothing about
-	said  string            // the last problem, so that it is only mentioned once
+	done    bell // rings when there is an answer
+	began   time.Time
+	about   map[string]string    // the commits that it is being asked about, with what it is told of reviews
+	found   chan riskAnswer      // where that answer comes
+	stop    func()               // gives up on it
+	again   time.Time            // when to ask next, after it failed
+	mute    map[string]muted     // commits that it said nothing about
+	said    string               // the last problem, so that it is only mentioned once
+	asked   map[string]time.Time // when it was last asked about each commit
+	unasked map[string]bool      // work without an answer
+	must    bool                 // nothing lands without its answer
 }
 
 // muted is which hook had nothing to say, and what it was told of reviews.
@@ -84,11 +92,46 @@ type riskAnswer struct {
 	err error
 }
 
+// gate holds work back as long as the project's hook asks for an approval, or has yet to answer
+// if it has to. trib doesn't judge who approved: the hook hears that, and says when it is enough.
+// Hotfixes have rules of their own, and what trib puts back or reverts by itself needs none.
+func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error) {
+	hook := settings.Hooks[config.RiskHook]
+	if hook.Use == "" || l.hotfix != "" || q.special() {
+		return nil, nil
+	}
+	k, ok := l.report.Risks[q.SHA]
+	ok = ok && k.Hook == hook.Use
+	if hook.Required {
+		v, err := l.reviewed(u, q)
+		if err != nil {
+			return nil, err
+		}
+		if !ok || v.changed(k.Told) {
+			why := fmt.Sprintf("trib-hook-%s has yet to say what this needs", hook.Use)
+			if m, mute := l.risk.mute[q.SHA]; mute && m.hook == hook.Use {
+				why = fmt.Sprintf("trib-hook-%s said nothing about this, and work needs its answer here", hook.Use)
+			} else if l.risk.said != "" {
+				why += ": " + l.risk.said
+			}
+			return &Verdict{Why: why, Reason: ReasonRiskUnknown}, nil
+		}
+	}
+	if !ok || k.Approval == "" {
+		return nil, nil
+	}
+	reason := ReasonNeedsApproval
+	if p := l.report.Pulls; p != nil && !p.has(q.work()) {
+		reason = ReasonNeedsPull
+	}
+	return &Verdict{Why: "the risk hook holds it: " + k.Approval, Reason: reason}, nil
+}
+
 // askRisk takes in what the hook said, and asks it about what is new in line.
 func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests []Request) error {
 	name := ""
 	if c, err := l.repo.config(head); err == nil {
-		name = c.Hooks[config.RiskHook]
+		name, l.risk.must = c.Hooks[config.RiskHook].Use, c.Hooks[config.RiskHook].Required
 	}
 	r := &l.risk
 	if name == "" {
@@ -99,22 +142,26 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	program := "trib-hook-" + name
 	known := map[string]Risk{}
 	for _, q := range requests {
-		if v, ok := l.report.Risks[q.SHA]; ok {
+		if v, ok := l.report.Risks[q.SHA]; ok && v.Hook == name {
 			known[q.SHA] = v
 		}
 	}
 	maps.DeleteFunc(r.mute, func(sha string, by muted) bool { return by.hook != name || !contains(requests, sha) })
+	maps.DeleteFunc(r.asked, func(sha string, _ time.Time) bool { return !contains(requests, sha) })
 	select {
 	case a := <-r.found:
 		problem := ""
 		if a.err != nil {
 			problem = a.err.Error()
 			r.again = time.Now().Add(riskRetry)
+			if r.must {
+				r.again = time.Now().Add(riskRetryRequired)
+			}
 		} else {
 			answered := map[string]bool{}
 			for _, w := range a.Work {
 				if told, ok := r.about[w.Commit]; ok && contains(requests, w.Commit) {
-					known[w.Commit] = Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone, Told: told}
+					known[w.Commit] = Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone, Told: told, Hook: name, Approval: oneLine(w.Approval, 300)}
 					answered[w.Commit] = true
 					delete(r.mute, w.Commit)
 				}
@@ -127,12 +174,19 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 			}
 		}
 		if problem != "" && problem != r.said && ctx.Err() == nil {
-			fmt.Fprintf(l.out, "can't tell how risky work is, so it is tested as usual: %s\n", problem)
+			fmt.Fprintf(l.out, "can't tell how risky work is, so %s: %s\n", map[bool]string{true: "it waits", false: "it is tested as usual"}[r.must], problem)
 		}
 		r.said, r.about, r.found = problem, nil, nil
 	default:
 	}
 	l.report.Risks = known
+	// Work that came while it was thinking about other work gets its turn too.
+	r.unasked = map[string]bool{}
+	for _, q := range requests {
+		_, answered := known[q.SHA]
+		_, mute := r.mute[q.SHA]
+		r.unasked[q.SHA] = !answered && !mute && !q.special()
+	}
 	if r.found != nil || time.Now().Before(r.again) {
 		return nil
 	}
@@ -148,7 +202,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 		}
 		k, ok := known[q.SHA]
 		m, mute := r.mute[q.SHA]
-		if told := k.Told + m.told; !ok && !mute || v.changed(told) {
+		if told := k.Told + m.told; !ok && !mute || v.changed(told) || (k.Approval != "" || mute && r.must) && time.Since(r.asked[q.SHA]) >= riskRetry {
 			ask, reviews[q.SHA] = append(ask, q), v
 		}
 	}
@@ -161,6 +215,9 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	}
 	in := adapter.RiskRequest{Version: adapter.Version, Event: config.RiskHook, Repo: path.Base(l.repo.Dir), Branch: l.branch, Head: head}
 	r.about = map[string]string{}
+	if r.asked == nil {
+		r.asked = map[string]time.Time{}
+	}
 	for _, q := range ask {
 		v := reviews[q.SHA]
 		w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files[q.SHA]...), Review: v.review}
@@ -175,7 +232,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 			w.Pulls = append(w.Pulls, adapter.RiskPull(p))
 		}
 		in.Work = append(in.Work, w)
-		r.about[q.SHA] = ""
+		r.about[q.SHA], r.asked[q.SHA] = "", time.Now()
 		if v.review != "" {
 			r.about[q.SHA] = v.String()
 		}
@@ -219,10 +276,11 @@ func (r *risks) drop() {
 	r.about, r.found, r.stop = nil, nil, nil
 }
 
-// pending says whether some work should wait a little, because its answer may come soon.
+// pending says whether some work should wait a little, because its answer may come soon. If work
+// needs that, it waits for as long as it takes.
 func (r *risks) pending(q Request) bool {
 	_, asked := r.about[q.SHA]
-	return asked && r.found != nil && time.Since(r.began) < riskGrace
+	return (asked || r.unasked[q.SHA]) && r.found != nil && (r.must || time.Since(r.began) < riskGrace)
 }
 
 func (r Risk) String() string {

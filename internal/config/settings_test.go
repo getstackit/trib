@@ -49,6 +49,10 @@ func TestOnlyOptionalSettingsAreSkipped(t *testing.T) {
 		plain + "optional: [checks]":                                                             "must not go on without it",
 		plain + "optional: someday\nsomeday: 1":                                                  "cannot unmarshal",
 		"checks: {a: b}\nstages: [&x {name: x, checks: [a]}, {<<: [*x, {someday: 1}], name: y}]": `"stages.someday"`,
+		plain + "optional: [hooks.risk]\nhooks: {risk: {use: x, required: true}}":                "can't be optional",
+		plain + "hooks: {broken: {use: x, required: true}}":                                      "can't be required",
+		plain + "hooks: {risk: {use: x, requird: true}}":                                         `doesn't know the setting "hooks.risk.requird"`,
+		plain + "hooks: {risk: {required: true}}":                                                "must be a name",
 		plain + "checks: {a: c}":                                                                 "already defined",
 		"a: &a {b: *a}\noptional: [a.b.b.b.b]\n" + plain:                                         "a",
 	} {
@@ -79,6 +83,7 @@ func TestEverySettingIsListed(t *testing.T) {
 	add("stages.hotfix.", HotfixRules{})
 	add("adapters.", Config{}.Adapters)
 	add("dials.", Config{}.Dials)
+	add("hooks.risk.", Hook{})
 	for _, event := range append(HookEvents, RiskHook) {
 		names = append(names, "hooks."+event)
 	}

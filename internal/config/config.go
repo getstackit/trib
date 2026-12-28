@@ -48,7 +48,7 @@ type Config struct {
 	} `yaml:"dials"`
 	// Hooks are programs that Watch runs when something happens, by event. Like an
 	// adapter's, these are only the names: a hook called x runs trib-hook-x.
-	Hooks map[string]string `yaml:"hooks"`
+	Hooks map[string]Hook `yaml:"hooks"`
 	// Optional names settings that a version of trib may go on without if it doesn't know
 	// them, see settings.go. It refuses the file for any others.
 	Optional []string `yaml:"optional"`
@@ -217,7 +217,15 @@ func (c *Config) validate() error {
 	if _, _, err := parseCleanup(c.Cleanup); err != nil {
 		return err
 	}
-	for event, name := range c.Hooks {
+	for event, hook := range c.Hooks {
+		name := hook.Use
+		if hook.Required && event != RiskHook {
+			return fmt.Errorf("the hook for %s can't be required: only the one for %s has to answer", event, RiskHook)
+		}
+		// An older version would then let work through without asking.
+		if hook.Required && (slices.Contains(c.Optional, "hooks") || slices.Contains(c.Optional, "hooks."+event)) {
+			return fmt.Errorf("the hook for %s is required, so it can't be optional", event)
+		}
 		if !validName.MatchString(name) {
 			return fmt.Errorf("the hook for %s must be a name of lowercase letters, digits, - or _, not %q", event, name)
 		}
@@ -360,7 +368,23 @@ func (c *Config) Stage(name string) (Stage, error) {
 //	disproved    a check passed, but fails from nothing on the same commit
 var HookEvents = []string{"broken", "blamed", "mended", "stopped", "started", "taken-out", "handed-back", "flaky", "disproved"}
 
-// RiskHook is the hook that isn't told of anything, but asked how risky work is.
+// Hook is a program that hears of an event. In trib.yaml it is only the name, unless it says more.
+type Hook struct {
+	Use string `yaml:"use"`
+	// Required says that work can't land before the hook for risk has answered. Otherwise trib
+	// goes on without an answer after a moment.
+	Required bool `yaml:"required"`
+}
+
+func (h *Hook) UnmarshalYAML(node *yaml.Node) error {
+	if resolve(node).Kind != yaml.MappingNode {
+		return node.Decode(&h.Use)
+	}
+	type fields Hook
+	return node.Decode((*fields)(h))
+}
+
+// RiskHook is the hook that isn't told of anything, but asked how risky work is and what it needs.
 const RiskHook = "risk"
 
 // Check is a shell command and the files that its answer depends on. In trib.yaml it

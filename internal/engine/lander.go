@@ -216,6 +216,11 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		return false, err
 	}
 	l.submitPulls(ctx, ref, u, requests)
+	if l.hotfix == "" {
+		if err := l.askRisk(ctx, u, head, requests); err != nil {
+			return false, err
+		}
+	}
 	if err := l.holdBack(u, head, requests); err != nil {
 		return false, err
 	}
@@ -225,13 +230,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 	if err := l.retryHotfix(head, requests); err != nil {
 		return false, err
 	}
-	if l.hotfix == "" {
-		if err := l.askRisk(ctx, u, head, requests); err != nil {
-			return false, err
-		}
-	}
 	var waiting []Request
 	l.about, waiting = l.report.reconcile(requests)
+	l.newer = nil // about has that too now, without what was handed over again since
 	// A previously suspected child may now be waiting for its parent.
 	// It must not keep the parent out of the next batch.
 	l.batch.retain(waiting)
@@ -248,7 +249,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		return false, l.rest(head, waiting)
 	}
 	if l.report.Stopped != nil {
-		return l.tryNew(ctx, head, waiting)
+		return l.tryNew(ctx, head, slices.DeleteFunc(waiting, l.risk.pending))
 	}
 	if waiting, err = l.available(head, slices.DeleteFunc(waiting, l.risk.pending)); err != nil {
 		return false, err
