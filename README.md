@@ -1638,8 +1638,10 @@ That can be `trib land`, changing the pull request's base, or waiting for the wa
 **Seeing it on GitHub.** Run the watcher with `-land -forge-status https://your-dashboard.example`,
 and each open pull request gets a check called `trib` that says where it stands: that it waits for
 an approval, how many are before it in line, how many of its checks have passed, why it was handed
-back, or which commit it landed as. The check has the comments that make sense then, and
-a link to the dashboard. Use one without secrets, since everybody who sees the repository sees it.
+back, or which commit it landed as. If an agent or a person already ran checks with
+`trib commit`, it says so before the work is queued, with who ran each one. That is what the
+commits say, by the same rules as when landing: a pass only counts for the files it was for. The
+check has the comments that make sense then, and a link to the dashboard. Use one without secrets, since everybody who sees the repository sees it.
 
 Only a GitHub App may write checks, so give it read and write access to `checks`. With another login
 that may write commit statuses, trib uses one of those, `TRIB / main`. If it may do neither, trib
