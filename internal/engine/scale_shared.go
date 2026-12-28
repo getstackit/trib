@@ -21,6 +21,7 @@ type sentLoad struct {
 	Each     int  `json:"each"`
 	Busy     int  `json:"busy"`
 	Draining bool `json:"draining,omitempty"`
+	Long     bool `json:"long,omitempty"`
 	Pending  bool `json:"pending,omitempty"`
 	Waiting  int  `json:"waiting,omitempty"`
 	Aside    bool `json:"aside,omitempty"`
@@ -28,18 +29,18 @@ type sentLoad struct {
 }
 
 func (l load) wire() sentLoad {
-	return sentLoad{l.workers, l.each, l.busy, l.draining, l.pending, l.waiting, l.aside, l.asks}
+	return sentLoad{l.workers, l.each, l.busy, l.draining, l.long, l.pending, l.waiting, l.aside, l.asks}
 }
 
 func (l sentLoad) load() load {
-	return load{l.Workers, l.Each, l.Busy, l.Draining, l.Pending, l.Waiting, l.Aside, l.Asks}
+	return load{l.Workers, l.Each, l.Busy, l.Draining, l.Long, l.Pending, l.Waiting, l.Aside, l.Asks}
 }
 
 // and adds up what two projects have for the same workers. Both see the same ones, and which of
 // those are busy, but a worker may have reached only one of them so far.
 func (l load) and(o load) load {
 	return load{workers: max(l.workers, o.workers), each: max(l.each, o.each), busy: max(l.busy, o.busy),
-		draining: l.draining || o.draining, pending: l.pending || o.pending, waiting: l.waiting + o.waiting,
+		draining: l.draining || o.draining, long: l.long || o.long, pending: l.pending || o.pending, waiting: l.waiting + o.waiting,
 		aside: l.aside || o.aside, asks: l.asks || o.asks}
 }
 

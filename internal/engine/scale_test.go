@@ -74,6 +74,7 @@ func TestSustainedSpareWorkers(t *testing.T) {
 		{workers: 4, pending: true},
 		{workers: 4, aside: true},
 		{workers: 4, waiting: 1},
+		{workers: 4, busy: 1, long: true},
 		{workers: 3, busy: 1},
 		{workers: 6, busy: 1},
 	} {
@@ -131,6 +132,17 @@ func TestScaleWhileChecksRun(t *testing.T) {
 			t.Fatalf("one worker still draining: %+v", l)
 		}
 		p.workers["a"].closing = false
+		// What a worker may not finish while it leaves keeps the pool as it is.
+		for _, tc := range []struct {
+			since, limit time.Duration
+			long         bool
+		}{{since: time.Minute}, {since: scaleLong, long: true}, {limit: 10 * time.Minute}, {limit: 27 * time.Minute, long: true}} {
+			p.running["x"] = &task{worker: p.workers["a"], given: time.Now().Add(-tc.since), job: Job{jobCommand: jobCommand{Limit: tc.limit}}}
+			if l := p.load(); l.long != tc.long {
+				t.Errorf("after %s with a limit of %s: %+v", tc.since, tc.limit, l)
+			}
+		}
+		delete(p.running, "x")
 		start := time.Now()
 		go p.keep(ctx, Scale{1, 4}, func(want int) (adapter.WorkersAnswer, error) {
 			if want == 1 {
