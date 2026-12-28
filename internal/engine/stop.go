@@ -76,7 +76,7 @@ func (l *lander) halt(s *Stop) {
 	s.Next = s.Since.Add(l.every)
 	l.report.Stopped = s
 	l.report.Aside, l.report.Unanswered = nil, nil // that was why
-	l.batch.forget()
+	l.batch.recovery = nil
 	l.dropProbes() // the work is back in line
 	if l.groups != nil {
 		l.groups.drop()

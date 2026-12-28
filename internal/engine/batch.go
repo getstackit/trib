@@ -7,20 +7,98 @@ import (
 
 // batchPolicy tracks how much work to try together on one target branch.
 type batchPolicy struct {
-	ceiling    int           // zero uses DefaultBatch, negative removes the ceiling
-	limit      int           // temporary lower limit after failure
-	size       int           // how much failed together before the search among these began
-	suspects   []string      // tips that failed together, in queue order
-	cleared    []string      // tips that failed with those, but can't be to blame
-	failed     []EvidenceKey // what the checks that failed for those had seen, as evidence keys
-	brokenHead string        // isolate fixes while this commit is the target
-	from       RunID         // the run that failed and led to any of this
-	narrowed   bool          // the suspects were found with a quick check, so failures are cheap
+	ceiling  int           // zero uses DefaultBatch, negative removes the ceiling
+	limit    int           // temporary lower limit after failure
+	recovery batchRecovery // nil during ordinary batching
+}
+
+// Either isolate fixes on a broken head or search a batch for the culprit.
+// The run that triggered recovery belongs to that particular decision.
+type batchRecovery interface {
+	source(head string, work []Request) RunID
+}
+
+type brokenTarget struct {
+	head string
+	from RunID
+}
+
+func (t brokenTarget) source(head string, _ []Request) RunID {
+	if head == t.head {
+		return t.from
+	}
+	return ""
+}
+
+func (b batchPolicy) isolating(head string) bool {
+	target, ok := b.recovery.(brokenTarget)
+	return ok && target.head == head
+}
+
+type batchSearch struct {
+	from     RunID
+	size     int           // how much failed together when this search began
+	suspects []string      // tips to bisect, in queue order
+	cleared  []string      // failed with the suspects but can't be to blame
+	failed   []EvidenceKey // inputs of the checks that failed together
+	narrowed bool          // a quick check found the suspects
+}
+
+func (b batchPolicy) search() batchSearch {
+	search, _ := b.recovery.(batchSearch)
+	return search
+}
+
+func (s batchSearch) active() bool { return len(s.suspects)+len(s.cleared) > 0 }
+func (s batchSearch) includes(sha string) bool {
+	return slices.Contains(s.suspects, sha) || slices.Contains(s.cleared, sha)
+}
+func (s batchSearch) involves(work []Request) bool {
+	return slices.ContainsFunc(work, func(q Request) bool { return s.includes(q.SHA) })
+}
+func (s batchSearch) source(_ string, work []Request) RunID {
+	if s.involves(work) {
+		return s.from
+	}
+	return ""
+}
+
+// Only the same input on a request from this search confirms an earlier failure.
+func (s batchSearch) failuresFor(work []Request) []EvidenceKey {
+	if len(s.failed) > 0 && s.involves(work) {
+		return s.failed
+	}
+	return nil
+}
+
+func (b *batchPolicy) setSearch(s batchSearch) {
+	if s.active() {
+		b.recovery = s
+	} else {
+		b.recovery = nil
+	}
+}
+
+func (b *batchPolicy) remove(drop func(string) bool) {
+	s, ok := b.recovery.(batchSearch)
+	if !ok {
+		return
+	}
+	s.suspects = slices.DeleteFunc(s.suspects, drop)
+	s.cleared = slices.DeleteFunc(s.cleared, drop)
+	b.setSearch(s)
 }
 
 func (b *batchPolicy) retain(waiting []Request) {
-	gone := func(sha string) bool { return !contains(waiting, sha) }
-	b.suspects, b.cleared = slices.DeleteFunc(b.suspects, gone), slices.DeleteFunc(b.cleared, gone)
+	b.remove(func(sha string) bool { return !contains(waiting, sha) })
+}
+
+func (b *batchPolicy) unanswered(from RunID, work []Request) {
+	s := batchSearch{from: from, size: min(len(work), b.most())}
+	for _, q := range work {
+		s.suspects = append(s.suspects, q.SHA)
+	}
+	b.setSearch(s)
 }
 
 // most is how much work to try together when nothing has failed that is still in line.
@@ -42,13 +120,6 @@ func (b batchPolicy) maximum() int {
 	}
 }
 
-// searching says whether some of this work failed among others.
-func (b batchPolicy) searching(work []Request) bool {
-	return slices.ContainsFunc(work, func(q Request) bool {
-		return slices.Contains(b.suspects, q.SHA) || slices.Contains(b.cleared, q.SHA)
-	})
-}
-
 // choose leaves the full queue available for conflict checks. below is what each piece of
 // work builds on, by commit. A stack isn't cut at the limit if the rest of it comes next.
 func (b batchPolicy) choose(head string, waiting []Request, below map[string][]Request) []Request {
@@ -67,13 +138,14 @@ func (b batchPolicy) choose(head string, waiting []Request, below map[string][]R
 		}
 		return nil
 	}
+	search := b.search()
 	switch {
-	case b.brokenHead == head:
+	case b.isolating(head):
 		return slices.Clone(waiting[:min(len(waiting), 1)])
-	case len(b.cleared) > 0:
-		return only(b.cleared) // it doesn't have to wait for the search
-	case len(b.suspects) > 0:
-		return only(b.suspects[:max(1, len(b.suspects)/2)])
+	case len(search.cleared) > 0:
+		return only(search.cleared) // it doesn't have to wait for the search
+	case len(search.suspects) > 0:
+		return only(search.suspects[:max(1, len(search.suspects)/2)])
 	}
 	n := min(len(waiting), b.most())
 	for n < min(len(waiting), b.maximum()) && slices.ContainsFunc(below[waiting[n].SHA], func(p Request) bool { return contains(waiting[:n], p.SHA) }) {
@@ -84,16 +156,15 @@ func (b batchPolicy) choose(head string, waiting []Request, below map[string][]R
 
 // source returns the run that failed and has this work tried by itself now, if one did.
 func (b batchPolicy) source(head string, work []Request) RunID {
-	if b.brokenHead == head || b.searching(work) {
-		return b.from
+	if b.recovery == nil {
+		return ""
 	}
-	return ""
+	return b.recovery.source(head, work)
 }
 
 func (b *batchPolicy) accept(work []Request) {
-	landed := func(sha string) bool { return contains(work, sha) }
-	b.suspects, b.cleared = slices.DeleteFunc(b.suspects, landed), slices.DeleteFunc(b.cleared, landed)
-	if len(b.suspects)+len(b.cleared) == 0 && b.limit != 0 {
+	b.remove(func(sha string) bool { return contains(work, sha) })
+	if !b.search().active() && b.limit != 0 {
 		b.limit += min(b.limit, b.maximum()-b.limit)
 	}
 }
@@ -117,7 +188,8 @@ func (b batchPolicy) afterFailure(a *attempt, twice bool) failureDecision {
 	if len(a.work) != 1 {
 		return splitFirst
 	}
-	again := !slices.ContainsFunc(a.failed, func(c plannedCheck) bool { return !slices.Contains(b.failed, c.key) })
+	previous := b.search().failuresFor(a.work)
+	again := len(a.failed) > 0 && !slices.ContainsFunc(a.failed, func(c plannedCheck) bool { return !slices.Contains(previous, c.key) })
 	if twice || again {
 		return investigateEnvironment
 	}
@@ -141,46 +213,45 @@ func (b *batchPolicy) shrink(size int) {
 // The caller can still fail to record a rejection and must then keep the
 // previous policy.
 func (b batchPolicy) afterFailedLanding(a *attempt) (batchPolicy, landingAction) {
-	if !b.searching(a.work) {
-		b.size = min(len(a.work), b.most())
-		if len(a.work) == 1 {
-			b.size = b.most() // nothing failed together, so that says little about the size
-		}
+	previous := b.search()
+	size := b.most()
+	narrowed := false
+	if previous.involves(a.work) {
+		size, narrowed = previous.size, previous.narrowed
+	} else if len(a.work) > 1 {
+		size = min(len(a.work), size)
 	}
-	narrowed := b.narrowed && b.searching(a.work)
-	b.forget()
 	if len(a.work) == 1 {
+		if !b.isolating(a.head) {
+			b.recovery = nil
+		}
 		if len(a.before) == 0 && !narrowed {
-			// One bad piece says little about the rest, so only halve what failed. If much
-			// of the work is bad, that fails too, and so on.
-			b.shrink(b.size)
+			// Halve the size of the original batch, even after several splits.
+			b.shrink(size)
 		}
 		return b, rejectSingle
 	}
-	b.from = a.run.ID
 	// If all failures were already present, batching can hide a fix.
 	if len(a.before) > 0 && len(a.before) == len(a.failed) {
-		b.brokenHead = a.head
+		b.recovery = brokenTarget{head: a.head, from: a.run.ID}
 		return b, isolateFixes
 	}
 	// Bisect only the suspects after landing the cleared work.
-	b.failed = nil
+	next := batchSearch{from: a.run.ID, size: size, narrowed: a.narrowed}
 	for _, c := range a.failed {
-		b.failed = append(b.failed, c.key)
+		next.failed = append(next.failed, c.key)
 	}
-	b.narrowed = a.narrowed
+
 	for _, q := range a.work {
 		if contains(a.unsure, q.SHA) {
 			continue
 		}
 		if len(a.suspects) == 0 || contains(a.suspects, q.SHA) {
-			b.suspects = append(b.suspects, q.SHA)
+			next.suspects = append(next.suspects, q.SHA)
 		} else {
-			b.cleared = append(b.cleared, q.SHA)
+			next.cleared = append(next.cleared, q.SHA)
 		}
 	}
+	b.setSearch(next)
 	return b, splitBatch
 }
-
-// forget starts over with whatever is in line.
-func (b *batchPolicy) forget() { b.suspects, b.cleared, b.narrowed = nil, nil, false }
