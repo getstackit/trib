@@ -1,0 +1,14 @@
+{
+  // Use @ts-check to bring modules in one at a time. No browser build step.
+  "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["web/**/*.js"],
+  "exclude": ["web/vendor"]
+}

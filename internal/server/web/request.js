@@ -1,6 +1,8 @@
+// @ts-check
 // A view keeps one answer. Its key says when to ask again, its scope says
 // whether the previous answer is useful while the next one is on the way.
 // Only reads may retry. A later draw retries a failed read while still open.
+/** @param {string} description */
 export function resource(description, request = fetch, now = Date.now) {
   let pending, asked, scope, retryAt;
   const state = { value: null, problem: "", loading: false, load, stop };

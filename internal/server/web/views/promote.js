@@ -1,3 +1,4 @@
+// @ts-check
 // A review stays on one version across status updates. Once the manifest
 // resolves a short or missing hash, keep that exact version in the link.
 import * as review from "../promote.js";

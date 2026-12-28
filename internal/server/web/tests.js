@@ -89,6 +89,7 @@ function decide(data, t) {
 }
 
 // act does what somebody pressed. A form comes with what they typed.
+/** @param {DOMStringMap & {do: string}} action */
 export async function act({ do: what, about }, typed, changed) {
   Object.assign(deciding, { about, sent: 0, error: "", why: typed ?? "", asks: what === "why", sending: what === "mute" || what === "unmute" });
   changed();
