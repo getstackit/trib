@@ -220,7 +220,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .tie.many.dim { opacity: 0; }
 .tie.on, .tie.pointed { stroke: var(--ink); opacity: 1; }
 .band { display: flex; flex-direction: column; align-items: flex-start; width: calc(100% + .5rem); margin-left: -.5rem; padding: .625rem 0 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.band[aria-pressed=true] { background: var(--picked); }
+.band.low { justify-content: center; padding-top: 0; }
 .band > * { flex: none; max-width: 7.875rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band b { font-size: var(--text); }
 .band.batches { position: relative; }
@@ -240,7 +240,6 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #heads:empty { display: none; }
 #lanes .pick > * { color: var(--link); }
 #by { max-width: 8.375rem; }
-.band[aria-pressed=true], .commit.chosen { box-shadow: inset 3px 0 var(--link); }
 .lane { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--near); min-height: var(--press-height); padding: var(--near); border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; cursor: pointer; }
 .lane .step { flex: none; padding-left: 0; }
 .lane .detail { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.2; hyphens: auto; }
@@ -259,9 +258,13 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #bands.empty .band { width: auto; margin: 0; padding: 0; justify-content: center; min-height: var(--press-height); }
 #bands.empty + #log { margin-top: var(--beside); }
 #log { position: relative; }
-.commit { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
+.commit { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
 .commit.at { display: block; min-height: calc(16px + 28px * var(--rows)); padding-block: .6875rem .5rem; }
-.commit.chosen { background: var(--picked); }
+.commit::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -.5rem; border-radius: var(--round); }
+/* The river runs through what is picked, so that is paler than the water and has a thin edge. */
+.band:hover, .band[aria-pressed=true], .commit:is(:hover, .chosen)::before { background: var(--surface); }
+.band[aria-pressed=true], .commit.chosen::before { box-shadow: inset 0 0 0 1px var(--line); }
+@supports (corner-shape: squircle) { .band, .commit::before { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
 .commit.spotted { box-shadow: 0 0 0 2px var(--water); }
 .commit .title { flex: 1 1 3.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What a stage has got to is in words below the commit. */
@@ -532,7 +535,6 @@ summary::-webkit-details-marker { display: none; }
 
 body { font-variant-numeric: tabular-nums; }
 #asks:empty { display: none; }
-.commit:hover, .band:hover { background: var(--picked); }
 .release { margin-top: var(--between); font-weight: 600; }
 .candidate { overflow-wrap: anywhere; font-weight: 600; }
 .review-notes { margin-block: var(--beside); padding: var(--between) var(--around); background: var(--surface); border-radius: var(--round); font-size: var(--text); }
