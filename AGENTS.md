@@ -110,8 +110,9 @@ what breaks the rules below. They also fail when two style files use one class n
 things, see `components/clashes.js`. What it measures is in `components/design.js`, and `?check` in the
 address shows the same on the page. `/components/whole.html?state=busy` is the whole page in one
 of the states of `samples.js`. It also presses its way through that, see `components/taps.js`.
-The page of trib host has the same styles, so it opens that too, with what is in
-`internal/server/design/testdata`. The test brings its own font, which is a wide one, so it
+The first page of trib host, in `internal/host/web`, has the same styles, so it opens that too. A
+`trib host` shows it with made-up projects at `/page/components/projects.html?state=busy`, or `quiet`
+or `broken`. The test brings its own font, which is a wide one, so it
 measures the same on every machine.
 
 What the places of work are called, such as “queued” or “handed back”, is said only in

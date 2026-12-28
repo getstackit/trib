@@ -39,9 +39,6 @@ func TestPageDesign(t *testing.T) {
 	// The page of trib host has the same styles, so it can break by a change to them.
 	mux.Handle("/host/", http.StripPrefix("/host/", http.FileServer(http.Dir("../../host/web"))))
 	mux.Handle("/host/page/", http.StripPrefix("/host/page/", files))
-	for name, file := range map[string]string{"check.html": "host.html", "check.js": "host.js"} {
-		mux.HandleFunc("/host/"+name, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "testdata/"+file) })
-	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpx.PageHeaders(w.Header(), "'none'")
 		w.Header().Set("Content-Security-Policy", w.Header().Get("Content-Security-Policy")+"; font-src 'self'")
@@ -133,9 +130,12 @@ func TestPageDesign(t *testing.T) {
 		{"after an absence, phone", "components/whole.html?check&press&state=busy&away", phone},
 		{"what somebody missed", "components/whole.html?check&state=busy&away&at=away", wide},
 		{"what somebody missed, dark phone", "components/whole.html?check&state=broken&away&theme=dark&at=away", phone},
-		{"trib host", "host/check.html", wide},
-		{"trib host, dark", "host/check.html?theme=dark", wide},
-		{"trib host, phone", "host/check.html", phone},
+		{"trib host", "host/page/components/projects.html?check", wide},
+		{"trib host, dark", "host/page/components/projects.html?check&theme=dark", wide},
+		{"trib host, phone", "host/page/components/projects.html?check", phone},
+		{"trib host, busy", "host/page/components/projects.html?check&state=busy", wide},
+		{"trib host, busy phone", "host/page/components/projects.html?check&state=busy", phone},
+		{"trib host, quiet dark phone", "host/page/components/projects.html?check&state=quiet&theme=dark", phone},
 	}
 
 	// Some pages take many more frames than others. Give the next one to whichever
