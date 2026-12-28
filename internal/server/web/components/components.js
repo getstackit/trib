@@ -312,6 +312,11 @@ const components = [
       ["On a phone, up to date", offer(states.current, offeredShort)], ["On a phone, ready", offer(states.hotfixReady, offeredShort)], ["On a phone, nothing is ready", offer(states.nothingReady, offeredShort)], ["On a phone, deploying failed", offer(states.deployFailed, offeredShort)]] },
     { name: "Needs attention", about: "What only a person can move on. The biggest blocker comes first.", code: "parts.js asks, askedShort", examples: [
       ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky, { open: new Set(["asks"]) })],
+      ["Pointed at in the river", () => {
+        const box = attention(states.busy)();
+        box.querySelector(".go[data-work]").classList.add("pointed");
+        return box;
+      }],
       ["On a phone", attention(states.busy, {}, askedShort)], ["On a phone, only one", attention(states.hotfixStuck, {}, askedShort)]] },
   ]],
   ["River", [

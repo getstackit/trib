@@ -186,11 +186,12 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .attention-top { display: flex; align-items: center; justify-content: space-between; }
 .attention-top .fold { font-size: var(--small); }
 .attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
-.attention li + li { border-top: 1px solid var(--line); }
+.attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
 .attention .line { padding-block: var(--between); }
 .attention .line .title { font-weight: 600; font-size: var(--body); }
 .attention .go { min-width: 8rem; justify-content: center; }
-.attention .line:has(.pointed) { box-shadow: inset 0 0 0 2px var(--water); }
+/* The dot corresponds to the river. Only the action gets a focus ring. */
+.attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
 .attention.compact { margin: 0; }
 .attention.compact .line { min-height: 44px; padding-block: var(--near); }
 .attention.compact .line .title { font-size: var(--text); }
