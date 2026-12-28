@@ -37,6 +37,7 @@
 <main>
   <section id="state" aria-live="polite"></section>
   <section id="dials" aria-label="How work goes through"></section>
+  <div id="overview"></div>
   <section id="away" aria-label="While you were away"></section>
   <div id="tracking" aria-live="polite"></div>
   <div id="work" hidden>
@@ -59,8 +60,16 @@
     </section>
     <div id="flow">
       <div id="lanes">
+        <h2>River</h2>
+        <button class="fold" type="button" id="key" popovertarget="symbols">Key</button>
+        <div class="pop" id="symbols" popover>
+          <p>Each dot is one change. Larger dots change more lines. Lines join changes that build on each other.</p>
+          <p>A hollow dot is work in progress. The ring fills as checks pass. A red cross marks a failure or conflict.</p>
+          <p>Squares are worker slots. Stripes show a running check.</p>
+          <p>Choose a row to see its work. With a keyboard, use ← and → to pick a change.</p>
+        </div>
         <span class="pick plain"><select id="by" aria-label="Group work by" autocomplete="off">
-          <option value="" data-name="Nothing">Not grouped</option>
+          <option value="" data-name="Nothing">Group by</option>
           <option value="author" data-name="Person">By person</option>
           <option value="session" data-name="Session">By session</option>
           <option value="folder" data-name="Folder">By folder</option>

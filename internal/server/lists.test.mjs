@@ -83,10 +83,10 @@ test("a stack is whole where the first of it is, and elsewhere only what is ther
   const queued = { ...spread, queue: { ...spread.queue, together: 64, requests: spread.queue.requests.map(r => r.state === "checking" ? { ...r, state: "waiting" } : r) } };
   const first = section(queued, "line");
   assert.deepEqual(steps(first), ["piece a", "piece b", "piece c", "piece d", "step e", "step f", "piece alone", "piece e"]);
-  assert.deepEqual(find(first, "progress")[0].children.map(n => n.className), ["ready", "ready", "ready", "ready", "held holds", "back trouble"]);
+  assert.match(find(first, "stack")[0].textContent, /4 queued, 1 held, 1 handed back/);
   assert.deepEqual(folded(first), []);
   const line = section(spread, "line");
-  assert.equal(find(line, "progress").length, 0);
+  assert.equal(find(line, "stack").length, 0);
   assert.match(find(line, "by").map(n => n.textContent).join("|"), /step 3 of 6/);
 });
 

@@ -13,7 +13,7 @@ export const wide = [
 ];
 
 export const everywhere = [
-  ["Not grouped", "#by", () => open() && inside($("choices").getBoundingClientRect()) && text($("choices").querySelector("[aria-selected=true]")) === "Nothing"],
+  ["Group by", "#by", () => open() && inside($("choices").getBoundingClientRect()) && text($("choices").querySelector("[aria-selected=true]")) === "Nothing"],
   ["Person", "#choices [value=author]", () => !open() && $("by").value === "author" && Boolean($("heads").children.length)],
   ["the arrow key on a dropdown", key("ArrowDown"), () => open() && document.activeElement.value === "author"],
   ["the arrow key in its list", key("ArrowUp"), () => document.activeElement.value === ""],

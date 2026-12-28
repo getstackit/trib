@@ -149,17 +149,14 @@ const far = ["checking", "ready", "aside", "review", "held", "back", "draft"];
 const furthest = group => group.reduce((a, b) => far.indexOf(b.state) < far.indexOf(a.state) ? b : a);
 
 // stack draws the work that builds on each other. The whole stack is where the first of it is,
-// with a bar that says how far it has got and every step from its base up. Everywhere else are
+// with counts by state and every step from its base up. Everywhere else are
 // only the pieces that are there, since each says which step it is.
 function stack(key, group, here) {
   const n = sizeOf(group), first = furthest(group);
   if (!here.includes(first)) return el("section", "", ...here.map(p => work(p, { by: `step ${stepOf(p)} of ${n}` })));
   const held = holder(group)?.piece, rest = group.filter(p => !here.includes(p)), folds = n > longStack && rest.length;
-  const parts = group.flatMap(p => p.stack?.members.length ? p.stack.members.map(() => p) : [p]);
-  const bar = el("span", "progress", ...parts.map(p => el("i", `${p.state}${p === held ? " holds" : ""}${p.trouble ? " trouble" : ""}`)));
-  bar.setAttribute("aria-hidden", "true");
   const draw = p => [...others(p).map(m => member(p, m)), work(p, { step: stepOf(p) + others(p).length, end: whereIs(p, p === held), elsewhere: !here.includes(p), holds: p === held })];
-  return el("section", "stack", line("div", { sign: dot(first.state), title: `Stack of ${n}`, by: [...new Set(group.map(p => p.author)), apart(group) ? "not handed over" : ""].filter(Boolean).join(" · "), loud: true }), bar,
+  return el("section", "stack", line("div", { sign: dot(first.state), title: `Stack of ${n}`, by: [...new Set(group.map(p => p.author)), apart(group) ? "not handed over" : "", countsOf(group)].filter(Boolean).join(" · "), loud: true }),
     ...group.filter(p => !folds || here.includes(p)).flatMap(draw), folds ? more(`stack ${key} ${group[0].name}`, elsewhere(rest), ...rest.flatMap(draw)) : null);
 }
 

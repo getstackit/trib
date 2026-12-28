@@ -24,7 +24,7 @@ import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
 import { message } from "../parts/message.js";
-import { askedShort, asks, checksOf, offered, offeredShort, put, row, times } from "../parts.js";
+import { askedShort, asks, checksOf, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
 import { act, offers, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
@@ -120,11 +120,12 @@ const attention = (data, change, draw = asks) => () => looking(change, () => {
   return place("section", "asks", ...draw([...stranded, ...needs(d, piecesOf(d))]).filter(Boolean));
 });
 const stream = (data, options = {}) => box => looking(options.view, () => {
-  const d = data(), lanes = place("div", "lanes", place("div", "heads")), flow = place("div", "flow", ...options.by ? [lanes] : [], svg("dots"), place("div", "bands"), place("div", "log"), Object.assign(place("p", "tip"), { hidden: true }));
+  const d = data(), lanes = own("#lanes"), flow = place("div", "flow", lanes, svg("dots"), place("div", "bands"), place("div", "log"), Object.assign(place("p", "tip"), { hidden: true }));
+  lanes.querySelector("#by").value = options.by ?? "";
   flow.style.maxWidth = "27rem";
   box.append(flow);
-  const [dots, bands, log, tip] = [...flow.children].slice(options.by ? 1 : 0), pieces = piecesOf(d), upper = options.upper === false ? [] : upperOf(d, pieces, view.show);
-  const plan = drawStream({ flow, dots, bands, log, heads: lanes.firstChild }, d, upper, logOf(d, view.me), { chosen: view.show || null, lit: options.lit, lanes: options.by && lanesOf(groupsFor(d, pieces, options.by), options.by) });
+  const [dots, bands, log, tip] = [...flow.children].slice(1), pieces = piecesOf(d), upper = options.upper === false ? [] : upperOf(d, pieces, view.show);
+  const plan = drawStream({ flow, dots, bands, log, heads: lanes.querySelector("#heads") }, d, upper, logOf(d, view.me), { chosen: view.show || null, lit: options.lit, lanes: options.by && lanesOf(groupsFor(d, pieces, options.by), options.by) });
   const under = plan.dots.find(o => o.name === options.tip);
   if (!under) return;
   under.node.classList.add("pointed");
@@ -214,7 +215,7 @@ const manyLeft = () => busy((d, { queue }) => { for (const r of queue.requests) 
 const components = [
   ["Basics", [
     { name: "Colors", about: "The variables at the top of page.css, light on the left and dark on the right. A stage is gray, and the last one with an environment is black.", draw: colors },
-    { name: "Text", about: "Five sizes, and one for code. Who made something, how many and how long are gray, so that names stand out.", examples: [["", sizes]] },
+    { name: "Text", about: "Sizes for headlines, sections, work, details and stage labels. Who made something, how many and how long are gray, so that names stand out.", examples: [["", sizes]] },
     { name: "Gaps", about: "The closer two things are, the more they belong together.", examples: [["", gaps]] },
     { name: "Corners", about: "Boxes, buttons, fields and labels share one. What is above the page is a little rounder.", code: "--round, --soft", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
     { name: "Buttons", about: "Only a promotion is a filled button, so that it stands out. Everything else is a quiet one or a link.", code: ".go .fold", examples: [
@@ -262,6 +263,12 @@ const components = [
       ["In the river", () => place("nav", "sections", ...links({ data: states.busy(), measured: dialsOf(states.busy()) }, "events"))],
       ["Behind a dial", () => place("nav", "sections", ...links({ data: states.busy(), measured: dialsOf(states.busy()) }, "dial wait"))],
       ["Without environments, dials or workers", () => place("nav", "sections", ...links({ data: { stages: [] }, measured: [] }, "main").filter(Boolean))]] },
+    { name: "Overview", about: "Shortcuts to work and environments while another view is open.", code: "parts.js overviewOf", examples: [
+      ...[["Busy", states.busy], ["Ready to release", states.healthy]].map(([name, data]) => [name, () => {
+        const d = data(), pieces = piecesOf(d);
+        return place("div", "overview", ...overviewOf(upperOf(d, pieces, ""), needs(d, pieces), offers(d)).filter(Boolean));
+      }])] },
+    { name: "River key", code: "#symbols", examples: [["", () => above(own("#symbols"))]] },
     { name: "Notices", about: "About the page itself, above everything else.", code: "#outdated #signed-out #problem #tracking", examples: [
       ["The page is out of date", () => own("#outdated")],
       ["The sign-in ended", () => own("#signed-out")],
@@ -388,7 +395,7 @@ function worker(data) {
 }
 
 // What each variable is for. One that is missing here still shows up, without a text.
-const uses = { ground: "Behind everything", ink: "Text", quiet: "Text that says more about something", line: "Lines between things", edge: "Around what people can press or type in", bed: "The line of events, empty bars and places", shoal: "The river, and notices", raised: "Menus, lists and what explains something, above the page", "raised-edge": "Around what is above the page", "raised-picked": "What somebody points at in a menu", shade: "The shadow of what is above the page", hollow: "Work that isn’t handed over",
+const uses = { surface: "Behind related actions and fields", ground: "Behind everything", ink: "Text", quiet: "Text that says more about something", line: "Lines between things", edge: "Around what people can press or type in", bed: "The line of events, empty bars and places", shoal: "The river, and notices", raised: "Menus, lists and what explains something, above the page", "raised-edge": "Around what is above the page", "raised-picked": "What somebody points at in a menu", shade: "The shadow of what is above the page", hollow: "Work that isn’t handed over",
   picked: "Behind what is picked or pointed at", new: "Commits that no stage has passed", water: "What is running or queued", done: "What has landed or passed", tag: "Behind the name of a stage", link: "Links", good: "Added lines, in a diff or as a number, and only those",
   first: "Work that was put first", hotfix: "Hotfixes", bad: "Failed", "bad-ground": "Behind what failed", press: "The filled button", "on-press": "The words on it",
   "hotfix-fill": "Behind the name of a hotfix", "bad-fill": "Behind the name of a stage that failed", rim: "The ring of a dot, where checks haven’t passed yet", "lane-1": "Whose work it is, first of four", "lane-2": "Whose work it is, second of four", "lane-3": "Whose work it is, third of four", "lane-4": "Whose work it is, last of four", used: "What people use now, in the history",
@@ -416,10 +423,10 @@ function gaps(box) {
 }
 
 function sizes(box) {
-  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["h2", el("h2", "", "Needs attention")], ["--text", el("h3", "", "Show delivery dates in the basket")],
+  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["--view", place("section", "asks", el("h2", "", "Needs attention"))], ["h2", el("h2", "", "Checks")], ["--text", el("h3", "", "Show delivery dates in the basket")],
     ["--small", el("span", "detail", "landed in 2m 30s")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
     const li = el("li", "", el("code", "", name), node);
-    Object.assign(li.style, { display: "flex", alignItems: "baseline", gap: "1.5rem", padding: ".5rem 0" });
+    Object.assign(li.style, { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "var(--near) var(--apart)", padding: ".5rem 0" });
     Object.assign(li.firstChild.style, { flex: "none", width: "9rem", color: "var(--quiet)" });
     return li;
   });

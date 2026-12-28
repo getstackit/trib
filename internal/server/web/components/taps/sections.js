@@ -6,7 +6,7 @@ const phone = () => matchMedia("(max-width: 899px)").matches;
 
 function opens(name, path, words) {
   return [
-    [name, link(name), () => current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
+    [name, link(name), () => (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
     [`Close ${name}`, "#close", () => current() === "River" && !sheet()],
   ];
 }
@@ -21,6 +21,10 @@ export const everywhere = [
 ];
 
 export const wide = [
+  ["River key", () => $("key").click(), () => $("symbols").matches(":popover-open")],
+  ["Hide the key", () => $("key").click(), () => !$("symbols").matches(":popover-open")],
   ["Workers beside the river", link("Workers"), () => current() === "Workers"],
+  ["Return to what needs attention", "#overview [data-show=events]", () => current() === "River" && Boolean($("asks").children.length)],
+  ["Workers again", link("Workers"), () => current() === "Workers"],
   ["River", link("River"), () => current() === "River" && !text($("list")).includes("Waiting for a worker")],
 ];
