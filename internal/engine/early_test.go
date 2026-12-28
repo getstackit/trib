@@ -148,3 +148,23 @@ func TestEarlyFailure(t *testing.T) {
 		t.Errorf("staging passed %s, which failed there", tag)
 	}
 }
+
+func TestStageTargetTracksPreviousPass(t *testing.T) {
+	f := newFixture(t)
+	ran := f.git("rev-parse", "HEAD")
+	later := f.more("next")
+	for _, tc := range []struct {
+		passes stagePasses
+		want   stageTarget
+	}{
+		{stagePasses{stage: "fast"}, earlyCommit{ran, "passed fast"}},
+		{stagePasses{stage: "fast", latest: ran}, readyCommit(ran)},
+		{stagePasses{stage: "fast", latest: later}, waitingStage("it is running " + short(ran) + ", which has no recorded pass for fast")},
+		{stagePasses{stage: "fast", latest: later, past: map[string]bool{ran: true}}, readyCommit(ran)},
+	} {
+		got, err := f.passedBefore(&Config{}, tc.passes, ran)
+		if err != nil || got != tc.want {
+			t.Fatalf("passes %+v: got %#v, %v, want %#v", tc.passes, got, err, tc.want)
+		}
+	}
+}

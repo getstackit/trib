@@ -55,14 +55,15 @@ func (e EarlyPass) covers(checks []plannedCheck) bool {
 	return !slices.ContainsFunc(checks, func(c plannedCheck) bool { return !slices.Contains(e.Keys, string(c.key)) })
 }
 
-// planEarly plans to check what an environment runs, though that lacks something and can't
+// planFor plans to check what an environment runs, though that lacks something and can't
 // pass yet. Once that is done, there is only something to wait for.
-func (t *Trib) planEarly(running, lacks string, config *Config, stage Stage) (*plan, error) {
+func (c earlyCommit) planFor(t *Trib, config *Config, stage Stage) (*plan, error) {
+	running, lacks := c.running, c.lacks
 	p, err := t.planCommit(running, config, stage)
 	if err != nil {
 		return nil, err
 	}
-	p.early, p.lacks = true, lacks
+	p.lacks = lacks
 	waiting := fmt.Sprintf("it is running %s, which hasn't %s", short(running), lacks)
 	done := slices.ContainsFunc(t.earlyPasses(stage.Name), func(e EarlyPass) bool { return e.Commit == running && e.covers(p.checks) })
 	if done {
@@ -96,19 +97,19 @@ func (t *Trib) countEarly(ctx context.Context, branch, ref string, config *Confi
 	}
 	// The oldest first, so that the tag moves through them in order.
 	for _, e := range slices.Backward(all) {
-		commit, lacks, err := t.eligible(config, stage, head, passes, e.Commit)
+		target, err := t.eligible(config, stage, head, passes, e.Commit)
 		if err != nil {
 			return err
 		}
-		if lacks != "" {
+		switch commit := target.(type) {
+		case earlyCommit:
 			continue
-		}
-		if commit != "" {
+		case readyCommit:
 			checks, err := t.planChecks(config, stage, e.Commit, nil)
 			if err != nil {
 				return err
 			}
-			p, err := t.place(commit, stage)
+			p, err := t.place(string(commit), stage)
 			if err != nil {
 				return err
 			}
