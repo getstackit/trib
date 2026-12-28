@@ -2,8 +2,11 @@
 # checks only events-doc and docs do, and they name them.
 ignore: ["*.md", LICENSE, doc, .github]
 
-# Production's trib may not know these yet.
-optional: [checks.anywhere, checks.tests, stages.automatic]
+# Production's trib may not know this yet.
+optional: [announce]
+
+# trib commit shows the work to others, under the title of its first commit.
+announce: true
 
 # While a batch is running, let idle workers start checks for the next one.
 predict_checks: true

@@ -322,6 +322,7 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 					"If the work is for another branch, name that with -ref\n", remoteName, opts.Target)
 				return ErrConflicts
 			}
+			t.announceCommit(ctx, s, opts)
 			if len(predictions) > 0 {
 				at.savePredictions(id, opts.Target, s.preview, predictions)
 			}

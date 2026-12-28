@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/getstackit/trib/internal/engine"
@@ -58,6 +59,7 @@ func commitCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	for _, m := range msgs {
 		gitArgs = append(gitArgs, "-m", m)
 	}
+	opts.Title, _, _ = strings.Cut(strings.TrimSpace(msgs[0]), "\n")
 	return t.CommitInSteps(ctx, opts, gitArgs, limit, func() *exec.Cmd {
 		self, err := os.Executable()
 		if err != nil {

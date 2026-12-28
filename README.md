@@ -963,6 +963,10 @@ The title stays with the branch as commits arrive, and becomes that of the landi
 `trib land -m` gives another. You don't have to announce anything: other branches show the
 title of their newest commit, and land just the same.
 
+With `announce: true` in `trib.yaml`, `trib commit` does that itself as the checks begin, with the
+first line of the commit message, unless the branch has a title already. That pushes the commits
+from before, which is why trib doesn't do it unless the project says so.
+
 Run `git log --first-parent --oneline main` to see one line per landing. Each merge uses
 the change title as its subject. Its `Trib-Landed` trailer names the branch and submitted commit.
 
