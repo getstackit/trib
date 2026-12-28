@@ -387,12 +387,16 @@ type RiskAnswer struct {
 }
 
 // Risk is what a team makes of a piece of work. Level can be any short text: trib only
-// shows it. Alone is what makes a difference: the work is then tested by itself.
+// shows it. The others make a difference. With Alone, the work is tested by itself.
 type Risk struct {
 	Commit string `json:"commit"`
 	Level  string `json:"level"`
 	Reason string `json:"reason,omitempty"`
 	Alone  bool   `json:"alone,omitempty"`
+	// Approval holds the work and says why, such as "needs somebody from the data team". trib
+	// asks again once the reviews change, and every few minutes. The work goes on when the
+	// answer leaves this out.
+	Approval string `json:"approval,omitempty"`
 }
 
 // PromotionRequest asks a hook about a change to one destination. The same

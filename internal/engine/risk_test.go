@@ -83,22 +83,119 @@ func TestWorkLandsWithoutAnAnswerAboutRisk(t *testing.T) {
 	}
 }
 
-// The hook hears who reviewed what, and again once somebody has.
-func TestTheRiskHookHearsOfReviews(t *testing.T) {
-	a, b := withForge(t, "hooks: {risk: reviews}\n")
-	// The answer comes to the watcher that asked, so it is the same one throughout.
-	watcher := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
-	turn := func() {
-		t.Helper()
-		ref, _, err := watcher.sync(t.Context(), "main")
+// watcher returns one that is the same for each turn, since the hook's answer comes to the one that
+// asked. It asks the forge each time.
+func (f *fixture) watcher() (l *lander, turn func()) {
+	l = &lander{Trib: newTrib(f.repo, f.backend, f.out), branch: "main"}
+	return l, func() {
+		f.t.Helper()
+		ref, _, err := l.sync(f.t.Context(), "main")
 		if err != nil {
+			f.t.Fatal(err)
+		}
+		l.askPulls = asking{}
+		if err := l.nextSettled(f.t.Context(), ref); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
+// The hook decides whose approval counts, and trib holds the work until it is content.
+func TestTheRiskHookHoldsWorkForAnApproval(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: gate}\n")
+	_, turn := b.watcher()
+	held := func(reason Reason) {
+		t.Helper()
+		eventually(t, "it is held for "+string(reason), func() bool {
+			turn()
+			q := a.queued()
+			return len(q.Requests) == 1 && q.Requests[0].State == "held" && q.Requests[0].Reason == reason &&
+				strings.Contains(q.Requests[0].Why, "needs somebody else")
+		})
+		for range 3 {
+			turn()
+		}
+		a.wantLanded("")
+	}
+	a.onTop("work", "origin/main", "one")
+	a.handOver()
+	held(ReasonNeedsPull)
+	own := approved(a.git("rev-parse", "work"))
+	own[0].By = "kim"
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Reviews: own})
+	held(ReasonNeedsApproval)
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Reviews: append(own, approved(own[0].Commit)...)})
+	eventually(t, "it lands", func() bool { turn(); return a.landed() == "work" })
+}
+
+// Without an answer that a project requires, nothing lands, however long it takes.
+func TestWorkWaitsForARequiredAnswer(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: {use: gate, required: true}}\n")
+	gate := filepath.Join(b.repo.Dir, ".git")
+	a.onTop("work", "origin/main", "one")
+	a.handOver()
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Reviews: approved(a.git("rev-parse", "work"))})
+	l, turn := b.watcher()
+	for file, why := range map[string]string{"broken-gate": "no rules here", "silent-gate": "said nothing about this"} {
+		if err := os.WriteFile(filepath.Join(gate, file), nil, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		watcher.askPulls = asking{}
-		if err := watcher.nextSettled(t.Context(), ref); err != nil {
+		l.risk = risks{done: l.risk.done}
+		eventually(t, "it is held: "+why, func() bool {
+			turn()
+			q := a.queued()
+			return len(q.Requests) == 1 && q.Requests[0].Reason == ReasonRiskUnknown && strings.Contains(q.Requests[0].Why, why)
+		})
+		for range 3 {
+			turn()
+		}
+		a.wantLanded("")
+		if err := os.Remove(filepath.Join(gate, file)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if !(&risks{must: true, found: make(chan riskAnswer), about: map[string]string{"a": ""}}).pending(Request{SHA: "a"}) {
+		t.Error("it goes on without the answer after a while")
+	}
+	l.risk.again, l.risk.asked = time.Time{}, nil
+	eventually(t, "it lands", func() bool { turn(); return a.landed() == "work" })
+}
+
+// Work that could land while other checks run is asked about first.
+func TestNothingOvertakesPastTheRiskHook(t *testing.T) {
+	a, b := twoMachines(t)
+	a.withParts(parts + "hooks: {risk: careful}\n")
+	a.git("push", "-q", "origin", "main")
+	if err := b.run(); err != nil {
+		t.Fatal(err)
+	}
+	a.work("web", "web/one", "")
+	a.handOver()
+	files := func() string { return a.remote("ls-tree", "-r", "--name-only", "main") }
+	b.backend = arriving{b.backend, func() {
+		for _, file := range []string{"pay", "readme"} { // no check needs these
+			a.work(file, file, "")
+			a.handOver()
+		}
+	}, func() bool { return strings.Contains(files(), "readme") }, new(sync.Once)}
+	l, turn := b.watcher()
+	l.overtakeEvery = 50 * time.Millisecond
+	eventually(t, "the work lands", func() bool { turn(); return strings.Contains(files(), "web/one") })
+	for range 3 {
+		turn()
+	}
+	if got := files(); !strings.Contains(got, "readme") || strings.Contains(got, "pay") {
+		t.Errorf("landed the wrong work:\n%s\n%s", got, b.out)
+	}
+	if q := a.queued(); len(q.Requests) != 1 || !strings.Contains(q.Requests[0].Why, "it is about money") {
+		t.Errorf("queue = %+v", q.Requests)
+	}
+}
+
+// The hook hears who reviewed what, and again once somebody has.
+func TestTheRiskHookHearsOfReviews(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: reviews}\n")
+	_, turn := b.watcher()
 	settle := func(level string) {
 		t.Helper()
 		eventually(t, "the risk is "+level, func() bool {

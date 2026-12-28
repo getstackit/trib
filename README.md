@@ -3167,11 +3167,41 @@ It prints what it makes of them:
 
 - `level` can be any short text, and `reason` is optional. `trib status` and the page show
   them, and nothing else depends on them.
+- With `approval`, trib holds the work, and shows that text as the reason. See below.
 - With `alone`, the work is tested by itself, so that it can't sink a batch of safer work if
   it fails. It still lands by the same rules, and at the same place in line.
 - Work waits up to 10 seconds for its answer, and is then tested as usual. If the program
   fails, isn't installed, takes over 2 minutes or leaves a commit out, that is what happens
   too. After a failure trib says so in the log and asks again 5 minutes later.
+
+#### Letting it ask for an approval
+
+trib has no opinion about who has to approve what. The hook decides, by whatever rules your team has,
+such as how many people, which team, or never the author. This answer holds the work:
+
+```json
+{"work": [{"commit": "9ab2…", "level": "high", "approval": "needs somebody from the data team"}]}
+```
+
+trib asks again when a pull request is opened or its reviews change, and every 5 minutes. The work
+goes on once the answer leaves `approval` out. That can also depend on something trib doesn't know, such
+as a sign-off in another tool. An open pull request [needs an approval](#asking-for-a-persons-approval)
+of its own as well.
+
+If work must never land without asking, say so:
+
+```yaml
+hooks:
+  risk: { use: rubric, required: true }
+```
+
+Work then waits for as long as the answer takes, also after its reviews changed. If the program fails, trib
+asks again after 30 seconds, and `trib status` says what went wrong. If it leaves a commit out, that commit
+waits too. A version of trib that doesn't know this setting refuses the file, so update
+trib everywhere first.
+
+Hotfixes [have rules of their own](#what-a-hotfix-needs), and the hook isn't asked about them. Neither is it
+about what trib reverts or puts back by itself.
 
 ## Fixing what broke
 

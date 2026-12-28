@@ -303,9 +303,9 @@ Work waits, and a person has to do something:
 
 | Reason | Meaning |
 |---|---|
-| `needs-approval` | Its pull request needs an approval, or another one since it changed. |
+| `needs-approval` | Its pull request needs an approval, or another one since it changed. The project's `risk` hook can ask for one too. |
 | `draft` | Its pull request is still a draft. |
-| `needs-pull-request` | It changes files that need an approval, and has no pull request. |
+| `needs-pull-request` | It changes files that need an approval, or the `risk` hook asks for one, and it has no pull request. |
 | `changes-requested` | Somebody asked for changes. The work comes back for that. |
 | `pull-request-closed` | Its pull request was closed without merging. The work comes back for that. |
 | `pull-request-base` | Its pull request goes into another branch. |
@@ -326,6 +326,7 @@ Work waits for something that ends by itself:
 | `making-sure` | It failed, and trib finds out whether it is to blame. |
 | `no-answer` | trib tried it several times and couldn't tell. In the end it comes back for that. |
 | `quarantine` | It builds on commits in quarantine. It comes back if those stay out. |
+| `risk-unknown` | The project requires an answer of its `risk` hook, and there is none yet. |
 
 Work came back:
 

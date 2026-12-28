@@ -51,6 +51,9 @@ var settings = map[string]bool{
 	"hooks":                true,
 	"optional":             false,
 
+	"hooks.risk.use":      false, // it would be a mapping where a name is expected
+	"hooks.risk.required": false, // work could land before the hook has answered
+
 	"stages.promotion":          false,
 	"stages.promotion.required": false,
 	"stages.promotion.advisory": true,
@@ -63,7 +66,7 @@ func init() {
 }
 
 // sections are the settings that hold others.
-var sections = []string{"checks", "stages", "stages.hotfix", "stages.promotion", "adapters", "dials", "hooks"}
+var sections = []string{"checks", "stages", "stages.hotfix", "stages.promotion", "adapters", "dials", "hooks", "hooks.risk"}
 
 // skipUnknown takes the settings that this version doesn't know out of a trib.yaml, and
 // returns their names. Each has to be in the file's list of optional ones: this version

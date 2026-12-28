@@ -170,6 +170,9 @@ func (o *overtaking) look(ctx context.Context) error {
 	if o.ask.Err() != nil {
 		return nil
 	}
+	if err := o.askRisk(ctx, u, o.head, requests); err != nil {
+		return err
+	}
 	if err := o.holdBack(u, o.head, requests); err != nil {
 		return err
 	}
@@ -188,7 +191,7 @@ func (o *overtaking) look(ctx context.Context) error {
 		if o.stopped() {
 			break // the batch shouldn't have to wait for this
 		}
-		if o.seen[q.SHA+o.head] || o.report.blocked(q) || !o.stands(q, work) {
+		if o.seen[q.SHA+o.head] || o.report.blocked(q) || o.risk.pending(q) || !o.stands(q, work) {
 			continue
 		}
 		next, err := o.with(tip, q, nil)
