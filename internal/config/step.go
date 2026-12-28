@@ -297,6 +297,27 @@ func (c *Config) RollsOut(s Stage) bool {
 	return len(s.Deploy) > 1 || len(s.Deploy) == 1 && c.IsStep(s.Deploy[0])
 }
 
+// AskedVariable is what a step gets an answer as that whoever promoted gave.
+func AskedVariable(name string) string { return "TRIB_ASKED_" + name }
+
+func (c *Config) validAsks(s Stage) error {
+	if len(s.Asks) == 0 {
+		return nil
+	}
+	for i, name := range s.Asks {
+		if !validVariable.MatchString(name) || slices.Contains(s.Asks[:i], name) {
+			return fmt.Errorf("can't ask for %q: asks lists names of values, each once", name)
+		}
+	}
+	if s.Automatic {
+		return errors.New("is automatic, so nobody is there to say what it asks for")
+	}
+	if !slices.ContainsFunc(s.Deploy, func(name string) bool { return c.IsStep(name) && !c.Shared(name) }) {
+		return errors.New("asks for something that nothing hears: only a step in its deploy does, unless other steps need that one")
+	}
+	return nil
+}
+
 func (c *Config) IsStep(name string) bool {
 	_, ok := c.Steps[name]
 	return ok

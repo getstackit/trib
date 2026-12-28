@@ -160,6 +160,7 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 			break
 		}
 		vars := []string{"TRIB_COMMIT=" + now.Commit, "TRIB_STAGE=" + stage.Name, "TRIB_FROM=" + now.From, "TRIB_PROMOTION=" + now.ID}
+		vars = append(vars, now.variables()...)
 		given := r.Given
 		var key EvidenceKey
 		if plan.Shared(name) {

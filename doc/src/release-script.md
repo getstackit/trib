@@ -122,6 +122,33 @@ The steps after it get each one as a variable with the name of the step in front
   those share one. Don't build the commit into such a package, since `environment` has to answer with
   the one that you promoted. [A step](#say-what-runs-there) can go by the package instead.
 
+## Ask for a version
+
+A release can need something that only a person or an agent can say, such as its version or its
+notes. List the names in `asks`:
+
+```yaml
+stages:
+  - name: published
+    environment: whats-released
+    deploy: tag
+    asks: [version, notes]
+```
+
+Whoever promotes says each one. After an `@`, the value comes from a file:
+
+```sh
+trib promote -from d5f8ce69 -with version=v1.4.0 -with notes=@notes.md published 5db743e8
+```
+
+- The steps in `deploy` get them as `$TRIB_ASKED_version` and `$TRIB_ASKED_notes`. A step that others
+  need doesn't, since it runs once for all stages.
+- TRIB doesn't know what they mean. The step decides whether a version is right, and fails if not.
+- Without all of them nothing is promoted. The dashboard shows the command instead of a button.
+- `trib releases published` lists them, with the first line of a long one. They are in the repository,
+  so don't put a secret there. Together they can have 60,000 bytes.
+- An older TRIB refuses a `trib.yaml` with `asks`, so update the one that runs `trib watch` first.
+
 ## Test the package itself
 
 A check can need a step too. It then gets the values, and tests what you are about to release instead

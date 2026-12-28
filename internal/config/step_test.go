@@ -208,3 +208,21 @@ func TestAnAutomaticStageHasToDeploy(t *testing.T) {
 		t.Error("nothing says how commits get there")
 	}
 }
+
+func TestWhatAStageAsksForNeedsAStepThatHearsIt(t *testing.T) {
+	for stage, want := range map[string]string{
+		"deploy: tag, asks: [version]":                  "",
+		"deploy: railway, asks: [version]":              "nothing hears",
+		"deploy: tag, asks: [version, version]":         "each once",
+		"deploy: tag, asks: [a b]":                      "can't ask for",
+		"deploy: tag, asks: [version], automatic: true": "nobody is there",
+		"deploy: [package, use], asks: [version]":       "",
+		"deploy: package, asks: [version]":              "nothing hears",
+	} {
+		_, err := Parse([]byte("checks: {a: run}\nsteps: {tag: run, package: run, use: {run: it, needs: [package]}}\nstages:\n  - {name: fast, checks: [a]}\n" +
+			"  - {name: published, environment: 'https://qa.example/version', checks: [a], " + stage + "}\n"))
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", stage, err)
+		}
+	}
+}

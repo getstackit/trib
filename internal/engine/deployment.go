@@ -47,4 +47,12 @@ func (p Promotion) observed(o deploymentObservation, at time.Time) Promotion {
 
 func (p *Promotion) end(state PromotionState, why string, at time.Time) {
 	p.State, p.Why, p.Ended = state, why, &at
+	// Nothing needs all of it any more, and the report has a thousand of these.
+	short := make(map[string]string, len(p.With))
+	for name, value := range p.With {
+		short[name] = brief(value)
+	}
+	if p.With != nil {
+		p.With = short
+	}
 }

@@ -299,3 +299,32 @@ func TestSecretsAreHidden(t *testing.T) {
 		}
 	}
 }
+
+func TestStepsHearWhatWasAsked(t *testing.T) {
+	a, b, _, first := rolling(t, "tag\n    asks: [version, notes]", `
+  tag: {run: 'echo "$TRIB_ASKED_version: $TRIB_ASKED_notes" >>LOG'}
+`)
+	b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "it is refused", func() bool { return a.promoted().Ended != nil })
+	if p := a.promoted(); p.State != PromotionStateRefused || !strings.Contains(p.Why, "asks for version and notes") {
+		t.Fatalf("%+v", p)
+	}
+	opts := PromoteOptions{Branch: "main", Stage: "production", Commit: first, From: first, With: map[string]string{"version": "v1.2.0"}, Wait: WaitOptions{NoWait: true}}
+	if err := a.Promote(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "-with notes=") {
+		t.Fatalf("without the notes: %v", err)
+	}
+	long := strings.Repeat("long ", 100)
+	opts.With["notes"] = "First line\n" + long
+	if err := a.Promote(t.Context(), opts); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it is done", func() bool { return a.promoted().State == PromotionStateDone })
+	if got := a.stepped(); got != "v1.2.0: First line\n"+long+"\n" {
+		t.Errorf("the step heard:\n%s", got)
+	}
+	if said := strings.Join(a.promoted().Said(), ", "); said != "notes First line …, version v1.2.0" {
+		t.Errorf("kept %q", said)
+	}
+}
