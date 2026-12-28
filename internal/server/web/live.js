@@ -2,12 +2,24 @@
 // still reading its response, so only the latest request can publish it.
 import { below } from "./address.js";
 
-export function updates({ status, session, reached, events, draw }, {
+export function updates({ status, session, reached, events, draw, feed, tick }, {
   connect = () => new EventSource(below("live")),
   request = signal => fetch(below("status.json"), { signal }),
-  later = setTimeout, now = Date.now,
+  later = setTimeout, now = Date.now, frame = requestAnimationFrame,
 } = {}) {
-  let told = null, pending;
+  let told = null, pending, scheduled, lastPoll;
+
+  // The server may send a snapshot and several events together. Apply each
+  // in order, then paint once. A snapshot includes the feed.
+  function schedule(paint) {
+    if (!scheduled) frame(() => {
+      const next = scheduled;
+      scheduled = null;
+      next();
+    });
+    if (scheduled !== draw) scheduled = paint;
+  }
+  const news = () => schedule(feed);
 
   function listen() {
     const live = connect();
@@ -15,17 +27,21 @@ export function updates({ status, session, reached, events, draw }, {
       told = now();
       reached(told);
       act?.(e.data);
-      draw();
     });
     on("status", text => {
       const snapshot = JSON.parse(text);
       pending?.abort();
       session(false);
+      lastPoll = undefined;
       status(snapshot);
+      schedule(draw);
     });
-    on("happened", text => events.happened(JSON.parse(text), draw));
+    on("happened", text => {
+      events.happened(JSON.parse(text), news);
+      news();
+    });
     on("ping");
-    live.addEventListener("open", () => events.fresh(draw));
+    live.addEventListener("open", () => events.fresh(news));
     live.addEventListener("error", () => {
       if (live.readyState === EventSource.CLOSED) later(listen, 30_000);
     });
@@ -33,7 +49,7 @@ export function updates({ status, session, reached, events, draw }, {
 
   async function poll() {
     if (told === null || now() - told >= 40_000) {
-      if (told !== null) events.fresh(draw);
+      if (told !== null || lastPoll) events.fresh(news);
       pending = new AbortController();
       const { signal } = pending;
       try {
@@ -43,8 +59,15 @@ export function updates({ status, session, reached, events, draw }, {
           if (!reply.ok) throw new Error(reply.status);
           const snapshot = await reply.json();
           if (!signal.aborted) {
-            status(snapshot);
             reached(now());
+            // Like live.go, ignore the time at which the snapshot was taken.
+            const { taken, ...content } = snapshot;
+            const key = JSON.stringify(content);
+            if (lastPoll !== key) {
+              lastPoll = key;
+              status(snapshot);
+              schedule(draw);
+            }
           }
         }
       } catch (err) {
@@ -52,8 +75,10 @@ export function updates({ status, session, reached, events, draw }, {
       }
       pending = null;
     }
-    draw();
-    later(poll, 3000);
+    later(() => {
+      if (!scheduled) tick();
+      return poll();
+    }, 3000);
   }
 
   poll();

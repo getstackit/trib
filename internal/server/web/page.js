@@ -160,7 +160,7 @@ function drawWork(bad, measured) {
   put($("away"), away.summary(data));
 
   const about = pickedOf(matches, pieces);
-  events.look(about, draw);
+  events.look(about, feed);
   $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
     : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : view.find.trim() ? `with “${view.find.trim()}”` : "";
   const spot = spotOf(log, pieces);
@@ -248,9 +248,33 @@ async function showProjects() {
 }
 $("project").addEventListener("change", e => { location.href = below(e.target.value ? `../${encodeURIComponent(e.target.value)}/` : "../../"); });
 
-function draw() {
-  $("fresh").textContent = !reached ? "Loading"
+function freshness() {
+  const text = !reached ? "Loading"
     : since(reached) > 40 ? `Lost touch with trib serve ${age(since(reached))} ago` : "";
+  if ($("fresh").textContent !== text) $("fresh").textContent = text;
+}
+
+// A run uses events for its checks and its place on the river.
+function feed() {
+  if (spotted || view.show === "checking" || view.show.startsWith("run ")) draw();
+  else if (data?.stages) put($("happened"), events.draw(null));
+}
+
+let painted = 0;
+function tick() {
+  freshness();
+  if (!data?.stages || document.hidden) return;
+  // Most ages are in minutes. Running checks also show seconds.
+  if (Date.now() - painted >= 30_000) return draw();
+  if (plan?.bands.some(b => b.elapsed || b.batches?.length || b.places) || plan?.lanes.some(l => l.how === "moving") || view.show.startsWith("output ")) {
+    drawWork(false, dialsOf(data));
+    explained();
+  }
+}
+
+function draw() {
+  painted = Date.now();
+  freshness();
   code.follow(view.code, data?.queue?.forge?.commit_url);
   if (!data) return;
   // The view is in the address, so a reload keeps it. People choose when, because they may
@@ -682,6 +706,6 @@ addEventListener("popstate", arrive);
 arrive();
 updates({
   status: snapshot => { data = snapshot; },
-  session, events, draw,
-  reached: time => { reached = time; },
+  session, events, draw, feed, tick,
+  reached: time => { reached = time; freshness(); },
 });

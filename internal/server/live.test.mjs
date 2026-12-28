@@ -8,8 +8,8 @@ function feed(request) {
   const scheduled = Promise.withResolvers();
   updates({
     status: data => seen.push(data), reached() {}, draw() {},
-    session: ended => sessions.push(ended), events: { fresh() {} },
-  }, { request, connect: () => live, later: f => { timers.push(f); scheduled.resolve(); }, now: () => time });
+    session: ended => sessions.push(ended), events: { fresh() {} }, feed() {}, tick() {},
+  }, { request, frame: queueMicrotask, connect: () => live, later: f => { timers.push(f); scheduled.resolve(); }, now: () => time });
   return {
     seen, sessions, ready: scheduled.promise,
     send: data => live.dispatchEvent(new MessageEvent("status", { data: JSON.stringify(data) })),
@@ -42,4 +42,27 @@ test("a stalled stream falls back to polling and can recover during a poll", asy
   assert.equal(polls, 2);
   assert.deepEqual(page.seen, ["first", "live", "back"]);
   assert.ok(!page.sessions.includes(true));
+});
+
+test("heartbeats stay cheap and a burst paints only once", () => {
+  const live = new EventTarget(), frames = [], paints = [], events = [];
+  let beats = 0;
+  updates({
+    status() {}, reached() { beats++; }, session() {}, tick() {},
+    events: { happened: e => events.push(e) },
+    draw: () => paints.push("page"), feed: () => paints.push("feed"),
+  }, { request: () => new Promise(() => {}), connect: () => live, frame: f => frames.push(f) });
+  const send = (kind, data) => live.dispatchEvent(new MessageEvent(kind, { data: JSON.stringify(data) }));
+  send("ping");
+  assert.equal(beats, 1);
+  assert.equal(frames.length, 0);
+  send("happened", 1);
+  send("status", { queue: Array(1000).fill("work") });
+  send("happened", 2);
+  assert.equal(frames.length, 1);
+  frames.shift()();
+  send("happened", 3);
+  frames.shift()();
+  assert.deepEqual(events, [1, 2, 3]);
+  assert.deepEqual(paints, ["page", "feed"]);
 });
