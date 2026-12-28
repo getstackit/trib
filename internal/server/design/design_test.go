@@ -95,6 +95,7 @@ func TestPageDesign(t *testing.T) {
 		{"search keys, narrow window", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{900, 800}},
 		{"search keys, before the field", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{1399, 900}},
 		{"panel, pressing", "components/whole.html?check&press&state=busy", full},
+		{"panel, wide desktop", "components/whole.html?check&press&state=busy", size{1920, 1080}},
 		{"a very wide screen, dark", "components/whole.html?check&state=busy&away&theme=dark", size{2560, 1300}},
 		{"work waits long, phone", "components/whole.html?check&state=slow", phone},
 		{"what a commit has passed", "components/whole.html?check&press&state=proven&at=commits/" + strings.Repeat("0001", 10), wide},
