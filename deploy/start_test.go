@@ -1,0 +1,50 @@
+// Package deploy has no code of its own, only a test of the script that starts trib in the image.
+package deploy
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The script starts trib with nothing from the host in the environment, so a setting that isn't
+// passed on by name does nothing, and nobody is told.
+func TestWatchersGetTheirSettings(t *testing.T) {
+	settings := []string{"TRIB_ADAPTER_GITHUB_SUBMIT=approved", "TRIB_ADAPTER_GITHUB_TOKEN=one", "TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=two"}
+	for name, how := range map[string][]string{
+		"one project":      {"TRIB_REPO=a", "TRIB_DEPLOY_KEY=b"},
+		"several projects": {"TRIB_PROJECTS=a=b", "TRIB_WORKERS=:1", "TRIB_WORK_PASSWORD=c"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin, home := t.TempDir(), t.TempDir()
+			script, err := filepath.Abs("start")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for tool, does := range map[string]string{"trib": "env", "git": `mkdir -p repo`} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+does+"\n"), 0o755); err != nil { //nolint:gosec // it has to run
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.CommandContext(t.Context(), "sh", script, "watch")
+			cmd.Dir = home
+			cmd.Env = slices.Concat([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "SECRET=x"}, how, settings)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatal(err, string(out))
+			}
+			got := strings.Split(string(out), "\n")
+			for _, want := range settings {
+				if !slices.Contains(got, want) {
+					t.Errorf("trib doesn't get %s", want)
+				}
+			}
+			if slices.Contains(got, "SECRET=x") {
+				t.Error("trib gets what isn't meant for it")
+			}
+		})
+	}
+}
