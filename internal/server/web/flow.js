@@ -152,7 +152,7 @@ function banks({ bands, middle: x, height, ends }) {
 const drawn = new WeakMap(); // the dots of each river, by piece
 
 // inOrder says which line runs where, from the left. The higher up a stage leaves the branch,
-// the closer to it its line runs, so none cross. Lines that go to the same commit have their
+// the closer to it its line runs, so none cross. Of two from the same commit, the longer one is closer. Lines that go to the same commit have their
 // labels below each other.
 export function inOrder(lanes) {
   const from = l => l.from ?? Infinity, sorted = lanes.toSorted((a, b) => from(b) - from(a) || b.to - a.to);
@@ -291,7 +291,7 @@ function laneNodes(lane, lanes, x, branchAt, commits, spot) {
     if (!still.matches) hatch.append(svgNode("animateTransform", { attributeName: "patternTransform", type: "translate", additive: "sum", from: "0 0", to: `0 ${6 * up}`, dur: "1.2s", repeatCount: "indefinite" }));
     nodes.push(hatch, line(color, 2 * trunk + 1), line(`url(#${id})`, 2 * trunk - 1));
   } else nodes.push(line(color, 2.5, failed ? {} : { "stroke-dasharray": "1.5 5", "stroke-linecap": "round" }));
-  // The commits that trib looks through are on the line: rings can be it, small ones can't.
+  // The commits that trib looks through are on the line: a red ring can be to blame, gray is ruled out, and blue is being tested.
   for (const l of commits) if (lane.triage?.all.includes(l.from) && l.suspect && l.from !== to) nodes.push(svgNode("circle", { cx: x, cy: spot(l), class: l.suspect,
     ...{ trying: { r: 6, fill: "var(--water)", stroke: "var(--ground)" }, maybe: { r: 5, fill: "var(--ground)", stroke: "var(--bad)" }, cleared: { r: 4.5, fill: "var(--done)", stroke: "var(--ground)" } }[l.suspect], "stroke-width": 2 }));
   if (failed) nodes.push(svgNode("circle", { cx: x, cy: label, r: 5.5, fill: color, stroke: color, "stroke-width": 2.5 }),

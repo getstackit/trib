@@ -149,7 +149,7 @@ export function logLine(line, chosen, spotted, lanes) {
     beside.length ? el("span", "tags", here.length ? el("span", `here${line.all ? " all" : ""}`, ...here) : null, ...next) : null,
     ...labels.filter(l => !beside.includes(l)).map(([, b]) => b),
     line.title ? title(line) : null,
-    ["trying", "cleared"].includes(line.suspect) ? el("span", `detail ${line.suspect}`, line.suspect === "trying" ? "being tested" : "ruled out") : null,
+    (line.suspect === "trying" || line.suspect === "cleared" && !line.labels) ? el("span", `detail ${line.suspect}`, line.suspect === "trying" ? "being tested" : "ruled out") : null,
     line.brought ? el("span", "detail hotfix", "has the hotfix") : null,
     labels.length && (line.say || notes.length && !bad) ? el("span", "detail", [line.say, ...bad ? [] : notes].filter(Boolean).join(" · ")) : null,
     bad && notes.length ? el("span", "detail note bad", notes.join(" · ")) : null);
