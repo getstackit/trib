@@ -542,3 +542,25 @@ func TestRewrittenParentRequiresRestackingWaitingChild(t *testing.T) {
 	b.mustTick()
 	a.wantLanded("base top")
 }
+
+func TestABranchLockedInItsToolWaits(t *testing.T) {
+	a, b := stackedOn(t, "test")
+	a.onTop("bottom", "origin/main", "one")
+	a.onTop("top", "bottom", "two")
+	a.handOverBranch("bottom")
+	a.handOverBranch("top")
+	b.says(`{"branches": [{"name": "bottom", "on": "main"}, {"name": "top", "on": "bottom", "locked": "it is locked for now"}]}`)
+	b.mustTick()
+	b.mustTick()
+	if got := a.landed(); got != "bottom" {
+		t.Errorf("landed %q", got)
+	}
+	if q := a.queued(); len(q.Requests) != 1 || q.Requests[0].Reason != ReasonLocked || q.Requests[0].Why != "it is locked for now" {
+		t.Errorf("queue = %+v", q.Requests)
+	}
+	b.says(`{"branches": [{"name": "bottom", "on": "main"}, {"name": "top", "on": "bottom"}]}`)
+	b.mustTick()
+	if got := a.landed(); got != "bottom top" {
+		t.Errorf("landed %q after the lock was gone", got)
+	}
+}
