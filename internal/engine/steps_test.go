@@ -50,7 +50,7 @@ func TestCommitCanBeWaitedForInSteps(t *testing.T) {
 	if out, err = f.inSteps("slow", 0); err != nil {
 		t.Fatalf("%v, said\n%s", err, out)
 	}
-	if f.runs() != 1 || !strings.Contains(f.git("log", "-1", "--format=%B"), "good passed") {
+	if f.runs() != 1 || !hasEvidenceFor(f.git("log", "-1", "--format=%B"), "good") {
 		t.Errorf("ran %d times, and committed\n%s", f.runs(), f.git("log", "-1", "--format=%B"))
 	}
 }

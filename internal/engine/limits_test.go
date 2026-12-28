@@ -203,7 +203,7 @@ func TestTimeoutKeepsBatchTogether(t *testing.T) {
 				t.Fatalf("api %d, web %d, kept %v, failed %v", backend.api.Load(), backend.web.Load(), backend.kept.Load(), g.history.failed)
 			}
 			msg := b.git("show", "-s", "--format=%B", a.commits()[1])
-			if !strings.Contains(msg, "web passed") || !strings.Contains(msg, "api passed") || strings.Contains(msg, "failed=") {
+			if !hasEvidenceFor(msg, "web") || !hasEvidenceFor(msg, "api") || strings.Contains(msg, "failed=") {
 				t.Fatal(msg)
 			}
 		})

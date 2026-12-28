@@ -43,7 +43,7 @@ trib commit -m "Check the greeting"
 git log -1 --format=%B
 ```
 
-Look for a `Trib-Evidence: greeting passed` trailer in the message. Its key identifies the input files and command that passed.
+Look for a `Trib-Evidence: greeting` trailer in the message. Its key identifies the input files and command that passed.
 
 ## Verify main
 

@@ -108,7 +108,7 @@ func TestMemoryText(t *testing.T) {
 			t.Errorf("%d is %q, want %q", int64(m), got, want)
 		}
 	}
-	line := trailer("test", "k", time.Second, "linux/amd64")
+	line := trailer("test", evidenceKey("test", "command"), time.Second, "linux/amd64")
 	if got := afterMemory(line, 0); got != line {
 		t.Errorf("it says %q without knowing", got)
 	}

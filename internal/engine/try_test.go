@@ -36,8 +36,8 @@ func TestCommitDoesNotRepeatWhatCheckRan(t *testing.T) {
 	if ran := f.ran(); ran != "slow" {
 		t.Errorf("trib commit ran %q", ran)
 	}
-	for _, passed := range []string{"page passed", "slow passed"} {
-		if said := f.git("log", "-1", "--format=%B"); !strings.Contains(said, passed) {
+	for _, passed := range []string{"page", "slow"} {
+		if said := f.git("log", "-1", "--format=%B"); !hasEvidenceFor(said, passed) {
 			t.Errorf("no %q in\n%s", passed, said)
 		}
 	}

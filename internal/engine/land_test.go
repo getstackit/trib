@@ -542,7 +542,7 @@ func TestRefusedLandingIsShownAndDoesNotStopVerifying(t *testing.T) {
 			t.Errorf("ran the check %d times, want 2", a.runs())
 		}
 		// The pass was remembered across attempts, and so was its evidence.
-		if msg := a.git("log", "-1", "--format=%B", a.remoteMain()); !strings.Contains(msg, trailerName+": good passed") {
+		if msg := a.git("log", "-1", "--format=%B", a.remoteMain()); !hasEvidenceFor(msg, "good") {
 			t.Errorf("no evidence in:\n%s", msg)
 		}
 	}, a, b)

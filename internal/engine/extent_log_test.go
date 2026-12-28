@@ -12,7 +12,7 @@ func TestExtentLogBatchesMisses(t *testing.T) {
 	f := newFixture(t)
 	base := f.git("rev-parse", "HEAD")
 	f.write("old", "one\ntwo\nthree\n")
-	f.git("commit", "-qm", "add\n\n"+trailer("build", "abc", time.Second, ""))
+	f.git("commit", "-qm", "add\n\n"+trailer("build", evidenceKey("test", "command"), time.Second, ""))
 	add := f.git("rev-parse", "HEAD")
 	f.git("mv", "old", "new")
 	f.write("new", "one\ntwo\nthree\nfour\n")
