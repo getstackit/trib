@@ -318,3 +318,71 @@ func TestPreviewCleanup(t *testing.T) {
 		t.Errorf("without an answer about pull requests: %+v", p)
 	}
 }
+
+func TestMergedBranchesMatchGit(t *testing.T) {
+	f := newFixture(t)
+	root := f.git("rev-parse", "HEAD")
+	a := f.more("a")
+	b := f.more("b")
+	other := f.git("commit-tree", root+"^{tree}", "-p", root, "-m", "other")
+	merged := f.git("commit-tree", b+"^{tree}", "-p", root, "-p", b, "-m", "merge")
+	for name, id := range map[string]string{"main": merged, "alias": a, "one": a, "two": b, "other": other, "old": root} {
+		f.git("update-ref", protocol.Branches+name, id)
+	}
+	check := func(head string, calls int) {
+		t.Helper()
+		want, err := f.repo.run("for-each-ref", "--merged="+head, "--format=%(objectname) %(refname)", protocol.Branches)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := gitRuns(f.repo.Dir)
+		got, err := f.repo.mergedBranches(head)
+		if err != nil || got != want || gitRuns(f.repo.Dir)-before != calls {
+			t.Fatalf("got %q want %q (%v), calls %d", got, want, err, gitRuns(f.repo.Dir)-before)
+		}
+	}
+	check(merged, 0)
+	f.git("pack-refs", "--all")
+	f.git("update-ref", protocol.Branches+"one", other)
+	check(merged, 0)
+	f.git("replace", merged, root)
+	check(merged, 1)
+	f.git("replace", "-d", merged)
+	f.git("repack", "-ad")
+	check(merged, 1)
+}
+
+func BenchmarkMergedBranches(b *testing.B) {
+	r, tree := selectionTree(b, "sha1")
+	head, err := r.run("commit-tree", tree, "-m", "base")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, name := range []string{"main", "one", "two", "three", "four"} {
+		tip, err := r.run("commit-tree", tree, "-p", head, "-m", name)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if name == "main" {
+			head = tip
+		}
+		if _, err := r.run("update-ref", protocol.Branches+name, tip); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for _, method := range []string{"git", "local"} {
+		b.Run(method, func(b *testing.B) {
+			for b.Loop() {
+				var err error
+				if method == "git" {
+					_, err = r.run("for-each-ref", "--merged="+head, "--format=%(objectname) %(refname)", protocol.Branches)
+				} else {
+					_, err = r.mergedBranches(head)
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

@@ -138,6 +138,37 @@ func (l *lander) deleteLanded(ctx context.Context, ref string, now time.Time) er
 	return l.deleteBranches(ctx, old[:min(len(old), maxCleanup)])
 }
 
+// The same bounded graph used for queue scans identifies which tips
+// the target already has. Keep the ref order, including aliases, and
+// leave long histories and unknown graph shapes to Git in one batch.
+func (r Repo) mergedBranches(head string) (string, error) {
+	args := []string{"for-each-ref", "--merged=" + head, "--format=%(objectname) %(refname)", protocol.Branches}
+	if !isID(head) || !r.plainHistory() {
+		return r.run(args...)
+	}
+	list, ok := r.refList(protocol.Branches)
+	if !ok || strings.Count(list, "\n") > 64 {
+		return r.git(args...)
+	}
+	var tips []string
+	for line := range strings.Lines(list) {
+		id, _, _ := strings.Cut(line, " ")
+		tips = append(tips, id)
+	}
+	_, merged, ok := r.stackCommits(head, tips)
+	if !ok {
+		return r.git(args...)
+	}
+	var out strings.Builder
+	for line := range strings.Lines(list) {
+		id, _, _ := strings.Cut(line, " ")
+		if merged[id] {
+			out.WriteString(line)
+		}
+	}
+	return strings.TrimSuffix(out.String(), "\n"), nil
+}
+
 var cleanupFormat = "--format=%H %cI " + trailers(landedTrailer)
 
 // landedBranches lists the branches that head has all of. Those whose work trib landed are
@@ -145,7 +176,7 @@ var cleanupFormat = "--format=%H %cI " + trailers(landedTrailer)
 // branch isn't enough: this also goes for one that was just made and has no commits of its
 // own yet.
 func (l *lander) landedBranches(head string, after time.Duration) (all []LandedBranch, err error) {
-	out, err := l.repo.git("for-each-ref", "--merged="+head, "--format=%(objectname) %(refname)", protocol.Branches)
+	out, err := l.repo.mergedBranches(head)
 	if err != nil {
 		return nil, err
 	}
