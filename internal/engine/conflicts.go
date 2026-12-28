@@ -80,6 +80,13 @@ func (t *Trib) Conflicts(ctx context.Context, branch string) (*ConflictPreview, 
 // that both sides changed cleanly.
 func (r Repo) compareAll(ctx context.Context, head string, against []ConflictComparison, shared bool) error {
 	target := against[0].SHA
+	// With only the target to compare, a branch based on its current
+	// tip cannot conflict. Keep multi-tip warnings in one Git batch.
+	if len(against) == 1 && isID(head) && ctx.Err() == nil {
+		if on, known := r.nearAncestor(head, target); known && on {
+			return nil
+		}
+	}
 	// Warnings only need conflicts. The full preview also needs each
 	// merge base to find files changed cleanly on both sides.
 	batched := !shared && len(against) > 1 && r.batchConflicts(ctx, head, against)

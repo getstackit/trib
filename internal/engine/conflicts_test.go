@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -184,5 +186,62 @@ func TestBatchWaitingMerges(t *testing.T) {
 	}
 	if !l.fits[a] || !l.fits[b] || l.fits[c] || len(l.report.Returned) != 1 || l.report.Returned[0].Request != RequestID(c) {
 		t.Fatal(l.fits, l.report.Returned)
+	}
+}
+
+func TestAncestorConflictWarning(t *testing.T) {
+	f := newFixture(t)
+	base := f.git("rev-parse", "HEAD")
+	head := f.more("first")
+	next := f.more("next")
+	check := func(tip string, wantGit bool) {
+		t.Helper()
+		comparison := []ConflictComparison{{SHA: base}}
+		before := gitRuns(f.repo.Dir)
+		if err := f.repo.compareAll(t.Context(), tip, comparison, false); err != nil {
+			t.Fatal(err)
+		}
+		if (gitRuns(f.repo.Dir) > before) != wantGit || len(comparison[0].Conflicts) > 0 || comparison[0].Unrelated {
+			t.Fatal(tip, comparison, wantGit)
+		}
+	}
+	check(base, false)
+	check(head, false)
+	check(next, false)
+	f.git("replace", next, head)
+	check(next, true)
+}
+
+func BenchmarkAncestorConflictWarning(b *testing.B) {
+	r := Repo{Dir: b.TempDir()}
+	if err := os.CopyFS(r.Dir, os.DirFS(filepath.Join(templates(), "work"))); err != nil {
+		b.Fatal(err)
+	}
+	if err := firstCheckout(b.Context(), r, []byte("settings\n")); err != nil {
+		b.Fatal(err)
+	}
+	base, err := r.run("rev-parse", "HEAD")
+	if err != nil {
+		b.Fatal(err)
+	}
+	tip, err := r.run("commit-tree", "HEAD^{tree}", "-p", base, "-m", "new")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, method := range []string{"git", "walk"} {
+		b.Run(method, func(b *testing.B) {
+			against := []ConflictComparison{{SHA: base}}
+			for b.Loop() {
+				var err error
+				if method == "git" {
+					err = against[0].compare(b.Context(), r, tip, false)
+				} else {
+					err = r.compareAll(b.Context(), tip, against, false)
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
