@@ -22,13 +22,14 @@ const projectsVariable = "TRIB_PROJECTS"
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var dir, addr, connect, people string
 	var pages, watch bool
-	var page, share, scale, scaleWith string
+	var page, statusPage, share, scale, scaleWith string
 	var forWatch []string
 	if i := slices.Index(args, "--"); i >= 0 {
 		args, forWatch = args[:i], args[i+1:]
 	}
 	flags.BoolVar(&watch, "watch", false, "")
 	flags.StringVar(&page, "page", "", "")
+	flags.StringVar(&statusPage, "forge-status", "", "")
 	flags.StringVar(&share, "share", "", "")
 	flags.StringVar(&scale, "scale", "", "")
 	flags.StringVar(&scaleWith, "scale-with", "", "")
@@ -46,8 +47,8 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
 	}
-	if !watch && (page != "" || share != "" || scale != "" || scaleWith != "" || forWatch != nil) {
-		return errors.New("-page, -share, -scale, -scale-with and what comes after -- only go with -watch")
+	if !watch && (page != "" || statusPage != "" || share != "" || scale != "" || scaleWith != "" || forWatch != nil) {
+		return errors.New("-page, -forge-status, -share, -scale, -scale-with and what comes after -- only go with -watch")
 	}
 	if watch && pages {
 		return errors.New("-watch doesn't go with -pages")
@@ -57,7 +58,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	var watching *host.Watching
 	if watch {
-		watching = &host.Watching{Flags: forWatch, Page: page, PagePassword: os.Getenv(engine.PasswordVariable),
+		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable),
 			WorkPassword: os.Getenv(engine.WorkPasswordVariable), Shared: share, ScaleWith: scaleWith}
 		if scale != "" {
 			limits, err := engine.ParseScale(scale)

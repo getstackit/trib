@@ -42,9 +42,12 @@ func (h *Host) worksFor(r *http.Request, name string) bool {
 	return httpx.SameSecret(given, h.WorkPassword(name)) || h.worksForAll(r)
 }
 
-// pageOf returns the address of a project's page, or nothing.
-func (h *Host) pageOf(name string) string {
-	page := strings.TrimSuffix(h.Watching.Page, "/")
+// pageOf returns the address of a project's page that its watch asks, or nothing.
+func (h *Host) pageOf(name string) string { return h.under(h.Watching.Page, name) }
+
+// under returns the address of a project on the page of all of them, or nothing.
+func (h *Host) under(page, name string) string {
+	page = strings.TrimSuffix(page, "/")
 	if page == "" || h.isFirst(name) {
 		return page
 	}

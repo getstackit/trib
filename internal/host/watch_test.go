@@ -52,7 +52,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 func TestOneWorkerForAllProjects(t *testing.T) {
 	one, cloneOfOne := project(t, "'true'")
 	two, cloneOfTwo := project(t, "'true'")
-	_, srv := watching(t, host.Watching{Flags: []string{"-land"}}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
+	_, srv := watching(t, host.Watching{Flags: []string{"-land"}, StatusPage: "https://trib.example.com"}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
 
 	dir := t.TempDir()
 	git(t, dir, "init", "-q")

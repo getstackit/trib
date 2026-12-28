@@ -3,10 +3,23 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/getstackit/trib/adapter"
+)
+
+const (
+	// reportsAtLeast is how often trib looks at what it told the forge although nothing changed
+	// here, since some of it goes by the time.
+	reportsAtLeast = time.Minute
+	// reportsAgain is how long trib waits after the forge refused something, which doubles up to
+	// mostReportsAgain. A login that may not do it can't until a person changes that.
+	reportsAgain, mostReportsAgain = 10 * time.Second, 10 * time.Minute
+	// landedBefore is for what landed while nothing was running to say so.
+	landedBefore = 30 * time.Minute
 )
 
 // Reporting uses the watcher's local refs. A slow or unavailable forge must
@@ -19,20 +32,46 @@ func (t *Trib) reportToForge(parent context.Context, branch string, every time.D
 		defer close(done)
 		tick := time.NewTicker(max(5*time.Second, every))
 		defer tick.Stop()
-		since := time.Now().Truncate(time.Second)
+		since := time.Now().Add(-landedBefore)
 		sent := map[string]adapter.StatusRequest{}
+		var next time.Time
+		var refs, problem string
+		wait := reportsAgain
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if err := repo.sendProgress(ctx, branch, t.ForgeStatusURL, since, sent); err != nil && ctx.Err() == nil {
-					fmt.Fprintf(t.out, "could not publish commit status: %v\n", err)
-				}
 			}
+			now, err := repo.git("for-each-ref", "--format=%(objectname) %(refname)")
+			if err == nil && (problem != "" || now == refs) && time.Now().Before(next) {
+				continue
+			}
+			if err == nil {
+				err = repo.sendProgress(ctx, branch, t.ForgeStatusURL, since, sent)
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			refs, next = now, time.Now().Add(reportsAtLeast)
+			if err == nil {
+				problem, wait = "", reportsAgain
+				continue
+			}
+			if problem != err.Error() {
+				problem = err.Error()
+				fmt.Fprintf(t.out, "could not say on the forge how work is doing: %v\n", err)
+			}
+			next, wait = time.Now().Add(wait), min(2*wait, mostReportsAgain)
 		}
 	}()
 	return func() { cancel(); <-done }
+}
+
+// standing is what the forge shows about some work.
+type standing struct {
+	state, place  string
+	text, details string
 }
 
 func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.Time, sent map[string]adapter.StatusRequest) error {
@@ -53,40 +92,56 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 		return err
 	}
 	updates := map[string]adapter.StatusRequest{}
-	put := func(sha, state, description string) {
-		description = strings.Join(strings.Fields(description), " ")
-		if text := []rune(description); len(text) > 140 {
-			description = string(text[:139]) + "…"
+	put := func(sha string, p standing) {
+		text := strings.Join(strings.Fields(p.text), " ")
+		if all := []rune(text); len(all) > 140 {
+			if p.details == "" {
+				p.details = text
+			}
+			text = string(all[:139]) + "…"
 		}
-		updates[sha] = adapter.StatusRequest{Version: adapter.Version, Ask: "status", Remote: remoteName, Target: branch, Commit: sha, State: state, Description: description, URL: url}
+		updates[sha] = adapter.StatusRequest{Version: adapter.Version, Ask: "status", Remote: remoteName, Target: branch, Commit: sha,
+			State: p.state, Place: p.place, Description: text, Details: p.details, URL: url}
 	}
+	open := map[string]bool{}
 	if p := q.report.Pulls; p != nil && p.Error == "" {
-		for name, a := range p.Open {
-			if !a.Submit || a.Into != branch || a.Head == "" || a.Head != q.unlanded.tips[name] {
+		for _, name := range slices.Sorted(maps.Keys(p.Open)) {
+			a := p.Open[name]
+			if a.Head == "" || a.Head != q.unlanded.tips[name] {
 				continue
 			}
 			pull, err := r.pull(p, name, a.Head)
 			if err != nil {
 				return err
 			}
-			if pull != nil && pull.ApprovalReason() != "" {
-				put(a.Head, "pending", pull.ApprovalReason())
+			said, err := r.outside(q, name, a.Head, branch, head, pull)
+			if err != nil {
+				return err
 			}
+			put(a.Head, said)
+			open[a.Head] = true
 		}
 	}
-	for i, req := range q.Requests {
-		state, desc := progressText(q, req, i)
-		put(req.SHA, state, desc)
+	// What has no pull request has nobody who looks at it there.
+	ahead := 0
+	for _, req := range q.Requests {
+		if _, told := sent[req.SHA]; told || open[req.SHA] || req.Pull != nil {
+			put(req.SHA, standingOf(q, req, ahead))
+		}
+		if req.State == QueueStateWaiting || req.State == QueueStateChecking {
+			ahead++
+		}
 	}
 	for _, l := range landed {
-		if !l.Time.Before(since) && updates[string(l.Request)].Commit == "" {
-			put(string(l.Request), "success", "Landed on "+branch+" as "+short(l.Commit))
+		sha := string(l.Request)
+		if _, told := sent[sha]; !l.Time.Before(since) && updates[sha].Commit == "" && (told || l.pull) {
+			put(sha, standing{"success", adapter.PlaceLanded, "Landed on " + branch + " as " + short(l.Commit), ""})
 		}
 	}
 	for sha, prev := range sent {
 		if _, ok := updates[sha]; !ok {
 			if prev.State == "pending" {
-				put(sha, "error", "No longer queued for this commit")
+				put(sha, standing{"error", adapter.PlaceOutside, "No longer queued for this commit", ""})
 			} else {
 				delete(sent, sha)
 			}
@@ -101,41 +156,87 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 			return err
 		}
 		if !ans.Sent {
-			return fmt.Errorf("forge did not accept status for %s", short(sha))
+			return fmt.Errorf("the forge did not accept a status for %s", short(sha))
 		}
 		sent[sha] = update
 	}
 	return nil
 }
 
-func progressText(q *queueRead, req Request, i int) (string, string) {
-	state, desc := "pending", req.State.Text()
+// outside says how a pull request is doing that isn't in the queue.
+func (r Repo) outside(q *queueRead, name, sha, target, head string, pull *Pull) (standing, error) {
+	if pull.State != "approved" {
+		return standing{"pending", adapter.PlaceApproval, pull.missing(), ""}, nil
+	}
+	next, err := r.toQueue(q, Branch{Name: name, SHA: sha, Pull: pull}, target, head)
+	return standing{"pending", adapter.PlaceOutside, next, ""}, err
+}
+
+// missing is ApprovalReason for whoever looks at the pull request already.
+func (p *Pull) missing() string {
+	who := strings.Join(p.By, " and ")
+	switch p.State {
+	case "draft":
+		return "Waits until this isn't a draft any more"
+	case "refused":
+		return who + " asked for changes"
+	case "changed":
+		return "Changed since " + who + " approved it, so it waits for another approval"
+	}
+	return "Waits for an approval"
+}
+
+// standingOf says how work in the queue is doing, with how many others there are before it.
+func standingOf(q *queueRead, req Request, ahead int) standing {
 	switch req.State {
 	case QueueStateWaiting:
-		desc = fmt.Sprintf("%s, %d ahead", desc, i)
-	case QueueStateChecking:
-		if w := q.Worker; w != nil && (req.id() == w.Request || q.report.checking(req.id()) && q.report.Checking.Request == w.Request) {
-			var running, reused []string
-			for _, c := range w.Checks {
-				if c.State == CheckStateRunning {
-					running = append(running, c.Name)
-				}
-				if c.Evidence != "" || c.Reused {
-					reused = append(reused, c.Name)
-				}
-			}
-			if len(running) > 0 {
-				desc += ", running " + strings.Join(running, ", ")
-			}
-			if len(reused) > 0 {
-				desc += ", reused " + strings.Join(reused, ", ")
-			}
+		p := standing{"pending", adapter.PlaceLine, "Next in line", ""}
+		if ahead > 0 {
+			p.text = "In line behind " + plural(ahead, "other")
 		}
-	case QueueStateHeld:
-		desc += ". " + req.Why
+		if q.Stopped != nil {
+			p.text += ", and " + q.Stopped.String()
+		} else if by := q.Pause.LandingText(); by != "" {
+			p.text += ", and " + by
+		}
+		return p
+	case QueueStateChecking:
+		text, details := checksOf(q, req)
+		return standing{"pending", adapter.PlaceChecks, text, details}
 	case QueueStateReturned:
-		state = "failure"
-		desc = fmt.Sprintf("%s. Run trib explain -only %s. %s", desc, short(req.SHA), req.Why)
+		return standing{"failure", adapter.PlaceBack, "Handed back: " + req.Why, strings.TrimSpace(req.Why + "\n" + req.Next)}
+	case QueueStateHeld:
 	}
-	return state, desc
+	if req.Pull != nil && req.Reason == ReasonNeedsApproval && !slices.Contains([]string{"approved", ""}, req.Pull.State) && !req.Pull.over() {
+		return standing{"pending", adapter.PlaceApproval, req.Pull.missing(), ""}
+	}
+	return standing{"pending", adapter.PlaceLine, "Held: " + req.Why, strings.TrimSpace(req.Why + "\n" + req.Next)}
+}
+
+// checksOf says how far the checks of some work are, if they are the ones the watcher tells about.
+func checksOf(q *queueRead, req Request) (text, details string) {
+	w := q.Worker
+	if w == nil || len(w.Checks) == 0 || req.id() != w.Request && (!q.report.checking(req.id()) || q.report.Checking.Request != w.Request) {
+		return "Its checks are running", ""
+	}
+	passed, failed := 0, 0
+	var lines []string
+	for _, c := range w.Checks {
+		said := string(c.State)
+		switch {
+		case c.State == CheckStateFailed:
+			failed++
+		case c.Evidence != "" || c.Reused:
+			passed++
+			said = "passed before"
+		case c.State == CheckStatePassed:
+			passed++
+		}
+		lines = append(lines, c.Name+": "+said)
+	}
+	text = fmt.Sprintf("%d of %d checks passed", passed, len(w.Checks))
+	if failed > 0 {
+		text += fmt.Sprintf(", %d failed", failed)
+	}
+	return text, strings.Join(lines, "\n")
 }

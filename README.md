@@ -1635,15 +1635,17 @@ set `TRIB_ADAPTER_GITHUB_BOT` on the watcher.
 If approved work isn't queued, `trib status` and the dashboard say why and what to do.
 That can be `trib land`, changing the pull request's base, or waiting for the watcher.
 
-To show progress on GitHub, run the watcher with
-`-land -forge-status https://your-trib-dashboard.example` and give the
-GitHub adapter permission to write commit statuses. Without this flag
-the adapter only reads. Use a link without secrets. The repository can see
-the link and short descriptions of review holds, queue position, running
-and reused checks, failures and landings. TRIB publishes changes to the
-submitted commit under `TRIB / main` (or the target branch) and retries
-on the next update if GitHub is unavailable. These updates are best effort.
-Don't require this status for the watcher's push, as success follows landing.
+**Seeing it on GitHub.** Run the watcher with `-land -forge-status https://your-dashboard.example`,
+and each open pull request gets a check called `trib` that says where it stands: that it waits for
+an approval, how many are before it in line, how many of its checks have passed, why it was handed
+back, or which commit it landed as. The check has the comments that make sense then, and
+a link to the dashboard. Use one without secrets, since everybody who sees the repository sees it.
+
+Only a GitHub App may write checks, so give it read and write access to `checks`. With another login
+that may write commit statuses, trib uses one of those, `TRIB / main`. If it may do neither, trib
+says so in its log and tries again every 10 minutes. Work lands all the same. The check is
+only green once the work has landed, so a rule on `main` that requires it needs an exception
+for trib's own push. In the image, set `TRIB_FORGE_STATUS` to the address.
 
 trib can hold work until a person has approved its pull request. That takes an adapter for
 your forge, and the first one is for GitHub:
@@ -2851,6 +2853,9 @@ do it in your organization's settings, with
 - no webhook and no callback address
 - these repository permissions: read and write for contents and workflows, and read-only for pull
   requests and issues
+- read and write for checks too, if trib should [say on each pull request where it
+  stands](#asking-for-a-persons-approval). If you add that later, GitHub asks you to accept it for
+  each account where the app is installed
 
 Set `TRIB_ADAPTER_LOGIN_GITHUB_APP_ID` to its App ID, which is a number, and
 `TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY` to a private key that you generate there. Only the adapter that logs

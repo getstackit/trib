@@ -100,6 +100,7 @@ type Landing struct {
 	ID       string `json:"id,omitempty"`  // of this landing, as the events have it. Older ones have none
 
 	asked bool // trib knew which pull requests there were
+	pull  bool // it had one
 }
 
 // Queue is the work on its way to a branch.
@@ -256,6 +257,7 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 		l.Time, _ = time.Parse(time.RFC3339, f[1])
 		l.Title, _, _ = strings.Cut(f[3], "\n")
 		l.read(f[2])
+		l.pull = len(said(f[3], pullTrailer)) > 0
 		if l.Request != "" {
 			found = append(found, l)
 		}
