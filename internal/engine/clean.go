@@ -167,7 +167,7 @@ func (t *Trib) explain(ctx context.Context, c plannedCheck, passed, target strin
 		return lacks, "", err
 	}
 	c.all = true
-	answer, _, _, err = t.blameOne(ctx, strings.Fields(out), c, nil, 2)
+	answer, _, _, err = t.blameOne(ctx, strings.Fields(out), c, nil, 2, nil)
 	return lacks, answer, err
 }
 

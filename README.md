@@ -2951,6 +2951,10 @@ them for the one that broke it and prints its name. A merged branch counts as on
 commit. Before naming one, trib runs the check again on that commit and on the
 one before it, so that a flaky check doesn't get a commit blamed.
 
+The river in `trib serve` shows the search as a red line labelled **triaging**, from the last
+commit that passed to the one that failed. Beside its commits is which one is being tested and
+which are ruled out. `trib status -json` has the same under `searches`, as `trying` and `left`.
+
 `trib watch` keeps verifying new commits during the search, and drops the search
 once the check passes again. If the check turns out to be flaky, `trib watch` verifies
 the commit once more. If the search finds nothing to blame, the cause may be outside the

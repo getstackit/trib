@@ -690,6 +690,40 @@ func TestBlameNamesTheCulprit(t *testing.T) {
 	}
 }
 
+func TestBlameTellsHowFarItIs(t *testing.T) {
+	f := newFixture(t)
+	if err := f.run(); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"v", "broken", "x", "y", "z"} {
+		f.write(file, "")
+		f.git("add", ".")
+		f.git("commit", "-q", "-m", file)
+	}
+	p, err := f.plan("main", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	names := func(commits ...string) (all []string) {
+		for _, c := range commits {
+			all = append(all, f.git("log", "-1", "--format=%s", c))
+		}
+		return all
+	}
+	batch := strings.Fields(f.git("rev-list", "--reverse", "main~5..main"))
+	_, culprit, _, err := f.blameOne(context.Background(), batch, p.checks[0], nil, 1, func(left []string, trying string) {
+		told = append(told, strings.Join(names(trying), "")+" of "+strings.Join(names(left...), " "))
+	})
+	if err != nil || culprit != batch[1] {
+		t.Fatalf("culprit = %q, %v", culprit, err)
+	}
+	want := []string{"x of v broken x y z", "broken of v broken x", "v of v broken", "broken of broken", "v of broken"}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %q, want %q", told, want)
+	}
+}
+
 func TestBlameTreatsAMergeAsOneChange(t *testing.T) {
 	f := newFixture(t)
 	if err := f.run(); err != nil {
@@ -868,13 +902,19 @@ func TestOthersSeeWhatBroke(t *testing.T) {
 	a, _, hold, stop := watchHeldSearch(t)
 	eventually(t, "the search shows", func() bool {
 		s := a.see()
-		return s.State == "failed" && s.Checks[0].State == "failed" && len(s.Searches) == 1 && s.Searches[0].Answer == ""
+		return s.State == "failed" && s.Checks[0].State == "failed" && len(s.Searches) == 1 && s.Searches[0].Answer == "" && s.Searches[0].Trying != ""
 	})
+	if s := a.see().Searches[0]; s.Trying != hold.commit || !slices.Equal(s.Left, strings.Fields(a.git("rev-list", "--reverse", "main~3..main"))) {
+		t.Errorf("testing the middle one of three: %+v", s)
+	}
 	close(hold.release)
 	eventually(t, "the culprit shows", func() bool {
 		s := a.see()
 		return len(s.Searches) == 1 && s.Searches[0].Culprit == hold.commit
 	})
+	if s := a.see().Searches[0]; s.Trying != "" || len(s.Left) > 0 {
+		t.Errorf("still testing after the answer: %+v", s)
+	}
 	a.git("rm", "-q", "broken")
 	a.git("commit", "-q", "-m", "fix")
 	a.git("push", "-q", "origin", "main")

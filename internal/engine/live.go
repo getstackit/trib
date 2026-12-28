@@ -89,6 +89,10 @@ type SearchStatus struct {
 	Answer  string `json:"answer,omitempty"`  // empty while still looking
 	Culprit string `json:"culprit,omitempty"` // only if the search is sure
 	Fix     string `json:"fix,omitempty"`     // what trib is doing about the culprit
+	// Left are the commits that can still be to blame, oldest first, and Trying is the one that is
+	// being tested. That can also be the one before them, to make sure that it passes.
+	Left   []string `json:"left,omitempty"`
+	Trying string   `json:"trying,omitempty"`
 }
 
 // reporter publishes a report whenever it changes, without holding up the work
@@ -231,6 +235,15 @@ func (r *reporter) search(s SearchStatus) {
 			rep.Searches = append(rep.Searches, s)
 		} else {
 			rep.Searches[i] = s
+		}
+	})
+}
+
+// narrow says how far a search has got, unless it is over.
+func (r *reporter) narrow(command string, left []string, trying string) {
+	r.update(func(rep *Report) {
+		if i := slices.IndexFunc(rep.Searches, func(s SearchStatus) bool { return s.Command == command && s.Answer == "" }); i >= 0 {
+			rep.Searches[i].Left, rep.Searches[i].Trying = left, trying
 		}
 	})
 }

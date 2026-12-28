@@ -103,7 +103,13 @@ func (t *Trib) blame(ctx context.Context, branch string, p *plan, failing []plan
 		s.running[c.Asks()] = one
 		t.live.search(SearchStatus{Check: c.name, Command: c.Asks(), Among: len(batch)})
 		s.wg.Go(func() {
-			line, culprit, settled, err := t.blameOne(ctx, batch, c, found, 1)
+			line, culprit, settled, err := t.blameOne(ctx, batch, c, found, 1, func(left []string, trying string) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if ctx.Err() == nil { // or it would be said about the search that took its place
+					t.live.narrow(c.Asks(), left, trying)
+				}
+			})
 			if culprit != "" && t.reverts {
 				defer t.prepareRevert(ctx, branch, p.target, culprit, c, one)
 			}
@@ -203,9 +209,14 @@ func (s *searches) explained(commit string) bool {
 // runs the newest commit's version of the command throughout, so that it asks
 // the same question of every commit. The answer is settled unless the check gave
 // different results for the same commit. rounds is how often the culprit has to fail again, and
-// the commit before it to pass.
-func (t *Trib) blameOne(ctx context.Context, batch []string, c plannedCheck, found passes, rounds int) (line, culprit string, settled bool, err error) {
+// the commit before it to pass. Tell, if there is one, hears of each commit before that is tested, and
+// which can still be to blame.
+func (t *Trib) blameOne(ctx context.Context, batch []string, c plannedCheck, found passes, rounds int, tell func(left []string, trying string)) (line, culprit string, settled bool, err error) {
+	good, bad := 0, 0
 	passes := func(commit string) (bool, error) {
+		if tell != nil {
+			tell(slices.Clone(batch[good:bad+1]), commit)
+		}
 		job, err := t.job(ctx, c, commit)
 		if err != nil {
 			return false, err
@@ -218,7 +229,7 @@ func (t *Trib) blameOne(ctx context.Context, batch []string, c plannedCheck, fou
 		return "", "", false, err
 	}
 	// batch[bad] failed, and everything before batch[good] is taken to pass.
-	good, bad := 0, len(batch)-1
+	bad = len(batch) - 1
 	for good < bad {
 		mid := (good + bad) / 2
 		in, err := t.input(c, batch[mid])
