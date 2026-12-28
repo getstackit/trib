@@ -5,6 +5,9 @@ ignore: ["*.md", LICENSE, doc, .github]
 # Production's trib may not know these yet.
 optional: [checks.anywhere, checks.tests, stages.automatic]
 
+# While a batch is running, let idle workers start checks for the next one.
+predict_checks: true
+
 # With anywhere, a pass counts for landing whatever kind of machine it was on. Most of what
 # landing reuses comes from agents' machines, which needn't run Linux. The page check leaves it
 # out, since browsers differ, and hardly any of its passes come from there.
