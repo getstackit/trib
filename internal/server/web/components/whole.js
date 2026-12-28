@@ -58,6 +58,8 @@ if (benchmark) {
     if (document.getElementById("by").getClientRects().length || document.getElementById("bands").innerText !== "Queue empty")
       faults.push("An empty queue should show only its status above the branch");
   }
+  if (asked.has("forced") && (!matchMedia("(forced-colors: active)").matches || !document.querySelector("#list :is(.spot, .share, .gauges .length i)")))
+    faults.push("The forced colors example needs visible chart data");
   if (asked.get("state") === "manySessions") faults.push(...await checkHeartbeats());
   report([...broken, ...faults]);
 }
