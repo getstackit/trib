@@ -34,6 +34,7 @@ func inAHurry(t *testing.T, rules ...string) (a, b *fixture, staging, production
 	stop := b.watch()
 	t.Cleanup(stop)
 	eventually(t, "production passes", func() bool { return a.shared("confidence/production") == first })
+	eventually(t, "landing watcher reports", func() bool { return a.atRemote(protocol.Workers+"main") != "" })
 	a.push("other")
 	second = a.git("rev-parse", "main")
 	return a, b, staging, production, first, second
