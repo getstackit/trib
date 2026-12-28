@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""An example of trib's risk hook: work waits until the code's owners approved it.
+
+Copy it, change the rules, and put it on the PATH of the machine that runs `trib watch`. It
+needs Python 3 and git. Then say in trib.yaml:
+
+    hooks:
+      risk: { use: codeowners, required: true }
+
+The owners come from CODEOWNERS on the main branch, so a change to that file is approved by its
+owners as they were. Approving your own work doesn't count.
+"""
+import json
+import re
+import subprocess
+import sys
+
+# Work that an agent queued needs somebody's approval, also if nobody owns what it changes.
+AGENTS_NEED_REVIEW = True
+
+# Work that a person queued has to pass these checks too, by what it changes. For example,
+# {"/payments/": ["security-scan"]}, if trib.yaml has a check called security-scan.
+CHECKS_FOR_PEOPLE = {}
+
+# Who is in the teams that CODEOWNERS names, by their logins, such as
+# {"@acme/payments": ["ann", "kim"]}. trib only knows who approved, not which teams they are in.
+TEAMS = {}
+
+PLACES = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]  # GitHub takes the first of these
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def codeowners(head):
+    """The rules on main, as pairs of a pattern and its owners."""
+    there = git("ls-tree", "--name-only", head, "--", *PLACES).splitlines()
+    for place in PLACES:
+        if place in there:
+            lines = (line.split("#")[0].split() for line in git("show", f"{head}:{place}").splitlines())
+            return [(line[0], line[1:]) for line in lines if line]
+    raise SystemExit("there is no CODEOWNERS on the main branch")
+
+
+def matches(pattern, file):
+    """Whether a file is under a pattern of CODEOWNERS, which are nearly those of .gitignore."""
+    path = pattern.strip("/")
+    out = "" if "/" in pattern.rstrip("/") else "(.*/)?"
+    for part in re.findall(r"\*\*/|\*\*|\*|\?|[^*?]+", path):
+        out += {"**/": "(.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}.get(part) or re.escape(part)
+    if pattern.endswith("/"):
+        out += "/.*"
+    elif not path.endswith("/*"):  # docs/* has only what is right in docs
+        out += "(/.*)?"
+    return re.fullmatch(out, file, re.DOTALL) is not None
+
+
+def owners_of(file, rules):
+    """The last pattern that matches counts, and one without owners means that nobody has to approve."""
+    return next((owners for pattern, owners in reversed(rules) if matches(pattern, file)), [])
+
+
+def people(owners):
+    return {who.lstrip("@").lower() for owner in owners for who in TEAMS.get(owner, [owner])}
+
+
+def approved_by(pulls):
+    """Who approved all of the pull requests, several for a stack, and opened none of them."""
+    if not pulls:
+        return set()
+    approved = set.intersection(*({who.lower() for who in p.get("approved") or []} for p in pulls))
+    return approved - {p.get("by", "").lower() for p in pulls}
+
+
+def judge(work, rules):
+    approved = approved_by(work.get("pulls") or [])
+    missing = {}
+    for file in work["files"]:
+        owners = owners_of(file, rules)
+        if owners and not people(owners) & approved:
+            missing.setdefault(" or ".join(owners), file)
+    answer = {"commit": work["commit"], "level": "owned" if missing else "usual"}
+    if missing:
+        answer["approval"] = "needs " + ", and ".join(f"{who} for {file}" for who, file in missing.items())
+    elif AGENTS_NEED_REVIEW and work.get("queued") == "agent" and not approved:
+        answer["approval"] = "an agent queued it, so somebody has to approve it"
+    if work.get("queued") == "person":
+        checks = {check for pattern, names in CHECKS_FOR_PEOPLE.items() for check in names
+                  if any(matches(pattern, file) for file in work["files"])}
+        if checks:
+            answer["checks"] = sorted(checks)
+    return answer
+
+
+if __name__ == "__main__":
+    asked = json.load(sys.stdin)
+    rules = codeowners(asked["head"])
+    json.dump({"work": [judge(work, rules) for work in asked["work"]]}, sys.stdout)
