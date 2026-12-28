@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -24,21 +25,29 @@ func risky(t *testing.T, hook string, files ...string) (a, b *fixture) {
 
 func TestRiskyWorkIsTestedByItself(t *testing.T) {
 	a, b := risky(t, "risk", "one", "pay", "two", "three", "bad")
+	// Work can land between two snapshots. Hold the checks until
+	// the other machine sees the risk on the pending request.
+	if err := b.run(); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	resume := sync.OnceFunc(func() { close(release) })
+	b.backend = raceBackend{b.backend, func() { <-release }}
 	stop := b.watch()
 	defer stop()
-	seen := false
-	patiently(t, "all of it lands", func() bool {
+	defer resume()
+	eventually(t, "the queue shows the risk", func() bool {
 		for _, q := range a.queued().Requests {
 			if q.Branch == "add-pay" && q.Risk != nil {
-				seen = seen || q.Risk.String() == "risk: high, it is about money (tested by itself)"
+				return q.Risk.String() == "risk: high, it is about money (tested by itself)"
 			}
 		}
-		a.git("fetch", "-q", "origin")
+		return false
+	})
+	resume()
+	patiently(t, "all of it lands", func() bool {
 		return strings.Count(a.remote("ls-tree", "-r", "--name-only", "main"), "\n") >= 5
 	})
-	if !seen {
-		t.Error("the queue doesn't say how risky it is")
-	}
 	for line := range strings.SplitSeq(b.said(), "\n") {
 		if strings.Contains(line, " together (") && strings.Contains(line, "add-pay") {
 			t.Error(line)
