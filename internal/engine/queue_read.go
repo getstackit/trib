@@ -134,6 +134,11 @@ func (r Repo) queueDetails(branch, head string) (*Queue, error) {
 		if b.Pull.over() && b.Started != nil && b.Started.After(*b.Pull.Ended) {
 			b.Pull = nil // somebody has begun again
 		}
+		if b.Pull != nil && b.Pull.State == "approved" {
+			if b.Next, err = r.toQueue(read, *b, branch, head); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if rep.Stacks != nil {
 		q.Stacks = &rep.Stacks.StackSource

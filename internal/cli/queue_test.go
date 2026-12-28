@@ -35,7 +35,7 @@ func TestQueueStackMembers(t *testing.T) {
 	q := &engine.Queue{
 		Branches: []engine.Branch{
 			{Name: "base", SHA: "abc", Title: "submitted", Pull: &engine.Pull{Number: 1}},
-			{Name: "asks", SHA: "new", Title: "more work", Pull: &engine.Pull{Number: 2, URL: "https://forge.example/asks"}},
+			{Name: "asks", SHA: "new", Title: "more work", Pull: &engine.Pull{Number: 2, State: "approved", URL: "https://forge.example/asks"}, Next: "Run trib land on asks."},
 			{Name: "old", Pull: &engine.Pull{Number: 3, Ended: &ended, State: "closed"}},
 		},
 		Requests: []engine.Request{
@@ -48,7 +48,7 @@ func TestQueueStackMembers(t *testing.T) {
 	var out strings.Builder
 	writeQueue(&out, q)
 	got := out.String()
-	for _, want := range []string{"more work (asks)", "https://forge.example/asks", "pull request #3 was closed", "1 waiting to land", "1 of 1, submitted", "built on middle (git)", "trib explain -only base", "good @ 12345678"} {
+	for _, want := range []string{"more work (asks)", "#2 is approved: https://forge.example/asks\n           Run trib land on asks.\n", "https://forge.example/asks", "pull request #3 was closed", "1 waiting to land", "1 of 1, submitted", "built on middle (git)", "trib explain -only base", "good @ 12345678"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
 		}

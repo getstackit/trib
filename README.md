@@ -1574,7 +1574,8 @@ or the adapter name). For work with file changes, `evidence` maps first-stage
 checks to commit IDs and `unproven` lists checks without matching evidence.
 These describe the branch tip. The worker checks the actual merge separately
 and can reuse evidence if the inputs still match. A request's `next` gives
-recovery guidance when available.
+recovery guidance when available. A branch has one if its pull request is approved
+but not queued.
 
 A configured stacks adapter can identify an unsubmitted parent, even after a
 rewrite. Submit that parent too. Without an adapter, Git ancestry only orders
@@ -1607,6 +1608,9 @@ label in label mode, closing the pull request or marking it draft withdraws the
 automatic request. A new head needs a matching review. A failed check leaves
 the request handed back until a fix is pushed or you withdraw and resubmit.
 Manual requests still follow the ordinary approval rules.
+
+If approved work isn't queued, `trib status` and the dashboard say why and what to do.
+That can be `trib land`, changing the pull request's base, or waiting for the watcher.
 
 To show progress on GitHub, run the watcher with
 `-land -forge-status https://your-trib-dashboard.example` and give the

@@ -2,10 +2,19 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
+
+// refFlag is what a command needs to be about another branch than main.
+func refFlag(target string) string {
+	if target == "main" {
+		return ""
+	}
+	return " -ref " + quote(target)
+}
 
 const reviewRequired = "TRIB checks the pull request again automatically once the review issue is resolved."
 
@@ -17,10 +26,7 @@ func (q *Queue) nextSteps(target string) {
 		r := &q.Requests[i]
 		byName[r.Branch] = r
 	}
-	ref := ""
-	if target != "main" {
-		ref = " -ref " + quote(target)
-	}
+	ref := refFlag(target)
 requests:
 	for _, r := range byName {
 		if r.State != "held" && r.State != "returned" {
@@ -89,4 +95,70 @@ func (r *Request) returnedStep(target, ref string) string {
 		step += fmt.Sprintf(" To retry the same commits on %s, run trib land%s -again.", r.Branch, ref)
 	}
 	return step
+}
+
+// toQueue says why approved work isn't in the queue and how it gets there. The watcher may
+// queue approved pull requests by itself, but not all of them, see lander.submitPulls.
+func (r Repo) toQueue(q *queueRead, b Branch, target, head string) (string, error) {
+	covered := func(member StackPull) bool { return member.Branch == b.Name && member.SHA == b.SHA }
+	for _, req := range q.Requests {
+		if req.Stack != nil && slices.ContainsFunc(req.Stack.Members, covered) {
+			return "", nil // the request says how the whole stack is doing
+		}
+		if (req.State == QueueStateWaiting || req.State == QueueStateChecking) && q.unlanded.has(req.SHA, b.Name) {
+			return fmt.Sprintf("It lands with %s, which is queued and includes it.", req.Branch), nil
+		}
+	}
+	land, pull, open := "trib land"+refFlag(target), b.Pull, q.report.Pulls.Open[b.Name]
+	if open.Submit && !pull.Stacked && pull.Into == target {
+		return r.queuesItself(q, b, land, head)
+	}
+	// Whoever knows that the watcher queues approved work has to hear why it leaves this out.
+	auto := ""
+	if open.Submit && pull.Stacked {
+		auto = " The watcher leaves pull requests in a stack to you."
+	}
+	switch {
+	case b.Hotfix != "":
+		return fmt.Sprintf("It isn't queued. Run trib land -hotfix %s on %s.", quote(b.Hotfix), b.Name), nil
+	case pull.Stacked && pull.Into == target:
+		return fmt.Sprintf("It isn't queued.%s Run %s on %s, or %s --stack from the top of its stack to land all of that.", auto, land, b.Name, land), nil
+	case pull.Stacked:
+		return fmt.Sprintf("It isn't queued.%s Run %s --stack from the top of its stack.", auto, land), nil
+	case pull.Into != target:
+		then := fmt.Sprintf("run %s on %s", land, b.Name)
+		if open.Submit {
+			then = "the watcher queues it"
+		}
+		if q.unlanded.tips[pull.Into] != "" {
+			return fmt.Sprintf("It isn't queued, because it goes into %s. Once that has landed, change its base to %s and %s.", pull.Into, target, then), nil
+		}
+		return fmt.Sprintf("It isn't queued, because it goes into %s. To land it on %s, change its base and %s.", pull.Into, target, then), nil
+	}
+	return fmt.Sprintf("It isn't queued, and approval alone doesn't do that here. Run %s on %s.", land, b.Name), nil
+}
+
+// queuesItself is for a pull request that the watcher takes, which it does each time it looks
+// at the queue. So this mostly says what keeps it from that.
+func (r Repo) queuesItself(q *queueRead, b Branch, land, head string) (string, error) {
+	// What lander.submitPull refuses would never get there.
+	reverted, err := r.lost(b.SHA, head)
+	if err != nil {
+		return "", err
+	}
+	quarantined, err := r.quarantined(b.SHA, head)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case reverted != "" || quarantined != "":
+		return fmt.Sprintf("It isn't queued, because work on it was taken out again. Run %s on %s to see how to bring that back.", land, b.Name), nil
+	case q.Pause.refuses():
+		return "It isn't queued, because handing over work is paused. The watcher queues it after trib resume.", nil
+	case q.Worker == nil || q.Worker.State == WorkerStateQuiet:
+		return "It isn't queued, because the watcher isn't running. It queues this once it is back.", nil
+	case q.report.Pulls.Error != "":
+		return fmt.Sprintf("It isn't queued, because the watcher can't ask %s about it. It queues this once that works again.", q.report.Pulls.From), nil
+	}
+	return "It isn't queued yet. The watcher does that by itself.", nil
 }
