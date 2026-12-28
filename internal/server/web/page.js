@@ -58,23 +58,28 @@ function spotOf(log, pieces) {
 }
 
 const mobile = matchMedia("(max-width: 899px)");
-let opener, cursor = "";
+let opener, modal = null, cursor = "";
 
-// On phones only the sheet takes input. Search results stay beside the search field.
-function sheet(open) {
-  const pane = $("pane");
-  if (open === pane.classList.contains("sheet")) return;
-  pane.classList.toggle("sheet", open);
-  (open ? pane : $("work")).append($("events"));
-  for (const n of document.querySelectorAll("header, main > :not(#work), #work > :not(#pane)")) n.inert = open;
-  if (open) {
-    opener = document.activeElement;
-    pane.setAttribute("role", "dialog");
-    pane.setAttribute("aria-modal", "true");
-    $("close").focus({ preventScroll: true });
+// Only the top sheet takes input. Keep the dropdown popover available above it.
+function sheet(next) {
+  if (next === modal) return;
+  const pane = $("pane"), events = $("events");
+  if (modal) {
+    modal.removeAttribute("role");
+    modal.removeAttribute("aria-modal");
+  }
+  if ((next === pane) !== pane.classList.contains("sheet")) {
+    pane.classList.toggle("sheet", next === pane);
+    (next === pane ? pane : $("work")).append(events);
+  }
+  for (const n of document.querySelectorAll("body > [role=status], header, main > :not(#work), #work > *")) n.inert = Boolean(next && n !== next);
+  modal = next;
+  if (modal) {
+    opener = modal === events ? $("panel") : document.activeElement;
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    $(modal === events ? "raise" : "close").focus({ preventScroll: true });
   } else {
-    pane.removeAttribute("role");
-    pane.removeAttribute("aria-modal");
     // What led here may have been drawn again since.
     const again = opener?.isConnected ? opener : [...document.querySelectorAll("[data-key]")].find(n => n.dataset.key === opener?.dataset.key);
     again?.focus({ preventScroll: true });
@@ -165,11 +170,11 @@ function drawWork(bad, measured) {
   $("work").classList.toggle("finding", Boolean(matches));
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
   $("close").hidden = Boolean(looked.quiet);
-  sheet(mobile.matches && !looked.quiet && !matches);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(spot));
   besides = Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
+  sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);
   put($("list"), content);
   cursor = at;
   if (cursor) tip(plan.dots.find(d => d.piece.name === cursor && d.band === document.activeElement.dataset.show));
@@ -194,7 +199,7 @@ function drawPanel() {
   root.classList.toggle("paneled", open);
   $("events").hidden = !mobile.matches && !open;
   $("panel").setAttribute("aria-expanded", String(open));
-  $("raise").textContent = raised ? "Show less" : "Events";
+  $("raise").textContent = panel.overlay() ? "Close" : raised ? "Show less" : "Events";
 }
 
 function togglePanel() {
@@ -436,6 +441,7 @@ $("work").addEventListener("click", e => {
   tip();
   // Picking the same again in the river changes nothing. Close lets go of it.
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
+  if (panel.overlay()) panel.toggle(besides);
   if (!again) show(to.show, name);
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();
@@ -503,8 +509,12 @@ $("bands").addEventListener("keydown", e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.matches("select, textarea")) return;
-  if (view.code) return; // the drawer has all keys
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.key !== "Escape" && e.target.matches("select, textarea")) return;
+  if (view.code || document.querySelector(":popover-open")) return;
+  if (panel.overlay()) {
+    if (e.key === "Escape") { e.preventDefault(); togglePanel(); }
+    return;
+  }
   if (e.key === "Escape") {
     if (e.target === $("find")) e.target.blur();
     if (cursor) tip();
@@ -526,7 +536,11 @@ document.addEventListener("keydown", e => {
     if (next) { e.preventDefault(); next.focus(); }
   }
 });
-mobile.addEventListener("change", () => { pin(); draw(); });
+mobile.addEventListener("change", () => {
+  if (panel.overlay()) panel.toggle(besides);
+  pin();
+  draw();
+});
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);
   draw();
@@ -583,12 +597,19 @@ $("feed").addEventListener("change", () => {
 $("panel").addEventListener("click", togglePanel);
 panel.resized(() => draw());
 $("raise").addEventListener("click", () => {
+  if (panel.overlay()) return togglePanel();
   navigation.toggle("events");
   draw();
 });
 $("happened").addEventListener("click", e => {
   const act = e.target.closest("[data-events]")?.dataset.events, n = Number(e.target.closest("[data-event]")?.dataset.event);
   if (act) return void events[act](draw);
+  if (mobile.matches && !view.open.has("events") && !modal && e.target.closest("summary")) {
+    e.preventDefault();
+    navigation.toggle("events");
+    navigation.toggle(e.target.closest("details").dataset.key, true);
+    return draw();
+  }
   if (!n || e.target.closest("ol, .what, .links")) return;
   // Highlighting can replace the summary before the browser toggles it.
   const entry = e.target.closest("details");

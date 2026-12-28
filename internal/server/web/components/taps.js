@@ -25,6 +25,7 @@ import * as workers from "./taps/workers.js";
 function stepsFor() {
   // Choose by request so a missing control fails its own step.
   const asked = new URLSearchParams(location.search);
+  if (asked.has("overlay")) return events.overlay;
   if (asked.has("person")) return account.everywhere;
   if (asked.has("away")) return away.everywhere;
   switch (asked.get("state")) {
