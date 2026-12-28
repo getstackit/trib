@@ -40,8 +40,8 @@ func TestStalePassHistoryLeavesConfidenceUnchanged(t *testing.T) {
 	f.git("commit", "-qm", "next")
 	next := f.git("rev-parse", "HEAD")
 	tx := git.Transaction{
-		{Ref: "refs/tags/confidence/fast", Old: old, New: next},
-		{Ref: protocol.Passes + "fast", New: next}, // another verifier already created it
+		git.Update("refs/tags/confidence/fast", old, next),
+		git.Update(protocol.Passes+"fast", "", next), // another verifier already created it
 	}
 	if err := f.repo.publishVerification(t.Context(), tx, false); err == nil {
 		t.Fatal("accepted stale pass history")

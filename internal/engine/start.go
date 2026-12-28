@@ -230,7 +230,7 @@ func (t *Trib) Drop(ctx context.Context, target string) error {
 		}
 		for _, m := range requests {
 			if m.branch == branch && (m.name == branch || m.name == earlierName(branch, m.head)) {
-				withdraw = append(withdraw, git.RefUpdate{Ref: git.Ref(m.ref), Old: string(m.id)})
+				withdraw = append(withdraw, git.Delete(git.Ref(m.ref), string(m.id)))
 			}
 		}
 	}
@@ -265,10 +265,10 @@ func (t *Trib) tell(ctx context.Context, branch string, next announcement, old *
 	if err != nil {
 		return err
 	}
-	tx := git.Transaction{{Mode: git.FastForward, Ref: git.Branch(branch), New: next.head}}
+	tx := git.Transaction{git.Advance(git.Branch(branch), next.head)}
 	tx = append(tx, withdraw...)
 	push := func(ref, prior string) error {
-		return t.repo.commands().Push(ctx, remoteName, append(tx, git.RefUpdate{Ref: git.Ref(ref), Old: prior, New: id}))
+		return t.repo.commands().Push(ctx, remoteName, append(tx, git.Update(git.Ref(ref), prior, id)))
 	}
 	if old != nil {
 		return push(old.ref, old.id)

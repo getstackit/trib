@@ -127,7 +127,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 		}
 		tip = pack.commit(progressSubject, string(data), before...)
 		// It only gets there if nobody else wrote something in the meantime.
-		tx = append(tx, git.RefUpdate{Ref: git.Ref(l.ref), Old: l.tip, New: tip})
+		tx = append(tx, git.Update(git.Ref(l.ref), l.tip, tip))
 	}
 	changed := map[string]bool{}
 	for _, e := range batch {
@@ -142,7 +142,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			if reports[ref] == "" {
 				reports[ref] = pack.commit(progressSubject, string(e.now))
 			}
-			tx = append(tx, git.RefUpdate{Mode: git.Force, Ref: git.Ref(ref), New: reports[ref]})
+			tx = append(tx, git.Overwrite(git.Ref(ref), reports[ref]))
 		}
 		if e.about == "" || l.writer != nil && !changed[e.about] {
 			continue // or the ref says that already, and a newer one may have changed it since
@@ -155,7 +155,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			}
 			reports[ref] = pack.commit(progressSubject, string(data))
 		}
-		tx = append(tx, git.RefUpdate{Mode: git.Force, Ref: git.Ref(ref), New: reports[ref]})
+		tx = append(tx, git.Overwrite(git.Ref(ref), reports[ref]))
 	}
 	if err := pack.store(ctx); err != nil {
 		return nil, err

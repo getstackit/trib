@@ -95,7 +95,7 @@ func localMirrors(tx git.Transaction) git.Transaction {
 		if strings.HasPrefix(u.Ref.String(), protocol.Requests) || strings.HasPrefix(u.Ref.String(), "refs/heads/"+protocol.RequestBranches) {
 			continue
 		}
-		mirror := func(ref string) { local = append(local, git.RefUpdate{Mode: git.Force, Ref: git.Ref(ref), New: u.New}) }
+		mirror := func(ref string) { local = append(local, git.Overwrite(git.Ref(ref), u.Target())) }
 		if branch, ok := u.Ref.BranchName(); ok {
 			mirror(protocol.Branches + branch)
 			if !isHotfixBranch(branch) {

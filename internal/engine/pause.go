@@ -138,7 +138,7 @@ func (l *lander) paused(ctx context.Context) (bool, error) {
 	if p != nil && !p.any() && l.lifted != p.id {
 		l.lifted = p.id // the remote may not let it do this, so it only tries once
 		ref := git.Branch(protocol.PauseBranch(l.branch))
-		if err := l.repo.commands().Push(ctx, remoteName, git.Transaction{{Ref: ref, Old: p.id}}); err != nil {
+		if err := l.repo.commands().Push(ctx, remoteName, git.Transaction{git.Delete(ref, p.id)}); err != nil {
 			fmt.Fprintf(l.out, "could not delete %s: %v\n", protocol.PauseBranch(l.branch), err)
 		}
 	}
@@ -295,7 +295,7 @@ func (t *Trib) changePause(ctx context.Context, target string, change func(p *Qu
 		if err != nil {
 			return err
 		}
-		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{{Ref: git.Branch(protocol.PauseBranch(target)), Old: old, New: id}})
+		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Branch(protocol.PauseBranch(target)), old, id)})
 		if err == nil {
 			t.sayPause(p, w)
 			return nil

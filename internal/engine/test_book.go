@@ -358,7 +358,7 @@ func (r *testRecorder) share(ctx context.Context) error {
 			return err
 		}
 		if r.shared {
-			err = r.repo.commands().Push(ctx, remoteName, git.Transaction{{Ref: git.Ref(ref), Old: old, New: id}})
+			err = r.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Ref(ref), old, id)})
 			if err != nil && try < 3 && strings.Contains(err.Error(), "stale info") {
 				if err := r.repo.fetchRefs(ctx, mirrorFetchArgs([]string{"+" + protocol.Tests + "*:" + protocol.Tests + "*"})); err != nil {
 					return err

@@ -341,7 +341,7 @@ func testReportsFollowFromEvents(t *testing.T, machines func(*testing.T) (*fixtu
 	}
 	r.record(changing([]Event{{Kind: "third"}}, "queue/main", []byte(`{"n":2,"list":["x","y"]}`))...)
 	// What can't get there takes the events that depend on it along, but not the others.
-	never := git.Transaction{{Mode: git.FastForward, Ref: "refs/heads/main", New: "HEAD~99"}}
+	never := git.Transaction{git.Advance("refs/heads/main", "HEAD~99")}
 	if err := r.flush(ctx, never, Event{Kind: "never"}); err == nil {
 		t.Fatal("it got there")
 	}
@@ -513,11 +513,11 @@ func TestShortenKeepsNewestVisibleEvents(t *testing.T) {
 
 func TestLocalMirrors(t *testing.T) {
 	tx := git.Transaction{
-		{Mode: git.FastForward, Ref: "refs/heads/main", New: "merge"},
-		{Ref: protocol.Requests + "main/topic", Old: "marker"},
-		{Ref: "refs/heads/" + protocol.RequestBranches + "main/other", Old: "marker"},
-		{Ref: git.Branch(hotfixBranch("prod")), Old: "tip"},
-		{Ref: protocol.Events + "main", Old: "last", New: "next"},
+		git.Advance("refs/heads/main", "merge"),
+		git.Delete(protocol.Requests+"main/topic", "marker"),
+		git.Delete("refs/heads/"+protocol.RequestBranches+"main/other", "marker"),
+		git.Delete(git.Branch(hotfixBranch("prod")), "tip"),
+		git.Update(protocol.Events+"main", "last", "next"),
 	}
 	want := "update refs/trib/branches/main merge\nupdate refs/remotes/origin/main merge\ndelete refs/trib/branches/trib/hotfix/prod\nupdate refs/trib/events/main next\n"
 	if got := localMirrors(tx).UpdateRefInput(); got != want {

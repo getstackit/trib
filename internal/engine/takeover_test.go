@@ -140,7 +140,7 @@ func TestOlderWatchOnlyLands(t *testing.T) {
 	a.push("x")
 	head := a.git("rev-parse", "HEAD")
 	report := changing(nil, "queue/main", []byte(`{"n":1}`))
-	with := func(name string) git.Transaction { return git.Transaction{{Ref: git.Branch(name), New: head}} }
+	with := func(name string) git.Transaction { return git.Transaction{git.Update(git.Branch(name), "", head)} }
 	if err := older.flush(ctx, with("landed"), report...); err != nil {
 		t.Fatal(err)
 	}

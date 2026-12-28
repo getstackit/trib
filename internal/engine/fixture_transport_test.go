@@ -103,7 +103,7 @@ func pushFixture(here Repo, args []string) (bool, error) {
 		return false, nil
 	}
 	// Never replay the remote transaction after it succeeded.
-	if head && !setRef(here, remoteBranchRef(branch), tx[0].New) {
+	if head && !setRef(here, remoteBranchRef(branch), tx[0].Target()) {
 		return true, fmt.Errorf("could not update tracking branch for %s", branch)
 	}
 	return true, nil
@@ -141,7 +141,7 @@ func fixtureBranchPush(here Repo, args []string) git.Transaction {
 			return nil
 		}
 	}
-	return git.Transaction{{Ref: branch, Old: old, New: id, Mode: git.WithLease}}
+	return git.Transaction{git.Update(branch, old, id)}
 }
 
 // Exercise the real Git transport in publication tests. Only plain local

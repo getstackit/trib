@@ -79,9 +79,9 @@ func (l *lander) submitPull(ctx context.Context, ref, branch, head string, pull 
 	if err != nil {
 		return err
 	}
-	tx := git.Transaction{{Ref: git.Ref(protocol.RequestPrefix(l.branch) + branch), New: id}}
+	tx := git.Transaction{git.Update(git.Ref(protocol.RequestPrefix(l.branch)+branch), "", id)}
 	if notice != nil {
-		tx = append(tx, git.RefUpdate{Ref: git.Ref(notice.ref), Old: notice.id})
+		tx = append(tx, git.Delete(git.Ref(notice.ref), notice.id))
 	}
 	return l.repo.commands().Push(ctx, remoteName, tx)
 }
