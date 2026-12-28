@@ -79,7 +79,7 @@ func plainOrigin(here Repo) (Repo, bool) {
 }
 
 // Keep simulations on their own transaction writer. For an ordinary
-// fixture Git checks all leases in a single update-ref transaction.
+// fixture check all leases together before publishing any refs.
 func pushFixture(here Repo, args []string) (bool, error) {
 	if _, simulated := parties.Load(here.Dir); simulated {
 		return false, nil
@@ -99,8 +99,13 @@ func pushFixture(here Repo, args []string) (bool, error) {
 	if !ok || !preparePush(here, remote, tx, copyLooseHistory) {
 		return false, nil
 	}
-	if _, err := remote.commands().Input(context.Background(), tx.UpdateRefInput(), "update-ref", "--stdin"); err != nil {
-		return false, nil
+	input := tx.UpdateRefInput()
+	if done, err := publishFixture(remote, input); err != nil {
+		return true, err
+	} else if !done {
+		if _, err := remote.commands().Input(context.Background(), input, "update-ref", "--stdin"); err != nil {
+			return false, nil
+		}
 	}
 	// Never replay the remote transaction after it succeeded.
 	if head && !setRef(here, remoteBranchRef(branch), tx[0].Target()) {
