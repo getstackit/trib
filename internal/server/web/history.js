@@ -127,3 +127,14 @@ export function unproven(all) {
   }
   return days.size ? { days: [...days.values()], work: all.filter(l => l.evidence === "none").toReversed() } : null;
 }
+
+// reviews counts the work of each day by who approved it: somebody else, only its author, or
+// nobody. Missing is how much landed without a record of that. It is null if none has one.
+export function reviews(all) {
+  const days = new Map(), known = all.filter(l => l.review);
+  for (const l of known) {
+    const day = dayStart(l.time), d = days.get(day) ?? { day, reviewed: 0, own: 0, none: 0, of: 0 };
+    days.set(day, { ...d, [l.review]: d[l.review] + 1, of: d.of + 1 });
+  }
+  return days.size ? { days: [...days.values()], missing: all.length - known.length } : null;
+}

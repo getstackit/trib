@@ -26,7 +26,8 @@
 .share.again, .key .again { background: var(--bad); }
 .share.approval, .key .approval { background: var(--ink); }
 .share.ran, .key .ran { background: var(--new); }
-.share:is(.kept, .without), .key :is(.kept, .without) { background: var(--ink); }
+.share:is(.kept, .without, .reviewed), .key :is(.kept, .without, .reviewed) { background: var(--ink); }
+.share.unreviewed, .key .unreviewed { background: var(--new); }
 .chart.small { margin-top: var(--near); }
 .small .plot { height: 2.75rem; margin: 4px 4px 0; }
 .small .spot { width: 6px; height: 6px; margin: 0 0 -3px -3px; }

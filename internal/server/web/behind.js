@@ -2,7 +2,7 @@
 // history.json, which is only asked for while somebody looks.
 import { below } from "./address.js";
 import { dialsOf, memory, took } from "./dials.js";
-import { dayStart, hours, kinds, landings, laterName, laterRuns, runs, saved, ticks, unproven, without } from "./history.js";
+import { dayStart, hours, kinds, landings, laterName, laterRuns, reviews, runs, saved, ticks, unproven, without } from "./history.js";
 import { flakes, outages } from "./parts.js";
 import { rangeOf } from "./parts/dials.js";
 import { causes } from "./parts/causes.js";
@@ -77,6 +77,19 @@ function eachHour(past, now) {
   const counts = all.map(at => past.landings.filter(l => new Date(l.time).setMinutes(0, 0, 0) === at).length), most = Math.max(4, ...counts) * 1.15;
   const text = `${plural(counts.reduce((a, b) => a + b, 0), "piece")} of work landed in the last ten hours.`;
   return part("Landed each hour", text, columns({ says: text, levels: [], all: all.map((at, i) => ({ at: hourName(at), text: counts[i] || "", parts: [{ kind: "", size: counts[i] / most }] })) }));
+}
+
+// withReview has how much of each day's work somebody looked at before it landed.
+function withReview(past, now) {
+  const c = reviews(past.landings);
+  if (!c) return null;
+  const most = 1.15 * Math.max(...c.days.map(d => d.of)), own = c.days.some(d => d.own), today = c.days.at(-1);
+  const says = d => `${d.reviewed} of ${d.of} reviewed${d.own ? `, ${d.own} self-approved` : ""}`;
+  const looks = [["reviewed", "reviewed by somebody else"], ["own", "self-approved"], ["unreviewed", "no review"]];
+  return part("Changes with a review", c.missing ? `Leaves out ${plural(c.missing, "change")} without a record of reviews.` : "",
+    columns({ says: `${dayName(today.day, now)}, ${says(today)}.`, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: `${d.reviewed} of ${d.of}`, title: says(d),
+      parts: looks.map(([look]) => ({ kind: look, size: (d[look] ?? d.none) / most })) })) }),
+    key(looks.filter(([look]) => look !== "own" || own)));
 }
 
 // trendOf puts into words where the time of a check goes.
@@ -186,7 +199,7 @@ export function view(data, dial, now = Date.now()) {
   if (!d) return [el("p", "none", "trib doesn’t measure this here.")];
   const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
   const waits = past ? null : el("p", "none", problem || "Loading");
-  const all = { landing: () => [past && eachHour(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
+  const all = { landing: () => [past && eachHour(past, now), past && withReview(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
     first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
   return [top, guidance(d), dial === "ready" ? null : waits, ...all[dial](), about].filter(Boolean);
 }

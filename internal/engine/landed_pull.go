@@ -45,6 +45,29 @@ func (r Repo) landedPulls(p *Pulls, work []workCommit) ([]LandedPull, error) {
 	return found, nil
 }
 
+// Who reviewed work that landed, for PastLanding.
+const (
+	reviewedByOthers = "reviewed"
+	reviewedByAuthor = "own" // whoever opened the pull request approved it, and nobody else did
+	notReviewed      = "none"
+)
+
+// reviewOf says that of all that a landing brought. A stack is only reviewed if somebody else
+// approved each part that has an approval of its own.
+func reviewOf(pulls []LandedPull) string {
+	review := notReviewed
+	for _, l := range pulls {
+		switch {
+		case len(l.Approved) == 0:
+		case len(l.Approved) == 1 && l.Approved[0] == l.By:
+			return reviewedByAuthor
+		default:
+			review = reviewedByOthers
+		}
+	}
+	return review
+}
+
 // trailer says that on one line. The names and the address come from the forge, so they are
 // escaped to keep them from saying anything else.
 func (l LandedPull) trailer() string {

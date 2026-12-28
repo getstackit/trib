@@ -53,9 +53,15 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 	for _, p := range pulls {
 		trailers = append(trailers, p.trailer())
 	}
+	// Without this nobody could tell work without a pull request from work of an older trib, or
+	// of a project where trib doesn't know. What trib does by itself has none to begin with.
+	asked := ""
+	if l.report.Pulls != nil && !q.special() {
+		asked = fmt.Sprintf(" pulls=%d", len(pulls))
+	}
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
-	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), landedBy(l.version, clock.checked))
+	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), asked, landedBy(l.version, clock.checked))
 	return l.repo.makeLanding(tree, head, q, together, trailers, waited, fields)
 }
 
