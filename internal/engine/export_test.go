@@ -75,6 +75,6 @@ func TestProveLeavesOutWhatWasDisproved(t *testing.T) {
 		b.schedule.interval = time.Millisecond
 		stop := b.watch()
 		defer stop()
-		eventually(t, "the pass doesn't count", func() bool { return b.known(head)[0] == "fast/good:none" })
+		eventually(t, "the pass doesn't count", func() bool { return a.known(head)[0] == "fast/good:none" })
 	}, a, b)
 }
