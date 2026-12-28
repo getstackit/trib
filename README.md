@@ -3145,9 +3145,14 @@ up to 100 pieces of work, and starts in a clone that has the commits:
 ```json
 {"version": 1, "event": "risk", "repo": "shop", "branch": "main", "head": "4f1c…",
  "work": [{"commit": "9ab2…", "branch": "faster-checkout", "title": "Retry failed payments",
-           "author": "Kim", "files": ["payments/retry.go"], "review": "reviewed",
+           "author": "Kim", "person": "Kim", "agents": ["codex"], "queued": "agent",
+           "files": ["payments/retry.go"], "review": "reviewed",
            "pulls": [{"number": 32, "url": "https://…", "by": "kim", "approved": ["ann"]}]}]}
 ```
+
+`queued` says whether an `agent` or a `person` handed the work over, and is missing if trib took it
+from an approved pull request by itself. `agents` are the tools that worked on it. This is
+[what the work says about itself](#who-made-each-change), so it doesn't stop anybody who wants to hide it.
 
 `review` is `reviewed` if somebody else approved the work, `own` if only whoever opened its pull
 request did, and `none` if nobody has or there is no pull request. `pulls` has the open pull requests,
