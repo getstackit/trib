@@ -256,6 +256,8 @@ looking by itself.
   let you press the button on your own pull requests, which include those that your agents
   open with your account. An agent with your account can write it too, so give agents an
   account of their own if you want to rule that out.
+- **Asking for more.** `/trib land`, `/trib cancel` and `/trib retry` in a comment
+  [queue the work, take it out and try it again](README.md#asking-for-a-persons-approval).
 - A comment doesn't say which commit it is about. It counts for what trib had seen on the
   branch by then, and only until that changes. If you comment within seconds of a push, trib
   may ask for another approval.
@@ -556,6 +558,12 @@ An open pull in a `pulls` answer can set `submit: true` and supply the exact
 `head` to request submission after approval. Only do so for same-repository
 branches and explicit project opt-in. Withdrawing selection withdraws the
 automatic request. Always return current reviews, including refusals.
+
+Give `cancelled` the time when somebody last asked there to take the pull request out of the
+queue. trib withdraws what was handed over before then, by hand too. Leave out `submit` until
+somebody approves it or asks for it after that. Give `again` the time when somebody last asked
+for it to land or to be retried. If trib handed that head back before then, it tries it once more.
+Only count people who may change the repository.
 
 With `trib watch -land -forge-status URL` the watcher separately asks the
 forge adapter for `status` with version 1, remote, target, commit, state

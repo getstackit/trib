@@ -179,7 +179,7 @@ func (l *lander) recheck(ctx context.Context, head string, work []Request) (bool
 		return false, err
 	}
 	for _, q := range work {
-		if q.autoPull != 0 && (!contains(requests, q.SHA) || !l.selected(q)) {
+		if q.autoPull != 0 && (!contains(requests, q.SHA) || !l.selected(q)) || l.cancelled(q) {
 			return false, nil
 		}
 		if !q.consolidated() {
