@@ -191,12 +191,15 @@ go test ./internal/engine -run '^TestStackitProgressiveLanding$' -count=1 -v
 
 ```json
 {"pulls": [{"branch": "add-report", "into": "main", "number": 12, "title": "Add a report",
-  "url": "https://github.com/o/r/pull/12", "draft": false, "head": "5db743e8…",
+  "url": "https://github.com/o/r/pull/12", "author": "bo", "draft": false, "head": "5db743e8…",
   "reviews": [{"by": "ann", "says": "approved", "commit": "5db743e8…"}]}]}
 ```
 
 That runs `trib-forge-github` for `adapters: {forge: github}`. Give at most one open pull
 request for each branch: the one into the target, or else the newest.
+
+`author` is who opened it, if the forge knows. trib records that and who approved it when it lands
+the work.
 
 `reviews` has the last word of each person who may change the repository: `approved` or
 `changes`, and the full hash of the commit they looked at. If the forge doesn't know that, give

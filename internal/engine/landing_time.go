@@ -46,6 +46,13 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 		return "", err
 	}
 	trailers = append(slices.Clone(trailers), madeBy(work, q.handedBy).trailers()...)
+	pulls, err := l.repo.landedPulls(l.report.Pulls, work)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range pulls {
+		trailers = append(trailers, p.trailer())
+	}
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
 	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), landedBy(l.version, clock.checked))

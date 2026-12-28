@@ -69,8 +69,8 @@ func TestPulls(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := adapter.PullsAnswer{Pulls: []adapter.Pull{
-		{Head: "c5", Branch: "mine", Into: "work", Number: 6, Title: "Mine", Draft: true, Reviews: []adapter.Review{{By: "ann", Says: "approved", Commit: "c5"}}},
-		{Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Reviews: []adapter.Review{
+		{Head: "c5", Branch: "mine", Into: "work", Number: 6, Title: "Mine", Author: "ann", Draft: true, Reviews: []adapter.Review{{By: "ann", Says: "approved", Commit: "c5"}}},
+		{Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Author: "ann", Reviews: []adapter.Review{
 			{By: "bo", Says: "approved", Commit: "c2"}, {By: "ann", Says: "approved", Time: time.Date(2026, 12, 23, 21, 58, 13, 0, time.UTC)}}},
 	}}
 	if !reflect.DeepEqual(got, want) {

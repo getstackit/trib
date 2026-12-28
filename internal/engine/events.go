@@ -51,6 +51,8 @@ type Event struct {
 	ID       string   `json:"id,omitempty"` // of a promotion, pull request or landing request
 	State    string   `json:"state,omitempty"`
 	URL      string   `json:"url,omitempty"`
+	// Pulls are the pull requests that landed work came from, with who approved them.
+	Pulls []LandedPull `json:"pulls,omitempty"`
 
 	StageAttempt int64 `json:"stage_attempt,omitempty"` // n of the stage-checking event
 	Automatic    bool  `json:"automatic,omitempty"`     // known to be automatic, see EVENTS.md

@@ -276,6 +276,7 @@ func (o *observer) arrived(from, to string) (events []Event, err error) {
 			e.Kind, e.Commits = CommitReverted, []string{c.Reverts}
 		case c.Branch != "":
 			e.Kind, e.Branch, e.Seconds, e.Among, e.Run, e.Base, e.Landing = WorkLanded, c.Branch, c.Waited, c.Together, c.Run, c.parent, c.landing
+			e.Pulls = c.Pulls
 		}
 		events = append(events, e)
 	}

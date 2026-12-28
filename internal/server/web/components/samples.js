@@ -6,6 +6,10 @@ const minutes = n => ago(n * 60);
 let made = 0;
 const sha = () => (++made).toString(16).padStart(4, "0").repeat(10);
 
+// cameFrom has the pull requests of a few commits: one that somebody else approved, one that its
+// author did, and a stack that was approved as a whole.
+const opened = (number, by, ...approved) => ({ number, by, url: `https://forge.example/shop/pull/${number}`, approved });
+const cameFrom = { 1: [opened(28, "sam", "ann")], 3: [opened(24, "lee", "lee")], 4: [opened(20, "ann"), opened(21, "ann"), opened(22, "ann", "jo", "lee")] };
 const titles = ["Show delivery dates in the basket", "Cache the price list", "Say which card was declined", "Sort search results by price",
   "Load product photos later", "Keep the basket for a week", "Send receipts as plain text too", "Check addresses before paying", "Round totals the same way everywhere",
   "Remove the old checkout", "Let people change their email", "Count views of each product", "Describe the orders API", "Move prices to their own table"];
@@ -16,7 +20,7 @@ const all = (names, state = "passed", more) => names.map(name => ({ name, state,
 // snapshot is a quiet moment: everything passed, and production is a few commits behind.
 export function snapshot(change = () => {}) {
   made = 0;
-  const commits = titles.map((title, i) => ({ sha: sha(), title, author: people[i % 4], time: minutes(9 + i * 26), waited: 150 + 40 * i, together: 1 }));
+  const commits = titles.map((title, i) => ({ sha: sha(), title, author: people[i % 4], time: minutes(9 + i * 26), waited: 150 + 40 * i, together: 1, pulls: cameFrom[i] }));
   const at = i => commits[i].sha;
   const took = (i, by, of) => ({ commit: at(i), by, time: commits[i].time, checks: Object.entries(of).map(([name, seconds]) => ({ name, state: "passed", seconds })) });
   const stage = (name, i, names, timings) => ({ name, state: "passed", behind: i, tagged: at(i), target: at(i), checks: all(names), timings, searches: [], outages: [] });
@@ -426,7 +430,7 @@ export const events = {
     event("check-started", 9.7, "landing Add a search box to the header (search/box): test started", { run: "4", branch: "search/box", check: "test" }), event("check-passed", 9.4, "landing Add a search box to the header (search/box): vet passed in 12s", { run: "4", branch: "search/box", check: "vet", seconds: 12 }),
     event("check-interrupted", 4.2, "landing Add a search box to the header (search/box): test was interrupted after 5m33s on worker-7f9c: its worker went quiet", { run: "4", branch: "search/box", check: "test", seconds: 333, worker: "worker-7f9c", why: "its worker went quiet" }),
     event("check-started", 4.2, "landing Add a search box to the header (search/box): test started", { run: "4", branch: "search/box", check: "test" }), event("check-passed", 3, "landing Add a search box to the header (search/box): test passed in 1m6s", { run: "4", branch: "search/box", check: "test", seconds: 66 }),
-    event("work-landed", 3, "landed: Add a search box to the header (search/box) as 00010001", { run: "4", branch: "search/box", title: "Add a search box to the header", by: "ann", commit: landed }),
+    event("work-landed", 3, "landed: Add a search box to the header (search/box) as 00010001", { run: "4", branch: "search/box", title: "Add a search box to the header", by: "ann", commit: landed, pulls: [opened(32, "ann", "jo")] }),
     event("work-checking", 1, "checking: Send mail from a queue", { run: "3", branch: "mail/queue", title: "Send mail from a queue", by: "kim", base: landed }),
     event("check-started", 1, "test started", { run: "3", branch: "mail/queue", check: "test" }),
     ...[["work-checking", 1.6, "trying to land: Round totals in the cart (cart/total), 4 together", { branch: "cart/total", title: "Round totals in the cart", by: "sam", base: landed, among: 4 }], ["check-started", 1.5, "landing Round totals in the cart (cart/total) and 3 more: test started"],

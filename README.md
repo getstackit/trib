@@ -1618,6 +1618,17 @@ An approval is for one commit. If anything changes after that, the work needs an
 Handing it over doesn't count as a change. If someone asks for changes, the work is
 handed back until they approve or withdraw that, and a draft waits until it is ready.
 
+When the work lands, trib writes down which pull request it came from and who approved it. The page
+shows both in the history, `trib events` says them, and `trib status -json` has them as `pulls` of
+the commit. They are in the `Trib-Pull` trailer of the landing, so `git log` has them too:
+
+```
+Trib-Pull: 32 by=kim approved=ann url=https://github.com/acme/shop/pull/32
+```
+
+If the author approved it without anybody else, the page says so. Work without a `Trib-Pull`
+trailer had no pull request, or an older trib landed it.
+
 **Closing a pull request without merging it stops the work**, even while its checks run. It is
 handed back, and so is other work that includes its commits, until you reopen it or somebody
 opens another one. Only a branch that was rewritten without those commits counts as new work.

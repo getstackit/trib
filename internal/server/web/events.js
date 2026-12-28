@@ -3,6 +3,7 @@ import { activity, checkText, isBad, isCheck, namesLanding, outcome, problemEven
 import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
+import { approvalOf, pullLink } from "./parts/pull.js";
 import { around, failedRun, headlineOf, runIcon, runOf } from "./runs.js";
 import { el, isWeb, length, list, plural, short } from "./words.js";
 
@@ -157,6 +158,7 @@ function links(e, raw = false) {
     a.href = e.url;
     links.push(a);
   }
+  for (const p of e.pulls ?? []) links.push(pullLink(p, `#${p.number}${approvalOf(p) ? ` ${approvalOf(p)}` : ""}`));
   if (e.kind === "stage-failed" && e.stage) links.push(jump("View stage", "stage " + e.stage));
   if (e.worker) links.push(jump("Worker " + e.worker.split("-").at(-1), "worker " + e.worker));
   if (raw && e.run && e.run !== about.run) links.push(jump("View run", "run " + e.run));

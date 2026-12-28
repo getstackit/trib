@@ -11,6 +11,8 @@ import (
 	"github.com/getstackit/trib/internal/protocol"
 )
 
+// pullTrailer names a pull request. A request that trib made for one has only its number, and a
+// landing has who approved it too, see LandedPull.
 const pullTrailer = "Trib-Pull"
 
 // selected fails closed if the adapter stopped answering or the pull was

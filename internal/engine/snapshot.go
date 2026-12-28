@@ -38,6 +38,8 @@ type Commit struct {
 	Waited   float64 `json:"waited,omitempty"`   // seconds since it was handed over
 	Together int     `json:"together,omitempty"` // how much landed on the same checks, this included
 	Run      string  `json:"run,omitempty"`      // the landing run that they were in, unless an older trib landed it
+	// Pulls are the pull requests that it came from.
+	Pulls []LandedPull `json:"pulls,omitempty"`
 	// These name the commits that this one deals with, if trib made it to do that.
 	Quarantined []string `json:"quarantined,omitempty"` // it quarantined these
 	Back        []string `json:"back,omitempty"`        // it put these back
@@ -366,6 +368,7 @@ func (r Repo) historyWithQueue(ref string, skip, n int, q *Queue) ([]Commit, err
 		if f[4] != "" {
 			l.read(f[4])
 			c.Branch, c.Waited, c.Together, c.Run, c.landing = l.Branch, l.Waited, l.Together, l.Run, l.ID
+			c.Pulls = readLandedPulls(said(f[10], pullTrailer))
 		}
 		if collect && len(landed) < keepTimings {
 			if !ordinaryLanding(f[9], f[10], f[4]) || f[4] != "" && l.Request == "" {
