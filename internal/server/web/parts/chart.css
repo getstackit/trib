@@ -5,6 +5,7 @@
 .plot > .rule { display: flex; align-items: flex-end; }
 /* The numbers of a scale stand beside what is drawn, not under it. */
 .chart:has(.rule) > :not(.columns) { margin-left: var(--scale); }
+.chart:not(.small) > :not(.columns) { margin-right: var(--near); }
 .plot:not(.columns) > .rule { left: calc(-1 * var(--scale)); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -14,6 +15,8 @@
 .marks { position: relative; height: 1.5rem; color: var(--quiet); font-size: var(--small); line-height: 1.5rem; }
 .marks:not(.columns) span { position: absolute; white-space: nowrap; }
 .columns { display: flex; gap: 0; padding-left: var(--scale); }
+/* Keep a little room after the last tick label even when an hour fills its column. */
+.columns { padding-right: var(--near); }
 .columns > :is(.column, span:not(.rule)) { flex: 0 1 6rem; text-align: center; }
 .columns > .apart { margin-left: var(--apart); }
 /* Over the rules, which would run through the numbers. */
