@@ -61,7 +61,7 @@ func promoteCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	return writePromotionPreview(os.Stdout, preview, last)
 }
 
-// askedValues reads -with name=value. After an @, the value is the file that has it.
+// askedValues reads -with name=value.
 func askedValues(with []string) (map[string]string, error) {
 	values := map[string]string{}
 	for _, one := range with {
@@ -71,13 +71,6 @@ func askedValues(with []string) (map[string]string, error) {
 		}
 		if _, twice := values[name]; twice {
 			return nil, fmt.Errorf("-with has %s twice", name)
-		}
-		if file, ok := strings.CutPrefix(value, "@"); ok {
-			data, err := os.ReadFile(file)
-			if err != nil {
-				return nil, err
-			}
-			value = string(data)
 		}
 		values[name] = value
 	}

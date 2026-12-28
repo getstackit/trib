@@ -1,13 +1,12 @@
 // Command trib-deploy-github-release releases a commit on GitHub, for trib promote. It makes
-// the tag of the version that was asked for, waits until a workflow of the repository has
-// made the release for that tag, and puts the notes in it.
+// the tag of the version that was asked for, and waits until a workflow of the repository
+// has made the release for that tag.
 //
 // It uses the login of trib-forge-github, which needs to write contents. If that can read
 // actions too, a workflow that fails ends the promotion at once.
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -47,11 +46,9 @@ type object struct {
 }
 
 type release struct {
-	ID      int64
 	Tag     string `json:"tag_name"`
 	HTMLURL string `json:"html_url"`
 	Draft   bool
-	Body    string
 }
 
 func failed(format string, args ...any) (adapter.DeployAnswer, error) {
@@ -60,7 +57,7 @@ func failed(format string, args ...any) (adapter.DeployAnswer, error) {
 
 // deploy is asked again and again until it is done, so it only does what is still missing.
 func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a adapter.DeployAnswer, err error) {
-	tag, notes := strings.TrimSpace(req.With["version"]), strings.TrimSpace(req.With["notes"])
+	tag := strings.TrimSpace(req.With["version"])
 	switch {
 	case tag == "":
 		return failed("it needs a version: add asks: [version] to the stage in trib.yaml")
@@ -70,7 +67,7 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	commit, err := tagged(ctx, r, tag)
 	switch {
 	case errors.Is(err, github.ErrNotFound):
-		if err := makeTag(ctx, r, tag, cmp.Or(notes, tag), req.Commit); err != nil {
+		if err := makeTag(ctx, r, tag, req.Commit); err != nil {
 			return a, fmt.Errorf("making the tag %s: %w", tag, err)
 		}
 	case err != nil:
@@ -94,16 +91,8 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	if err != nil {
 		return a, err
 	}
-	if !strings.Contains(plain(made.Body), plain(notes)) {
-		if err := r.Send(ctx, http.MethodPatch, fmt.Sprintf("/releases/%d", made.ID), map[string]string{"body": notes}, nil); err != nil {
-			return a, fmt.Errorf("adding the notes: %w", err)
-		}
-	}
 	return adapter.DeployAnswer{State: adapter.Deployed, URL: made.HTMLURL}, nil
 }
-
-// plain is a text without how its lines end, which GitHub can change.
-func plain(text string) string { return strings.ReplaceAll(strings.TrimSpace(text), "\r\n", "\n") }
 
 // tagged says which commit a tag is for.
 func tagged(ctx context.Context, r github.Repo, tag string) (string, error) {
@@ -119,9 +108,9 @@ func tagged(ctx context.Context, r github.Repo, tag string) (string, error) {
 	return own.Object.SHA, err
 }
 
-func makeTag(ctx context.Context, r github.Repo, tag, message, commit string) error {
+func makeTag(ctx context.Context, r github.Repo, tag, commit string) error {
 	var made object
-	if err := r.Send(ctx, http.MethodPost, "/git/tags", map[string]string{"tag": tag, "message": message, "object": commit, "type": "commit"}, &made); err != nil {
+	if err := r.Send(ctx, http.MethodPost, "/git/tags", map[string]string{"tag": tag, "message": tag, "object": commit, "type": "commit"}, &made); err != nil {
 		return err
 	}
 	return r.Send(ctx, http.MethodPost, "/git/refs", map[string]string{"ref": "refs/tags/" + tag, "sha": made.SHA}, nil)

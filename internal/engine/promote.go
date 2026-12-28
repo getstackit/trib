@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/protocol"
@@ -49,25 +50,20 @@ type Ask struct {
 	With map[string]string `json:"with,omitempty"`
 }
 
-// mostAsked is how much people can say in all. A step gets it as variables, which can't be
-// much longer, and everybody who reads the repository fetches it.
-const mostAsked = 60_000
+// mostAsked is how long each can be. Every clone of the repository gets them with the
+// promotions, so a text such as release notes belongs where the release is.
+const mostAsked = 200
 
 // lacks says what is wrong with what somebody said, by what the stage asks for.
 func (a Ask) lacks(stage Stage) string {
-	size := 0
 	for _, name := range stage.Asks {
 		value := a.With[name]
 		if strings.TrimSpace(value) == "" {
 			return fmt.Sprintf("%s asks for %s; say each with -with, such as -with %s=...", stage.Name, strings.Join(stage.Asks, " and "), name)
 		}
-		if strings.ContainsRune(value, 0) {
-			return name + " isn't text"
+		if len(value) > mostAsked || strings.ContainsFunc(value, unicode.IsControl) {
+			return fmt.Sprintf("%s has to be one line of at most %d bytes; keep longer texts where the release is", name, mostAsked)
 		}
-		size += len(value)
-	}
-	if size > mostAsked {
-		return fmt.Sprintf("%s is too much to pass on: %d bytes, and %d can be", strings.Join(stage.Asks, " and "), size, mostAsked)
 	}
 	for _, name := range slices.Sorted(maps.Keys(a.With)) {
 		if !slices.Contains(stage.Asks, name) {
@@ -85,24 +81,12 @@ func (a Ask) variables() (vars []string) {
 	return vars
 }
 
-// Said lists that for people, with the start of what is long.
+// Said lists that for people.
 func (a Ask) Said() (said []string) {
 	for _, name := range slices.Sorted(maps.Keys(a.With)) {
-		said = append(said, name+" "+brief(a.With[name]))
+		said = append(said, name+" "+a.With[name])
 	}
 	return said
-}
-
-// brief is the first line of a text, or as much of it as fits in a list.
-func brief(text string) string {
-	const most = 80
-	line, rest, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	if all := []rune(line); len(all) > most {
-		return string(all[:most-1]) + "…"
-	} else if rest != "" {
-		return line + " …"
-	}
-	return line
 }
 
 type PromotionState string

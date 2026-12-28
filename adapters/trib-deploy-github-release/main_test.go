@@ -47,7 +47,7 @@ func start(t *testing.T, answers map[string]string) (*hub, github.Repo) {
 const (
 	ours   = `{"object": {"sha": "tag1", "type": "tag"}}`
 	peeled = `{"object": {"sha": "c1", "type": "commit"}}`
-	out    = `{"id": 7, "tag_name": "v1.4.0", "html_url": "https://x/v1.4.0", "body": "%"}`
+	out    = `{"tag_name": "v1.4.0", "html_url": "https://x/v1.4.0"}`
 )
 
 func TestDeploy(t *testing.T) {
@@ -62,14 +62,14 @@ func TestDeploy(t *testing.T) {
 	}{
 		"no version":        {"", nil, adapter.Failed, "needs a version", ""},
 		"trib's own tag":    {"confidence/fast", nil, adapter.Failed, "isn't a version", ""},
-		"a new tag":         {"v1.4.0", nil, adapter.Deploying, "waiting for the release", `POST /git/tags {"message":"New","object":"c1","tag":"v1.4.0","type":"commit"} POST /git/refs {"ref":"refs/tags/v1.4.0","sha":"aaa"}`},
+		"a new tag":         {"v1.4.0", nil, adapter.Deploying, "waiting for the release", `POST /git/tags {"message":"v1.4.0","object":"c1","tag":"v1.4.0","type":"commit"} POST /git/refs {"ref":"refs/tags/v1.4.0","sha":"aaa"}`},
 		"taken":             {"v1.4.0", map[string]string{"/git/ref/tags/v1.4.0": `{"object": {"sha": "c0", "type": "commit"}}`}, adapter.Failed, "already there, for c0", ""},
 		"being made":        {"v1.4.0", map[string]string{"/actions/runs": runs("in_progress", "")}, adapter.Deploying, "Release is making", ""},
 		"failed":            {"v1.4.0", map[string]string{"/actions/runs": runs("completed", "failure")}, adapter.Failed, "ended with failure", ""},
 		"no release":        {"v1.4.0", map[string]string{"/actions/runs": runs("completed", "success")}, adapter.Failed, "none of them made a release", ""},
 		"can't see actions": {"v1.4.0", map[string]string{"/actions/runs": "forbidden"}, adapter.Deploying, "waiting", ""},
-		"notes to add":      {"v1.4.0", map[string]string{"/actions/runs": runs("completed", "success"), "/releases/tags/v1.4.0": strings.Replace(out, "%", "a list", 1)}, adapter.Deployed, "", `PATCH /releases/7 {"body":"New"}`},
-		"has its notes":     {"v1.4.0", map[string]string{"/actions/runs": "forbidden", "/releases/tags/v1.4.0": strings.Replace(out, "%", "New", 1)}, adapter.Deployed, "", ""},
+		"released":          {"v1.4.0", map[string]string{"/actions/runs": runs("completed", "success"), "/releases/tags/v1.4.0": out}, adapter.Deployed, "", ""},
+		"nothing to see":    {"v1.4.0", map[string]string{"/actions/runs": "forbidden", "/releases/tags/v1.4.0": out}, adapter.Deployed, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			answers := map[string]string{"/git/tags/tag1": peeled}
@@ -78,7 +78,7 @@ func TestDeploy(t *testing.T) {
 			}
 			maps.Copy(answers, c.answers)
 			h, repo := start(t, answers)
-			a, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"version": c.version, "notes": "New"}})
+			a, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"version": c.version}})
 			if err != nil {
 				t.Fatal(err)
 			}
