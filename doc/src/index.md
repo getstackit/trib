@@ -92,7 +92,7 @@ HANDED BACK: Read stock from the new API
 
 What your agents have in progress, queued, landing and live is on one page. The **Inbox** starts with the review that holds up the most work.
 
-[![The TRIB dashboard: work flows down a river from in progress to production. Needs attention asks for a review that two more changes wait for.](assets/demos/dashboard.png)](assets/demos/dashboard.png)
+[![The TRIB dashboard: work flows down a river from in progress to production. The inbox asks for a review that two more changes wait for.](assets/demos/dashboard.png)](assets/demos/dashboard.png)
 
 </section>
 
