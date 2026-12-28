@@ -388,6 +388,14 @@ func (p *party) start(cmd *exec.Cmd) error {
 				return p.refs.update(p, cmd.Dir, cmd.Env, input)
 			}
 		}
+		if cmd.Args[1] == "ls-remote" && p.originView != nil && cmd.Stdout != nil {
+			if remote, ok := p.localOrigin(); ok {
+				if out, ok := fixtureRemoteRefs(remote, p.originView, cmd.Args[1:]); ok {
+					_, err := io.WriteString(cmd.Stdout, out)
+					return err
+				}
+			}
+		}
 		if cmd.Args[1] == "log" {
 			return p.history(cmd)
 		}
