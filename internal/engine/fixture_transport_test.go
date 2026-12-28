@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +26,13 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 		n.(*atomic.Int64).Add(1)
 		here, args := Repo{Dir: cmd.Dir}, cmd.Args[2:]
 		switch cmd.Args[1] {
+		case "config", "remote", "ls-remote":
+			if cmd.Env == nil && cmd.Stdout != nil {
+				if out, ok := here.fixtureQuery(cmd.Args[1:]); ok {
+					_, err := io.WriteString(cmd.Stdout, out)
+					return err
+				}
+			}
 		case "-c":
 			if handled, err := here.fixtureCommit(cmd); handled {
 				return err
