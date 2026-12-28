@@ -153,7 +153,7 @@ func (g *groups) interrupt() {
 		g.report.Interrupted = saved
 	}
 	g.running, g.report.Groups = nil, nil
-	g.report.Checking, g.report.With, g.report.Run = nil, nil, nil
+	g.report.ActiveBatch = nil
 }
 
 func (g *groups) shutdown() {

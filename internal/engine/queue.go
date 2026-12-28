@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -128,11 +129,9 @@ type QueueReport struct {
 	Retried map[RequestID]time.Duration `json:"retried,omitempty"`
 
 	Interrupted *interruptedBatch `json:"interrupted,omitempty"`
-	Checking    *Verdict          `json:"checking,omitempty"` // the first of the work being checked
-	With        []RequestID       `json:"with,omitempty"`     // the requests being checked along with it
-	Run         *Run              `json:"run,omitempty"`      // the run that those are in
-	Groups      []Trial           `json:"groups,omitempty"`   // what is tried beside that
-	Returned    []Verdict         `json:"returned,omitempty"`
+	*ActiveBatch
+	Groups   []Trial   `json:"groups,omitempty"` // what is tried beside that
+	Returned []Verdict `json:"returned,omitempty"`
 	// Places are when branches got in line that were handed back since.
 	Places map[string]time.Time `json:"places,omitempty"`
 	// Risks are what the project's hook made of the work in line, by commit.
@@ -156,6 +155,52 @@ type QueueReport struct {
 	Error      string           `json:"error,omitempty"`
 	First      map[string]First `json:"first,omitempty"`   // the branches that were put first
 	MadeWay    []Verdict        `json:"madeWay,omitempty"` // work that was held for those; Why has their title
+}
+
+// ActiveBatch is embedded so the three fields stay at the top of the
+// queue report. A report without an active batch omits all three.
+type ActiveBatch struct {
+	Checking batchStart  `json:"checking"`
+	With     []RequestID `json:"with,omitempty"`
+	Run      Run         `json:"run,omitzero"` // absent on older watchers
+}
+
+type batchStart struct {
+	Request RequestID `json:"request"`
+	Time    time.Time `json:"time"`
+}
+
+func checkingBatch(work []Request, since time.Time, run Run) *ActiveBatch {
+	if len(work) == 0 {
+		return nil
+	}
+	return &ActiveBatch{Checking: batchStart{work[0].id(), since}, With: batchIDs(work[1:]), Run: run}
+}
+
+func (b *ActiveBatch) checking(id RequestID) bool {
+	return b != nil && (b.Checking.Request == id || slices.Contains(b.With, id))
+}
+
+func (b *ActiveBatch) checkingWork() ([]RequestID, Run) {
+	if b == nil {
+		return nil, Run{}
+	}
+	return append([]RequestID{b.Checking.Request}, b.With...), b.Run
+}
+
+// A report is a snapshot. Never carry an earlier batch into an idle
+// report or treat a stray "with" or "run" as work being checked.
+func (r *QueueReport) UnmarshalJSON(data []byte) error {
+	type plain QueueReport
+	var next plain
+	if err := json.Unmarshal(data, &next); err != nil {
+		return err
+	}
+	if next.ActiveBatch != nil && next.Checking.Request == "" {
+		next.ActiveBatch = nil
+	}
+	*r = QueueReport(next)
+	return nil
 }
 
 // batchSize is the ceiling used when estimating how many runs remain.
@@ -357,11 +402,9 @@ func (rep *QueueReport) applyVerdict(q *Request) {
 				q.State = QueueStateReturned
 			}
 		}
-	} else if rep.Checking != nil && (rep.Checking.Request == id || slices.Contains(rep.With, id)) {
+	} else if rep.checking(id) {
 		q.State, q.Since = QueueStateChecking, rep.Checking.Time
-		if rep.Run != nil {
-			q.Run = string(rep.Run.ID)
-		}
+		q.Run = string(rep.Run.ID)
 	} else if i := slices.IndexFunc(rep.Groups, func(t Trial) bool { return slices.Contains(t.Requests, id) }); i >= 0 {
 		q.State, q.Since, q.Among = QueueStateChecking, rep.Groups[i].Since, len(rep.Groups[i].Requests)
 		q.Run, q.Ahead = string(rep.Groups[i].Run.ID), rep.Groups[i].Ahead

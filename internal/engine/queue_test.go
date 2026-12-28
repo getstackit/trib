@@ -4,10 +4,10 @@ import "testing"
 
 func TestQueueEligibility(t *testing.T) {
 	report := QueueReport{
-		Returned: []Verdict{{Request: "first"}},
-		Held:     []Verdict{{Request: "held"}},
-		Behind:   []Verdict{{Request: "child"}, {Request: "refused", Refused: true}},
-		Checking: &Verdict{Request: "checking"},
+		Returned:    []Verdict{{Request: "first"}},
+		Held:        []Verdict{{Request: "held"}},
+		Behind:      []Verdict{{Request: "child"}, {Request: "refused", Refused: true}},
+		ActiveBatch: &ActiveBatch{Checking: batchStart{Request: "checking"}},
 	}
 	for _, test := range []struct {
 		request Request

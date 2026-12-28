@@ -12,8 +12,8 @@ func TestQueueVerdictPrecedence(t *testing.T) {
 		Returned: []Verdict{{Request: "failed", Why: "failure", Log: "output", Checks: []string{"test"}}},
 		Held:     []Verdict{{Request: "failed"}, {Request: "held", Why: "wait"}},
 		Behind:   []Verdict{{Request: "held"}, {Request: "child", BlockedBy: "parent", Restack: true}, {Request: "refused", Refused: true}},
-		Checking: &Verdict{Request: "first", Time: now},
-		With:     []RequestID{"second", "failed", "held", "child", "refused"},
+		ActiveBatch: &ActiveBatch{Checking: batchStart{Request: "first", Time: now},
+			With: []RequestID{"second", "failed", "held", "child", "refused"}},
 	}
 	for id, want := range map[RequestID]QueueState{
 		"first": QueueStateChecking, "second": QueueStateChecking, "failed": QueueStateReturned,
@@ -45,11 +45,31 @@ func TestRequestIDsStayStringsOnTheWire(t *testing.T) {
 	if err := json.Unmarshal([]byte(previous), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Checking == nil || report.Checking.Request != "retry" || report.GateWait["retry"] != time.Microsecond || len(report.With) != 1 || report.With[0] != "other" {
+	if report.ActiveBatch == nil || report.Checking.Request != "retry" || report.GateWait["retry"] != time.Microsecond || len(report.With) != 1 || report.With[0] != "other" {
 		t.Fatalf("decoded %+v", report)
 	}
 	data, err := json.Marshal(report.With)
 	if err != nil || string(data) != `["other"]` {
 		t.Fatalf("encoded %s, %v", data, err)
+	}
+}
+
+func TestActiveBatchWireFormat(t *testing.T) {
+	const current = `{"checking":{"request":"first","time":"1970-01-01T00:00:01Z"},"with":["second"],"run":{"id":"test","base":"main"}}`
+	work := []Request{{marker: "first"}, {marker: "second"}}
+	r := QueueReport{ActiveBatch: checkingBatch(work, time.Unix(1, 0).UTC(), Run{ID: "test", Base: "main"})}
+	if data, err := json.Marshal(r); err != nil || string(data) != current {
+		t.Fatalf("encoded %s, %v", data, err)
+	}
+	for _, idle := range []string{`{}`, `{"checking":null}`, `{"with":["second"],"run":{"id":"orphan"}}`} {
+		if err := json.Unmarshal([]byte(current), &r); err != nil || !r.checking("second") || r.Run.ID != "test" {
+			t.Fatalf("reading current batch: %+v, %v", r, err)
+		}
+		if err := json.Unmarshal([]byte(idle), &r); err != nil || r.ActiveBatch != nil {
+			t.Fatalf("kept stale batch for %s: %+v, %v", idle, r.ActiveBatch, err)
+		}
+		if data, err := json.Marshal(r); err != nil || string(data) != "{}" {
+			t.Fatalf("idle report: %s, %v", data, err)
+		}
 	}
 }

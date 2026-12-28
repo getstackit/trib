@@ -177,7 +177,7 @@ func TestTakingOverWhileChecksRun(t *testing.T) {
 					return false
 				}
 				var rep QueueReport
-				if a.repo.readReport(protocol.Queue+"main", &rep) != nil || rep.Run == nil {
+				if a.repo.readReport(protocol.Queue+"main", &rep) != nil || rep.ActiveBatch == nil {
 					return false
 				}
 				now = rep.Run.ID
@@ -195,8 +195,8 @@ func TestTakingOverWhileChecksRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		var rep QueueReport
-		if err := a.repo.readReport(protocol.Queue+"main", &rep); err != nil || rep.Run == nil || rep.Run.ID != second || rep.Checking == nil {
-			t.Fatalf("after the older one ended, the report has run %+v, checking %+v: %v", rep.Run, rep.Checking, err)
+		if err := a.repo.readReport(protocol.Queue+"main", &rep); err != nil || rep.ActiveBatch == nil || rep.Run.ID != second {
+			t.Fatalf("after the older one ended, the active batch is %+v: %v", rep.ActiveBatch, err)
 		}
 		if w := a.queued().Requests; len(w) != 1 || w[0].State != QueueStateChecking {
 			t.Errorf("the queue is %+v", w)
