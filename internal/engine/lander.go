@@ -226,7 +226,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		return false, err
 	}
 	if l.hotfix == "" {
-		l.askRisk(ctx, head, requests)
+		if err := l.askRisk(ctx, u, head, requests); err != nil {
+			return false, err
+		}
 	}
 	var waiting []Request
 	l.about, waiting = l.report.reconcile(requests)

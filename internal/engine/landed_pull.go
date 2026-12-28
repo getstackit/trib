@@ -19,16 +19,16 @@ type LandedPull struct {
 	Approved []string `json:"approved,omitempty"`
 }
 
-// landedPulls returns the open pull requests whose commits are in some work, by number. The work
-// can bring several if it is a stack.
-func (r Repo) landedPulls(p *Pulls, work []workCommit) ([]LandedPull, error) {
+// landedPulls returns the open pull requests that some work has the last commit of, by number.
+// The work can bring several if it is a stack.
+func (r Repo) landedPulls(p *Pulls, has func(sha string) bool) ([]LandedPull, error) {
 	if p == nil {
 		return nil, nil
 	}
 	var found []LandedPull
 	for _, branch := range slices.Sorted(maps.Keys(p.Open)) {
 		tip := p.Seen[branch].Commit
-		if !slices.ContainsFunc(work, func(c workCommit) bool { return c.sha == tip }) {
+		if !has(tip) {
 			continue
 		}
 		pull, err := r.pull(p, branch, tip)

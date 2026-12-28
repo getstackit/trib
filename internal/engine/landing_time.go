@@ -46,7 +46,9 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 		return "", err
 	}
 	trailers = append(slices.Clone(trailers), madeBy(work, q.handedBy).trailers()...)
-	pulls, err := l.repo.landedPulls(l.report.Pulls, work)
+	pulls, err := l.repo.landedPulls(l.report.Pulls, func(sha string) bool {
+		return slices.ContainsFunc(work, func(c workCommit) bool { return c.sha == sha })
+	})
 	if err != nil {
 		return "", err
 	}

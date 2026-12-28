@@ -359,6 +359,19 @@ type RiskWork struct {
 	Title  string   `json:"title"`
 	Author string   `json:"author"`
 	Files  []string `json:"files"` // what it changes
+	// Review is "reviewed" if somebody else approved it, "own" if only whoever opened its pull
+	// request did, and "none" if nobody has. It is left out if trib doesn't know, which is so
+	// for projects without an adapter for their forge. If it changes, trib asks again.
+	Review string     `json:"review,omitempty"`
+	Pulls  []RiskPull `json:"pulls,omitempty"` // its open pull requests, several for a stack
+}
+
+// RiskPull is a pull request, and who approved the commits that wait to land.
+type RiskPull struct {
+	Number   int      `json:"number"`
+	URL      string   `json:"url,omitempty"`
+	By       string   `json:"by,omitempty"` // who opened it
+	Approved []string `json:"approved,omitempty"`
 }
 
 // RiskAnswer says how risky each piece of work is, by a team's own measure. Work that

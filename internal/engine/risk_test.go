@@ -1,13 +1,17 @@
 package engine
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/adapter"
 )
 
 // risky makes main ask a hook about risk, and hands over a file on a branch each.
@@ -79,8 +83,80 @@ func TestWorkLandsWithoutAnAnswerAboutRisk(t *testing.T) {
 	}
 }
 
+// The hook hears who reviewed what, and again once somebody has.
+func TestTheRiskHookHearsOfReviews(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: reviews}\n")
+	// The answer comes to the watcher that asked, so it is the same one throughout.
+	watcher := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
+	turn := func() {
+		t.Helper()
+		ref, _, err := watcher.sync(t.Context(), "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		watcher.askPulls = asking{}
+		if err := watcher.nextSettled(t.Context(), ref); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settle := func(level string) {
+		t.Helper()
+		eventually(t, "the risk is "+level, func() bool {
+			turn()
+			q := a.queued()
+			return len(q.Requests) == 1 && q.Requests[0].Risk != nil && q.Requests[0].Risk.Level == level
+		})
+	}
+	asked := func() []adapter.RiskWork {
+		t.Helper()
+		data, _ := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "asked-reviews"))
+		var all []adapter.RiskWork
+		for line := range strings.Lines(string(data)) {
+			var in adapter.RiskRequest
+			if err := json.Unmarshal([]byte(line), &in); err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, in.Work...)
+		}
+		return all
+	}
+	a.onTop("work", "origin/main", "one")
+	a.handOver()
+	tip := a.git("rev-parse", "work")
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim"})
+	settle("none")
+	turn()
+	if n := len(asked()); n != 1 {
+		t.Errorf("asked %d times though nothing changed", n)
+	}
+	own := approved(tip)
+	own[0].By = "kim"
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Into: "elsewhere", Reviews: own})
+	settle("own")
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Into: "elsewhere", Reviews: append(own, approved(tip)...)})
+	settle("reviewed")
+
+	all := asked()
+	if len(all) != 3 {
+		t.Fatalf("asked %d times, want 3", len(all))
+	}
+	want := []adapter.RiskPull{{Number: 1, URL: "https://forge.example/work", By: "kim", Approved: []string{"kim", "ann"}}}
+	if last := all[2]; last.Review != "reviewed" || !reflect.DeepEqual(last.Pulls, want) {
+		t.Errorf("told %+v, want %+v", last, want)
+	}
+}
+
+func TestReviewsThatTheForgeCannotTellAreNoNews(t *testing.T) {
+	if (reviewed{}).changed("reviewed #1 ann") {
+		t.Error("no answer isn't a change")
+	}
+	if v := (reviewed{review: notReviewed}); !v.changed("") || v.changed(v.String()) {
+		t.Error("it hears of each state once")
+	}
+}
+
 func TestSlowRiskHookHoldsWorkUpOnlyBriefly(t *testing.T) {
-	r := risks{found: make(chan riskAnswer), began: time.Now(), about: []string{"a"}}
+	r := risks{found: make(chan riskAnswer), began: time.Now(), about: map[string]string{"a": ""}}
 	if !r.pending(Request{SHA: "a"}) || r.pending(Request{SHA: "b"}) {
 		t.Error("only what it is asked about waits")
 	}
