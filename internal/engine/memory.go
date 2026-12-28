@@ -33,14 +33,12 @@ func (m Memory) String() string {
 
 func (m Memory) megabytes() int64 { return int64(math.Round(float64(m) / float64(megabyte))) }
 
-const memoryField = "memory="
-
 // afterMemory adds to a trailer how much memory the check needed.
 func afterMemory(trailer string, m Memory) string {
 	if m.megabytes() == 0 {
 		return trailer
 	}
-	return fmt.Sprintf("%s %s%dMB", trailer, memoryField, m.megabytes())
+	return fmt.Sprintf("%s %dMB", trailer, m.megabytes())
 }
 
 // readMemory is the other way around. It is zero for what it doesn't understand.

@@ -709,15 +709,18 @@ ignore: ["*.md"]
 ## Evidence
 
 ```
-Trib-Evidence: test passed key=5f0c… run=3.2s on=linux/amd64 memory=612MB
+Trib-Evidence: test 7bd2433c05623deae98a919d9a4a217b 3.2s linux/amd64 612MB
 ```
+
+Each line records a pass. After the check name come the key, how long it took,
+[where it ran](#where-a-check-passed) and, if measured, its [peak memory](#how-long-checks-take).
+A dash means the platform was unknown. Extra details like `failed=2`, `muted=`
+and `via=request` keep their names. TRIB also reads older lines with `passed key=`.
 
 The key is a hash of the check's input files and command, including its
 [parameters](#checks-with-parameters). Rewording, squashing and rebasing can
 preserve that key. If the inputs or command change, TRIB needs a pass for
-the new key. The key doesn't cover the machine or its tool versions, but the line says
-[what kind of machine it was](#where-a-check-passed). `run` is how long the check took and `memory`
-the most it needed at once, see [how long checks take](#how-long-checks-take).
+the new key. The key doesn't cover the machine or its tool versions.
 
 Evidence is trusted, not signed: whoever can push to the repository can claim a pass. For
 everyone else, trib only believes it in work that it landed itself, with `trib land`. Commits that
@@ -738,7 +741,7 @@ to accept that line. A repository without a remote, and `-local`, count all of i
 
 ### Where a check passed
 
-`on` is the operating system and processor of the machine that ran the check. What passes on a
+The platform is the operating system and processor of the machine that ran the check. What passes on a
 Mac can fail on Linux, so before work lands, and in later stages, trib only counts passes from the
 platform that would run the check there: that of the workers that take it, or of the machine that
 runs `trib watch` or `trib run`. Otherwise the check runs again.
@@ -756,7 +759,7 @@ checks:
   Look there before you set `anywhere`, and set it first where it saves the most.
 - If workers of several platforms take a check, a pass from any of those counts.
 - `trib commit` skips a check that passed on any platform. Landing decides for itself.
-- Evidence without `on`, from an older trib, counts as before.
+- Evidence without a known platform counts as before.
 - It says nothing about what is installed. A check can still pass on one Linux machine and fail on
   another, because of a missing tool for example. [Checks from nothing](#what-stays-between-runs)
   find that on the machines that decide, once the work has landed.
@@ -766,7 +769,7 @@ checks:
 ### Checks that failed first
 
 ```
-Trib-Evidence: test passed key=5f0c… run=3.2s failed=2
+Trib-Evidence: test 7bd2433c05623deae98a919d9a4a217b 3.2s linux/amd64 failed=2
 ```
 
 `failed=2` says that the check failed twice before it passed on the same files, with the same

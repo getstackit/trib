@@ -53,7 +53,7 @@ func TestAPassFromAnotherPlatform(t *testing.T) {
 				t.Errorf("the check ran %d times, want %d", got, tc.runs)
 			}
 			message := a.git("log", "-1", "--format=%B", "origin/main")
-			if again := strings.Contains(message, " on="+string(thisPlatform)); again != (tc.runs > 0) {
+			if again := strings.Contains(message, " "+string(thisPlatform)); again != (tc.runs > 0) {
 				t.Errorf("the landing says:\n%s", message)
 			}
 			// It counts as a pass for those who only commit or look.

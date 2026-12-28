@@ -13,7 +13,7 @@ func TestWorkWithoutEvidence(t *testing.T) {
 	f := newFixture(t)
 	f.write("trib.yaml", "ignore: [\"*.md\"]\nchecks:\n  unit:\n    run: go test\nstages:\n  - name: fast\n    checks: [unit]\n")
 	f.commit("configure")
-	proof := trailer("unit", "abc", time.Second, "")
+	proof := trailer("unit", evidenceKey("test", "command"), time.Second, "")
 	head := f.git("rev-parse", "HEAD")
 	n := 0
 	change := func(file, message string) {

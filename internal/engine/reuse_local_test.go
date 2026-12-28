@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -26,7 +25,7 @@ func TestLocalCommitsSharePass(t *testing.T) {
 		client := newTrib(repo, backend, io.Discard)
 		client.clean = clean
 		trailers, err := client.checkStaged(t.Context(), staged, io.Discard, nil)
-		if err == nil && (len(trailers) != 1 || !strings.Contains(trailers[0], "good passed")) {
+		if err == nil && (len(trailers) != 1 || !hasEvidenceFor(trailers[0], "good")) {
 			t.Errorf("missing evidence: %v", trailers)
 		}
 		return err

@@ -52,7 +52,7 @@ func TestEvidenceStatsChangedInputs(t *testing.T) {
 	f.commit("configure")
 	base := f.git("rev-parse", "HEAD")
 	// Materialize the same trees that a landing would see, without running checks.
-	proof := func(tree string) string {
+	proofOn := func(tree string, on Platform) string {
 		t.Helper()
 		check := Check{Run: "go test", Files: []string{"src"}}
 		c := plannedCheck{Check: check}
@@ -60,8 +60,9 @@ func TestEvidenceStatsChangedInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return trailer("unit", in.key(c), 3*time.Second, "")
+		return trailer("unit", in.key(c), 3*time.Second, on)
 	}
+	proof := func(tree string) string { return proofOn(tree, "") }
 	tip := func(name string, trailers ...string) string {
 		t.Helper()
 		sha, err := f.repo.commitTree(t.Context(), name+"\n\n"+strings.Join(trailers, "\n")+"\n", f.git("write-tree"), base)
@@ -121,8 +122,8 @@ func TestEvidenceStatsChangedInputs(t *testing.T) {
 	}
 	f.write("readme", "again")
 	f.write("src/code", "passed on another platform")
-	away := tip("away", proof(f.git("write-tree"))+" on="+string(elsewhere))
-	if got := get(land(last, away, "fourth", 1, proof(f.git("write-tree"))+" on="+string(thisPlatform)), 1).Checks["unit"]; got.Elsewhere != 1 || got.ElsewhereSeconds != 3 || got.Other != 0 {
+	away := tip("away", proofOn(f.git("write-tree"), elsewhere))
+	if got := get(land(last, away, "fourth", 1, proofOn(f.git("write-tree"), thisPlatform)), 1).Checks["unit"]; got.Elsewhere != 1 || got.ElsewhereSeconds != 3 || got.Other != 0 {
 		t.Fatal(got)
 	}
 	for _, opts := range []EvidenceOptions{{}, {Runs: 1, Without: []string{"["}}} {

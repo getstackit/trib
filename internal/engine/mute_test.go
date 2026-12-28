@@ -117,12 +117,12 @@ func TestEvidenceWithAMutedFailureCountsWhileItIsMuted(t *testing.T) {
 	a, b := muteFixture(t)
 	now := time.Now()
 	mutes := []Mute{{Check: "good", Group: "s", Name: "shaky", By: "Ann", Time: now, Until: now.Add(muteTime)}}
-	line := afterMuted(trailer("good", "k", time.Second, ""), []string{testID("s", "shaky/one two, three")})
+	line := afterMuted(trailer("good", evidenceKey("test", "command"), time.Second, ""), []string{testID("s", "shaky/one two, three")})
 	found := passes{}
 	for _, e := range parseTrailers(line) {
 		found.add(e, "with")
 	}
-	c := plannedCheck{name: "good", key: "k"}
+	c := plannedCheck{name: "good", key: evidenceKey("test", "command")}
 	b.mutes.of("main")
 	if got := b.proof(c, found); got != "" {
 		t.Error("counts though nothing is muted")
@@ -134,7 +134,7 @@ func TestEvidenceWithAMutedFailureCountsWhileItIsMuted(t *testing.T) {
 	if got := b.proof(c, found); got != "with" {
 		t.Errorf("doesn't count while it is muted: %s", line)
 	}
-	found.add(parseTrailers(trailer("good", "k", time.Second, ""))[0], "without")
+	found.add(parseTrailers(trailer("good", evidenceKey("test", "command"), time.Second, ""))[0], "without")
 	b.mutes.mu.Lock()
 	b.mutes.all[0].Until = time.Now()
 	b.mutes.mu.Unlock()
@@ -180,7 +180,7 @@ func TestAMutedFailureIsNotTriedAgain(t *testing.T) {
 // through, main would break here.
 func TestSimulatedMutes(t *testing.T) {
 	t.Parallel()
-	w := simulate(t, simOptions{seed: 23, clients: 2, works: 2, mutes: 2, flaky: 40, bugs: 50})
+	w := simulate(t, simOptions{seed: 23, clients: 2, works: 5, mutes: 2, flaky: 40, bugs: 50})
 	for _, wrong := range w.wrong {
 		t.Error(wrong)
 	}

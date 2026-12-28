@@ -38,11 +38,10 @@ func (k EvidenceKey) valid() bool {
 // trailer records that a check passed. Failures are never written to commits. on is where
 // it did, if that is known.
 func trailer(check string, key EvidenceKey, run time.Duration, on Platform) string {
-	line := fmt.Sprintf("%s: %s passed key=%s run=%s", trailerName, check, key, round(run))
-	if on != "" {
-		line += fmt.Sprintf(" on=%s", on)
+	if on == "" {
+		on = "-"
 	}
-	return line
+	return fmt.Sprintf("%s: %s %s %s %s", trailerName, check, key, round(run), on)
 }
 
 // afterFailures adds to a trailer how often the check failed first, with the same key.

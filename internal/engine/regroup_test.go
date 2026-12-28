@@ -78,7 +78,7 @@ func TestRebuildBatchAfterAbandoningGroup(t *testing.T) {
 				t.Fatal(files)
 			}
 			msg := b.git("show", "-s", "--format=%B", got.commits()[1])
-			if !strings.Contains(msg, "web passed") || !strings.Contains(msg, "api passed") {
+			if !hasEvidenceFor(msg, "web") || !hasEvidenceFor(msg, "api") {
 				t.Fatal(msg)
 			}
 		})
