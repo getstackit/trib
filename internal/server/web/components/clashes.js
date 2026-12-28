@@ -48,6 +48,15 @@ export function clashes(sheets, { only, allowed = shared } = {}) {
   return found;
 }
 
+// undrawn returns what the style files of the parts are for and no example shows. The check looks
+// only at examples, so nothing would find what is wrong with it.
+export function undrawn(sheets, drawn) {
+  return Object.entries(sheets).filter(([file]) => file.startsWith("parts/")).flatMap(([file, css]) => {
+    const names = new Set([...selectorsOf(css)].flatMap(s => [...s.replace(/"[^"]*"/g, "").matchAll(/\.([a-z_-][\w-]*)/gi)].map(([, name]) => name)));
+    return [...names].filter(name => !drawn.has(name)).map(name => `Examples: no part on this page shows “.${name}” of ${file}. Add one to components.js, or take it out of the styles`);
+  });
+}
+
 // sheetsAt gets the page's style files, with those that page.css imports.
 export async function sheetsAt(base) {
   const text = async path => (await fetch(new URL(path, base))).text(), main = await text("page.css");

@@ -12,7 +12,8 @@ says what to do next, so follow that where it differs from this. `trib help` has
 ## Landing work
 
 1. Work on a branch, not on main. Once you know what the work is, `trib start "what it is"`
-   shows people that it has begun. It is optional, and touches none of your files. Push your
+   shows people that it has begun. It is optional, and touches none of your files. With
+   `announce: true` in `trib.yaml`, your first `trib commit` does that. Push your
    commits as you go, so that they can see it move.
 2. Stage the files that belong to the change.
    `trib commit -wait 90s -m "what it does"` runs the project's checks on what is staged, and

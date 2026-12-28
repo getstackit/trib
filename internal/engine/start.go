@@ -179,6 +179,56 @@ func (t *Trib) Start(ctx context.Context, target, title string) error {
 	return nil
 }
 
+// announceCommit announces what is about to be committed, if the project wants that and its
+// branch says nothing yet. The commit goes on without it if that doesn't work.
+func (t *Trib) announceCommit(ctx context.Context, s *staged, opts CommitOptions) {
+	if !s.config.Announce || opts.Title == "" {
+		return
+	}
+	branch, err := t.repo.commands().CurrentBranch(ctx)
+	if err != nil || branch == opts.Target {
+		return
+	}
+	if shared, err := t.repo.hasRemote(); err != nil || !shared {
+		return
+	}
+	limited, cancel := context.WithTimeout(ctx, warnLimit)
+	defer cancel()
+	if err := t.announceOnce(limited, opts.Target, opts.Title); err != nil && ctx.Err() == nil {
+		why, _, _ := strings.Cut(err.Error(), "\n")
+		fmt.Fprintln(t.out, "didn't announce the work, so others see it once it is pushed: "+why)
+	}
+}
+
+func (t *Trib) announceOnce(ctx context.Context, target, title string) error {
+	branch, head, ref, err := t.ownBranch(ctx, target)
+	if err != nil {
+		return err
+	}
+	old, err := t.repo.notice(branch)
+	if err != nil || old != nil && !old.dropped {
+		return err
+	}
+	work, err := t.repo.work(ref, head)
+	if err != nil {
+		return err
+	}
+	if last, _ := announced(work, branch); last != nil {
+		return nil
+	}
+	state := t.repo.submissionState(target)
+	if _, pending, err := t.repo.pending(state, branch, head); err != nil {
+		return err
+	} else if goesOn, err := state.leavesInLine(); err != nil || pending && !goesOn {
+		return err // it would take back what is in line
+	}
+	if err := t.tell(ctx, branch, announcement{head: head, title: title}, old, nil); err != nil {
+		return err
+	}
+	fmt.Fprintf(t.out, "announced %q on %s\n", title, branch)
+	return nil
+}
+
 // Drop withdraws every outstanding request on this branch in the same push
 // that hides it. A later commit must not bring a withdrawn request back.
 func (t *Trib) Drop(ctx context.Context, target string) error {

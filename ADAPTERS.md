@@ -140,6 +140,8 @@ place of `branch` and `plan`, and the adapter answers with the plan that it was 
 is closed by then. `notes` are for the person who runs trib, and trib gives `keep` back
 as it is.
 
+<!-- not tested: the plan is left out -->
+
 ```json
 {"version": 1, "ask": "finish", "remote": "origin", "target": "main", "landed": true, "plan": {…}}
 ```

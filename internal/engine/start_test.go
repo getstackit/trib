@@ -270,3 +270,35 @@ func TestRejectedAnnouncementLeavesBranchAlone(t *testing.T) {
 		t.Fatalf("expected atomic rejection, got %v", err)
 	}
 }
+
+func TestCommitAnnouncesTheWork(t *testing.T) {
+	a, b := twoMachines(t)
+	commit := func(file, title string) {
+		t.Helper()
+		a.write(file, "")
+		if err := a.commitTitled("main", title); err != nil {
+			t.Fatalf("%v\n%s", err, a.out)
+		}
+	}
+	a.git("fetch", "-q", "origin")
+	a.git("switch", "-q", "-c", "quiet", "origin/main")
+	commit("zero", "Say nothing")
+	b.wantBranches()
+
+	a.git("switch", "-q", "-c", "work", "origin/main")
+	a.write("trib.yaml", "announce: true\n"+a.git("show", "HEAD:trib.yaml"))
+	commit("one", "Show pull requests")
+	b.wantBranches("work: Show pull requests, 0 commits")
+	commit("two", "Show more")
+	a.git("push", "-q", "origin", "work")
+	b.wantBranches("work: Show pull requests, 2 commits")
+
+	// What comes after it landed is something new.
+	a.handOver()
+	b.mustTick()
+	commit("three", "Color them")
+	b.wantBranches("work: Color them, 0 commits")
+	if n := strings.Count(a.out.String(), "announced "); n != 2 {
+		t.Errorf("announced it %d times:\n%s", n, a.out)
+	}
+}

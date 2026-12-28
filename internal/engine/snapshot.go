@@ -22,6 +22,9 @@ type Snapshot struct {
 	// Skipped has the settings in trib.yaml that trib watch is too old for and goes
 	// without. Whoever reads this can have a newer version that knows them.
 	Skipped []string `json:"skipped,omitempty"`
+	// Settled has the optional settings in trib.yaml that trib watch knows, so that they
+	// needn't be optional for its sake any more.
+	Settled []string `json:"settled,omitempty"`
 	// TestBook changes whenever there is news about single tests. It is empty if none are known.
 	TestBook string `json:"test_book,omitempty"`
 	// Status fills in Dials to show whether work goes through as it should.
@@ -166,6 +169,9 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		return nil, err
 	}
 	s.Skipped = rep.Skipped
+	if s.Settled, err = t.repo.settled(config, rep.Skipped); err != nil {
+		return nil, err
+	}
 	furthest := 0
 	for _, stage := range config.Stages {
 		st, err := t.stageSnapshot(head, config, stage)

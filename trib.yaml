@@ -2,8 +2,11 @@
 # checks only events-doc and docs do, and they name them.
 ignore: ["*.md", LICENSE, doc, .github]
 
-# Production's trib may not know these yet.
-optional: [checks.anywhere, checks.tests, stages.automatic]
+# Production's trib may not know this yet.
+optional: [announce]
+
+# trib commit shows the work to others, under the title of its first commit.
+announce: true
 
 # While a batch is running, let idle workers start checks for the next one.
 predict_checks: true
@@ -57,18 +60,18 @@ checks:
     tests: junit-adapters.xml
     anywhere: true
     files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/setup, skills]
-  # Check event kinds, fields, states and examples in EVENTS.md. A check of its own keeps a change to that
-  # document from running all other tests.
+  # Check event kinds, fields, states and examples in EVENTS.md, and the examples and commands in all
+  # documents. A check of its own keeps a change to a document from running all other tests.
   events-doc:
     mise: test:events-doc
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, EVENTS.md, doc/events_test.go, internal/engine/events.go, internal/engine/reasons.go, internal/engine/run.go, internal/engine/promote.go]
+    files: [go.mod, go.sum, mise.toml, "*.md", doc, skills, internal/config, internal/cli, internal/engine/events.go, internal/engine/reasons.go, internal/engine/run.go, internal/engine/promote.go]
   # The site that GitHub publishes has to build. The page with the output of trib help is left
   # without it, or this would compile trib for every change to its code.
   docs:
     mise: test:docs
     anywhere: true
-    files: [mise.toml, README.md, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/events_test.go"]
+    files: [mise.toml, README.md, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/*_test.go"]
   # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core

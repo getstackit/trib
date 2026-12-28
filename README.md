@@ -696,9 +696,10 @@ ignore: ["*.md"]
 
 - A setting of a check, a stage, an adapter or a hook has that in front, without the name of
   the check or stage: `checks.files`, `stages.notice`, `adapters.stacks`, `hooks.broken`.
-- `trib status`, the page and `trib events` say what `trib watch` goes without. That ends by
-  itself once it runs a version that knows the setting. `trib commit` says the same about the
-  version that you run.
+- `trib status` says what `trib watch` goes without, if it would use that. That ends by itself
+  once it runs a version that knows the setting. `trib events` has when it began and ended.
+  `trib commit` says the same about the version that you run. `trib status` also says which of
+  these settings `trib watch` knows by now, so that you can take them out of `optional`.
 - Some settings can't be optional, such as `approval` and `adapters.forge`: work could land that
   should have waited. A version that knows them refuses a file that says otherwise. One that
   doesn't know them can't, so change `trib.yaml` with the version that the setting came with.
@@ -962,6 +963,10 @@ announced "Add a thing" on add-a-thing
 The title stays with the branch as commits arrive, and becomes that of the landing, unless
 `trib land -m` gives another. You don't have to announce anything: other branches show the
 title of their newest commit, and land just the same.
+
+With `announce: true` in `trib.yaml`, `trib commit` does that itself as the checks begin, with the
+first line of the commit message, unless the branch has a title already. That pushes the commits
+from before, which is why trib doesn't do it unless the project says so.
 
 Run `git log --first-parent --oneline main` to see one line per landing. Each merge uses
 the change title as its subject. Its `Trib-Landed` trailer names the branch and submitted commit.
@@ -2503,6 +2508,8 @@ For a standalone password-protected page, set `TRIB_METRICS_TOKEN` to a
 separate random secret of at least 20 characters. This lets a scraper read only
 `GET /metrics`. Put the same token in the scraper's credentials file. Use HTTPS
 when scraping across a network.
+
+<!-- not tested: settings of Prometheus -->
 
 ```yaml
 scrape_configs:

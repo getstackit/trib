@@ -18,25 +18,30 @@ import { headline as drawHeadline } from "../parts/headline.js";
 import { icon, icons } from "../parts/icon.js";
 import { dot as sign, line } from "../parts/line.js";
 import { stats } from "../parts/stats.js";
-import { listMatches, listStretch, matcher, more, overview } from "../lists.js";
+import { listStretch } from "../views/stretch.js";
+import { listMatches, matcher, more, overview } from "../lists.js";
 import { landingOf } from "../landing.js";
 import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
 import { message } from "../parts/message.js";
-import { askedShort, asks, checksOf, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
-import { act, offers, open as openPromotion, view as promotion } from "../promote.js";
+import { checksOf } from "../parts/checks.js";
+import { askedShort, asks, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
+import { offers } from "../offers.js";
+import { act, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
-import { drawStream, tipOf, upperOf } from "../stream.js";
+import { drawStream, tipOf } from "../stream.js";
 import { sectionsFor } from "../sections.js";
 import { view } from "../view.js";
-import { needs, piecesOf } from "../work.js";
+import { needs, piecesOf, upperOf } from "../work.js";
+import { kinds } from "../history.js";
+import { key, scatter, strip } from "../parts/chart.js";
 import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
-import { clashes, sheetsAt } from "./clashes.js";
-import { faultsOf, report, styleFaults } from "./design.js";
+import { clashes, sheetsAt, undrawn } from "./clashes.js";
+import { faultsOf, filled, report, styleFaults } from "./design.js";
 import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
 
 const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
@@ -180,6 +185,11 @@ const ran = (id, data = quiet, answer = happened.runs) => async () => {
   await new Promise(done => events.look({ run: id }, done));
   return looking({ show: `run ${id}` }, () => { const d = data(), pieces = piecesOf(d); return listed(landingOf(id, d, upperOf(d, pieces, "checking").find(s => s.key === "checking"), pieces).flat()); });
 };
+const cameBack = [
+  ...[["cart/total", "Round totals in the cart", "sam"], ["cart/rows", "Draw the basket as a table", "lee"]].map(([branch, title, by]) => ({ kind: "work-checking", text: `checking: ${title}`, branch, title, by, among: 2 })),
+  { kind: "work-returned", text: "handed back: Draw the basket as a table", branch: "cart/rows", title: "Draw the basket as a table", by: "lee", why: "conflicts with main in checkout/basket.go" },
+  { kind: "work-landed", text: "landed: Round totals in the cart", branch: "cart/total", title: "Round totals in the cart", by: "sam", commit: "0001".repeat(10) },
+].map((e, i) => ({ n: i + 1, time: ago(300 - i * 60), run: "8", of: ["run 8"], ...e })).reverse();
 const review = (data, more, ...acts) => async () => {
   const d = data();
   Object.assign(answers, { "manifest.json": manifest(d, more) });
@@ -225,7 +235,7 @@ const components = [
     { name: "Gaps", about: "The closer two things are, the more they belong together.", examples: [["", gaps]] },
     { name: "Corners", about: "Boxes, buttons, fields and labels share one. What is above the page is a little rounder.", code: "--round, --soft", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
     { name: "Buttons", about: "Only a promotion is a filled button, so that it stands out. Everything else is a quiet one or a link.", code: ".go .fold", examples: [
-      ["Promotion", () => button("go", "Promote 00010001")],
+      ["Promotion", () => { const b = button("go", "Promote 00010001"); b.dataset.promote = "production"; return b; }],
       ["Quiet", () => place("section", "asks", button("go", "See why"))],
       ["Link", () => button("fold", "Other versions")],
       ["Link that can’t be used", () => button("fold", "Following pay/wallet · No recent activity", { disabled: true })]] },
@@ -246,7 +256,7 @@ const components = [
       for (const li of all.children) Object.assign(li.style, { display: "flex", alignItems: "center", gap: "var(--beside)" });
       return all;
     }]] },
-    { name: "Checks", about: "Beside each other, because most of them only passed.", code: "parts.js checksOf", examples: [["All states", () => checksOf([
+    { name: "Checks", about: "Beside each other, because most of them only passed.", code: "parts/checks.js checksOf", examples: [["All states", () => checksOf([
       { name: "vet", state: "passed", seconds: 12 }, { name: "format", state: "passed", evidence: "0002".repeat(10) }, { name: "test", state: "running", started: ago(74) }, { name: "soak", state: "waiting" }, { name: "lint", state: "failed", seconds: 41 }])]] },
   ]],
   ["Top of the page", [
@@ -309,6 +319,11 @@ const components = [
       ["On a phone, up to date", offer(states.current, offeredShort)], ["On a phone, ready", offer(states.hotfixReady, offeredShort)], ["On a phone, nothing is ready", offer(states.nothingReady, offeredShort)], ["On a phone, deploying failed", offer(states.deployFailed, offeredShort)]] },
     { name: "Needs attention", about: "What only a person can move on. The biggest blocker comes first.", code: "parts.js asks, askedShort", examples: [
       ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky, { open: new Set(["asks"]) })],
+      ["Pointed at in the river", () => {
+        const box = attention(states.busy)();
+        box.querySelector(".go[data-work]").classList.add("pointed");
+        return box;
+      }],
       ["On a phone", attention(states.busy, {}, askedShort)], ["On a phone, only one", attention(states.hotfixStuck, {}, askedShort)]] },
   ]],
   ["River", [
@@ -327,7 +342,7 @@ const components = [
       ["One is starting", worker(() => pooled({ workers: pool().workers.slice(1), waiting: {} }))], ["None", worker(() => pooled({ wanted: undefined, workers: [] }))]] },
   ]],
   ["Lists", [
-    { name: "Work", about: "A line for each piece of work. A stack is one thing, with a bar for how far it has got and all its steps.", code: "lists.js listStretch", examples: [
+    { name: "Work", about: "A line for each piece of work. A stack is one thing, with a bar for how far it has got and all its steps.", code: "views/stretch.js listStretch", examples: [
       ["In progress", stretch("drafts")], ["Queued, with a stack and work that was put first", stretch("line")], ["Handed back, one opened", stretch("back", "stock/api")], ["To approve", stretch("review")], ["A hotfix goes first", stretch("line", "", {}, states.urgent)], ["A check failed", stretch("aside", "stock/api", {}, states.urgent)], ["No answer about it, opened", stretch("aside", "mail/queue", {}, states.unanswered)], ["Landing, opened", stretch("checking", "cart/total")],
       ["Landing together", stretch("checking", "", {}, states.landing)], ["Landing, slower than usual", stretch("checking", "", {}, states.landingSlow)], ["Landing, a check failed", stretch("checking", "", {}, states.landingFailed)], ["Landing by author", stretch("checking", "", { by: "author" }, states.landing)],
       [placeHeading("recovery"), stretch("recovery", "stock/api", {}, states.recovery)], [placeHeading("ahead"), stretch("ahead", "mail/queue", {}, states.batches)],
@@ -335,7 +350,7 @@ const components = [
       ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], () => false, "")))],
       ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces, new Set())); })]] },
     { name: "Landing run", about: "One go at landing some work: what became of it, how its checks went, and why any started again. What lands now is drawn the same.", code: "landing.js landingOf", examples: [
-      ["It landed, though a check started again", ran("4")], ["What lands now, where a check started again", ran("5", states.landingAgain)], ["It landed what another run had checked", ran("7")], ["It failed", ran("1")], ["It landed after that", ran("2")], ["Beside what lands now", ran("3")], ["It was too long ago", ran("0", quiet, [])]] },
+      ["It landed, though a check started again", ran("4")], ["What lands now, where a check started again", ran("5", states.landingAgain)], ["It landed what another run had checked", ran("7")], ["It failed", ran("1")], ["One of two came back", ran("8", quiet, cameBack)], ["It landed after that", ran("2")], ["Beside what lands now", ran("3")], ["It was too long ago", ran("0", quiet, [])]] },
     { name: "Groups", about: "All work by person, agent session or folder. The number is that of its lane in the river, and the one that is open stands out there.", code: "groups.js listOf", examples: [
       ["By session", by("session")], ["A session opened", by("session", "[data-key^='session ']")], ["Nobody used an agent", by("session", "", states.stageFailed)], ["By person", by("author")], ["By folder", by("folder")], ["Nothing is on its way", by("folder", "", states.healthy)]] },
     { name: "History", about: "What happened on the branch, a line for each commit.", code: "parts.js row, river.js", examples: [
@@ -361,8 +376,12 @@ const components = [
       ["In a sentence", () => el("p", "detail", "5 changes · ", stats({ files: 32, added: 371, cut: 184 }))]] },
     { name: "Code", about: "What a change does to the files, in a drawer above the page. A phone gives it the whole screen. Files are closed where there are too many lines.", code: "code.js drawCode, parts/code.css", examples: [
       ["A commit", coded()], ["A release", coded({ range: true })], ["Work on a branch, cut short", coded({ branch: "cart/total", cut: true })], ["Nothing changed", coded({ range: true, diff: "" })]] },
+    { name: "Charts", about: "Charts know nothing about what they show. A note about the highest dot is beside it, on the side with room.", code: "parts/chart.js", examples: [
+      ["Dots, with a note", () => scatter({ says: "How long checks took", dots: [.1, .3, .5, .82].map(x => ({ x, y: x })), lines: [], levels: [{ y: .5, text: "5m" }], marks: [{ x: .1, text: "Mon" }], note: { x: .82, y: .82, text: "8m 12s" } })],
+      ["Parts of a time", () => el("div", "", strip("Where time went", kinds.map(([kind]) => ({ kind, size: 1 / kinds.length }))), key(kinds))]] },
     { name: "Dropdown", about: "A choice, which opens a list above the page. A finger gets the list of the phone.", code: "parts/pop.js dropdowns, parts/pop.css", examples: [
       ["Its list", () => above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person"))],
+      ["Its list, from the keyboard", () => { const list = above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person")); list.classList.add("keys"); return list; }],
       ["In a form", () => { const node = own("#lanes .pick"); node.className = "pick field"; node.firstElementChild.id = "choice"; return node; }]] },
     { name: "Account", about: "Who signed in, with a menu for signing out. With less room the name is in the menu.", code: "parts/account.js, parts/pop.css", examples: [
       ["Its menu", () => above(own("#account"))]] },
@@ -460,7 +479,8 @@ function example([name, make]) {
       try {
         const made = await make(box);
         if (made) box.append(made);
-        if (checking) faults.push(...faultsOf(box).map(f => `${node.closest("section").id.slice(6)}, ${name || "example"}: ${f}`));
+        for (const n of box.querySelectorAll("[class]")) for (const name of n.classList) drawn.add(name);
+        if (checking) faults.push(...[...faultsOf(box), ...filled(box)].map(f => `${node.closest("section").id.slice(6)}, ${name || "example"}: ${f}`));
       } catch (err) {
         console.error(name, err);
         faults.push(`${name}: this can’t be drawn: ${err.message}`);
@@ -477,6 +497,7 @@ function shown() {
   return [all.find(c => idOf(c.name) === asked) ?? all[0]];
 }
 
+const drawn = new Set(); // the classes in all examples so far
 let drawing = 0;
 async function draw() {
   const mine = ++drawing, main = document.querySelector("main");
@@ -524,7 +545,7 @@ await draw();
 toPart();
 if (checking) {
   const root = sheet.cssRules[0].style, unnamed = [...root].filter(n => n.startsWith("--") && root.getPropertyValue(n).includes("light-dark(") && !uses[n.slice(2)]);
-  report([...faults, ...styleFaults([...imported, css]), ...clashes(files), ...unnamed.map(n => `Repetition: ${n} is a color, and Colors on this page doesn’t say what for`)]);
+  report([...faults, ...styleFaults([...imported, css]), ...clashes(files), ...undrawn(files, drawn), ...unnamed.map(n => `Repetition: ${n} is a color, and Colors on this page doesn’t say what for`)]);
 }
 addEventListener("hashchange", async () => {
   await draw();

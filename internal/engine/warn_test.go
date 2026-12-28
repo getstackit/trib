@@ -36,8 +36,13 @@ func (f *fixture) wantWarnings(want ...string) {
 func (f *fixture) commitFor(target string) error {
 	f.t.Helper()
 	f.out.Reset()
+	return f.commitTitled(target, "")
+}
+
+func (f *fixture) commitTitled(target, title string) error {
+	f.t.Helper()
 	t := newTrib(f.repo, f.backend, f.out)
-	return t.CommitInSteps(f.t.Context(), CommitOptions{Target: target}, []string{"-m", "work"}, 0, func() *exec.Cmd {
+	return t.CommitInSteps(f.t.Context(), CommitOptions{Target: target, Title: title}, []string{"-m", "work"}, 0, func() *exec.Cmd {
 		self, err := os.Executable()
 		if err != nil {
 			f.t.Fatal(err)

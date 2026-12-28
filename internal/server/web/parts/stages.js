@@ -1,5 +1,5 @@
 // Draws how far something has got: a line for each stage that is there, with what its checks said.
-import { check, printedBy } from "../parts.js";
+import { check, printedBy } from "./checks.js";
 import { el, length, plural } from "../words.js";
 import { commit } from "./commit.js";
 import { icon, mark } from "./icon.js";

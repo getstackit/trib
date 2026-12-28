@@ -14,7 +14,7 @@ globalThis.document ??= { createElement: tag => new Node(tag), createElementNS: 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { leadOf } = await import("./web/landing.js");
 const { states } = await import("./web/components/samples.js");
-const { listStretch } = await import("./web/lists.js");
+const { listStretch } = await import("./web/views/stretch.js");
 const { piecesOf, stretches } = await import("./web/work.js");
 
 const lead = data => {

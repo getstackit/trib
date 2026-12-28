@@ -25,7 +25,7 @@ func TestAnOlderWatcherGoesWithoutAnOptionalSetting(t *testing.T) {
 		before := a.git("show", "main:trib.yaml")
 		stop := b.watch()
 		a.work("work", "x", "")
-		a.addSetting("\noptional: [someday]\nsomeday: [x]\n")
+		a.addSetting("\noptional: [someday, cleanup]\nsomeday: [x]\ncleanup: never\n")
 		if err := a.land(); err != nil {
 			t.Fatalf("%v\n%s", err, b.said())
 		}
@@ -37,6 +37,11 @@ func TestAnOlderWatcherGoesWithoutAnOptionalSetting(t *testing.T) {
 			return strings.Join(s.Skipped, " ")
 		}
 		eventually(t, "it says what it goes without", func() bool { return skipped() == "someday" })
+
+		eventually(t, "it says which one it knows", func() bool {
+			s, err := a.Snapshot(context.Background(), "main")
+			return err == nil && strings.Join(s.Settled, " ") == "cleanup" && strings.Contains(s.SettledNote(), "knows cleanup by now")
+		})
 
 		// Work still lands, and it is over once there is nothing to skip.
 		a.work("more", "y", "")

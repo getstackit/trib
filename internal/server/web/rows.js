@@ -13,7 +13,7 @@
 import { verdict } from "./dials.js";
 import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
-import { going } from "./promote.js";
+import { going } from "./deployment.js";
 import { asks, landing } from "./work.js";
 
 // Something is news for an hour. After that, it folds up.
@@ -120,7 +120,6 @@ export function headline(data) {
   const todo = [
     q?.worker?.only_checks && q.requests?.length ? `${plural(q.requests.length, "piece")} of work ${q.requests.length > 1 ? "wait" : "waits"}, because landing is off.` : "",
     unasked ? `${plural(unasked, "piece")} of work ${unasked > 1 ? "need" : "needs"} a pull request before a person can approve ${unasked > 1 ? "them" : "it"}.` : "",
-    data.skipped?.length ? `trib watch doesn’t know ${list(data.skipped)} in trib.yaml and goes on without ${data.skipped.length > 1 ? "them; they need" : "it; it needs"} a newer trib there.` : "",
     q?.forge?.error ? `trib can’t ask ${q.forge.from} about pull requests, so new work waits.` : "",
     missing.length ? `Work is waiting for ${missing.length > 3 ? `${missing.length} branches` : list(missing)}, which ${missing.length > 1 ? "aren’t" : "isn’t"} handed over.` : ""];
   const idle = q?.worker?.pool?.wanted == null && q?.worker?.pool?.workers.length === 0;

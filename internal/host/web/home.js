@@ -2,7 +2,8 @@
 // Every line leads to the place on a project's own page that says the rest.
 import { gateOf, headline, troubled } from "./page/rows.js";
 import { chevron, dot, line } from "./page/parts/line.js";
-import { offers, underWay } from "./page/promote.js";
+import { offers } from "./page/offers.js";
+import { underWay } from "./page/deployment.js";
 import { needs, piecesOf, stretches } from "./page/work.js";
 import { age, el, isWeb, personOf, plural, short, since } from "./page/words.js";
 import { names } from "./page/names.js";

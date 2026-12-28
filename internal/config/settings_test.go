@@ -89,12 +89,23 @@ func TestEverySettingIsListed(t *testing.T) {
 	}
 	for _, name := range names {
 		if _, ok := settings[name]; !ok {
-			t.Errorf("settings.go doesn't have %s", name)
+			t.Errorf("settings.go doesn't have %s. Add it, and say whether a version that doesn't know it may go on without it", name)
 		}
 	}
 	for name := range settings {
 		if !slices.Contains(names, name) {
 			t.Errorf("settings.go has %s, which nothing reads", name)
 		}
+	}
+}
+
+func TestWatchMissesOnlyWhatItUses(t *testing.T) {
+	for _, name := range commandsOnly {
+		if !settings[name] {
+			t.Errorf("%s is only for commands, but isn't a setting that trib watch may go without", name)
+		}
+	}
+	if got := MissedByWatch([]string{"announce"}); len(got) != 0 {
+		t.Errorf("missed %q, want nothing", got)
 	}
 }

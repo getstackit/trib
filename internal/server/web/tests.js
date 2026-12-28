@@ -1,35 +1,25 @@
 // Shows single tests that need a look: which are muted, which fail at random, which got slower and
 // which never run. It comes from tests.json. People can mute one here, and trib watch does it.
+import { resource } from "./request.js";
 import { below } from "./address.js";
 import { more } from "./lists.js";
 import { small } from "./parts/chart.js";
 import { dot, line } from "./parts/line.js";
 import { age, clock, day, el, length, plural, short, since } from "./words.js";
 
-let known = null, asked = "", problem = "";
+const answer = resource("Can’t get the tests: ");
 
 // deciding is what somebody is about to do: about has the test, asks says that trib wants to know
 // why, and why is what they typed.
 const deciding = { about: "", asks: false, why: "", sending: false, sent: 0, error: "" };
 
 // follow gets the tests if somebody looks at them, and again once there is news about any.
-export async function follow(name, data, changed) {
-  const now = data.test_book;
-  if (!name || asked === now) return;
-  asked = now;
-  let got = null;
-  problem = "";
-  try {
-    const reply = await fetch(below("tests.json"), { signal: AbortSignal.timeout(60_000) });
-    if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
-    got = await reply.json();
-  } catch (err) {
-    if (asked === now) problem = `Can’t get the tests: ${err.message}`;
-  }
-  if (asked !== now) return; // there is something newer
-  known = got ?? known;
-  deciding.sent = 0;
-  changed();
+export function follow(name, data, changed) {
+  if (!name) return answer.stop();
+  return answer.load(data.test_book, below("tests.json"), () => {
+    deciding.sent = 0;
+    changed();
+  });
 }
 
 // broken lets a long name wrap between the words in it.
@@ -99,6 +89,7 @@ function decide(data, t) {
 }
 
 // act does what somebody pressed. A form comes with what they typed.
+/** @param {DOMStringMap & {do: string}} action */
 export async function act({ do: what, about }, typed, changed) {
   Object.assign(deciding, { about, sent: 0, error: "", why: typed ?? "", asks: what === "why", sending: what === "mute" || what === "unmute" });
   changed();
@@ -168,4 +159,4 @@ export function listOf(report, data) {
   return nodes;
 }
 
-export const view = data => known ? [...listOf(known, data), problem ? el("p", "why", problem) : null] : [el("h2", "", "Tests"), el("p", "none", problem || "Loading")];
+export const view = data => answer.value ? [...listOf(answer.value, data), answer.problem ? el("p", "why", answer.problem) : null] : [el("h2", "", "Tests"), el("p", "none", answer.problem || "Loading")];

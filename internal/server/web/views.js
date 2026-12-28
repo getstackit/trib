@@ -1,3 +1,4 @@
+// @ts-check
 // Which view of the page somebody looks at. Each has a file in views/, so that a new one is
 // that file and a line here, and nothing in page.js.
 //
@@ -9,11 +10,11 @@
 //   quiet    true if nothing is picked in it, so that the page looks as it does at first
 //   about    what the events beside it are about, given the name
 //   follow   gets what it needs while somebody looks. It is told "" when nobody does.
-//   act      what happens when somebody presses something with data-do in it, or sends a form that
-//            has that. It gets the dataset, and what was typed.
+//   act      what happens when somebody presses something with data-do in it, changes a choice or sends a form that
+//            has that. It gets the dataset and what was typed or chosen.
 //   draw     what is in the list, given the page and the name
 //
-// The page is what drawWork in page.js has worked out: data, upper, pieces and so on.
+// model.js computes the page passed to each view.
 import away from "./views/away.js";
 import dial from "./views/dial.js";
 import environments from "./views/environments.js";
@@ -30,6 +31,16 @@ import tests from "./views/tests.js";
 import worker from "./views/worker.js";
 import workers from "./views/workers.js";
 
+/**
+ * @typedef {import("./model.js").PageModel} PageModel
+ * @typedef {{key: string, named?: boolean, quiet?: boolean, instead?: string,
+ *   here?: (page: Pick<PageModel, "data" | "mobile" | "measured" | "view"> & {away: boolean}, name: string) => boolean,
+ *   about?: (name: string, selection: import("./model.js").View) => import("./model.js").Subject,
+ *   follow?: (name: string, data: import("./model.js").Status, changed: () => void) => void,
+ *   act?: (dataset: DOMStringMap & {do: string}, value: string | undefined, changed: () => void) => void,
+ *   draw: (page: PageModel, name: string) => (HTMLElement | null)[]}} DashboardView
+ */
+/** @type {DashboardView[]} */
 const views = [away, dial, environments, events, groups, needs, output, promote, releases, run, tests, worker, workers];
 
 // history is the river of what landed. It is on the page itself, not in the list.
@@ -39,6 +50,7 @@ const matches = (v, show) => v.named ? show.startsWith(`${v.key} `) : show === v
 const nameOf = (v, show) => v.named ? show.slice(v.key.length + 1) : show;
 
 // settle returns what to show instead if there is nothing to see where somebody is.
+/** @param {string} show @param {Parameters<DashboardView["here"]>[0]} page */
 export function settle(show, page) {
   const v = views.find(o => matches(o, show));
   return !v || !v.here || v.here(page, nameOf(v, show)) ? show : v.instead ?? history.key;
@@ -48,20 +60,24 @@ export function settle(show, page) {
 export const known = (show, upper) => views.some(v => matches(v, show)) || upper.some(s => s.key === show);
 
 // lookedAt returns the view that somebody looks at and its name. Searching goes before all others.
+/** @returns {DashboardView & {name: string}} */
 export function lookedAt(show, upper, searching) {
+  /** @type {DashboardView} */
   const v = searching ? search : views.find(o => matches(o, show)) ?? (upper.some(s => s.key === show) ? stretch : history);
   return { ...v, name: nameOf(v, show) };
 }
 
 // aboutOf returns what the events are about, for what people picked.
-export function aboutOf(show) {
+/** @param {string} show @param {PageModel["view"]} view */
+export function aboutOf(show, view) {
   const v = views.find(o => matches(o, show));
-  if (v) return v.about?.(nameOf(v, show)) ?? {};
+  if (v) return v.about?.(nameOf(v, show), view) ?? {};
   const [, kind, name] = show.match(/^(stage|commit) (.*)/) ?? [];
   return kind ? { [kind]: name } : {};
 }
 
 // follow lets each view get what it needs, or stop, as somebody looks at one of them.
+/** @param {PageModel["looked"]} looked @param {PageModel["data"]} data @param {() => void} changed */
 export function follow(looked, data, changed) {
   for (const v of views) v.follow?.(v.key === looked.key ? looked.name : "", data, changed);
 }

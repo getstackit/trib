@@ -32,7 +32,8 @@ func (r Repo) mergeHead() string {
 
 // CommitOptions selects the stage and any hotfix exceptions for one commit.
 type CommitOptions struct {
-	Shadow bool // measure predicted landing inputs alongside conflict warnings
+	Shadow bool   // measure predicted landing inputs alongside conflict warnings
+	Title  string // what to announce the work as, if the project wants that and nobody did
 	Stage  string
 	Skip   string
 	Why    string
