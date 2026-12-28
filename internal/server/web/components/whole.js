@@ -3,6 +3,7 @@
 // at that address.
 import { calmFaults, faultsOf, pageFaults, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
+import { checkHeartbeats, connect } from "./live.js";
 import { pressed } from "./taps.js";
 import { code, events, file, landedBefore, manifest, messages, missed, released, states, tested } from "./samples.js";
 
@@ -37,7 +38,7 @@ globalThis.fetch = async path => {
   if (typeof answer === "function") return new Answer(answer(new URL(path).searchParams));
   return answer == null ? new Answer("not here", { status: 404 }) : new Answer(typeof answer === "string" ? answer : JSON.stringify(answer));
 };
-globalThis.EventSource = class extends EventTarget {};
+connect(data);
 
 if (asked.has("at")) history.replaceState(null, "", `../${asked.get("at")}${location.search}`);
 await import("../page.js");
@@ -49,5 +50,6 @@ if (asked.has("check")) {
     if (document.getElementById("by").getClientRects().length || document.getElementById("bands").innerText !== "Queue empty")
       faults.push("An empty queue should show only its status above the branch");
   }
+  if (asked.get("state") === "manySessions") faults.push(...await checkHeartbeats());
   report([...broken, ...faults]);
 }

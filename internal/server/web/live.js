@@ -1,7 +1,13 @@
+// @ts-check
 // Keep the snapshot current. A stream can open or recover while a poll is
 // still reading its response, so only the latest request can publish it.
 import { below } from "./address.js";
 
+/**
+ * @param {{status: (snapshot: object) => void, session: (ended: boolean) => void,
+ *   reached: (time: number) => void, events: Pick<typeof import("./events.js"), "fresh" | "happened">,
+ *   draw: () => void, feed: () => void, tick: () => void}} handlers
+ */
 export function updates({ status, session, reached, events, draw, feed, tick }, {
   connect = () => new EventSource(below("live")),
   request = signal => fetch(below("status.json"), { signal }),
@@ -56,7 +62,7 @@ export function updates({ status, session, reached, events, draw, feed, tick }, 
         const reply = await request(AbortSignal.any([signal, AbortSignal.timeout(150_000)]));
         if (!signal.aborted) {
           session(reply.status === 401);
-          if (!reply.ok) throw new Error(reply.status);
+          if (!reply.ok) throw new Error(String(reply.status));
           const snapshot = await reply.json();
           if (!signal.aborted) {
             reached(now());
