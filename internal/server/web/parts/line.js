@@ -25,6 +25,12 @@ export function chevron() {
   return n;
 }
 
+// Lead with the reason to act. Names and times stay in the supporting text.
+export function reason(why, ...details) {
+  const by = details.filter(Boolean).join(" · ");
+  return why ? [el("strong", "decision", why), by ? ` · ${by}` : ""] : by;
+}
+
 // line has a sign, a title, what there is to say about that, and a time or something to press at
 // its end. A loud one gives what it says a row of its own, because somebody should read it.
 export const line = (tag, { sign, title, heading, by, time, end, loud }, className = "") =>

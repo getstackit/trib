@@ -50,7 +50,10 @@ test("a stack knows all of its work and what holds it up, wherever that is", () 
   assert.equal(other.group, undefined);
   assert.equal(holder(base.group).why, "#2 waits for an approval");
   assert.deepEqual([base, middle, top].map(standing), ["queued", "to approve", "not handed over"]);
-  assert.deepEqual(needs(data, [base, middle, top]).map(n => n.piece), [middle]);
+  const attention = needs(data, [base, middle, top]);
+  assert.deepEqual(attention.map(n => n.piece), [middle]);
+  assert.equal(attention[0].why, "Blocks 1 other");
+  assert.equal(attention[0].note.includes("stack of"), false);
 });
 
 test("what a handed over branch builds on lands with it", () => {

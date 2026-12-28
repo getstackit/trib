@@ -36,6 +36,8 @@ await import("../../host.js");
 if (asked.has("check")) {
   await drawn();
   if (!document.querySelectorAll("#projects > li").length) broken.push("Broken: it lists no projects");
+  if (asked.get("state") === "busy" && document.querySelector("#needed .by > :first-child")?.textContent !== "Blocks 2 others")
+    broken.push("The review should lead with the work it blocks");
   for (const more of document.querySelectorAll("#projects details")) more.open = true;
   report([...broken, ...faultsOf(document.body), ...filled(document.body), ...clashes(sheets, { only: "host.css" })]);
 }

@@ -1,7 +1,7 @@
 // Draws the first page: what needs somebody in any project, and how work goes through each.
 // Every line leads to the place on a project's own page that says the rest.
 import { gateOf, headline, troubled } from "./page/rows.js";
-import { chevron, dot, line } from "./page/parts/line.js";
+import { chevron, dot, line, reason } from "./page/parts/line.js";
 import { offers } from "./page/offers.js";
 import { underWay } from "./page/deployment.js";
 import { needs, piecesOf, stretches } from "./page/work.js";
@@ -36,7 +36,7 @@ export function asked(projects) {
     if (h.bad) broken.push({ title: h.title, by: [name, doing(h)].filter(Boolean).join(" · "), look: "trouble", to: at(name) });
     for (const n of needs(state, pieces)) if (n.key !== "flaky") {
       const url = n.pull && isWeb(n.pull.url) ? n.pull.url : "";
-      waiting.push({ title: n.title, by: `${name} · ${n.note}`, look: n.pull ? "review" : "trouble", to: url || at(name, "needs"), press: url ? `Review #${n.pull.number}` : "" });
+      waiting.push({ title: n.title, by: reason(n.why, name, n.note), look: n.pull ? "review" : "trouble", to: url || at(name, "needs"), press: url ? `Review #${n.pull.number}` : "" });
     }
     for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.newer ? `${plural(f.newer)} to review` : f.title, by: `${name} · to ${o.stage} · ${f.passed ?? "hotfix"}`,
       look: f.hotfix ? "hotfix" : "landed", to: at(name, `promote/${encodeURIComponent(o.stage)}/${hash(f.commit)}`), press: f.hotfix ? "Review hotfix" : "Review release" });
