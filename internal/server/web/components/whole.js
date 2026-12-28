@@ -16,11 +16,18 @@ document.body.replaceChildren(...page.body.childNodes);
 document.documentElement.style.colorScheme = asked.get("theme") ?? "";
 
 if (asked.has("person")) document.documentElement.dataset.person = asked.get("person");
+// aboutOf returns what happened to a commit or to a piece of work, as trib serve does.
+function aboutOf(all, commit, work) {
+  if (!commit && !work) return all;
+  const its = e => commit ? e.commit === commit || e.commits?.includes(commit) : e.branch === work, of = new Set(all.filter(its).flatMap(e => e.of ?? []));
+  return all.filter(e => its(e) || e.of?.some(thing => of.has(thing)));
+}
 const data = (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
-const answers = { "status.json": data, "events.json": { events: [...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), more: true }, "manifest.json": manifest(data), "releases.json": released(data), "code.json": code(), "file.txt": file, "message.json": messages, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
+const answers = { "status.json": data, "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }), "manifest.json": manifest(data), "releases.json": released(data), "code.json": code(), "file.txt": file, "message.json": messages, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
 // With away, somebody looks who wasn't here for three hours.
 localStorage.setItem(`seen ${new URL("../", location).pathname}`, JSON.stringify(asked.has("away") ? { last: Date.now() - 3 * 3600e3 } : null));
+localStorage.removeItem("events panel");
 localStorage.removeItem("beside"); // from another page of the same test
 let polls = 0;
 globalThis.fetch = async path => {

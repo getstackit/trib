@@ -17,6 +17,7 @@ import { dialsOf } from "./dials.js";
 import { dials as drawDials, explain } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as message from "./message.js";
+import * as panel from "./panel.js";
 import { askedShort, asks, offered, offeredShort, put, row, times } from "./parts.js";
 import { drawStream, tipOf, upperOf } from "./stream.js";
 import { explain as explainPlace, workerOf } from "./workers.js";
@@ -167,8 +168,8 @@ function drawWork(bad, measured) {
   sheet(mobile.matches && !looked.quiet && !matches);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(spot));
-  $("raise").textContent = view.open.has("events") ? "Show less" : "Events";
-  document.documentElement.classList.toggle("raised", view.open.has("events"));
+  besides = Boolean(view.find.trim() || Object.keys(about).length);
+  drawPanel();
   put($("list"), content);
   cursor = at;
   if (cursor) tip(plan.dots.find(d => d.piece.name === cursor && d.band === document.activeElement.dataset.show));
@@ -185,10 +186,27 @@ function drawWork(bad, measured) {
   drawRiver($("water"), $("rows"), drawn);
 }
 
+// drawPanel shows the events or hides them. On a phone there is always one of them to see.
+let besides = false; // whether the events are about something that somebody picked or searches for
+function drawPanel() {
+  const raised = mobile.matches && view.open.has("events"), open = !mobile.matches && panel.isOpen(besides), root = document.documentElement;
+  root.classList.toggle("raised", raised);
+  root.classList.toggle("paneled", open);
+  $("events").hidden = !mobile.matches && !open;
+  $("panel").setAttribute("aria-expanded", String(open));
+  $("raise").textContent = raised ? "Show less" : "Events";
+}
+
+function togglePanel() {
+  panel.toggle(besides);
+  draw();
+}
+
 // pin keeps the river in sight while people read what is beside it, or its lower end if it
 // is higher than the window. On a phone nothing is beside it.
 function pin() {
   const top = document.querySelector("header").offsetHeight + 8; // that stays at the top
+  $("events").style.top = mobile.matches ? "" : `${Math.max(0, document.querySelector("header").getBoundingClientRect().bottom)}px`;
   $("flow").style.top = mobile.matches ? "" : `${Math.min(top, innerHeight - $("flow").offsetHeight - 16)}px`;
 }
 
@@ -493,7 +511,8 @@ document.addEventListener("keydown", e => {
     else if (view.find || view.show !== "events") show("events");
     else if ($("list").querySelector(".piece[open]")) {
       for (const d of $("list").querySelectorAll(".piece[open]")) d.open = false;
-    } else if (view.open.has("events")) $("raise").click();
+    } else if (mobile.matches && view.open.has("events")) $("raise").click();
+    else if (!mobile.matches && !$("events").hidden) togglePanel();
     else return;
     e.preventDefault();
   } else if (e.key === "/" && !e.target.matches("input")) {
@@ -561,6 +580,8 @@ $("feed").addEventListener("change", () => {
   $("happened").scrollTop = 0;
   draw();
 });
+$("panel").addEventListener("click", togglePanel);
+panel.resized(() => draw());
 $("raise").addEventListener("click", () => {
   navigation.toggle("events");
   draw();
@@ -582,6 +603,7 @@ $("happened").addEventListener("click", e => {
   if (spotted) at?.scrollIntoView({ block: "nearest" });
 });
 addEventListener("resize", pin);
+addEventListener("scroll", pin, { passive: true });
 
 // listen lets trib serve say when there is something new. The browser connects again by
 // itself, unless it was told not to.
