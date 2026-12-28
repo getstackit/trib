@@ -2,6 +2,7 @@ package engine
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strconv"
@@ -24,6 +25,14 @@ type EvidenceKey string
 func evidenceKey(tree, command string) EvidenceKey {
 	sum := sha256.Sum256([]byte("trib-v1\x00" + tree + "\x00" + command))
 	return EvidenceKey(fmt.Sprintf("%x", sum[:16]))
+}
+
+func (k EvidenceKey) valid() bool {
+	if len(k) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(string(k))
+	return err == nil
 }
 
 // trailer records that a check passed. Failures are never written to commits. on is where
@@ -74,34 +83,88 @@ func parseTrailers(message string) []evidence {
 		if !ok {
 			continue
 		}
-		fields := strings.Fields(value)
-		if len(fields) < 3 || fields[1] != "passed" {
-			continue
-		}
-		e := evidence{check: fields[0]}
-		for _, f := range fields[2:] {
-			switch name, value, _ := strings.Cut(f, "="); name {
-			case "via":
-				e.request = value == "request"
-			case "key":
-				e.key = EvidenceKey(value)
-			case "run":
-				e.run, _ = time.ParseDuration(value)
-			case "failed":
-				e.failed, _ = strconv.Atoi(value)
-			case "on":
-				e.on = Platform(value)
-			case strings.TrimSuffix(memoryField, "="):
-				e.memory = readMemory(value)
-			case "muted":
-				e.muted = strings.Split(value, ",")
-			}
-		}
-		if e.key != "" {
+		if e, ok := readEvidence(strings.Fields(value)); ok {
 			found = append(found, e)
 		}
 	}
 	return found
+}
+
+// The old form starts with "check passed" and names every field. A compact
+// record has a fixed prefix so missing fields cannot shift the platform or
+// hide a mute. Only named extensions may follow it.
+func readEvidence(fields []string) (evidence, bool) {
+	if len(fields) < 3 {
+		return evidence{}, false
+	}
+	e := evidence{check: fields[0]}
+	legacy := fields[1] == "passed"
+	if legacy {
+		fields = fields[2:]
+	} else {
+		var ok bool
+		fields, ok = e.readCompact(fields)
+		if !ok {
+			return evidence{}, false
+		}
+	}
+	for _, f := range fields {
+		name, value, named := strings.Cut(f, "=")
+		if !legacy {
+			if !named || name == "" || value == "" {
+				return evidence{}, false
+			}
+			switch name {
+			case "key", "run", "on", "memory":
+				return evidence{}, false
+			}
+		}
+		switch name {
+		case "via":
+			e.request = value == "request"
+		case "failed":
+			e.failed, _ = strconv.Atoi(value)
+		case "muted":
+			e.muted = append(e.muted, strings.Split(value, ",")...)
+		case "key":
+			e.key = EvidenceKey(value)
+		case "run":
+			e.run, _ = time.ParseDuration(value)
+		case "on":
+			e.on = Platform(value)
+		case "memory":
+			e.memory = readMemory(value)
+		}
+	}
+	return e, e.key != ""
+}
+
+func (e *evidence) readCompact(fields []string) ([]string, bool) {
+	if len(fields) < 4 {
+		return nil, false
+	}
+	e.key = EvidenceKey(fields[1])
+	d, err := time.ParseDuration(fields[2])
+	if !e.key.valid() || err != nil || d < 0 {
+		return nil, false
+	}
+	e.run = d
+	if fields[3] != "-" {
+		os, arch, ok := strings.Cut(fields[3], "/")
+		if !ok || os == "" || arch == "" || strings.Contains(fields[3], "=") || strings.Contains(arch, "/") {
+			return nil, false
+		}
+		e.on = Platform(fields[3])
+	}
+	fields = fields[4:]
+	if len(fields) > 0 && !strings.Contains(fields[0], "=") {
+		e.memory = readMemory(fields[0])
+		if e.memory == 0 {
+			return nil, false
+		}
+		fields = fields[1:]
+	}
+	return fields, true
 }
 
 // pastCommit is a commit in recent history.

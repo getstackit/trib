@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -121,10 +120,7 @@ func (s steps) loadPredictions(id, target string) predictionLog {
 
 func (p prediction) valid() bool {
 	for _, key := range []EvidenceKey{p.Tip, p.Latest, p.Queue} {
-		if len(key) != 32 {
-			return false
-		}
-		if _, err := hex.DecodeString(string(key)); err != nil {
+		if !key.valid() {
 			return false
 		}
 	}
