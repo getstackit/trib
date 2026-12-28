@@ -59,9 +59,9 @@ func TestClosingWorkerWithPendingPollGetsNoNewJob(t *testing.T) {
 	defer stop()
 	asks := make(chan attemptID, 1)
 	w := p.register(offer, asks)
-	p.report(id, JobNews{Closing: true})
+	p.report(id, heartbeat{closing: true})
 	p.put(&task{ctx: t.Context(), job: Job{Check: "second"}})
-	p.report(id, JobNews{Result: &Result{outcome: jobPassed}})
+	p.report(id, jobFinished{result: Result{outcome: jobPassed}})
 	if second, ok := p.collect(w, asks, ""); ok || len(p.waiting) != 1 {
 		t.Fatalf("closing worker got %+v, %d waiting", second, len(p.waiting))
 	}

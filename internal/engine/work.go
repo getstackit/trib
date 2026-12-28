@@ -243,19 +243,19 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 	nobody := func() { stop(errNobody) }
 	to := w.tell(sent.ID, nobody)
 	word := newFloor()
-	say := func(n JobNews) {
+	say := func(n workerEvent) {
 		if !word.take() {
 			return // a sign of life came too late, as the watcher has it all
 		}
 		defer word.give()
 		if sent.Calls && time.Since(to.began) > w.callFor {
-			to.Encode(JobNews{More: true})
+			to.Encode(moreReports{}.line())
 			if !to.end() {
 				return
 			}
 			to = w.tell(sent.ID, nobody)
 		}
-		to.Encode(n)
+		to.Encode(n.line())
 	}
 	beating, still := context.WithCancel(context.Background())
 	defer still()
@@ -264,7 +264,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 		job.Tape = &printed.Tape
 	}
 	go func() {
-		say(JobNews{})
+		say(heartbeat{})
 		said := time.Now()
 		for {
 			pause(beating, min(w.beat, cmp.Or(w.speak, w.beat)))
@@ -273,7 +273,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 			}
 			printed.pass(say)
 			if time.Since(said) >= w.beat {
-				say(JobNews{Closing: closing.Err() != nil})
+				say(heartbeat{closing: closing.Err() != nil})
 				said = time.Now()
 			}
 		}
@@ -289,7 +289,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 	} else if ctx.Err() == nil {
 		still()
 		logger.Info("Job sent back", "event", "worker.job.full", linef("  back  %-12s another project took its place", job.Check))
-		say(JobNews{Leaves: true, Full: true})
+		say(workerFull{})
 		word.close()
 		to.end()
 		return
@@ -297,7 +297,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 
 	if check, ok := job.check(); sent.Doubts && ok {
 		check.Doubt = func(output []byte, took time.Duration) {
-			say(JobNews{Doubt: append([]byte{}, output...), Took: took})
+			say(jobRetry{output, took})
 		}
 		job = check.scheduled()
 	}
@@ -317,13 +317,13 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 			linef("  stop  %-12s %v", job.Check, errNobody))
 	case leaving.Err() != nil:
 		logger.Info("Job stopped", "event", "worker.job.stopped", "reason", "worker leaving")
-		say(JobNews{Leaves: true})
+		say(workerLeaving{})
 	case err != nil:
 		logger.Error("Couldn't run job", "event", "worker.job.error", "error", err, linef("couldn't run %s: %v", job.Check, err))
 		w.mu.Lock()
 		w.trouble = time.Now()
 		w.mu.Unlock()
-		say(JobNews{Error: err.Error(), Untold: untold(err)})
+		say(jobError{cmp.Or(err.Error(), "worker failed"), untold(err)})
 	default:
 		res.Setup += got
 		logCheckResult(logger, string(job.Check), res)
@@ -331,7 +331,7 @@ func (w *workshop) do(leaving, closing context.Context, sent *SentJob) {
 		if cut := len(all) - mostOutput; cut > 0 {
 			all = append(leftOut(cut), all[cut:]...)
 		}
-		say(JobNews{Result: &res, Output: all})
+		say(jobFinished{res, all})
 	}
 	word.close()
 	to.end()
@@ -367,7 +367,7 @@ type printer struct {
 }
 
 // pass says what is new, if anything is.
-func (p *printer) pass(say func(JobNews)) {
+func (p *printer) pass(say func(workerEvent)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	text, from, to, _ := p.Since(p.at)
@@ -379,7 +379,7 @@ func (p *printer) pass(say func(JobNews)) {
 		news = append(leftOut(int(from-p.at)), news...)
 	}
 	p.at = to
-	say(JobNews{Printed: news})
+	say(jobOutput(news))
 }
 
 func leftOut(n int) []byte { return fmt.Appendf(nil, "(%d bytes left out)\n", n) }
