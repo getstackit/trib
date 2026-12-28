@@ -6,3 +6,14 @@
 #away h2 .detail { white-space: nowrap; }
 #away .facts { margin-top: var(--near); }
 #away dd { white-space: normal; }
+#away h2 .detail { display: none; }
+/* While something is wrong, keep the current action and leave the rest under See all. */
+@media (max-width: 899px) {
+  #state:not(:empty) ~ #away .facts { display: none; }
+  #state:not(:empty) ~ #away h2 .detail { display: inline; }
+  #state:not(:empty) ~ #away h2 .detail::before { content: " · "; }
+  @media (max-width: 359px) {
+    #state:not(:empty) ~ #away h2 .detail { display: block; }
+    #state:not(:empty) ~ #away h2 .detail::before { content: none; }
+  }
+}

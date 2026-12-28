@@ -101,7 +101,7 @@ const button = (label, act) => {
 };
 
 // draw draws the summary from what there is to say.
-export const draw = (from, facts) => [el("div", "top", el("h2", "", `Since ${clock(from)}`), el("div", "acts", button("See all", "all"), button("Hide", "hide"))),
+export const draw = (from, facts) => [el("div", "top", el("h2", "", `Since ${clock(from)}`, facts[0].first ? el("span", "detail", facts[0].first) : null), el("div", "acts", button("See all", "all"), button("Hide", "hide"))),
   el("dl", "facts", ...facts.flatMap(f => [el("dt", "", f.about), el("dd", "", f.first ? el("b", "", f.first) : null, f.first && f.text ? " " : null, f.text)]))];
 
 // summary is what the page has under its headline, for as long as it is news.

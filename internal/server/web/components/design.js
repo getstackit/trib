@@ -80,7 +80,7 @@ const controls = root => [...root.querySelectorAll(".go, input, select")].filter
 
 function repetition(root) {
   const style = getComputedStyle(root), of = name => parseFloat(style.getPropertyValue(name)) * (style.getPropertyValue(name).trim().endsWith("rem") ? 16 : 1);
-  const sizes = ["--title", "--view", "--head", "--body", "--text", "--small", "--label"].map(of), odd = new Map();
+  const sizes = ["--title", "--view", "--head", "--body", "--text", "--decision", "--small", "--label"].map(of), odd = new Map();
   for (const node of texts(root)) {
     const size = parseFloat(getComputedStyle(node).fontSize);
     if (!sizes.some(s => Math.abs(s - size) < .1)) odd.set(size, node);
@@ -122,6 +122,11 @@ function alignment(root) {
       const space = parseFloat(getComputedStyle(node).getPropertyValue("--near")) * 16;
       if (gap < space - near) found.push(`Alignment: ${called(button)} is ${px(gap)} from the row highlight and needs ${px(space)}`);
     }
+  }
+  const stages = [...root.querySelectorAll(".tags .label")].filter(shown);
+  for (const stage of stages) {
+    const height = parseFloat(getComputedStyle(stage).getPropertyValue("--stage-height"));
+    if (stage.offsetHeight !== height) found.push(`Alignment: ${called(stage)} has to be ${px(height)} tall to line up with its path`);
   }
   // Numbers in a chart can't be read below its dots.
   for (const plot of [...root.querySelectorAll(".plot")].filter(shown)) {

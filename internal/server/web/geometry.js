@@ -1,5 +1,5 @@
 // Lay out the river in pixels. Measurements of the actual text come from stream.js.
-const step = 18, gap = 8, folded = 30, stacked = 28, bend = 24;
+const step = 18, gap = 8, folded = 30, bend = 24;
 export const trunk = 4, laneAt = 15, apart = 14;
 
 // dotsOf returns the dots of a piece of work: one, or one for each pull request that lands
@@ -151,7 +151,7 @@ export const branchOf = plan => plan.gutter + laneAt + 16 + apart * Math.max(0, 
 // there too, this one runs into it above its own label. What failed didn't get there, so it stops
 // at its label. At says how far down a commit is.
 export const stops = lane => ["failed", "triage"].includes(lane.how);
-export function pathOf(lane, lanes, x, branchAt, at) {
+export function pathOf(lane, lanes, x, branchAt, at, stacked) {
   const { from, to, out, down } = lane, failed = stops(lane), goal = at(to), label = goal + stacked * down;
   const start = from == null ? label + bend : at(from), up = Math.sign((failed ? label : goal) - start);
   const next = up < 0 && lanes.find(l => l.out > out && l.to === to && !stops(l) && (l.from == null || l.from > to));

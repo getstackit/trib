@@ -71,6 +71,6 @@ test("without measures there are no dials or health claim", () => {
 });
 
 test("on a phone each has a short name and value, and the newest version is on time and not promoted", () => {
-  assert.deepEqual(dialsOf(states.healthy()).map(d => `${d.short} ${d.brief}`), ["Quiet 3m 14s", "To land 4m 47s", "Checks 3m 26s", "Landed 9 of 10", "Version on time"]);
+  assert.deepEqual(dialsOf(states.healthy()).map(d => `${d.short} ${d.brief}`), ["Quiet 3m 14s", "To land 4m 47s", "Checks 3m 26s", "Landed 9/10", "Version on time"]);
   assert.deepEqual(dialsOf(states.idle()).map(d => d.brief).slice(0, 2), ["none", "–"]);
 });
