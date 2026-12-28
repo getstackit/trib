@@ -101,7 +101,13 @@ export function dropdowns() {
     const to = { ArrowDown: Math.min(at + 1, all.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: all.length - 1 }[e.key]
       ?? (/^\S$/.test(e.key) && !e.metaKey && !e.ctrlKey ? [...all.keys()].map(i => (at + 1 + i) % all.length).find(i => all[i].textContent.toLowerCase().startsWith(e.key.toLowerCase())) : null);
     // The page has keys of its own, which aren't for somebody who is in a list.
-    if (e.key !== "Escape") e.stopPropagation();
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      list.hidePopover();
+      select.focus({ preventScroll: true });
+      return;
+    }
     if (e.key === "Tab") list.hidePopover();
     if (to == null) return;
     e.preventDefault();

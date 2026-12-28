@@ -368,7 +368,9 @@ html:not(.raised) #happened .part { display: none; }
   #events { inset: 2.75rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
   #events .top { min-height: 2.5rem; }
   #events h2 { font-size: var(--body); }
-  #raise { display: none; }
+  #events:not([aria-modal]) #raise { display: none; }
+  #events[aria-modal] { box-shadow: 0 0 0 100vmax var(--shade); z-index: 5; }
+  html:has(#events[aria-modal]) { overflow: hidden; }
   html:not(.raised) #happened .part { display: block; }
   #events > #happened { overflow: auto; overscroll-behavior: contain; margin: 0 -1.25rem; padding: 0 1.25rem var(--apart); }
   .band > * { max-width: 9rem; }
@@ -497,6 +499,8 @@ body { font-variant-numeric: tabular-nums; }
   html:not(.raised) #work > #events .top { order: 1; }
   html:not(.raised) #work > #events .pick, html:not(.raised) #work > #events h2, html:not(.raised) #work > #events .event::before, html:not(.raised) #work > #events .fold[data-events] { display: none; }
   html:not(.raised) #work > #events #happened > :not(:first-of-type), html:not(.raised) #work > #events .events > li ~ li { display: none; }
+  html:not(.raised) #work > #events .event > :not(.line, details),
+  html:not(.raised) #work > #events details > :not(summary) { display: none; }
   html:not(.raised) #happened .none { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 

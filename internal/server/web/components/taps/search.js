@@ -9,5 +9,9 @@ export const wide = [
 
 export const phone = [
   ["search above the river", () => search("cart"), () => !sheet() && $("list").querySelector(".piece") && $("find").offsetTop < $("pane").offsetTop && $("pane").offsetTop < $("flow").offsetTop],
+  ["compact events keep run links for the expanded list", () => {}, () => {
+    const links = $("happened").querySelector(".links");
+    return links && !links.offsetHeight && $("happened").offsetHeight <= $("events").offsetHeight;
+  }],
   ["clear search", () => search(""), () => $("pane").hidden],
 ];
