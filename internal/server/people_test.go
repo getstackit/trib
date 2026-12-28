@@ -167,6 +167,45 @@ func TestSigningIn(t *testing.T) {
 	}
 }
 
+func TestUsingThePageKeepsSomeoneSignedIn(t *testing.T) {
+	f, p, b := signingIn(t)
+	now := time.Now()
+	p.now = func() time.Time { return now }
+	b.signIn(t, "", "right")
+	name := "__Host-" + sessionCookie
+	first := b.cookies[name]
+
+	now = now.Add(renewAfter - time.Minute)
+	if w := b.do("GET", "/"); w.Code != 200 || b.cookies[name] != first {
+		t.Errorf("signed in anew within the hour: %d", w.Code)
+	}
+	for range 3 {
+		now = now.Add(signedInFor - renewAfter)
+		before := b.cookies[name]
+		w := b.do("GET", "/")
+		if w.Code != 200 || b.cookies[name] == before {
+			t.Fatalf("using the page doesn't keep someone signed in: %d", w.Code)
+		}
+		if c := w.Result().Cookies()[0]; c.MaxAge != int(signedInFor.Seconds()) {
+			t.Errorf("the browser keeps it for %d s", c.MaxAge)
+		}
+	}
+
+	// It is only for those who still have access.
+	now = now.Add(2 * renewAfter)
+	before := b.cookies[name]
+	f.can = adapter.CanNothing
+	if w := b.do("GET", "/"); w.Code != 401 || b.cookies[name] != before {
+		t.Errorf("someone without access is signed in for longer: %d", w.Code)
+	}
+
+	f.can = adapter.CanPush
+	now = now.Add(signedInFor)
+	if w := b.do("GET", "/"); w.Code != 401 {
+		t.Errorf("came back after more than 30 days: %d", w.Code)
+	}
+}
+
 func TestSigningInThatDoesNotWork(t *testing.T) {
 	f, _, b := signingIn(t)
 	signedIn := func() bool { return b.cookies["__Host-"+sessionCookie] != "" }

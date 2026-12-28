@@ -24,9 +24,11 @@ import (
 )
 
 const (
-	// signedInFor is how long someone stays signed in, and signInWithin how long they have to
-	// come back from the tool.
-	signedInFor  = 12 * time.Hour
+	// signedInFor is how long someone stays signed in after they last used the page, give or
+	// take renewAfter, and signInWithin how long they have to come back from the tool. It can be
+	// long, since what they can do is asked again after accessFor.
+	signedInFor  = 30 * 24 * time.Hour
+	renewAfter   = time.Hour
 	signInWithin = 10 * time.Minute
 	// accessFor is how long an answer about what somebody can do counts. If there is no new one,
 	// they can go on looking for lookFor, but not promote. trib then asks again after askAgain.
@@ -146,9 +148,9 @@ func (p *people) mayIn(ctx context.Context, project string, who person, now bool
 	p.mu.Lock()
 	a := p.known[key]
 	if a == nil {
-		for other, old := range p.known { // forget those who left
+		for other, old := range p.known { // forget what is too old to count
 			if old.mu.TryLock() {
-				if p.now().Sub(old.at) > signedInFor && p.now().Sub(old.tried) > signedInFor {
+				if p.now().Sub(old.at) > lookFor && p.now().Sub(old.tried) > lookFor {
 					delete(p.known, other)
 				}
 				old.mu.Unlock()
@@ -414,6 +416,13 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 			http.Error(w, s.Who.Name+" can look at this, but only people who can push to the repository can change anything", http.StatusForbidden)
 			return
 		default:
+			if ends := p.now().Add(signedInFor); ends.Sub(s.Ends) >= renewAfter {
+				s.Ends = ends
+				if err := p.put(w, r, s); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
 			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can, project}), s.Ends)
 			defer stop()
 			go p.watch(ctx, stop, project, s.Who)
