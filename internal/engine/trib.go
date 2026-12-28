@@ -142,9 +142,8 @@ type plan struct {
 	tagged   string // the commit it leads to
 	pending  int    // commits from the tag to the target, or one for an unchecked rollback
 	rollback bool
-	early    bool   // whether something else has to happen before target can pass
-	lacks    string // what that is
-	landing  string // what the environment runs, if only landing work is left for it to do
+	lacks    prerequisite // only an early check has a prerequisite left to meet
+	landing  string       // what the environment runs, if only landing work is left for it to do
 	checks   []plannedCheck
 	timings  []Timing // from the evidence in history
 }
@@ -189,19 +188,11 @@ func (t *Trib) plan(ref, stageName string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	target, waiting, early, err := t.reached(config, stage, head)
+	target, err := t.reached(config, stage, head)
 	if err != nil {
 		return nil, err
 	}
-	if early {
-		return t.planEarly(target, waiting, config, stage)
-	}
-	if waiting != "" {
-		p := &plan{waiting: waiting, stage: stage}
-		p.tagRaw, p.tagged, err = t.repo.tag(stage.Tag())
-		return p, err
-	}
-	return t.planCommit(target, config, stage)
+	return target.planFor(t, config, stage)
 }
 
 // place starts a plan with where a commit is from the stage's tag. Only an environment can
@@ -574,7 +565,7 @@ func (t *Trib) verify(ctx context.Context, branch string, p *plan, shared bool) 
 		return err
 	}
 	t.live.mended(p.target)
-	if p.early {
+	if p.lacks != "" {
 		t.live.passedEarly(p)
 		fmt.Fprintf(t.out, "%s passed %s early, which counts once it has %s\n", short(p.target), p.stage.Name, p.lacks)
 	} else if err := t.pass(ctx, branch, p, shared); err != nil {

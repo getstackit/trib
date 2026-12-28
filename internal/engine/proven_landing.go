@@ -57,7 +57,7 @@ func (r Repo) landedWork(version, head string) (bool, error) {
 
 const (
 	// lacksLanding is what a version hasn't done that has to land work.
-	lacksLanding = "landed work that it had to check"
+	lacksLanding prerequisite = "landed work that it had to check"
 	// landingCheck stands for that among the checks of a stage. No check can have this name.
 	landingCheck = "landing work"
 	judgeEvery   = time.Minute

@@ -85,98 +85,120 @@ func (t *Trib) observe(ctx context.Context, ref string, stage Stage, shared bool
 	return nil
 }
 
-// reached returns the newest commit that a stage may verify. For the first stage
-// that is the newest on the branch. Any other stage only takes commits that passed
-// the one before it, and if it has an environment, only the one running there or one
-// that would be the same there. If there is no such commit, it returns why.
-//
-// It is early if what runs there can't pass yet but may later, and then why is what it
-// hasn't done. The stage may check that commit already. See EarlyPass.
-func (t *Trib) reached(config *Config, stage Stage, head string) (commit, why string, early bool, err error) {
+// Only a ready target may advance the stage. Early checks can gather
+// evidence, while a waiting stage has no commit to check.
+type stageTarget interface {
+	planFor(*Trib, *Config, Stage) (*plan, error)
+}
+type readyCommit string
+type waitingStage string
+type earlyCommit struct {
+	running string
+	lacks   prerequisite
+}
+
+type prerequisite string
+
+func (c readyCommit) planFor(t *Trib, config *Config, stage Stage) (*plan, error) {
+	return t.planCommit(string(c), config, stage)
+}
+
+func (w waitingStage) planFor(t *Trib, _ *Config, stage Stage) (*plan, error) {
+	p := &plan{waiting: string(w), stage: stage}
+	var err error
+	p.tagRaw, p.tagged, err = t.repo.tag(stage.Tag())
+	return p, err
+}
+
+// reached chooses the newest commit a stage may check.
+func (t *Trib) reached(config *Config, stage Stage, head string) (stageTarget, error) {
 	before, ok := config.Before(stage)
 	if !ok {
-		return head, "", false, nil
+		return readyCommit(head), nil
 	}
 	passes, err := t.repo.stagePasses(before)
 	if err != nil {
-		return "", "", false, err
+		return nil, err
 	}
 	if stage.Environment == "" {
 		if passes.latest == "" {
-			why = "nothing has passed " + before.Name + " yet"
+			return waitingStage("nothing has passed " + before.Name + " yet"), nil
 		}
-		return passes.latest, why, false, nil
+		return readyCommit(passes.latest), nil
 	}
 	_, running, err := t.repo.tag(stage.EnvironmentTag())
 	if err != nil {
-		return "", "", false, err
+		return nil, err
 	}
 	if running == "" {
-		return "", "nobody has asked it what it is running yet", false, nil
+		return waitingStage("nobody has asked it what it is running yet"), nil
 	}
-	commit, lacks, err := t.eligible(config, stage, head, passes, running)
-	switch {
-	case err != nil || commit != "":
-		return commit, "", false, err
-	case lacks != "":
-		return running, lacks, true, nil
-	}
-	return "", fmt.Sprintf("it is running %s, which has no recorded pass for %s", short(running), before.Name), false, nil
+	return t.eligible(config, stage, head, passes, running)
 }
 
-// eligible returns the commit that a stage can pass because of what its environment runs or
-// ran. If there is none yet, lacks is what has to happen first.
-func (t *Trib) eligible(config *Config, stage Stage, head string, passes stagePasses, ran string) (commit, lacks string, err error) {
-	commit, early, err := t.passedBefore(config, passes, ran)
+// eligible is shared by new checks and recorded early passes.
+func (t *Trib) eligible(config *Config, stage Stage, head string, passes stagePasses, ran string) (stageTarget, error) {
+	target, err := t.passedBefore(config, passes, ran)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
-	if commit == "" {
-		if fix, err := t.runsHotfix(head, stage.Name, ran); err != nil {
-			return "", "", err
-		} else if fix {
-			commit = ran
-		} else if early {
-			before, _ := config.Before(stage)
-			return "", "passed " + before.Name, nil
+	commit, ok := target.(readyCommit)
+	if !ok {
+		// Hotfixes may reach this environment ahead of the previous stage.
+		fix, err := t.runsHotfix(head, stage.Name, ran)
+		if err != nil {
+			return nil, err
 		}
+		if !fix {
+			return target, nil
+		}
+		commit = readyCommit(ran)
 	}
-	if commit == "" || !stage.Lands {
-		return commit, "", nil
+	if !stage.Lands {
+		return commit, nil
 	}
-	p, err := t.place(commit, stage)
-	if err != nil || p.pending == 0 {
-		return commit, "", err
+	p, err := t.place(string(commit), stage)
+	if err != nil {
+		return nil, err
+	}
+	if p.pending == 0 {
+		return commit, nil
 	}
 	landed, err := t.repo.landedWork(ran, head)
-	if err != nil || landed {
-		return commit, "", err
+	if err != nil {
+		return nil, err
 	}
-	return "", lacksLanding, nil
+	if landed {
+		return commit, nil
+	}
+	return earlyCommit{ran, lacksLanding}, nil
 }
 
-// passedBefore returns the commit that passed an earlier stage and is, or would be the same
-// as, one that an environment runs or ran. If there is none, early says whether there can
-// still be one: a stage doesn't go back to commits that it skipped.
-func (t *Trib) passedBefore(config *Config, passes stagePasses, ran string) (commit string, early bool, err error) {
+// A stage may catch up with a running commit, but it won't go back to
+// verify one it already skipped.
+func (t *Trib) passedBefore(config *Config, passes stagePasses, ran string) (stageTarget, error) {
+	early := earlyCommit{ran, prerequisite("passed " + passes.stage)}
 	if passes.latest == "" {
-		return "", true, nil
+		return early, nil
 	}
-	if ok, err := t.repo.contains(passes.latest, ran); err != nil || !ok {
-		return "", err == nil, err
+	ok, err := t.repo.contains(passes.latest, ran)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return early, nil
 	}
 	same, err := t.sameAs(config, ran, passes.latest)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
-	// A newer pass alone says nothing about an older deployment. Use an
-	// equivalent ignored-files target only if that target was itself verified.
+	// An equivalent ignored-files target must itself have been verified.
 	for _, c := range []string{same, ran} {
 		if passes.verified(c) {
-			return c, false, nil
+			return readyCommit(c), nil
 		}
 	}
-	return "", false, nil
+	return waitingStage(fmt.Sprintf("it is running %s, which has no recorded pass for %s", short(ran), passes.stage)), nil
 }
 
 // sameAs returns the newest commit, up to another one, that would be the same in an
