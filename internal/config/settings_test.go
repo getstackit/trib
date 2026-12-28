@@ -98,3 +98,14 @@ func TestEverySettingIsListed(t *testing.T) {
 		}
 	}
 }
+
+func TestWatchMissesOnlyWhatItUses(t *testing.T) {
+	for _, name := range commandsOnly {
+		if !settings[name] {
+			t.Errorf("%s is only for commands, but isn't a setting that trib watch may go without", name)
+		}
+	}
+	if got := MissedByWatch([]string{"announce"}); len(got) != 0 {
+		t.Errorf("missed %q, want nothing", got)
+	}
+}

@@ -696,10 +696,10 @@ ignore: ["*.md"]
 
 - A setting of a check, a stage, an adapter or a hook has that in front, without the name of
   the check or stage: `checks.files`, `stages.notice`, `adapters.stacks`, `hooks.broken`.
-- `trib status`, the page and `trib events` say what `trib watch` goes without. That ends by
-  itself once it runs a version that knows the setting. `trib commit` says the same about the
-  version that you run. `trib status` also says which of these settings `trib watch` knows by now,
-  so that you can take them out of `optional`.
+- `trib status` says what `trib watch` goes without, if it would use that. That ends by itself
+  once it runs a version that knows the setting. `trib events` has when it began and ended.
+  `trib commit` says the same about the version that you run. `trib status` also says which of
+  these settings `trib watch` knows by now, so that you can take them out of `optional`.
 - Some settings can't be optional, such as `approval` and `adapters.forge`: work could land that
   should have waited. A version that knows them refuses a file that says otherwise. One that
   doesn't know them can't, so change `trib.yaml` with the version that the setting came with.
