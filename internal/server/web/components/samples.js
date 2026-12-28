@@ -120,6 +120,18 @@ export const busy = change => snapshot((d, o) => {
   change?.(d, o);
 });
 
+// An active check and a moving stage keep both clocks running. Every fifth
+// item is a draft, and one in ten starts a two-branch stack.
+export const workload = count => busy((_, { queue }) => {
+  queue.requests = queue.requests.slice(0, 1);
+  queue.branches = [];
+  for (let i = 1; i < count; i++) {
+    const name = "item/" + i, title = "Catalog item " + (i % 2 ? "blue " : "green ") + i, author = "author" + i % 8;
+    if (i % 5 === 0) queue.branches.push(branch(name, title, author));
+    else queue.requests.push(request(name, title, author, "waiting", { on: i % 10 === 2 ? "item/" + (i - 1) : "" }));
+  }
+});
+
 // together is a group of work that lands at once, with a stack of which one step is still queued.
 // The checks get what is given besides.
 const together = (...checks) => snapshot((d, { queue: q }) => {

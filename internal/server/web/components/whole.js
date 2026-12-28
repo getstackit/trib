@@ -6,7 +6,7 @@ import { Answer, drawn } from "./drawn.js";
 import { matching } from "../related.js";
 import { checkHeartbeats, connect } from "./live.js";
 import { pressed } from "./taps.js";
-import { code, events, file, landedBefore, manifest, messages, missed, released, states, tested } from "./samples.js";
+import { code, events, file, landedBefore, manifest, messages, missed, released, states, tested, workload } from "./samples.js";
 
 const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
@@ -23,7 +23,9 @@ function aboutOf(all, commit, work) {
   if (!commit && !work) return all;
   return all.filter(matching({ commit, work }, all));
 }
-const data = (states[asked.get("state")] ?? states.busy)();
+const count = Number(asked.get("benchmark"));
+const benchmark = [100, 500, 1000].includes(count);
+const data = benchmark ? workload(count) : (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
 const answers = { "status.json": data, "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }), "manifest.json": manifest(data), "releases.json": released(data), "code.json": code(), "file.txt": file, "message.json": messages, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
 // With away, somebody looks who wasn't here for three hours.
@@ -41,8 +43,13 @@ globalThis.fetch = async path => {
 connect(data);
 
 if (asked.has("at")) history.replaceState(null, "", `../${asked.get("at")}${location.search}`);
-await import("../page.js");
-if (asked.has("check")) {
+const { tick } = await import("../page.js");
+if (benchmark) {
+  const { measure } = await import("./performance.js");
+  await drawn();
+  const faults = await measure(count, tick);
+  report([...broken, ...faults]);
+} else if (asked.has("check")) {
   await drawn();
   const faults = asked.has("press") ? await pressed() : [...faultsOf(document.body), ...filled(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
   if (asked.get("state") === "healthy" && !asked.has("by")) {
