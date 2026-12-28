@@ -88,6 +88,7 @@ type Pull struct {
 	Number int    `json:"number"`
 	Title  string `json:"title"`
 	URL    string `json:"url"`
+	Author string `json:"author,omitempty"` // who opened it, by the same names as in Reviews
 	Draft  bool   `json:"draft,omitempty"`
 	// Submit requests automatic submission of this exact head. Review still applies.
 	Submit bool `json:"submit,omitempty"`

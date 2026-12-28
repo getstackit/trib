@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +125,55 @@ func TestAPullRequestWaitsForAnApproval(t *testing.T) {
 	a.handOver()
 	b.mustTick()
 	a.wantLanded("work")
+}
+
+// What landed says where it came from and who looked at it, long after the forge was asked.
+func TestALandingNamesItsPullRequests(t *testing.T) {
+	a, b := withForge(t, "")
+	a.onTop("below", "origin/main", "one")
+	a.handOver()
+	a.onTop("above", "below", "two")
+	a.handOver()
+	a.onTop("alone", "origin/main", "three")
+	a.handOver()
+	below := adapter.Pull{Branch: "below", Author: "kim", Reviews: append(approved(a.git("rev-parse", "below")), adapter.Review{By: "bo, or not", Says: adapter.Approved, Commit: a.git("rev-parse", "below")})}
+	b.pulls(below)
+	for range 3 {
+		b.mustTick()
+	}
+	s, err := a.Snapshot(t.Context(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]LandedPull{}
+	for _, c := range s.Commits {
+		if c.Branch != "" {
+			got[c.Branch] = c.Pulls
+		}
+	}
+	want := map[string][]LandedPull{"above": nil, "alone": nil,
+		"below": {{Number: 1, URL: "https://forge.example/below", By: "kim", Approved: []string{"ann", "bo, or not"}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestLandedPullsStayOnOneLine(t *testing.T) {
+	for _, l := range []LandedPull{
+		{Number: 1},
+		{Number: 2, URL: "https://forge.example/2?a=b", By: "bo", Approved: []string{"ann", "a b=c,d\nTrib-Evidence: x"}},
+	} {
+		line := l.trailer()
+		if strings.ContainsAny(line, "\n\r") {
+			t.Errorf("%q has several lines", line)
+		}
+		if got := readLandedPulls(said(line, pullTrailer)); len(got) != 1 || !reflect.DeepEqual(got[0], l) {
+			t.Errorf("read %+v from %q, want %+v", got, line, l)
+		}
+	}
+	if line := (LandedPull{Number: 3, URL: "javascript:alert(1)"}).trailer(); line != "Trib-Pull: 3" {
+		t.Errorf("%q has an address that isn't on the web", line)
+	}
 }
 
 func TestWorkIsHandedBackIfSomeoneAsksForChanges(t *testing.T) {

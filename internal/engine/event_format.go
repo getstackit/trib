@@ -77,6 +77,9 @@ func (e Event) String() string {
 		said = PlaceReturned.Name + ": " + work
 	case WorkLanded:
 		said = fmt.Sprintf("landed: %s as %s, %s since handover", work, short(e.Commit), seconds(e.Seconds))
+		if pulls := PullsText(e.Pulls); pulls != "" {
+			said += ", " + pulls
+		}
 	case PullOpened:
 		said = fmt.Sprintf("pull request #%s opened: %s", e.ID, work)
 	case PullReviewed:

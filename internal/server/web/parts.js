@@ -6,6 +6,7 @@ import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
 import { message } from "./parts/message.js";
+import { pullsOf, pullsShort } from "./parts/pull.js";
 import { proven, stagesOf } from "./parts/stages.js";
 import { view } from "./view.js";
 import { age, clock, el, isWeb, length, personOf, plural, short, since } from "./words.js";
@@ -110,13 +111,15 @@ function about(data, c, shown, said, stages = []) {
   return [el("div", "told",
   el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown.time ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "),
     checks && !stages.some(s => s.checks?.some(k => k.evidence)) ? [" · ", proven(`evidence for ${plural(checks, "check")}`)] : null),
-  el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null)), says ? message(says, shown.title) : null];
+  el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null)), ...pullsOf(c), says ? message(says, shown.title) : null];
 }
 
 // reached draws how far a commit has got. The stage that somebody picked shows all of its checks.
 const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), state: s.state, text: s.text, bad: s.bad, checks: s.checks, proof: s.clean, whole: view.show === `stage ${s.name}`,
   key: `checks ${s.name}`, open: view.unfold.has(`checks ${s.name}`),
   notes: (s.notes ?? []).filter(Boolean).map(n => n.startsWith(`${s.name}: `) ? n.slice(s.name.length + 2) : n) })), linkTo(data));
+
+const byOf = c => [c.author, pullsShort(c)].filter(Boolean).join(" · ");
 
 // row draws a line for something that happened, and what there is to know about it if people
 // picked it or a stage that is there.
@@ -131,13 +134,13 @@ export function row(data, r) {
   if (first) title.dataset.key = `row ${r.key}`;
   return el("div", `row${r.bad ? " bad" : ""}${picked ? " picked" : ""}${several ? " several" : ""}${view.me && !several && first && personOf(first) === view.me ? " mine" : ""}`,
     el("div", "head", stages.length && !open ? el("span", "labels", ...stages.map(stageLabel)) : null, title,
-      r.note || first && !several ? el("span", "by detail", r.note ?? first.author) : null, r.time ? el("span", "time", r.time) : null),
+      r.note || first && !several ? el("span", "by detail", r.note ?? byOf(first)) : null, r.time ? el("span", "time", r.time) : null),
     ...r.meta.filter(Boolean).map(m => el("p", "detail", m)),
     r.why ? el("p", "why", r.why) : null,
     ...open ? [] : stages.flatMap(s => (s.notes ?? []).filter(Boolean).map(n => el("p", s.bad ? "why trouble" : "why", n))),
     ...open && first && !several ? about(data, first, r, r.said, stages) : [],
     open && stages.length ? reached(data, stages) : null,
-    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", c.author), ...c === commit ? about(data, c, { ...c, time: r.time }) : []))) : null,
+    several && commit ? el("ul", "items", ...commits.map(c => el("li", "", pick("button", "title", `commit ${c.sha}`, c.title), el("span", "by detail", byOf(c)), ...c === commit ? about(data, c, { ...c, time: r.time }) : []))) : null,
     checksOf(r.checks),
     r.output ? more(`${r.key} output`, "Output", el("pre", "", r.output)) : null,
     r.unfold ? button("Show what happened", r.unfold) : null,

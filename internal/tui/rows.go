@@ -102,6 +102,9 @@ func overview(s *engine.Snapshot) []line {
 		if c.Waited > 0 {
 			l.info = append(l.info, fmt.Sprintf("Landed after %.0fs in line", c.Waited))
 		}
+		if pulls := engine.PullsText(c.Pulls); pulls != "" {
+			l.info = append(l.info, "From "+pulls)
+		}
 		commits = append(commits, l)
 	}
 	if len(commits) > 0 {

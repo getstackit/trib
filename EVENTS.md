@@ -174,7 +174,7 @@ These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
 
 | Kind | When | Fields |
 |---|---|---|
-| `work-landed` | Work landed, once for each piece. `commit` is the merge on the branch, and `seconds` how long it took from being handed over. | `branch`, `commit`, `title`, `by`, `landing`, `seconds`, `among`, `run`, `base` |
+| `work-landed` | Work landed, once for each piece. `commit` is the merge on the branch, and `seconds` how long it took from being handed over. | `branch`, `commit`, `title`, `by`, `landing`, `seconds`, `among`, `run`, `base`, `pulls` |
 | `commit-pushed` | Somebody pushed a commit without trib. | `commit`, `title`, `by` |
 | `commit-reverted` | `commit` took back the one in `commits`. | `commit`, `title`, `by`, `commits` |
 | `commits-quarantined` | `commit` set those in `commits` aside, since one of them broke the branch. | `commit`, `title`, `by`, `commits` |
@@ -263,6 +263,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `id` | text | The pull request's number, or the id of a promotion or of a request to land. |
 | `state` | text | How things are now, see [below](#states). |
 | `url` | text | The page of the pull request or of the deployment. |
+| `pulls` | list | The pull requests that landed work came from. Each has a `number`, and if known a `url`, who opened it as `by`, and who `approved` what landed. |
 | `landing` | text | The landing that the work is on: all from being handed over once until it lands, comes back or is withdrawn. |
 | `landings` | list of text | Those of all the work in a run. |
 | `run` | text | The landing run that it was a step of. The `Trib-Landed` trailer has it too. |
