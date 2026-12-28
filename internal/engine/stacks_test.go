@@ -232,7 +232,6 @@ func TestGroupsKeepAStackTogether(t *testing.T) {
 			return len(got) == 10 && slices.Contains(got, "four")
 		})
 		patiently(t, "that comes back, and what builds on it waits", func() bool {
-			a.git("fetch", "-q", "origin")
 			q := a.queued().Requests
 			return len(q) == 2 && q[0].Branch == "five" && q[0].State == "returned" && q[1].State == "held"
 		})

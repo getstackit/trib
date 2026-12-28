@@ -92,7 +92,6 @@ func TestLandingRecordsFailedTries(t *testing.T) {
 					}
 					stop := b.watch()
 					patiently(t, "the queue is done", func() bool {
-						a.git("fetch", "-q", "origin")
 						q := a.queued()
 						n := 0
 						for _, r := range q.Requests {

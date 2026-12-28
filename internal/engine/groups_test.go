@@ -34,7 +34,6 @@ func grouping(t *testing.T, settings string, files ...string) (a, b *fixture, g 
 	}
 	history.store(a)
 	a.git(push...)
-	b.git("fetch", "-q", "origin")
 	if err := b.repo.fetch(t.Context(), "main"); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +84,6 @@ func TestGroupsLandAllButWhatIsBroken(t *testing.T) {
 				return strings.Count(a.remote("ls-tree", "-r", "--name-only", "main"), "good-") == 12
 			})
 			patiently(t, "the broken work comes back", func() bool {
-				a.git("fetch", "-q", "origin")
 				q := a.queued().Requests
 				return len(q) == 2 && q[0].State == "returned" && q[1].State == "returned"
 			})
@@ -124,7 +122,6 @@ func TestWorkThatOnlyFailsTogetherLandsOneAfterAnother(t *testing.T) {
 		return strings.Count(on, "good-") == 38 && strings.Contains(on, "clash-")
 	})
 	patiently(t, "the other one comes back", func() bool {
-		a.git("fetch", "-q", "origin")
 		q := a.queued().Requests
 		return len(q) == 1 && q[0].State == "returned"
 	})
@@ -147,7 +144,7 @@ func TestAnOutageDoesNotBlameGroups(t *testing.T) {
 	put(t, down, "")
 	stop := b.watch()
 	defer stop()
-	patiently(t, "the line stops", func() bool { a.git("fetch", "-q", "origin"); return a.queued().Stopped != nil })
+	patiently(t, "the line stops", func() bool { return a.queued().Stopped != nil })
 	for _, q := range a.queued().Requests {
 		if q.State == "returned" {
 			t.Errorf("blamed %s: %s", q.Branch, q.Why)
