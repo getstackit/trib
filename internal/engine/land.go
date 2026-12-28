@@ -39,7 +39,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 	if !shared {
 		return fmt.Errorf("landing needs a remote named %s", remoteName)
 	}
-	if dirty, err := t.repo.git("status", "--porcelain", "--untracked-files=no"); err != nil {
+	if dirty, err := t.repo.trackedStatus(); err != nil {
 		return err
 	} else if dirty != "" {
 		fmt.Fprintln(t.out, "note: uncommitted changes stay behind")
