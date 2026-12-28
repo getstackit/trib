@@ -10,6 +10,8 @@ import (
 	"github.com/getstackit/trib/internal/protocol"
 )
 
+type reportLease struct{ old, next string }
+
 // A publication updates the log, its reports and any accompanying refs in
 // one atomic push. Only apply it locally once we know the push succeeded.
 type publication struct {
@@ -147,7 +149,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			}
 			tx = append(tx, git.Overwrite(git.Ref(ref), reports[ref]))
 		}
-		if e.about == "" || l.writer != nil && !changed[e.about] {
+		if e.about == "" || e.lease == nil && l.writer != nil && !changed[e.about] {
 			continue // or the ref says that already, and a newer one may have changed it since
 		}
 		ref := protocol.Root + e.about
@@ -158,7 +160,12 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			}
 			reports[ref] = pack.commit(progressSubject, string(data))
 		}
-		tx = append(tx, git.Overwrite(git.Ref(ref), reports[ref]))
+		if e.lease != nil {
+			e.lease.next = reports[ref]
+			tx = append(tx, git.Update(git.Ref(ref), e.lease.old, e.lease.next))
+		} else {
+			tx = append(tx, git.Overwrite(git.Ref(ref), reports[ref]))
+		}
 	}
 	if err := pack.store(ctx); err != nil {
 		return nil, err

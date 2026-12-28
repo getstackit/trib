@@ -370,3 +370,55 @@ func TestAnAdapterSaysWhatTheEnvironmentRuns(t *testing.T) {
 		t.Errorf("the adapter didn't hear the version, %v", err)
 	}
 }
+
+// Both watchers have seen the same acceptance. Whichever one records the start first
+// gets to run the step, even when its replacement is the one with stale information.
+func TestOnlyOneWatcherStartsAStep(t *testing.T) {
+	for _, winner := range []string{"older", "newer"} {
+		t.Run(winner, func(t *testing.T) {
+			a, b, _, first := rolling(t, "release", "  release: echo release >>LOG\n")
+			ctx := t.Context()
+			a.asks(first, first)
+			if err := b.repo.fetch(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			config, err := b.repo.config(first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stage, err := config.Stage("production")
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.events = asWatch(b, time.Hour)
+			older := &promoter{Trib: b.Trib, branch: "main"}
+			id, ask, err := older.asked(stage.Name)
+			if err != nil || id == "" {
+				t.Fatalf("request %q: %v", id, err)
+			}
+			now := Promotion{Ask: ask, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
+			if err := older.report(ctx, stage, &PromotionReport{Past: []Promotion{now}}); err != nil {
+				t.Fatal(err)
+			}
+			c := b.again()
+			c.events = asWatch(c, 0)
+			newer := &promoter{Trib: c.Trib, branch: "main"}
+			one, two := older, newer
+			if winner == "newer" {
+				one, two = two, one
+			}
+			if err := one.advance(ctx, config, first, stage); err != nil {
+				t.Fatal(err)
+			}
+			one.steps.wg.Wait()
+			err = two.advance(ctx, config, first, stage)
+			two.steps.wg.Wait()
+			if got := a.stepped(); got != "release\n" {
+				t.Fatalf("steps: %q, second watcher: %v", got, err)
+			}
+			if err == nil || two.steps.by[stage.Name] != nil {
+				t.Error("second watcher claimed the step")
+			}
+		})
+	}
+}

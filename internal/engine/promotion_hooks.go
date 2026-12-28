@@ -267,7 +267,7 @@ func (p *promoter) reviewStage(ctx context.Context, c *Config, head string, stag
 		}
 	}
 	if changed {
-		return p.report(ctx, stage, rep)
+		return p.report(ctx, stage, &rep)
 	}
 	return nil
 }

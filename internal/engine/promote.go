@@ -132,8 +132,9 @@ type Promotion struct {
 
 // PromotionReport is what the machine that deploys last said about a stage.
 type PromotionReport struct {
-	Reviews []PromotionReview `json:"reviews,omitempty"` // current promotion checks, newest first
-	Past    []Promotion       `json:"past"`              // newest first
+	revision string            // the exact report read, for the next conditional update
+	Reviews  []PromotionReview `json:"reviews,omitempty"` // current promotion checks, newest first
+	Past     []Promotion       `json:"past"`              // newest first
 	// Strays are the services that run something else than the last promotion put there.
 	Strays []Stray `json:"strays,omitempty"`
 	// Held are deployments that something else started and that wait for a person.
@@ -165,7 +166,11 @@ func (s Stray) String() string {
 }
 
 func (r Repo) promotions(stage string) (rep PromotionReport, err error) {
-	err = r.readReport(protocol.Done+stage, &rep)
+	ref := protocol.Done + stage
+	rep.revision, err = r.ref(ref)
+	if err == nil && rep.revision != "" {
+		err = r.readReportAt(ref, rep.revision, &rep)
+	}
 	return rep, err
 }
 
@@ -296,7 +301,7 @@ func (t *Trib) asked(stage string) (id string, a Ask, err error) {
 	if id, err = t.repo.ref(protocol.Asked + stage); err != nil || id == "" {
 		return "", a, err
 	}
-	return id, a, t.repo.readReport(protocol.Asked+stage, &a)
+	return id, a, t.repo.readReportAt(protocol.Asked+stage, id, &a)
 }
 
 // answer returns what came of an Ask, which is empty if nothing did yet.
@@ -489,6 +494,9 @@ func (p *promoter) round(ctx context.Context, every time.Duration) error {
 		errs = append(errs, err)
 	}
 	for _, stage := range config.Stages {
+		if p.events.takenOver(promotionPart(stage.Name)) {
+			continue
+		}
 		if stage.Promotion != nil {
 			if err := p.reviewStage(ctx, config, head, stage, &hooks); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", stage.Name, err))
@@ -561,7 +569,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 			rep.Past = rep.Past[:keepPromotions*9/10]
 		}
 		// This has to be known before anything starts, or trib would start it again.
-		if err := p.report(ctx, stage, rep); err != nil {
+		if err := p.report(ctx, stage, &rep); err != nil {
 			return err
 		}
 		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
@@ -595,7 +603,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	if now.State != was.State || now.Why != was.Why {
 		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
 	}
-	return p.report(ctx, stage, rep)
+	return p.report(ctx, stage, &rep)
 }
 
 // findStrays asks now and then whether every service still runs what was promoted, and whether
@@ -651,15 +659,28 @@ func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) 
 		return nil
 	}
 	rep.Strays, rep.Held = strays, held
-	return p.report(ctx, stage, rep)
+	return p.report(ctx, stage, &rep)
 }
 
-func (p *promoter) report(ctx context.Context, stage Stage, rep PromotionReport) error {
+func promotionPart(stage string) string {
+	return strings.TrimPrefix(protocol.Done, protocol.Root) + stage
+}
+
+// A newer watcher can also have an older copy of the report. Neither one may
+// undo an accepted request or a running step it hasn't seen. Keep the lease
+// across retries of the event push, and advance it only on success.
+func (p *promoter) report(ctx context.Context, stage Stage, rep *PromotionReport) error {
 	data, err := json.Marshal(rep)
 	if err != nil {
 		return err
 	}
-	err = p.events.flush(ctx, nil, changing(nil, strings.TrimPrefix(protocol.Done, protocol.Root)+stage.Name, data)...)
+	lease := reportLease{old: rep.revision}
+	events := changing(nil, promotionPart(stage.Name), data)
+	events[0].must, events[0].lease = true, &lease
+	err = p.events.flush(ctx, nil, events...)
+	if err == nil {
+		rep.revision = lease.next
+	}
 	p.page.tell()
 	return err
 }
