@@ -3,7 +3,7 @@
 #dials:has(.speed-summary:only-child) { padding-bottom: 0; }
 .speed-summary { display: flex; align-items: center; gap: var(--near) var(--beside); justify-content: space-between; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; font: inherit; font-size: var(--small); color: var(--quiet); cursor: pointer; }
 .speed-summary b { white-space: nowrap; color: var(--ink); }
-.speed-summary span:last-child { display: flex; align-items: center; color: var(--link); }
+.speed-summary span:last-child { flex: none; display: flex; align-items: center; color: var(--link); }
 .speed-summary[aria-expanded=true] .icon { transform: rotate(180deg); }
 .dials { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--beside); }
 .dials > li { display: grid; }

@@ -45,3 +45,8 @@ html.dark { color-scheme: dark; }
   nav { position: static; max-height: none; columns: 2; }
   nav h2 { break-after: avoid; }
 }
+/* The page and the frame have the same gutter. Don't charge it twice on a small phone. */
+@media (max-width: 359px) {
+  .frames { margin-inline: -1rem; }
+  .frame { border-inline: none; border-radius: 0; }
+}

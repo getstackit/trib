@@ -60,6 +60,9 @@ func TestPageDesign(t *testing.T) {
 	looks := []look{
 		{"parts, light", "components/?check&theme=light", wide},
 		{"parts, dark", "components/?check&theme=dark", wide},
+		{"parts, narrow phone", "components/?check&theme=light", size{320, 844}},
+		{"parts, narrow desktop", "components/?check&theme=dark", size{900, 900}},
+		{"parts, wide desktop", "components/?check&theme=light", full},
 		{"parts, phone", "components/?check&width=phone", phone},
 		{"environments", "components/whole.html?check&state=environments&at=environments", wide},
 		{"review a candidate", "components/whole.html?check&press&state=environments&at=environments", phone},
@@ -149,6 +152,8 @@ func TestPageDesign(t *testing.T) {
 		{"trib host, phone", "host/page/components/projects.html?check", phone},
 		{"trib host, busy", "host/page/components/projects.html?check&state=busy", wide},
 		{"trib host, busy phone", "host/page/components/projects.html?check&state=busy", phone},
+		{"trib host, tablet", "host/page/components/projects.html?check&state=busy", size{768, 900}},
+		{"trib host, narrow desktop", "host/page/components/projects.html?check&state=broken&theme=dark", size{900, 900}},
 		{"trib host, quiet dark phone", "host/page/components/projects.html?check&state=quiet&theme=dark", phone},
 	}
 
