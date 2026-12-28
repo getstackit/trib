@@ -165,7 +165,7 @@ function decide(data, m) {
   const lacks = m.refused && m.to.sha === e?.ready && lacking(data, stage);
   if (m.refused) return el("p", "why", lacks ? `It can’t be promoted yet. ${lacks.why} ${lacks.wait}`.trim() : `It can’t be promoted: ${m.refused}.`);
   if (!e) return null;
-  if (m.from !== (e.running ?? "")) return el("div", "decide", el("p", "why", `${m.stage} runs something else since you opened this.`), press("Look again", "again"));
+  if (m.from !== (e.running ?? "")) return el("div", "decide", el("p", "why", `${m.stage} runs something else since you opened this.`), press("Look again", "again", "fold"));
   if (underWay(data, stage) || looking.sent && !going(data, stage)) return going(data, stage) ? null : el("p", "detail", "Asked trib watch to do it.");
   const again = m.from === m.to.sha && e.strays?.length; // part of it runs something else
   if (m.from === m.to.sha && last(e)?.state !== "failed" && !again) return null;

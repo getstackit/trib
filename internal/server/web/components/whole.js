@@ -1,8 +1,9 @@
 // Shows the whole page in one of the states of samples.js, such as whole.html?state=busy&away. It
 // is the page itself, only what it asks trib serve for is made up. With at=releases/production it is
 // at that address.
-import { calmFaults, faultsOf, pageFaults, report } from "./design.js";
+import { calmFaults, faultsOf, filled, pageFaults, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
+import { matching } from "../related.js";
 import { pressed } from "./taps.js";
 import { code, events, file, landedBefore, manifest, messages, missed, released, states, tested } from "./samples.js";
 
@@ -19,8 +20,7 @@ if (asked.has("person")) document.documentElement.dataset.person = asked.get("pe
 // aboutOf returns what happened to a commit or to a piece of work, as trib serve does.
 function aboutOf(all, commit, work) {
   if (!commit && !work) return all;
-  const its = e => commit ? e.commit === commit || e.commits?.includes(commit) : e.branch === work, of = new Set(all.filter(its).flatMap(e => e.of ?? []));
-  return all.filter(e => its(e) || e.of?.some(thing => of.has(thing)));
+  return all.filter(matching({ commit, work }, all));
 }
 const data = (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
@@ -43,7 +43,7 @@ if (asked.has("at")) history.replaceState(null, "", `../${asked.get("at")}${loca
 await import("../page.js");
 if (asked.has("check")) {
   await drawn();
-  const faults = asked.has("press") ? await pressed() : [...faultsOf(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
+  const faults = asked.has("press") ? await pressed() : [...faultsOf(document.body), ...filled(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
   if (asked.get("state") === "healthy" && !asked.has("by")) {
     if (document.querySelector("#state h2")) faults.push("The healthy page has a redundant headline");
     if (document.getElementById("by").getClientRects().length || document.getElementById("bands").innerText !== "Queue empty")
