@@ -2,17 +2,25 @@
 # Run one of four pieces of the engine tests. Small pieces let a worker that is free
 # help one that is busy or slow. The last piece is all that the others leave out, so
 # that every test is in exactly one, including those added later. Vet runs separately.
+# With "races" instead of a number, look for data races in the piece whose turn it is this
+# hour. The simulations stay out, since their own people race.
 set -eu
 output=${2:-}
 # The two clean-check regressions would otherwise put both long watcher
 # runs in the first shard. Keep the exception in one place.
 clean='^TestACleanCheckCatches'
+mode=tests race= rest='^Test[A-R]'
+if [ "${1:-}" = races ]; then
+    hour=$(printf %.13s "${TRIB_BEGAN:-$(date -u +%Y-%m-%dT%H)}" | tail -c 2)
+    mode=races race=-race rest="$rest|^TestSimul"
+    set -- $((${hour#0} % 4 + 1))
+fi
 case "${1:-}" in
     1) set -- -run '^Test[A-B]' -skip "$clean" ;;
     2) set -- -run '^Test[C-H]' ;;
     3) set -- -run "^Test[I-R]|$clean" ;;
-    4) set -- -skip '^Test[A-R]' ;;
-    *) echo "usage: script/test-engine 1|2|3|4" >&2; exit 2 ;;
+    4) set -- -skip "$rest" ;;
+    *) echo "usage: script/test-engine 1|2|3|4|races" >&2; exit 2 ;;
 esac
 # TRIB already reuses passes. Go's test cache would save a large access
 # log for every throwaway checkout.
@@ -26,7 +34,7 @@ esac
 case ${GOMAXPROCS:-} in
     1|2) parallel=$GOMAXPROCS ;;
 esac
-set -- -vet=off -parallel "$parallel" "$@" ./internal/engine
-if [ "$output" = -json ]; then exec script/with-engine tests go test -json "$@"; fi
+set -- -vet=off $race -parallel "$parallel" "$@" ./internal/engine
+if [ "$output" = -json ]; then exec script/with-engine "$mode" go test -json "$@"; fi
 # trib reads the names of the tests that failed from the report.
-exec script/with-engine tests go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- "$@"
+exec script/with-engine "$mode" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- "$@"

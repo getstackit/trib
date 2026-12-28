@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/engine/scheduler"
+	"github.com/getstackit/trib/internal/held"
 )
 
 // Other is how a worker says that it takes every kind of work that it doesn't name.
@@ -194,8 +195,8 @@ func (p *Pool) lose(id attemptID, blame bool, why string) {
 
 // retry puts a job back after its worker went away, unless it did that too often.
 // Workers heard from again do not count, as only the connection went away.
-// The caller holds the pool lock.
 func (p *Pool) retry(t *task, blame bool, why string) {
+	held.Must(&p.mu)
 	if t.ctx.Err() != nil {
 		return
 	}
@@ -229,8 +230,8 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 }
 
 // again puts a job back that a worker had no room for after all, so it never started.
-// The caller holds the pool lock.
 func (p *Pool) again(t *task, why string) {
+	held.Must(&p.mu)
 	if t.ctx.Err() != nil {
 		return
 	}
@@ -241,8 +242,8 @@ func (p *Pool) again(t *task, why string) {
 }
 
 // back has a job wait again that a worker had, for a reason that people get to see.
-// The caller holds the pool lock.
 func (p *Pool) back(t *task, worker, why string) {
+	held.Must(&p.mu)
 	if t.preview {
 		t.ended <- outcome{err: context.Canceled}
 		return

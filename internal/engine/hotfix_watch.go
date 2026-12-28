@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -219,8 +220,9 @@ func (s *stageHotfixes) track(ctx context.Context, ref, tip, running string) (go
 	return true, nil
 }
 
-// keep shares a new report. It needs mu.
+// keep shares a new report.
 func (s *stageHotfixes) keep(ctx context.Context, rep hotfixReport, with git.Transaction) error {
+	held.Must(&s.mu)
 	data, err := json.Marshal(rep)
 	if err != nil {
 		return err

@@ -111,7 +111,7 @@ func TestPreviewYieldsWithoutQueuingAgain(t *testing.T) {
 		t.Fatal("started on a busy worker")
 	}
 	required := &task{job: Job{Check: "required", Kind: "fast"}, ctx: t.Context(), came: time.Now()}
-	p.put(required)
+	p.locked(func() { p.put(required) })
 	if required.worker != w || len(p.waiting) != 0 {
 		t.Fatal("prediction held up required work")
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -70,8 +71,9 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 	}
 }
 
-// attempted notes a push that said it failed. It needs mu.
+// attempted notes a push that said it failed.
 func (l *eventLog) attempted(tip string, events []Event) {
+	held.Must(&l.mu)
 	if tip == l.tip {
 		return
 	}
@@ -86,8 +88,9 @@ func (l *eventLog) attempted(tip string, events []Event) {
 
 // settleAttempts finds out which of those got there after all, once the log has moved on.
 // Until then they still can. What they brought stays in written until nobody has it to
-// write down any more. It needs mu.
+// write down any more.
 func (l *eventLog) settleAttempts() {
+	held.Must(&l.mu)
 	l.unsure = slices.DeleteFunc(l.unsure, func(a sentEvents) bool {
 		if l.tip == a.old || l.tip == "" {
 			return false

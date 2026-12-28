@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -48,26 +49,43 @@ func TestLoadsAddUp(t *testing.T) {
 func TestWorkersForSeveralProjects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
+		var mu sync.Mutex // guards what follows
 		var asked []int
 		loads := [2]load{{workers: 1, each: 1}, {workers: 1, each: 1, busy: 1, waiting: 2}}
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			keepWorkers(ctx, Scale{1, 4}, new(bytes.Buffer), func() load { return loads[0].and(loads[1]) }, func(int) {},
+			keepWorkers(ctx, Scale{1, 4}, new(bytes.Buffer), func() load {
+				mu.Lock()
+				defer mu.Unlock()
+				return loads[0].and(loads[1])
+			}, func(int) {},
 				func(want int) (adapter.WorkersAnswer, error) {
+					mu.Lock()
+					defer mu.Unlock()
 					asked = append(asked, want)
 					loads[0].workers, loads[1].workers = want, want
 					return adapter.WorkersAnswer{}, nil
 				})
 		}()
-		time.Sleep(5 * time.Minute)
-		if len(asked) == 0 || asked[len(asked)-1] != 4 {
-			t.Errorf("asked for %v, want 4 at last", asked)
+		last := func() int {
+			mu.Lock()
+			defer mu.Unlock()
+			if len(asked) == 0 {
+				return 0
+			}
+			return asked[len(asked)-1]
 		}
+		time.Sleep(5 * time.Minute)
+		if got := last(); got != 4 {
+			t.Errorf("asked for %d at last, want 4", got)
+		}
+		mu.Lock()
 		loads[1] = load{workers: 3, each: 1}
+		mu.Unlock()
 		time.Sleep(scaleIdle + 5*time.Minute)
-		if asked[len(asked)-1] != 1 {
-			t.Errorf("asked for %v, want 1 at last", asked)
+		if got := last(); got != 1 {
+			t.Errorf("asked for %d at last, want 1", got)
 		}
 		cancel()
 		<-done

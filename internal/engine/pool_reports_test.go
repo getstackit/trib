@@ -14,7 +14,7 @@ func TestReportsFromAnExpiredAttemptAreIgnored(t *testing.T) {
 		p := newPool(Repo{}, testPassword, io.Discard)
 		claimed := 0
 		task := &task{ctx: t.Context(), job: CheckJob{Check: "test", Doubt: func([]byte, time.Duration) { claimed++ }}.scheduled(), ended: make(chan outcome, 1)}
-		p.put(task)
+		p.locked(func() { p.put(task) })
 		claim := func(name string) attemptID {
 			t.Helper()
 			sent, ok := p.assignment(t.Context(), Offer{Name: name, Take: map[string]int{Other: 1}, Most: 1})

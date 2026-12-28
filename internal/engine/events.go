@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -173,8 +174,8 @@ func (l *eventLog) read() ([]Event, error) {
 	return l.events, err
 }
 
-// catchUp needs mu.
 func (l *eventLog) catchUp() error {
+	held.Must(&l.mu)
 	tip, err := l.repo.ref(l.ref)
 	if err != nil || tip == l.tip {
 		return err

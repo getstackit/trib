@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -17,13 +18,13 @@ func TestPollLoop(t *testing.T) {
 		p := pollLoop{stagger: time.Second, every: time.Minute, wake: wake, problem: "promote"}
 		var out strings.Builder
 		offline := errors.New("offline")
-		rounds := 0
+		var rounds atomic.Int32
 		wait := p.start(ctx, &out, func(woken bool) (bool, error) {
-			rounds++
-			if woken != (rounds == 3) {
-				t.Errorf("round %d woken = %t", rounds, woken)
+			round := rounds.Add(1)
+			if woken != (round == 3) {
+				t.Errorf("round %d woken = %t", round, woken)
 			}
-			switch rounds {
+			switch round {
 			case 1:
 				return true, nil // catch up at once
 			case 4:
@@ -32,11 +33,11 @@ func TestPollLoop(t *testing.T) {
 				return true, offline // pause even though more work is pending
 			}
 		})
-		check := func(want int) {
+		check := func(want int32) {
 			t.Helper()
 			synctest.Wait()
-			if rounds != want {
-				t.Fatalf("got %d rounds, want %d", rounds, want)
+			if got := rounds.Load(); got != want {
+				t.Fatalf("got %d rounds, want %d", got, want)
 			}
 		}
 		check(0)

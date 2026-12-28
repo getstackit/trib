@@ -16,6 +16,7 @@ import (
 	"time"
 
 	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/held"
 )
 
 // AnswerPath and a question's id is where a worker answers it.
@@ -102,17 +103,17 @@ func (p *Pool) ask(ctx context.Context, limit time.Duration, tool string, input 
 	return nil, fmt.Errorf("worker %s didn't answer within %s", q.worker, limit)
 }
 
-// enquire gives a question to a worker that waits for something to do. The caller holds the
-// pool lock.
+// enquire gives a question to a worker that waits for something to do.
 func (p *Pool) enquire(id attemptID, q *enquiry, w *poolWorker) {
+	held.Must(&p.mu)
 	q.worker = w.Name
 	w.asks <- id
 	w.asks = nil
 }
 
-// question finds one for a worker, whether or not that has room for checks. The caller holds
-// the pool lock.
+// question finds one for a worker, whether or not that has room for checks.
 func (p *Pool) question(w *poolWorker) (found bool) {
+	held.Must(&p.mu)
 	for id, q := range p.questions {
 		if q.worker == "" && !w.closing && w.merges(q.Merge) {
 			p.enquire(id, q, w)

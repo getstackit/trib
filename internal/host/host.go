@@ -28,6 +28,7 @@ import (
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/server"
 )
 
@@ -273,8 +274,9 @@ func (h *Host) Drop(name string) error {
 
 func (h *Host) clone(name string) string { return filepath.Join(h.Dir, "projects", name) }
 
-// start runs a project the way it is set now. It needs the lock.
+// start runs a project the way it is set now.
 func (h *Host) start(p Project) {
+	held.Must(&h.mu)
 	if h.ctx == nil || h.ctx.Err() != nil {
 		return // Run starts them all
 	}
