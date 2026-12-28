@@ -121,8 +121,12 @@ func pathspecs(patterns []string) (specs []string) {
 // do the files that match always, which may be none.
 func (r Repo) only(tree string, patterns, always []string, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
 	literal := len(always) == 0 && literalPaths(patterns)
-	if literal {
-		if subset, ok, err := r.nativeSubset(tree, patterns, cache); ok {
+	paths := patterns
+	if !literal && len(always) == 0 {
+		paths = r.recursivePaths(tree, patterns)
+	}
+	if len(always) == 0 && len(paths) > 0 {
+		if subset, ok, err := r.nativeSubset(tree, paths, cache); ok {
 			return subset, "", err
 		}
 	}

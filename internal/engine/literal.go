@@ -28,6 +28,74 @@ func literalPaths(patterns []string) bool {
 	return true
 }
 
+// Expand directory/** with literal exclusions on small trees only.
+// Require a surviving file for every inclusion. Let Git diagnose empty
+// matches and typos, and handle other pathspecs and larger trees.
+func (r Repo) recursivePaths(tree string, patterns []string) []string {
+	if len(patterns) > 16 || !isID(tree) {
+		return nil
+	}
+	var include, exclude []string
+	for _, pattern := range patterns {
+		p, negative := strings.CutPrefix(pattern, "!")
+		if !negative {
+			var ok bool
+			p, ok = strings.CutSuffix(p, "/**")
+			if !ok {
+				return nil
+			}
+		}
+		if !fs.ValidPath(p) || p == "." || !literalPaths([]string{p}) {
+			return nil
+		}
+		if negative {
+			exclude = append(exclude, p)
+		} else {
+			include = append(include, p+"/")
+		}
+	}
+	for _, key := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
+		if os.Getenv(key) != "" {
+			return nil
+		}
+	}
+	if len(include) == 0 || !r.plainHistory() {
+		return nil
+	}
+	seen := make([]bool, len(include))
+	var paths []string
+	remaining := 1024
+	ok := r.walkSmallTree(tree, func(mode, file string, _ []byte) bool {
+		remaining--
+		if remaining < 0 {
+			return false
+		}
+		if mode == "40000" {
+			return true
+		}
+		for _, p := range exclude {
+			if file == p || strings.HasPrefix(file, p+"/") {
+				return true
+			}
+		}
+		matched := false
+		for i, p := range include {
+			if strings.HasPrefix(file, p) {
+				seen[i] = true
+				matched = true
+			}
+		}
+		if matched {
+			paths = append(paths, file)
+		}
+		return len(paths) <= 256
+	})
+	if !ok || slices.Contains(seen, false) {
+		return nil
+	}
+	return paths
+}
+
 // ls-tree already produces the format update-index --index-info takes.
 // Include the Git metadata in each parent directory just as the index matcher does.
 func (r Repo) literalEntries(tree string, patterns []string) (string, string, error) {

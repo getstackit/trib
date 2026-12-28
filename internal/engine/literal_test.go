@@ -96,6 +96,41 @@ func TestNativeSelectionMatchesGit(t *testing.T) {
 	}
 }
 
+func TestRecursiveInputsMatchGit(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		r, tree := selectionTree(t, format)
+		for _, tc := range []struct {
+			paths  []string
+			native bool
+		}{
+			{[]string{"src/**"}, true},
+			{[]string{"src/**", "!src/b"}, true},
+			{[]string{"src/**", "!src/b/link", "!src/.gitignore"}, true},
+			{[]string{"src/a/**", "src/b/**"}, true},
+			{[]string{"src/**", "!src/d"}, true},
+			{[]string{"src/**", "!src"}, false},
+			{[]string{"src/**", "other/**"}, false},
+			{[]string{"src/**", "!src/*"}, false},
+			{[]string{"missing/**"}, false},
+			{[]string{"other/**"}, false},
+		} {
+			paths := tc.paths
+			want, why, err := r.selectFiles(tree, paths, nil, false, subsetCache{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := gitRuns(r.Dir)
+			got, note, err := r.only(tree, paths, nil, subsetCache{}, nil)
+			if err != nil || got != want || why != note {
+				t.Fatalf("%s %q: got %s %q %v, want %s %q", format, paths, got, note, err, want, why)
+			}
+			if tc.native && gitRuns(r.Dir)-before > 1 {
+				t.Fatalf("%q: expected at most one pack", paths)
+			}
+		}
+	}
+}
+
 func BenchmarkCheckSelection(b *testing.B) {
 	r, tree := selectionTree(b, "sha1")
 	b.Run("loose", func(b *testing.B) { benchmarkSelection(b, r, tree) })
@@ -109,8 +144,12 @@ func BenchmarkCheckSelection(b *testing.B) {
 }
 
 func benchmarkSelection(b *testing.B, r Repo, tree string) {
-	paths := []string{"src/a", "src/b/link"}
-	want, _, err := r.selectFiles(tree, paths, nil, true, subsetCache{}, nil)
+	b.Run("literal", func(b *testing.B) { benchmarkPaths(b, r, tree, []string{"src/a", "src/b/link"}, true) })
+	b.Run("recursive", func(b *testing.B) { benchmarkPaths(b, r, tree, []string{"src/**", "!src/b"}, false) })
+}
+
+func benchmarkPaths(b *testing.B, r Repo, tree string, paths []string, literal bool) {
+	want, _, err := r.selectFiles(tree, paths, nil, literal, subsetCache{}, nil)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -121,7 +160,7 @@ func benchmarkSelection(b *testing.B, r Repo, tree string) {
 				var got string
 				var err error
 				if method == "index" {
-					got, _, err = r.selectFiles(tree, paths, nil, true, subsetCache{}, nil)
+					got, _, err = r.selectFiles(tree, paths, nil, literal, subsetCache{}, nil)
 				} else {
 					got, _, err = r.only(tree, paths, nil, subsetCache{}, nil)
 				}
