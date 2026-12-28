@@ -27,7 +27,9 @@ type Branch struct {
 	OnSource string `json:"onSource,omitempty"` // git or the adapter that supplied On
 	On       string `json:"on,omitempty"`       // the branch it is stacked on, if that hasn't landed either
 	Pull     *Pull  `json:"pull,omitempty"`
-	Hotfix   string `json:"hotfix,omitempty"` // the stage that it is a hotfix for, if trib hotfix made it
+	// Next says what an approved pull request still needs to get into the queue.
+	Next   string `json:"next,omitempty"`
+	Hotfix string `json:"hotfix,omitempty"` // the stage that it is a hotfix for, if trib hotfix made it
 	Makers
 	Extent
 }

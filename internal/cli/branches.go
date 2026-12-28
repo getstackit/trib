@@ -61,6 +61,9 @@ func writeBranches(out io.Writer, branches []engine.Branch, requests []engine.Re
 		if p := b.Pull; p != nil {
 			fmt.Fprintf(out, "           %s\n", cmp.Or(p.ApprovalReason(), fmt.Sprintf("%s is approved: %s", p, p.URL)))
 		}
+		if b.Next != "" {
+			fmt.Fprintf(out, "           %s\n", b.Next)
+		}
 	}
 	if said > sayAtMost {
 		fmt.Fprintf(out, "  and %d more\n", said-sayAtMost)
