@@ -779,7 +779,7 @@ it needed something that the machine didn't have at first.
 
 - `trib times` lists which checks do it most, out of the last 50 times. The page has the same
   behind "Runs that landed".
-- A check that did it 3 times in a week is under "Needs attention" on the page, until it hasn't
+- A check that did it 3 times in a week is in the inbox on the page, until it hasn't
   for a day. What it printed is there too.
 - The [hook](#hooks) `flaky` runs a program of yours when it happens.
 - It counts tries of `trib commit`, landing, later stages, and checks from nothing. It

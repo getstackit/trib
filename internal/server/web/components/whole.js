@@ -31,7 +31,8 @@ const answers = { "status.json": data, "events.json": asked => JSON.stringify({ 
 // With away, somebody looks who wasn't here for three hours.
 localStorage.setItem(`seen ${new URL("../", location).pathname}`, JSON.stringify(asked.has("away") ? { last: Date.now() - 3 * 3600e3 } : null));
 localStorage.removeItem("events panel");
-localStorage.removeItem("beside"); // from another page of the same test
+localStorage.removeItem("beside");
+localStorage.removeItem(`inbox ${new URL("../", location).pathname}`); // from another page of the same test
 let polls = 0;
 globalThis.fetch = async path => {
   // With ended, somebody's sign-in ends after the page has opened.

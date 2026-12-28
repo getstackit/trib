@@ -470,6 +470,35 @@ a stage with `automatic`, where the cloud's own deployments are only in the way.
 {"services": [{"name": "page", "commit": "5db743e8…"}, {"name": "watcher", "commit": "1f0aa9c2…", "held": {"commit": "9496ae46…", "url": "https://…"}}]}
 ```
 
+If the answers to that can stand for the environment, name the adapter there too, as in
+`environment: github-release`. Then trib asks it once a minute instead of a URL, and all services
+have to run the same commit.
+
+A stage can [ask whoever promotes](doc/src/release-script.md#ask-for-a-version) for something with
+`asks`, such as a version. A `deploy` question then has that as `"with": {"version": "v1.4.0"}`.
+
+**With GitHub's releases:** `trib-deploy-github-release` makes the tag of a version and waits until a
+workflow of yours that runs for tags has made the release. No worker and no other key is needed.
+
+```yaml
+stages:
+  - name: published
+    environment: github-release
+    deploy: github-release
+    asks: [version, notes]   # leave out notes to keep what the workflow wrote
+    checks: [installs]
+```
+
+- Install it with `go install github.com/getstackit/trib/adapters/trib-deploy-github-release@main`. It uses the
+  login of `trib-forge-github`, which has to be allowed to write `contents`.
+- `version` has to look like `v1.4.0` or `1.4.0`. A tag that is there already for another commit is
+  refused, and one for the same commit is used, so you can promote again after a failure.
+- `notes` go into the tag, where the workflow can use them, and replace the text of the release once
+  that is there if it doesn't have them.
+- With read access to `actions` too, a workflow that fails ends the promotion right away. Otherwise that
+  takes until the time is up.
+- The environment runs the commit of the release that GitHub calls the latest.
+
 **With Railway:**
 
 - Install it with `go install github.com/jonnii/trib/adapters/trib-deploy-railway@latest`.

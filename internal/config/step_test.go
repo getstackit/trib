@@ -138,7 +138,7 @@ func TestAStepForTheEnvironment(t *testing.T) {
 		"  release: {on: server, mise: package}\n":                              "can't run a command from the repository on the server",
 		"  live: {run: a, gives: [commit]}\n":                                   "",
 		package1 + "  live: {use: a, gives: [package_version]}\n":               "",
-		"  other: {run: a}\n":                                                   "neither a URL nor a step",
+		"  other: {run: a}\n":                                                   "neither a URL, a step",
 		"  live: a\n":                                                           "has to give the commit",
 		package1 + "  live: {run: a, gives: [version]}\n":                       "such as package_version",
 		package1 + "  live: {run: a, gives: [commit], needs: [package]}\n":      "can't need others",
@@ -206,5 +206,23 @@ func TestAnAutomaticStageHasToDeploy(t *testing.T) {
 	}
 	if _, err := Parse([]byte(stage + "}\n")); err == nil {
 		t.Error("nothing says how commits get there")
+	}
+}
+
+func TestWhatAStageAsksForNeedsAStepThatHearsIt(t *testing.T) {
+	for stage, want := range map[string]string{
+		"deploy: tag, asks: [version]":                  "",
+		"deploy: railway, asks: [version]":              "",
+		"deploy: tag, asks: [version, version]":         "each once",
+		"deploy: tag, asks: [a b]":                      "can't ask for",
+		"deploy: tag, asks: [version], automatic: true": "nobody is there",
+		"deploy: [package, use], asks: [version]":       "",
+		"deploy: package, asks: [version]":              "nothing hears",
+	} {
+		_, err := Parse([]byte("checks: {a: run}\nsteps: {tag: run, package: run, use: {run: it, needs: [package]}}\nstages:\n  - {name: fast, checks: [a]}\n" +
+			"  - {name: published, environment: 'https://qa.example/version', checks: [a], " + stage + "}\n"))
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", stage, err)
+		}
 	}
 }

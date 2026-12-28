@@ -113,12 +113,19 @@ h1 { flex: 1; font-size: var(--body); }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
+/* What needs people, with how much that is. */
+#inbox { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); text-decoration: none; }
+#inbox:hover { color: var(--ink); }
+#inbox[aria-current=page] { background: var(--picked); color: var(--ink); }
+.count { min-width: 1.25rem; padding: 0 .375rem; border-radius: var(--soft); background: var(--tag); color: var(--ink); font-size: var(--label); font-weight: 600; line-height: 1.25rem; text-align: center; }
+.count.new { background: var(--ink); color: var(--ground); }
+.unseen { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 /* It shows and hides the events, in a window with room for them beside the river. */
 #panel { --high: var(--press-height); gap: .3125rem; min-height: var(--high); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); }
 #panel:hover { color: var(--ink); }
 #panel[aria-expanded=true] { background: var(--picked); color: var(--ink); }
 @media (max-width: 899px) { #panel { display: none; } }
-@media (max-width: 1099px) { #panel span { position: absolute; clip-path: inset(50%); } }
+@media (min-width: 900px) and (max-width: 1099px) { #panel span, #inbox .name { position: absolute; clip-path: inset(50%); } }
 #fresh:empty { display: none; }
 #fresh, .detail { color: var(--quiet); font-size: var(--small); font-weight: 400; }
 #outdated, #signed-out { display: flex; align-items: center; justify-content: space-between; gap: var(--between); margin-bottom: var(--around); padding: .5rem .5rem .5rem 1rem; border-radius: var(--round); background: var(--shoal); }
@@ -138,8 +145,7 @@ a { color: var(--link); }
 #overview { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--apart); padding-block: var(--beside); border-bottom: 1px solid var(--line); }
 #overview:empty { display: none; }
 #overview .fold { font-size: var(--small); overflow-wrap: anywhere; }
-#overview [data-show=events] { margin-left: auto; font-weight: 600; }
-#overview .fold:not(:hover, [data-show=events]) { color: var(--quiet); }
+#overview .fold:not(:hover) { color: var(--quiet); }
 #overview .fold:hover { text-decoration: underline; }
 #dials:empty { display: none; }
 
@@ -166,8 +172,8 @@ a { color: var(--link); }
 
 h2 { font-size: var(--head); line-height: 1.35; }
 @media (min-width: 900px) {
-  #lanes h2, #asks h2, #asks:empty + #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
-  #asks h2 .number { font-size: var(--body); }
+  #lanes h2, #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
+  #list > h2 .number { font-size: var(--body); }
   #list > .part { font-size: var(--head); }
   #list > .part:first-child { padding-top: 0; }
   #list > .piece > summary { min-height: var(--press-height); }
@@ -183,26 +189,20 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .go[data-do=yes] { border-color: var(--press); background: var(--press); color: var(--on-press); }
 .go[data-do=yes]:hover { text-decoration: underline; }
 /* The same action column for every item that needs a person. */
-#asks { container-type: inline-size; }
-.attention-top { display: flex; align-items: center; justify-content: space-between; }
-.attention-top .fold { font-size: var(--small); }
 .attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
 .attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
 .attention .line { padding-block: var(--between); }
-.attention .line .title { font-weight: 600; font-size: var(--body); }
+/* What somebody opened already is quieter, as in a mailbox. */
+.attention .line .title { font-size: var(--body); }
+.attention .line.new .title { font-weight: 600; }
 .attention .go { min-width: 8rem; justify-content: center; }
 /* The dot corresponds to the river. Only the action gets a focus ring. */
 .attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
-.attention.compact { margin: 0; }
-.attention.compact .line { min-height: 44px; padding-block: var(--near); }
-.attention.compact .line .title { font-size: var(--text); }
-.attention.compact .line .by { white-space: nowrap; }
-.attention.compact .chevron { color: var(--link); }
 @container (max-width: 27rem) {
   .attention .line:has(.go) { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--indent) minmax(0, 1fr); }
   .attention .line > .go { grid-area: action; margin: var(--beside) 0 0; }
 }
-#asks > .fold { margin-left: var(--indent); }
+.attention + .fold { margin: var(--beside) 0 0 var(--indent); }
 
 /* All work: a dot for each piece, over buttons for each stretch of the river. */
 #flow { position: relative; margin-top: var(--apart); }
@@ -410,7 +410,7 @@ html:not(.raised) #happened .part { display: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
   body:has(#work), .raised body { max-width: 100rem; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
-  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
+  #work { display: grid; grid-template: "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
   #flow::after { content: ""; position: absolute; inset: 0 calc(-.5 * var(--far)) 0 auto; border-right: 1px solid var(--line); }
   @media (min-width: 84rem) {
@@ -418,11 +418,9 @@ html:not(.raised) #happened .part { display: none; }
     #flow::after { right: calc(-.5 * (var(--far) + var(--apart))); }
   }
   #list .part [data-show^="worker "] { font-weight: 600; }
-  #asks { grid-area: asks; margin-top: var(--near); }
-  #offers { grid-area: offers; margin-top: var(--around); padding-block: var(--beside); border-block: 1px solid var(--line); }
-  #asks:empty + #offers { margin-top: 0; border-top: 0; padding-top: var(--near); }
+  #offers { grid-area: offers; margin-top: 0; padding-block: var(--near) var(--beside); border-bottom: 1px solid var(--line); }
   #pane { grid-area: pane; margin-top: var(--apart); }
-  #work:not(.picked) > #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
+  #work:not(.picked) > #offers:empty + #pane { margin-top: var(--beside); }
   .picked #pane { margin: 0 -.5rem; padding-inline: .5rem; padding-top: var(--near); }
   /* The events are at the right edge below the header, with what is on the page beside them. */
   #events { inset: 3.5rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
@@ -436,6 +434,7 @@ html:not(.raised) #happened .part { display: none; }
   .band > * { max-width: 9rem; }
 }
 @media (min-width: 900px) { #sections { gap: var(--around); } }
+@media (min-width: 900px) and (max-width: 1099px) { #sections { gap: var(--between); } }
 @media (min-width: 1200px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
 /* The names of the sections are enough where their icons would push the search out of the middle. */
 @media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
@@ -537,7 +536,6 @@ summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .moving { animation: none; } .pip, .pip .ring { transition: none; } }
 
 body { font-variant-numeric: tabular-nums; }
-#asks:empty { display: none; }
 .release { margin-top: var(--between); font-weight: 600; }
 .candidate { overflow-wrap: anywhere; font-weight: 600; }
 .review-notes { margin-block: var(--beside); padding: var(--between) var(--around); background: var(--surface); border-radius: var(--round); font-size: var(--text); }
@@ -611,10 +609,14 @@ body { font-variant-numeric: tabular-nums; }
 @media (max-width: 899px) {
   :root { --far: 1.75rem; --title: 1.375rem; }
   body { padding-top: var(--beside); }
-  #sections { order: 1; flex: 1 0 100%; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
+  /* The inbox is at the end of the row with the sections. */
+  header:has(#sections)::after { content: ""; order: 1; flex-basis: 100%; }
+  #inbox { order: 2; min-height: 44px; padding-right: 0; }
+  #inbox[aria-current=page] { background: none; color: var(--link); font-weight: 600; }
+  #sections { order: 2; flex: 1 1 0; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
   #sections a, #more-button { min-height: 44px; justify-content: center; font-size: var(--small); }
   @media (max-width: 440px) {
-    #sections a .icon { display: none; }
+    #sections a .icon, #inbox .icon { display: none; }
     #sections { gap: var(--near); }
     #more-button { gap: 0; }
   }
@@ -625,8 +627,7 @@ body { font-variant-numeric: tabular-nums; }
   #state.bad { margin-top: var(--beside); }
   #state.bad ~ #work .offer > .newer { display: none; } /* What newer commits wait for is in the headline then. */
   #state p.detail { display: none; } /* The dial has it, and the river has to be on the first screen. */
-  #work > :is(#asks, #offers) { margin-top: 0; }
-  #work > #asks:not(:empty) + #offers { margin-top: var(--between); }
+  #work > #offers { margin-top: 0; }
   .offer > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
   .offer > .line > .title { font-weight: 600; }
   .offer + .offer { margin-top: 0; }

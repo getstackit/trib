@@ -160,6 +160,7 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 			break
 		}
 		vars := []string{"TRIB_COMMIT=" + now.Commit, "TRIB_STAGE=" + stage.Name, "TRIB_FROM=" + now.From, "TRIB_PROMOTION=" + now.ID}
+		vars = append(vars, now.variables()...)
 		given := r.Given
 		var key EvidenceKey
 		if plan.Shared(name) {
@@ -277,7 +278,7 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 	r := now.Rollout
 	var answer adapter.DeployAnswer
 	err := p.repo.askAdapter(ctx, "trib-deploy-"+name, adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
-		Stage: stage.Name, Commit: now.Commit, Since: *r.Began}, &answer)
+		Stage: stage.Name, Commit: now.Commit, Since: *r.Began, With: now.With}, &answer)
 	if ctx.Err() != nil {
 		return false
 	}

@@ -1,16 +1,19 @@
-// What needs people, which is a list of its own on a phone.
+// The inbox, with what needs people.
 import { $, sheet, text } from "./tools.js";
 
+const number = () => text($("inbox").querySelector(".count")), fresh = () => $("list").querySelectorAll(".attention .new").length;
+
 export const wide = [
-  ["Actions for both tasks", () => {}, () => $("asks").querySelectorAll(".attention .go").length === 2 && text($("asks")).includes("Blocks 2 others")],
-  ["Inspect a returned change", "#asks .attention button[data-show]", () => Boolean($("list").querySelector(".piece[open]"))],
-  ["Back to the river", "#close", () => !$("asks").hidden && Boolean($("asks").children.length)],
+  ["Inbox", "#inbox", () => location.pathname === "/needs" && $("inbox").getAttribute("aria-current") === "page" && fresh() === 2 && number() === "2" && text($("list")).includes("Blocks 2 others")],
+  ["Inspect a returned change", "#list .attention button[data-show]", () => Boolean($("list").querySelector(".piece[open]"))],
+  ["Back to the inbox, where that isn’t new any more", "#inbox", () => fresh() === 1 && number() === "2" && Boolean($("inbox").querySelector(".new"))],
+  ["Close", "#close", () => !$("offers").hidden && Boolean($("offers").children.length)],
 ];
 
 export const phone = [
-  ["both tasks are visible", () => {}, () => $("asks").querySelectorAll(".line").length === 2],
-  ["what needs people", "#asks [data-show=needs]", () => sheet() && text($("list")).includes("Needs attention") && Boolean($("list").querySelector(".attention .go"))],
+  ["Inbox", "#inbox", () => sheet() && text($("sheet-title")) === "Inbox 2" && fresh() === 2],
+  ["Mark all as read", "#list [data-do=read]", () => !fresh() && !$("inbox").querySelector(".new") && number() === "2" && !$("list").querySelector("[data-do=read]")],
   ["work in that list", "#list .attention button[data-show]", () => sheet() && Boolean($("list").querySelector(".piece[open]"))],
-  ["back", () => history.back(), () => sheet() && text($("list")).includes("Needs attention")],
-  ["Close", "#close", () => !sheet() && document.activeElement.dataset.key === "needs"],
+  ["back", () => history.back(), () => sheet() && Boolean($("list").querySelector(".attention"))],
+  ["Close", "#close", () => !sheet() && document.activeElement === $("inbox")],
 ];

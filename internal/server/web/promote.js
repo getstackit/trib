@@ -103,6 +103,8 @@ function decide(data, m) {
   if (m.from === m.to.sha && last(e)?.state !== "failed" && !again) return null;
   if (!e.deploys) return el("p", "detail", `Deploy ${to} your usual way, and trib checks it there.`);
   if (document.documentElement.dataset.looks !== undefined) return el("p", "detail", "You can look at this. Only people who can push to the repository can promote it.");
+  if (e.asks?.length && !again) return el("div", "decide", el("p", "detail", `${m.stage} asks for ${list(e.asks)}, so run this from a clone.`),
+    el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"}${e.asks.map(name => ` -with ${name}=…`).join("")} ${m.stage} ${to}`));
   if (!data.promotes) return el("div", "decide", el("p", "detail", "To do it, run this from a clone. This page can’t, because no trib watch asks it what to promote."),
     el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"} ${m.stage} ${to}`));
   if (looking.sending) return el("p", "detail", "Sending");

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -43,6 +45,64 @@ type Ask struct {
 	Time   time.Time `json:"time"`
 	// Automatic says that trib asked by itself, because the stage says so.
 	Automatic bool `json:"automatic,omitempty"`
+	// With has what the stage asks for, by name, such as a version.
+	With map[string]string `json:"with,omitempty"`
+}
+
+// mostAsked is how much people can say in all. A step gets it as variables, which can't be
+// much longer, and everybody who reads the repository fetches it.
+const mostAsked = 60_000
+
+// lacks says what is wrong with what somebody said, by what the stage asks for.
+func (a Ask) lacks(stage Stage) string {
+	size := 0
+	for _, name := range stage.Asks {
+		value := a.With[name]
+		if strings.TrimSpace(value) == "" {
+			return fmt.Sprintf("%s asks for %s; say each with -with, such as -with %s=...", stage.Name, strings.Join(stage.Asks, " and "), name)
+		}
+		if strings.ContainsRune(value, 0) {
+			return name + " isn't text"
+		}
+		size += len(value)
+	}
+	if size > mostAsked {
+		return fmt.Sprintf("%s is too much to pass on: %d bytes, and %d can be", strings.Join(stage.Asks, " and "), size, mostAsked)
+	}
+	for _, name := range slices.Sorted(maps.Keys(a.With)) {
+		if !slices.Contains(stage.Asks, name) {
+			return fmt.Sprintf("%s doesn't ask for %s", stage.Name, name)
+		}
+	}
+	return ""
+}
+
+// variables is what the steps get of that.
+func (a Ask) variables() (vars []string) {
+	for _, name := range slices.Sorted(maps.Keys(a.With)) {
+		vars = append(vars, cfg.AskedVariable(name)+"="+a.With[name])
+	}
+	return vars
+}
+
+// Said lists that for people, with the start of what is long.
+func (a Ask) Said() (said []string) {
+	for _, name := range slices.Sorted(maps.Keys(a.With)) {
+		said = append(said, name+" "+brief(a.With[name]))
+	}
+	return said
+}
+
+// brief is the first line of a text, or as much of it as fits in a list.
+func brief(text string) string {
+	const most = 80
+	line, rest, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	if all := []rune(line); len(all) > most {
+		return string(all[:most-1]) + "…"
+	} else if rest != "" {
+		return line + " …"
+	}
+	return line
 }
 
 type PromotionState string
@@ -126,6 +186,7 @@ type PromoteOptions struct {
 	Stage  string
 	Commit string
 	From   string
+	With   map[string]string // what the stage asks for
 	Wait   WaitOptions
 }
 
@@ -134,7 +195,8 @@ type PromoteOptions struct {
 type PromotionPreview struct {
 	*Manifest
 	Shared      bool
-	DeployError error // why there is no deploy adapter, if any
+	DeployError error    // why there is no deploy adapter, if any
+	Asks        []string // what whoever promotes has to say
 }
 
 func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*PromotionPreview, error) {
@@ -146,7 +208,8 @@ func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*Prom
 	if err != nil {
 		return nil, err
 	}
-	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: t.deploys(ref, opts.Stage)}, nil
+	stage, err := t.deploys(ref, opts.Stage)
+	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: err, Asks: stage.Asks}, nil
 }
 
 // LastPromotion returns the most recent attempt, or nil if there was none.
@@ -192,7 +255,10 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	}
 	who, _ := t.repo.git("var", "GIT_AUTHOR_IDENT")
 	who, _, _ = strings.Cut(who, " <")
-	asked := Ask{Commit: m.To.SHA, From: m.From, By: who, Time: time.Now()}
+	asked := Ask{Commit: m.To.SHA, From: m.From, By: who, Time: time.Now(), With: opts.With}
+	if why := asked.lacks(Stage{Name: stage, Asks: m.Asks}); why != "" {
+		return errors.New(why)
+	}
 	rep, err := t.repo.promotions(stage)
 	if err != nil {
 		return err
@@ -200,7 +266,7 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	var id string
 	if waiting, last, err := t.asked(stage); err != nil {
 		return err
-	} else if waiting != "" && last.Commit == asked.Commit && rep.answer(waiting).Ended == nil && time.Since(last.Time) < deployLimit {
+	} else if waiting != "" && last.Commit == asked.Commit && maps.Equal(last.With, asked.With) && rep.answer(waiting).Ended == nil && time.Since(last.Time) < deployLimit {
 		id = waiting // the same command goes on waiting
 	} else if len(rep.Past) > 0 && m.From == m.To.SHA && rep.Past[0].State == PromotionStateDone && len(rep.Strays) == 0 {
 		fmt.Fprintf(t.out, "%s already runs %s\n", stage, short(m.To.SHA))
@@ -242,19 +308,19 @@ func (r PromotionReport) answer(id string) Promotion {
 }
 
 // deploys says why trib can't put anything in a stage's environment, if it can't.
-func (t *Trib) deploys(ref, name string) error {
+func (t *Trib) deploys(ref, name string) (Stage, error) {
 	config, err := t.repo.config(ref)
 	if err != nil {
-		return err
+		return Stage{}, err
 	}
 	stage, err := config.Stage(name)
 	if err != nil {
-		return err
+		return Stage{}, err
 	}
 	if !stage.Deploys() {
-		return fmt.Errorf("trib doesn't deploy to %s: its stage in %s names no step or adapter with deploy", name, cfg.File)
+		return stage, fmt.Errorf("trib doesn't deploy to %s: its stage in %s names no step or adapter with deploy", name, cfg.File)
 	}
-	return nil
+	return stage, nil
 }
 
 // PreviewPromotion already fetched the repository. Leave the full fetch
@@ -509,7 +575,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	}
 	observation := deploymentObservation{adapter: stage.Deploy[0]}
 	observation.deployErr = p.repo.askAdapter(ctx, "trib-deploy-"+stage.Deploy[0], adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
-		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted}, &observation.answer)
+		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted, With: now.With}, &observation.answer)
 	if ctx.Err() != nil {
 		return nil // whoever comes next goes on from here
 	}
@@ -522,7 +588,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 		observation.running, observation.runningErr = runs.commit, runs.err
 	}
 	now = now.observed(observation, time.Now().UTC())
-	if now == was {
+	if reflect.DeepEqual(now, was) {
 		return nil
 	}
 	rep.Past[slices.IndexFunc(rep.Past, func(o Promotion) bool { return o.ID == id })] = now
@@ -606,6 +672,9 @@ func (p *promoter) refuse(config *Config, ref string, stage Stage, a Ask) (strin
 	}
 	if age := time.Since(a.Time); age > AskFresh || age < -AskFresh {
 		return "it was asked for at " + a.Time.Local().Format("2006-01-02 15:04") + ", so look again and ask again", nil
+	}
+	if why := a.lacks(stage); why != "" {
+		return why, nil
 	}
 	before, _ := config.Before(stage)
 	passes, err := p.repo.stagePasses(before)

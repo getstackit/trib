@@ -10,6 +10,8 @@ import { poolOf } from "./workers.js";
 // something in it, given the page, and opens says what that is.
 const sections = [
   { name: "River", opens: () => "events" },
+  // It has its own place in the header, on every page.
+  { name: "Inbox", has: /^needs$/, opens: () => null },
   { name: "History", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
   { name: "Environments", has: /^(environments|promote|releases .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
   // What is off is what people want to know about.
@@ -37,7 +39,7 @@ export function sectionsFor(page, show) {
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
   });
-  const primary = links.slice(0, 3).filter(Boolean), more = links.slice(3).filter(Boolean);
+  const primary = links.slice(0, 4).filter(Boolean), more = links.slice(4).filter(Boolean);
   if (!page.mobile || primary.length + more.length <= 4) return { primary: [...primary, ...more], more: [], name: here.name };
   const button = el("button", "", "More", icon("down"));
   button.type = "button";

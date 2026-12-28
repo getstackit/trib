@@ -55,9 +55,11 @@ export function sums(r) {
     r.unknown ? "" : n ? plural(n, "change") : gone ? `took away ${plural(gone, "change")}` : "nothing new"].filter(Boolean).join(" · ");
 }
 
-// gave says what the steps of a release gave, such as its package. Only the start of a long hash
+const parts = values => Object.entries(values ?? {}).filter(([name]) => !name.endsWith("_url")).sort(([a], [b]) => a < b ? -1 : 1);
+
+// gave says what whoever promoted a release said, such as its version, and what its steps gave, such as its package. Only the start of a long hash
 // says something to a person, and an address is for following a deployment.
-export const gave = r => Object.entries(r.rollout?.given ?? {}).filter(([name]) => !name.endsWith("_url")).sort(([a], [b]) => a < b ? -1 : 1)
+export const gave = r => [...parts(r.with), ...parts(r.rollout?.given)]
   .map(([name, value]) => `${name.replaceAll("_", " ")} ${/^(sha256:)?[0-9a-f]{40,}$/.test(value) ? short(value.replace("sha256:", "")) : value}`).join(", ");
 
 const titles = {

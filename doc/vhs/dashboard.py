@@ -29,8 +29,9 @@ def check_navigation(browser, url):
     page.keyboard.type("pickup")
     page.locator("#list .piece").first.wait_for()
     page.keyboard.press("Escape")
-    page.locator("#key summary").click()
-    page.locator("#key li").first.wait_for()
+    page.locator("#key").click()
+    page.locator("#symbols p").first.wait_for()
+    page.keyboard.press("Escape")
     page.locator("#me").select_option("Sam")
     page.locator("#dots .mine").first.wait_for(state="attached")
     page.locator("#me").select_option("")
@@ -71,28 +72,32 @@ def capture_examples(browser, url, scheme):
         """Take what is open beside the river, without the rest of the page."""
         page.mouse.move(0, 0)
         page.evaluate("scrollTo(0, 0)")  # or the box is off by how far pressing has scrolled
-        box = pane.bounding_box()
+        box, content = pane.bounding_box(), page.locator("#list").bounding_box()
+        # The pane is as high as the river beside it.
+        box["height"] = content["y"] + content["height"] - box["y"]
         page.screenshot(path=save(name, scheme), full_page=True, clip={
             "x": box["x"] - 16, "y": box["y"] - 16,
             "width": box["width"] + 32, "height": box["height"] + 32})
 
     show("busy")
-    page.locator("#asks .line").first.wait_for()
     page.locator("#list").get_by_text("Remember recent searches").first.wait_for()
     page.screenshot(path=save("review", scheme), scale="css")
 
     # The first picture that visitors of the site see.
     page.set_viewport_size({"width": 1440, "height": 900})
+    show("busy", "needs")
+    page.locator("#list .attention .line").first.wait_for()
     page.screenshot(path=save("dashboard", scheme))
     page.set_viewport_size({"width": 1190, "height": 1600})  # a part can be no taller than this
 
+    show("busy")
     page.locator('.band[data-show="back"]').click()
     pane.get_by_text("Read stock from the new API").click()
     pane.get_by_text("Output", exact=True).click()
     pane.get_by_text("got 3, want 4").wait_for()
     part("failure")
 
-    for name, at, text in [("tests", "tests", "Muted"), ("workers", "workers", "Workers"),
+    for name, at, text in [("tests", "tests", "Muted"), ("workers", "workers", "Waiting for a worker"),
                            ("releases", "releases/production", "Releases to production")]:
         show("fourWorkers", at)
         pane.get_by_text(text).first.wait_for()
@@ -100,7 +105,7 @@ def capture_examples(browser, url, scheme):
 
     show("healthy")
     page.locator("#offers [data-promote]").first.click()
-    pane.get_by_text("View diff", exact=True).wait_for()
+    pane.get_by_text("View all code").wait_for()
     part("promotion")
     page.close()
 

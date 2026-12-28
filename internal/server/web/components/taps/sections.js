@@ -9,7 +9,7 @@ export const more = phone() ? [
 ] : [];
 
 function opens(name, path, words) {
-  const secondary = phone() && name !== "Environments";
+  const secondary = phone() && name !== "Environments"; // the others are behind More
   return [
     ...(secondary ? more : []),
     [name, link(name), () => (!phone() || text($("sheet-title")).startsWith(name)) && (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
@@ -30,7 +30,5 @@ export const wide = [
   ["River key", () => $("key").click(), () => $("symbols").matches(":popover-open")],
   ["Hide the key", () => $("key").click(), () => !$("symbols").matches(":popover-open")],
   ["Workers beside the river", link("Workers"), () => current() === "Workers"],
-  ["Return to what needs attention", "#overview [data-show=events]", () => current() === "River" && Boolean($("asks").children.length)],
-  ["Workers again", link("Workers"), () => current() === "Workers"],
   ["River", link("River"), () => current() === "River" && !text($("list")).includes("Waiting for a worker")],
 ];

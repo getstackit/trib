@@ -259,6 +259,8 @@ var commands = []command{
                                          and how far each change was checked
       -from commit                       do it, in place of the commit that runs there now;
                                          also goes back to an older one
+      -with version=1.2.0                say what the stage asks for, each with its own -with;
+                                         -with notes=@file takes it from a file
       -json                              show it for programs
       -wait 90s, -no-wait                wait at most this long, or not at all
 `, promoteCommand},
