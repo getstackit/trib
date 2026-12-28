@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -31,7 +32,8 @@ const abandoned = 30 * time.Minute
 
 const ErrChecking PendingError = "the checks are still running, so nothing was committed yet"
 
-// progress is a line of the log.
+// progress is the JSON format shared with earlier commit processes.
+// Only the writer and reader deal in the separate flags.
 type progress struct {
 	ID       string   `json:"id,omitempty"`     // the first line: what is being checked
 	Text     string   `json:"text,omitempty"`   // to print
@@ -41,6 +43,83 @@ type progress struct {
 	Trailers []string `json:"trailers,omitempty"`
 	Broken   bool     `json:"broken,omitempty"` // checks failed
 	Error    string   `json:"error,omitempty"`  // there was no answer
+}
+
+type logEntry interface{ line() progress }
+
+type checkHeader string
+type checkOutput string
+type checkNotice struct {
+	failed string
+	sure   bool
+}
+
+func (h checkHeader) line() progress { return progress{ID: string(h)} }
+func (o checkOutput) line() progress { return progress{Text: string(o)} }
+func (n checkNotice) line() progress { return progress{Failed: n.failed, Sure: n.sure} }
+
+// A failure notice may be followed by more checks. Only the final entry
+// can supply evidence, and only a pass supplies it.
+type checkEnd interface {
+	logEntry
+	result() ([]string, error)
+}
+
+type checksPassed []string
+type checksFailed struct{}
+type checksError string
+
+func (p checksPassed) line() progress            { return progress{Done: true, Trailers: p} }
+func (checksFailed) line() progress              { return progress{Done: true, Broken: true} }
+func (e checksError) line() progress             { return progress{Done: true, Error: string(e)} }
+func (p checksPassed) result() ([]string, error) { return p, nil }
+func (checksFailed) result() ([]string, error)   { return nil, ErrChecksFailed }
+func (e checksError) result() ([]string, error)  { return nil, errors.New(string(e)) }
+
+func endChecks(trailers []string, err error) checkEnd {
+	switch {
+	case errors.Is(err, ErrChecksFailed):
+		return checksFailed{}
+	case err != nil:
+		return checksError(cmp.Or(err.Error(), "checks ended without an answer"))
+	default:
+		return checksPassed(trailers)
+	}
+}
+
+func readProgress(data []byte) (logEntry, error) {
+	var p progress
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, err
+	}
+	switch {
+	case p.Done:
+		// Older writers could include partial trailers on failure. Ignore them.
+		if p.ID != "" || p.Failed != "" || p.Text != "" || p.Sure || p.Broken && p.Error != "" {
+			break
+		}
+		if p.Broken {
+			return checksFailed{}, nil
+		}
+		if p.Error != "" {
+			return checksError(p.Error), nil
+		}
+		return checksPassed(p.Trailers), nil
+	case p.Broken || p.Error != "" || p.Trailers != nil:
+		break
+	case p.ID != "" && p.Text == "" && p.Failed == "" && !p.Sure:
+		return checkHeader(p.ID), nil
+	case p.Failed != "" && p.ID == "" && p.Text == "":
+		return checkNotice{p.Failed, p.Sure}, nil
+	case p.ID == "" && p.Failed == "" && !p.Sure:
+		return checkOutput(p.Text), nil
+	}
+	return nil, errors.New("invalid commit progress entry")
+}
+
+func startsChecks(data []byte, id string) bool {
+	entry, err := readProgress(data)
+	return err == nil && entry == checkHeader(id)
 }
 
 // steps is where the process that checks a checkout's staged files leaves its traces.
@@ -138,7 +217,7 @@ func (t *Trib) CheckStaged(ctx context.Context, opts CommitOptions) error {
 	defer log.Close()
 	out := json.NewEncoder(log)
 	id := s.id(t.clean)
-	if err := out.Encode(progress{ID: id}); err != nil {
+	if err := out.Encode(checkHeader(id).line()); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, at.log); err != nil {
@@ -171,22 +250,16 @@ func (t *Trib) CheckStaged(ctx context.Context, opts CommitOptions) error {
 			s.predict = name
 		}
 	}
-	onFailure := func(check string, sure bool) { out.Encode(progress{Failed: check, Sure: sure}) }
+	onFailure := func(check string, sure bool) { out.Encode(checkNotice{check, sure}.line()) }
 	trailers, err := t.checkStaged(ctx, s, logged{out}, onFailure)
-	last := progress{Done: true, Trailers: trailers}
-	if errors.Is(err, ErrChecksFailed) {
-		last.Broken = true
-	} else if err != nil {
-		last.Error = err.Error()
-	}
-	return out.Encode(last)
+	return out.Encode(endChecks(trailers, err).line())
 }
 
 // logged writes to the log what is meant for the screen. An encoder makes one write per
 // line, and runChecks prints and reports failures under one lock.
 type logged struct{ out *json.Encoder }
 
-func (l logged) Write(p []byte) (int, error) { return len(p), l.out.Encode(progress{Text: string(p)}) }
+func (l logged) Write(p []byte) (int, error) { return len(p), l.out.Encode(checkOutput(p).line()) }
 
 // CommitInSteps is Commit with the checks in another process, which start makes. It
 // returns as soon as a check has failed, or after limit if that isn't 0.
@@ -213,7 +286,7 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 	}
 	if now == "" {
 		// They may have finished while nobody was waiting.
-		_, again = at.finished(id)
+		again = at.finished(id)
 	}
 	var predictions map[string]prediction
 	if !again {
@@ -267,7 +340,7 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 	}
 	last, err := t.follow(ctx, at, id, again)
 	if err != nil {
-		if ctx.Err() == nil {
+		if ctx.Err() == nil || errors.Is(err, ErrChecksFailed) {
 			return err
 		}
 		select {
@@ -283,47 +356,39 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 		fmt.Fprintln(t.out, "stopped waiting, but the checks go on; to wait for them and commit, run the same command again")
 		return ErrChecking
 	}
-	if !last.Done && last.Sure {
-		fmt.Fprintf(t.out, "%s failed, so nothing was committed. Run the same command again to see how the other checks do\n", last.Failed)
-		return ErrChecksFailed
-	} else if !last.Done {
-		fmt.Fprintf(t.out, "%s failed, so nothing was committed yet. trib goes on by itself: it runs that again, and if it fails again, also without your change. If you see what is wrong, mend it. If not, run the same command again to hear whether your change is why\n", last.Failed)
-		return ErrChecksFailed
-	}
 	os.Remove(at.log)
-	switch {
-	case last.Broken:
-		return ErrChecksFailed
-	case last.Error != "":
-		return errors.New(last.Error)
+	trailers, err := last.result()
+	if err != nil {
+		return err
 	}
 	if opts.Shadow {
 		if again {
 			predictions = at.loadPredictions(id, opts.Target).Checks
 		}
-		last.Trailers = appendPredictions(last.Trailers, predictions)
+		trailers = appendPredictions(trailers, predictions)
 	}
-	return t.commitStaged(s, last.Trailers, gitArgs)
+	return t.commitStaged(s, trailers, gitArgs)
 }
 
-// finished returns how the checks with that id ended, if nobody has heard yet.
-func (s steps) finished(id string) (last progress, ok bool) {
+// finished says whether a matching log has a complete answer.
+func (s steps) finished(id string) bool {
 	data, err := os.ReadFile(s.log)
 	if err != nil {
-		return last, false
+		return false
 	}
 	first, _, _ := strings.Cut(string(data), "\n")
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-	var head progress
-	if json.Unmarshal([]byte(first), &head) != nil || head.ID != id {
-		return last, false
+	if !startsChecks([]byte(first), id) {
+		return false
 	}
-	return last, json.Unmarshal([]byte(lines[len(lines)-1]), &last) == nil && last.Done
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	entry, err := readProgress([]byte(lines[len(lines)-1]))
+	_, done := entry.(checkEnd)
+	return err == nil && done
 }
 
 // follow prints the log with that id until it ends, and returns its last line. Unless
 // it is read again, it stops at the first failure.
-func (t *Trib) follow(ctx context.Context, at steps, id string, again bool) (last progress, err error) {
+func (t *Trib) follow(ctx context.Context, at steps, id string, again bool) (checkEnd, error) {
 	var log *os.File
 	var lines *bufio.Reader
 	defer func() {
@@ -341,8 +406,7 @@ func (t *Trib) follow(ctx context.Context, at steps, id string, again bool) (las
 			if f, err := os.Open(at.log); err == nil {
 				r := bufio.NewReader(f)
 				line, _ := r.ReadBytes('\n')
-				var head progress
-				if json.Unmarshal(line, &head) == nil && head.ID == id {
+				if startsChecks(line, id) {
 					log, lines = f, r
 				} else {
 					f.Close()
@@ -355,46 +419,58 @@ func (t *Trib) follow(ctx context.Context, at steps, id string, again bool) (las
 			if err != nil {
 				break
 			}
-			var p progress
-			if err := json.Unmarshal(part, &p); err != nil {
-				return last, fmt.Errorf("reading %s: %w", at.log, err)
+			entry, err := readProgress(part)
+			if err != nil {
+				return nil, fmt.Errorf("reading %s: %w", at.log, err)
 			}
 			part = nil
-			fmt.Fprint(t.out, p.Text)
-			if p.Done {
+			switch p := entry.(type) {
+			case checkOutput:
+				fmt.Fprint(t.out, p)
+			case checkEnd:
 				return p, nil
-			}
-			if p.Failed != "" && !again {
+			case checkHeader:
+				return nil, fmt.Errorf("another check started in %s", at.log)
+			case checkNotice:
+				if again {
+					continue
+				}
 				if len(failed) == 0 {
 					since = time.Now()
 				}
-				if !slices.Contains(failed, p.Failed) {
-					failed = append(failed, p.Failed)
+				if !slices.Contains(failed, p.failed) {
+					failed = append(failed, p.failed)
 				}
-				sure[p.Failed] = p.Sure
+				sure[p.failed] = p.sure
 			}
 		}
 		// The rest may be about to end too.
 		if len(failed) > 0 && time.Since(since) > time.Second {
 			all := !slices.ContainsFunc(failed, func(check string) bool { return !sure[check] })
-			return progress{Failed: strings.Join(failed, ", "), Sure: all}, nil
+			names := strings.Join(failed, ", ")
+			if all {
+				fmt.Fprintf(t.out, "%s failed, so nothing was committed. Run the same command again to see how the other checks do\n", names)
+			} else {
+				fmt.Fprintf(t.out, "%s failed, so nothing was committed yet. trib goes on by itself: it runs that again, and if it fails again, also without your change. If you see what is wrong, mend it. If not, run the same command again to hear whether your change is why\n", names)
+			}
+			return nil, ErrChecksFailed
 		}
 		if gone {
-			return last, errors.New("the checks stopped without an answer; run it again to go on with the rest")
+			return nil, errors.New("the checks stopped without an answer; run it again to go on with the rest")
 		}
 		if time.Since(looked) > 2*time.Second {
 			looked = time.Now()
 			os.Chtimes(at.lock, looked, looked) // someone is waiting
 			now, _, err := at.running()
 			if err != nil {
-				return last, err
+				return nil, err
 			}
 			// It may just have written its last line, or still be starting.
 			gone = now != id && (log != nil || time.Since(began) > 30*time.Second)
 		}
 		select {
 		case <-ctx.Done():
-			return last, ctx.Err()
+			return nil, ctx.Err()
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
