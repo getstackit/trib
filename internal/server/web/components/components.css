@@ -21,7 +21,8 @@ nav a[aria-current=true] { font-weight: 600; }
 .example figcaption { margin-bottom: .375rem; font-size: var(--small); font-weight: 600; }
 .narrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0 1.5rem; }
 .frames { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; }
-.frame { flex: 1 1 24rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); color: var(--ink); }
+.frame { min-width: 0; flex: 1 1 24rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); color: var(--ink); }
+.frame #sections { flex-wrap: wrap; position: static; margin: 0; }
 .frame.light { color-scheme: light; }
 .frame.dark { color-scheme: dark; }
 .phone .frame { flex: 0 1 392px; }

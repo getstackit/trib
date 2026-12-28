@@ -1,10 +1,12 @@
 // Muting a test, and changing one's mind about it.
+import { more } from "./sections.js";
 import { $, text } from "./tools.js";
 
 const flaky = "#list [data-key^='test test TestWork']", list = () => text($("list")), typed = () => document.querySelector("#list .typed");
 
 export const everywhere = [
-  ["Tests", "#sections [data-key='section Tests']", () => list().includes("Fail at random")],
+  ...more,
+  ["Tests", "header [data-key='section Tests']", () => list().includes("Fail at random")],
   ["a test", `${flaky} > summary`, () => Boolean(document.querySelector(`${flaky}[open]`))],
   ["Mute for 7 days", `${flaky} [data-do=why]`, () => document.activeElement === typed()],
   ["Not now", `${flaky} [data-do=no]`, () => !typed()],

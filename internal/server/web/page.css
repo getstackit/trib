@@ -101,8 +101,12 @@ header img { align-self: center; margin-right: .125rem; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
-#sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
-#sections a:hover { color: var(--ink); }
+#sections a, #more-button, #more-sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
+#sections a:hover, #more-button:hover { color: var(--ink); }
+#more-button { padding: 0; font: inherit; border-inline: none; background: none; cursor: pointer; }
+#more-sections a { padding-inline: var(--between); border-radius: var(--round); min-height: 44px; color: var(--ink); }
+#more-sections a:is(:hover, :focus-visible) { background: var(--raised-picked); outline-offset: -2px; }
+#sheet-title { display: none; }
 #sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
@@ -186,7 +190,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .attention .go { min-width: 8rem; justify-content: center; }
 .attention .line:has(.pointed) { box-shadow: inset 0 0 0 2px var(--water); }
 .attention.compact { margin: 0; }
-.attention.compact .line { padding-block: var(--beside); }
+.attention.compact .line { min-height: 44px; padding-block: var(--near); }
 .attention.compact .line .title { font-size: var(--text); }
 .attention.compact .line .by { white-space: nowrap; }
 .attention.compact .chevron { color: var(--link); }
@@ -539,6 +543,7 @@ body { font-variant-numeric: tabular-nums; }
   .sheet #raise { display: none; }
   html:not(.raised) .sheet #happened .part { display: block; }
   html:not(.raised) .sheet .event .line > .title { white-space: normal; }
+  .sheet #sheet-title { display: block; font-size: var(--head); align-self: center; }
   .sheet #close { margin-left: auto; }
   html:not(.raised) #work > #events { flex-direction: row; align-items: center; height: calc(3.5rem + env(safe-area-inset-bottom)); }
   html:not(.raised) #work > #events .top { order: 1; }
@@ -590,7 +595,12 @@ body { font-variant-numeric: tabular-nums; }
   :root { --far: 1.75rem; --title: 1.375rem; }
   body { padding-top: var(--beside); }
   #sections { order: 1; flex: 1 0 100%; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
-  #sections a { flex-direction: column; justify-content: center; gap: 0; font-size: var(--small); line-height: 1rem; }
+  #sections a, #more-button { min-height: 44px; justify-content: center; font-size: var(--small); }
+  @media (max-width: 440px) {
+    #sections a .icon { display: none; }
+    #sections { gap: var(--near); }
+    #more-button { gap: 0; }
+  }
   #dials { border-top: 1px solid var(--line); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
   #state { padding-top: .5rem; }
@@ -607,7 +617,7 @@ body { font-variant-numeric: tabular-nums; }
   #work.finding { display: flex; flex-direction: column; }
   .finding #pane { order: -1; margin-top: var(--beside); }
 }
-@media (pointer: coarse) { .commit .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
+@media (pointer: coarse) { .commit:not(.at) .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
 header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }

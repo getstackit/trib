@@ -2,8 +2,10 @@
 import { $, explained, sheet, text } from "./tools.js";
 
 export const phone = [
+  ["Show all measures", ".speed-summary", () => $("dials").querySelectorAll(".dial").length === 5],
   ["a dial", ".dials li:nth-child(2) .dial", () => sheet() && Boolean($("list").querySelector(".chart .spot"))],
   ["Close", "#close", () => !sheet() && document.activeElement.dataset.key === "dial wait"],
+  ["Hide measures", ".speed-summary", () => !$("dials").querySelector(".dial") && text($("dials")).includes("9 of 10 landed")],
 ];
 
 export const wide = [
