@@ -34,6 +34,10 @@ const (
 // ErrNotFound is GitHub's answer for what isn't there, or what the token can't see.
 var ErrNotFound = errors.New("not found")
 
+// ErrForbidden is its answer for what the token may see but not do. Too many requests are another
+// error, although GitHub answers those with the same status.
+var ErrForbidden = errors.New("not allowed")
+
 // Repo is a repository on GitHub.
 type Repo struct {
 	API   string // where the API describes it
@@ -256,6 +260,9 @@ func (r Repo) Send(ctx context.Context, method, path string, what, into any) err
 		err := fmt.Errorf("GitHub answered %s: %s", res.Status, strings.Join(said, ": "))
 		if res.StatusCode == http.StatusNotFound {
 			err = fmt.Errorf("%w: %w", ErrNotFound, err)
+		}
+		if res.StatusCode == http.StatusForbidden && res.Header.Get("Retry-After") == "" && res.Header.Get("X-RateLimit-Remaining") != "0" {
+			err = fmt.Errorf("%w: %w", ErrForbidden, err)
 		}
 		return err
 	}

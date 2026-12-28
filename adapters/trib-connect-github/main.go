@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -47,6 +48,19 @@ type kept struct {
 // a permission for that.
 var permissions = map[string]string{"contents": "write", "workflows": "write", "pull_requests": "read", "issues": "read", "metadata": "read"}
 
+// checksPermission lets trib say on a pull request how it is doing. Apps from before trib did that
+// lack it, and GitHub refuses a login that asks for more than its app has.
+const checksPermission = "checks"
+
+// wanted returns the permissions for an app that has some, or for a new one.
+func wanted(checks string) map[string]string {
+	all := maps.Clone(permissions)
+	if checks == "write" {
+		all[checksPermission] = checks
+	}
+	return all
+}
+
 var ownerName = regexp.MustCompile(`^[A-Za-z0-9](-?[A-Za-z0-9])*$`)
 
 func (a app) connect(_ context.Context, q adapter.ConnectRequest) (answer adapter.ConnectAnswer, err error) {
@@ -65,7 +79,7 @@ func (a app) connect(_ context.Context, q adapter.ConnectRequest) (answer adapte
 		"redirect_url":        q.Back,
 		"description":         "Lets trib check and land work",
 		"public":              false,
-		"default_permissions": permissions,
+		"default_permissions": wanted("write"),
 	}
 	// Without an address that GitHub can reach, trib finds out what is new by itself.
 	if home.Scheme == "https" && !local(home.Hostname()) {
@@ -171,8 +185,9 @@ func (a app) open(data json.RawMessage) (k kept, as github.Repo, err error) {
 }
 
 type installation struct {
-	ID        int64
-	Suspended *time.Time `json:"suspended_at"`
+	ID          int64
+	Suspended   *time.Time        `json:"suspended_at"`
+	Permissions map[string]string // what its owner let it do
 }
 
 type pass struct {
@@ -233,7 +248,7 @@ func (a app) access(ctx context.Context, q adapter.AccessRequest) (answer adapte
 		return answer, err
 	}
 	var to pass
-	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": permissions}, &to); err != nil {
+	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": wanted(place.Permissions[checksPermission])}, &to); err != nil {
 		return answer, err
 	}
 	answer = adapter.AccessAnswer{User: "x-access-token", Password: to.Token, Ends: to.Ends, PasswordFile: github.TokenFileVariable}
