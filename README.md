@@ -1231,7 +1231,10 @@ like that, and whatever passed would have to run again once you merged main:
   If the work is for another branch, name that with `-ref`.
 - `trib land` looks before it hands the work over. `trib land -again` hands it over anyway.
 
-Neither stops if `trib.yaml` names a [merge tool](ADAPTERS.md#merging), which may settle the
+`trib land` also stops if the work builds on a branch that nobody handed over, since that would
+land with it. It names the branch. Land that first, or say `-with-below` to land both.
+
+Neither stops for a conflict if `trib.yaml` names a [merge tool](ADAPTERS.md#merging), which may settle the
 conflict when the work lands. Then they only warn.
 
 They also warn when your work conflicts with work in line, or with a branch that someone else is
@@ -1579,8 +1582,9 @@ but not queued.
 
 A configured stacks adapter can identify an unsubmitted parent, even after a
 rewrite. Submit that parent too. Without an adapter, Git ancestry only orders
-requests the worker sees together. Submitting the top alone can still take
-unsubmitted commits with it. Push and submit parents first. Use your stacking
+requests the worker sees together. So `trib land` stops if a branch below, pushed or
+only in your clone, isn't handed over, and names it. Submit parents first, or add
+`-with-below` to land them with the top. Use your stacking
 tool to restack, then resubmit changed tips. See [ADAPTERS.md](ADAPTERS.md).
 
 Anyone who can push a branch can land it. To have a person look at some of the work first,

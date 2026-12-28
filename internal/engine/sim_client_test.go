@@ -203,6 +203,10 @@ func (c *client) land(w *work, wait bool, limit time.Duration) (said string, err
 	c.out.all.Reset()
 	t := newTrib(c.repo, simBackend{party: c.party}, c.out)
 	err = t.Land(c.ctx, "main", LandOptions{Again: w.back, Wait: WaitOptions{NoWait: !wait, Timeout: limit, Interval: 20 * time.Second}})
+	if errors.Is(err, ErrBelow) {
+		c.count("stopped above work that isn't handed over")
+		err = t.Land(c.ctx, "main", LandOptions{Again: w.back, Below: true, Wait: WaitOptions{NoWait: !wait, Timeout: limit, Interval: 20 * time.Second}})
+	}
 	w.back = errors.Is(err, ErrReturned)
 	if err != nil {
 		c.say(c.name, err.Error())

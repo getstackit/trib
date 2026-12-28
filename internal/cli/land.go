@@ -14,7 +14,7 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.IntVar(&resume, "resume", 0, "")
 	var stack, preview, abort bool
 	var title, hotfix string
-	var again bool
+	var again, below bool
 	var answers messages
 	wait := waitFlags(flags)
 	flags.BoolVar(&stack, "stack", false, "")
@@ -25,6 +25,7 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.StringVar(&title, "m", "", "")
 	flags.Var(&answers, "answer", "")
 	flags.BoolVar(&again, "again", false, "")
+	flags.BoolVar(&below, "with-below", false, "")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -52,6 +53,9 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if again && (stack || hotfix != "") {
 		return errors.New("-again is for a branch by itself; a stack or a hotfix has another go when you run the same command")
 	}
+	if below && (stack || hotfix != "") {
+		return errors.New("-with-below is for a branch by itself; --stack lands all of a stack, and a hotfix takes what is below it")
+	}
 	t, err := repo.open()
 	if err != nil {
 		return err
@@ -75,5 +79,5 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	// Landing goes on by itself. A stack and a hotfix have more to do here once they landed.
 	wait.NoWait = wait.Timeout == 0
-	return t.Land(ctx, repo.ref, engine.LandOptions{Title: title, Again: again, Wait: *wait})
+	return t.Land(ctx, repo.ref, engine.LandOptions{Title: title, Again: again, Below: below, Wait: *wait})
 }

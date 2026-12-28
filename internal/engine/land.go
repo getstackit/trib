@@ -16,6 +16,7 @@ import (
 type LandOptions struct {
 	Title string
 	Again bool // even if the same commits were handed back, or conflict with the target
+	Below bool // with the branches below it, even if nobody handed those over
 	Wait  WaitOptions
 }
 
@@ -63,7 +64,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 	}
 	head, err = t.submit(ctx, state, submission{
 		Head: git.CommitID(head), Base: git.Revision(ref),
-		Branch: git.BranchName(branch), Title: opts.Title, Warn: true, Anyway: opts.Again,
+		Branch: git.BranchName(branch), Title: opts.Title, Warn: true, Anyway: opts.Again, Below: opts.Below,
 	})
 	if err != nil {
 		return err

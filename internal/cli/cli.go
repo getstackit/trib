@@ -124,6 +124,9 @@ var commands = []command{
       -again                             hand over the same commits once more after they
                                          were handed back, or although they conflict
                                          with main
+      -with-below                        land the branches that it is built on with it,
+                                         although nobody handed those over; without this
+                                         it names them and stops
       --stack                            land the whole stack below this branch at once,
                                          and wait for that
       --stack --dry-run                  show its members and what is missing
