@@ -12,6 +12,20 @@ export const phone = [
   ["Close", "#close", () => !sheet()],
 ];
 
+// Hold the first reply while somebody switches to another version.
+let finish, fetchBefore;
+function hold() {
+  fetchBefore = globalThis.fetch;
+  globalThis.fetch = async (path, options) => {
+    if (options?.method === "POST") return new Promise(resolve => { finish = resolve; });
+    const reply = await fetchBefore(path, options);
+    if (!String(path).includes("manifest.json")) return reply;
+    const m = await reply.json();
+    return Response.json({ ...m, to: m.choices[1] });
+  };
+  $("list").querySelector("[data-do=yes]").click();
+}
+
 export const wide = [
   ["Environments", "#sections [data-show=environments]", () => Boolean($("list").querySelector(".environment"))],
   ["Releases", "#list .environment [data-show='releases production']", () => text($("list")).includes("Releases to production")],
@@ -23,5 +37,15 @@ export const wide = [
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
   ["Close", "#close", () => !text($("list")).includes("Releases to production")],
   ["Other versions", "#offers [data-promote]", () => text($("list")).includes("to production")],
+  ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
+  ["Send", hold, () => finish && text($("list")).includes("Sending")],
+  ["Another version", () => {
+    $("choice").selectedIndex = 1;
+    $("choice").dispatchEvent(new Event("change", { bubbles: true }));
+  }, () => $("choice")?.selectedIndex === 1 && Boolean(document.querySelector("[data-do=sure]"))],
+  ["The first reply leaves this review alone", () => {
+    globalThis.fetch = fetchBefore;
+    finish(new Response("ok"));
+  }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
   ["Close", "#close", () => !text($("list")).includes("to production")],
 ];

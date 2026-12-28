@@ -13,7 +13,7 @@
 import { verdict } from "./dials.js";
 import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
-import { going } from "./promote.js";
+import { going } from "./deployment.js";
 import { asks, landing } from "./work.js";
 
 // Something is news for an hour. After that, it folds up.

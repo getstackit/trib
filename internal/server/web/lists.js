@@ -1,12 +1,10 @@
 // Lists the work in a stretch of the river, or what a search finds.
-import { checksText } from "./flow.js";
-import { checksOf } from "./parts.js";
+import { checksOf, checksText } from "./parts/checks.js";
 import { commit, opens } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
-import { landing } from "./landing.js";
 import { view } from "./view.js";
-import { closedOf, holder, linkOf, others, runsOf, sizeOf, standing } from "./work.js";
+import { closedOf, holder, linkOf, others, sizeOf, standing } from "./work.js";
 import { age, el, isWeb, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
 
 // A list shows this many at first.
@@ -201,7 +199,7 @@ export function packs(key, pieces, ends) {
 }
 
 // lines lists exactly these pieces, and those of one stack together.
-function lines(key, pieces, first = atFirst) {
+export function lines(key, pieces, first = atFirst) {
   const parts = [], seen = new Set();
   let shown = 0, left = 0;
   for (const p of pieces) {
@@ -217,7 +215,7 @@ function lines(key, pieces, first = atFirst) {
 }
 
 export const heading = (text, note) => el("h3", "part", text, note ? el("span", "detail", ` ${note}`) : null);
-const none = text => el("p", "none", text);
+export const none = text => el("p", "none", text);
 
 function groupNames(p, by) {
   if (by === "folder") return p.folders?.length ? p.folders : [""];
@@ -240,41 +238,6 @@ export function grouped(pieces, by) {
     const label = by === "folder" ? name ? folderName(name) : "no files yet" : name;
     return more(`${by} ${name}`, `${label} · ${plural(of.length, "piece")}`, ...of.map(p => work(p)));
   });
-}
-
-const closed = pieces => {
-  const of = closedOf(pieces);
-  return of.length ? [heading("Closed pull requests"), ...lines("closed", of)] : [];
-};
-
-export function listStretch(data, stretch, pieces, by) {
-  const title = el("h2", "", stretch.name, el("span", "detail", ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
-  const left = stretch.key === "drafts" ? closed(pieces) : [];
-  if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
-  if (stretch.key === "checking") return landing(data, stretch, pieces, by);
-  if (by) return [title, ...grouped(of, by)];
-  if (stretch.batches) {
-    const ahead = of[0].ahead;
-    const why = ahead ? `Tested on top of ${plural(ahead, "change")} still waiting to land. If the result on the branch differs, these checks start over.`
-      : "A batch failed. TRIB is checking smaller parts to find the cause. Each landing still needs all required checks.";
-    return [title, el("p", "detail", why), ...stretch.blocks.flatMap((block, i) => [
-      heading(ahead ? "Next batch" : `Part ${i + 1}`, stretch.batches[i].text), ...lines(`batch ${block[0].run}`, block)])];
-  }
-  if (stretch.key === "line") {
-    const held = of.filter(p => p.state === "held");
-    return [title, ...runsOf(data, pieces).runs.flatMap((r, i) => [
-      heading(["Next run", "The run after that"][i] ?? `Run ${i + 1}`, [r.note, r.pieces.length > 1 ? `${r.pieces.length} together` : ""].filter(Boolean).join(", ")), ...lines(`run ${i}`, r.pieces)]),
-    ...(held.length ? [heading("Held", "until something else happens"), ...lines("held", held)] : [])];
-  }
-  if (stretch.key === "drafts") {
-    const asleep = of.filter(p => p.dormant), stacks = data.queue.stacks;
-    const source = stacks && (stacks.error ? `can’t ask ${stacks.from} about stacks: ${stacks.error}` : `stacks from ${stacks.from}`);
-    return [title, source ? el("p", "detail", source) : null, ...lines("drafts", of.filter(p => !p.dormant)),
-      asleep.length ? more("dormant", `${asleep.length === 1 ? "1 branch" : `${asleep.length} branches`} with nothing new for over a day`, ...lines("asleep", asleep, asleep.length)) : null, ...left];
-  }
-  const forge = data.queue.forge;
-  const warning = stretch.key === "review" && forge?.error ? el("p", "why", `can’t ask ${forge.from}: ${forge.error}`) : null;
-  return [title, warning, ...lines(stretch.key, of)];
 }
 
 // matcher returns what tells whether work matches a search, or null without one.

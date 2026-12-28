@@ -1,0 +1,46 @@
+package design
+
+import (
+	"io/fs"
+	"os"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Check the page's static imports, including the gallery. The diff library
+// is generated separately and loaded on demand.
+func TestPageImports(t *testing.T) {
+	files := os.DirFS("../web")
+	imports := regexp.MustCompile(`(?m)^\s*(?:import|export)\s+(?:[^;"']*?\s+from\s+)?["'](\.[^"']+)["']`)
+	done := map[string]bool{}
+	var visit func(string, []string)
+	visit = func(name string, stack []string) {
+		if done[name] {
+			return
+		}
+		if i := slices.Index(stack, name); i >= 0 {
+			t.Errorf("circular import: %s", strings.Join(append(stack[i:], name), " -> "))
+			return
+		}
+		source, err := fs.ReadFile(files, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, match := range imports.FindAllSubmatch(source, -1) {
+			visit(path.Join(path.Dir(name), string(match[1])), append(stack, name))
+		}
+		done[name] = true
+	}
+	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(name, ".js") && !strings.HasPrefix(name, "vendor/") {
+			visit(name, nil)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

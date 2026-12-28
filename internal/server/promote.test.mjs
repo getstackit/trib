@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// promote.js imports modules that ask this about the screen.
-globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { offers } = await import("./web/promote.js");
+import { offers } from "./web/offers.js";
 
 const at = i => String.fromCharCode(97 + i).repeat(40);
 const fix = more => ({ sha: "f".repeat(40), title: "Stop login from looping", skipped: ["soak"], live: false, ...more });
