@@ -9,11 +9,11 @@
 //   quiet    true if nothing is picked in it, so that the page looks as it does at first
 //   about    what the events beside it are about, given the name
 //   follow   gets what it needs while somebody looks. It is told "" when nobody does.
-//   act      what happens when somebody presses something with data-do in it, or sends a form that
-//            has that. It gets the dataset, and what was typed.
+//   act      what happens when somebody presses something with data-do in it, changes a choice or sends a form that
+//            has that. It gets the dataset and what was typed or chosen.
 //   draw     what is in the list, given the page and the name
 //
-// The page is what drawWork in page.js has worked out: data, upper, pieces and so on.
+// The page is what model.js has worked out: data, upper, pieces and so on.
 import away from "./views/away.js";
 import dial from "./views/dial.js";
 import environments from "./views/environments.js";
@@ -54,9 +54,9 @@ export function lookedAt(show, upper, searching) {
 }
 
 // aboutOf returns what the events are about, for what people picked.
-export function aboutOf(show) {
+export function aboutOf(show, view) {
   const v = views.find(o => matches(o, show));
-  if (v) return v.about?.(nameOf(v, show)) ?? {};
+  if (v) return v.about?.(nameOf(v, show), view) ?? {};
   const [, kind, name] = show.match(/^(stage|commit) (.*)/) ?? [];
   return kind ? { [kind]: name } : {};
 }

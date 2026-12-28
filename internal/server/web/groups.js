@@ -75,7 +75,7 @@ export function lanesOf(groups, by) {
 export const sign = (number, color) => el("span", color ? `step on lane-${color}` : "step", `${number}`);
 
 // openedOf is the group that somebody opened last, if any. Its work stands out in the river.
-export const openedOf = groups => groups.find(g => g.key === [...view.open].findLast(key => groups.some(g => g.key === key)));
+export const openedOf = (groups, open) => groups.find(g => g.key === [...open].findLast(key => groups.some(g => g.key === key)));
 
 // The closer to landing, the more it says about how a group is doing.
 const closest = ["checking", "ready", "aside", "back", "review", "held", "draft"];

@@ -188,7 +188,7 @@ export function filled(root) {
   probe.style.color = "var(--press)";
   const press = String(paint(getComputedStyle(probe).color));
   probe.remove();
-  return [...root.querySelectorAll("button, a")].filter(n => shown(n) && !n.matches("[data-promote], [data-act=sure], [data-act=yes]") && String(paint(getComputedStyle(n).backgroundColor)) === press)
+  return [...root.querySelectorAll("button, a")].filter(n => shown(n) && !n.matches("[data-promote], [data-do=sure], [data-do=yes]") && String(paint(getComputedStyle(n).backgroundColor)) === press)
     .map(n => `Repetition: ${called(n)} is a filled button, and only a promotion is one`);
 }
 
