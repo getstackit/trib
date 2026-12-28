@@ -412,7 +412,7 @@ h3 { font-size: var(--text); font-weight: 500; }
 .running .mark { color: var(--water); }
 .waiting .mark { color: var(--quiet); }
 @container (min-width: 34rem) {
-  .row .by { display: block; flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .by { display: block; flex: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row.picked:not(.several) > .head .by { display: none; }
   .row .time { min-width: 4rem; text-align: right; }
   .row .labels { order: 0; flex: none; padding: 0; }
