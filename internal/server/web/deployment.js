@@ -1,3 +1,4 @@
+// @ts-check
 // The state of a requested deployment, shared by the branch, lanes and reviews.
 import { age, short, since } from "./words.js";
 
