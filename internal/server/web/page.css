@@ -97,6 +97,8 @@ code, .sha { font: var(--small)/1.5 ui-monospace, monospace; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 header { --press-height: 32px; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--beside); }
+/* On a phone what is at the two ends of the header shares its rows with the search. */
+.side { display: contents; }
 header img { align-self: center; margin-right: .125rem; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
@@ -302,12 +304,12 @@ h2 { font-size: var(--head); line-height: 1.35; }
 @media (max-width: 480px) { .typed.typed { flex-basis: 100%; } }
 .typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
 /* The search is for all of the page, so it is in the header. */
-#browse { position: relative; flex: 0 1 16rem; display: flex; align-items: center; }
+#browse { position: relative; flex: none; display: flex; align-items: center; }
 #find:not(:focus) { background-color: var(--surface); }
 #find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
 #browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
 /* With less room it is a sign, until somebody types in it. Then it is the whole row. */
-@media (max-width: 1343px) {
+@media (max-width: 1199px) {
   #browse { position: static; flex: none; }
   #browse:not(:focus-within):has(:placeholder-shown) { position: relative; width: var(--press-height); justify-content: center; }
   #browse:not(:focus-within):has(:placeholder-shown) > .icon { left: auto; }
@@ -395,6 +397,11 @@ html:not(.raised) #happened .part { display: none; }
   /* One line from edge to edge, and the section that people are in is marked on its end. */
   header:has(#sections) { --high: 3.5rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
   #sections a { min-height: var(--high); }
+  /* The search is in the middle of the window, as far as both ends leave room for it there. */
+  header:has(#sections) { display: grid; column-gap: var(--around); grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  .side { display: flex; align-items: center; gap: var(--beside); }
+  .side:last-child { justify-content: flex-end; }
+  #sections { flex: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
   body:has(#work), .raised body { max-width: 100rem; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
@@ -423,10 +430,10 @@ html:not(.raised) #happened .part { display: none; }
   #events > #happened { overflow: auto; overscroll-behavior: contain; margin: 0 -1.25rem; padding: 0 1.25rem var(--apart); }
   .band > * { max-width: 9rem; }
 }
-@media (min-width: 900px) and (max-width: 1099px) {
-  #sections { gap: var(--around); }
-  #sections .icon { display: none; }
-}
+@media (min-width: 900px) { #sections { gap: var(--around); } }
+@media (min-width: 1200px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
+/* The names of the sections are enough where their icons would push the search out of the middle. */
+@media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
 /* With room for it, everything else makes way for the events. */
 @media (min-width: 80rem) {
   .paneled body:has(#work) { max-width: none; }
