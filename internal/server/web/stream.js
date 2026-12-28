@@ -1,6 +1,6 @@
 // Draws the river as a whole: the dots of all work on its water, the names of the stretches
 // beside them, and the branch below with its stages.
-import { drawFlow } from "./flow.js";
+import { dot, drawFlow } from "./flow.js";
 import { inOrder, layout, reach } from "./geometry.js";
 import { checksText } from "./parts/checks.js";
 import { sign } from "./groups.js";
@@ -14,6 +14,25 @@ import { places } from "./workers.js";
 import { age, el, plural, since } from "./words.js";
 
 const title = b => el("b", "", b.name, el("span", "number", ` ${b.pieces.length}${b.elapsed ? ` · ${b.elapsed}` : ""}`));
+
+// Use the same marks as the river so the key follows changes to their appearance.
+export function riverKey(box) {
+  const example = (piece, text) => {
+    const mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    mark.setAttribute("viewBox", "-9 -9 18 18");
+    mark.setAttribute("aria-hidden", "true");
+    mark.append(dot({ lines: 900, ...piece }));
+    return el("li", "", mark, text);
+  };
+  box.querySelector("ul").replaceChildren(
+    example({ state: "draft" }, "Work in progress"),
+    example({ state: "ready" }, "Queued"),
+    example({ state: "checking", ring: { passed: 2, of: 3 } }, "The ring fills as checks pass"),
+    example({ state: "back", trouble: true }, "Failed check or conflict"),
+    example({ state: "ready", first: true }, "Put first"),
+    example({ state: "ready", mends: true }, "Hotfix"),
+    el("li", "", el("i", "place busy"), "Worker slot running a check"));
+}
 
 // head says whose lane is below it. Its number and color are those in the list.
 const named = c => c.width > 48;
@@ -106,12 +125,14 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
   }
   const empty = upper.length > 0 && upper.every(b => !b.pieces.length);
   // A selected grouping also shows landed commits. Leave a way to turn it off.
-  if (heads) heads.parentNode.hidden = !view.by && (empty || !upper.length);
-  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
   if (heads) {
-    put(heads, plan.columns.map(head));
-    heads.parentNode.classList.toggle("named", plan.columns.some(named));
+    const header = heads.parentNode;
+    header.querySelector(".pick").hidden = !view.by && (empty || !upper.length);
+    // Reserve the second row before measuring the top of the water.
+    header.classList.toggle("grouped", Boolean(lanes?.length));
   }
+  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
+  if (heads) put(heads, plan.columns.map(head));
   bands.style.paddingBottom = `${plan.tail}px`;
   bands.classList.toggle("empty", empty);
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));

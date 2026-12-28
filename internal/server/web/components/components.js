@@ -32,7 +32,7 @@ import { act, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
-import { drawStream, tipOf } from "../stream.js";
+import { drawStream, riverKey, tipOf } from "../stream.js";
 import { idOf as askedOf, inbox, linkTo, newOf } from "../inbox.js";
 import { sectionsFor } from "../sections.js";
 import { view } from "../view.js";
@@ -138,6 +138,7 @@ const inboxLink = (data, opened = () => []) => () => own("#inbox", n => {
 });
 const stream = (data, options = {}) => box => looking(options.view, () => {
   const d = data(), lanes = own("#lanes"), flow = place("div", "flow", lanes, svg("dots"), place("div", "bands"), place("div", "log"), Object.assign(place("p", "tip"), { hidden: true }));
+  riverKey(lanes.querySelector("#symbols"));
   lanes.querySelector("#by").value = options.by ?? "";
   flow.style.maxWidth = "27rem";
   box.append(flow);
@@ -295,7 +296,7 @@ const components = [
         const d = data(), pieces = piecesOf(d);
         return place("div", "overview", ...overviewOf(upperOf(d, pieces, ""), offers(d)).filter(Boolean));
       }])] },
-    { name: "River key", code: "#symbols", examples: [["", () => above(own("#symbols"))]] },
+    { name: "River key", code: "#symbols", examples: [["", () => above(own("#symbols", riverKey))]] },
     { name: "Notices", about: "About the page itself, above everything else.", code: "#outdated #signed-out #problem #tracking", examples: [
       ["The page is out of date", () => own("#outdated")],
       ["The sign-in ended", () => own("#signed-out")],
