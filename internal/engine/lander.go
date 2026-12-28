@@ -277,7 +277,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		if l.groups != nil {
 			l.groups.drop()
 		}
-		chosen = chosenWork{head: head, work: l.report.apart(l.choose(head, waiting))}
+		chosen = pendingWork(head, l.report.apart(l.choose(head, waiting)))
 	}
 	work := chosen.requests()
 	if len(work) == 0 {
@@ -311,7 +311,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			}
 		}
 		conflicts := a.conflicts
-		if a, err = l.landIn(ctx, run, chosenWork{head: a.head, work: left}); err == nil {
+		if a, err = l.landIn(ctx, run, pendingWork(a.head, left)); err == nil {
 			a.conflicts = append(conflicts, a.conflicts...)
 		}
 	}
@@ -352,7 +352,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		l.groups.recovering = true
 		l.groups.record(false)
 	}
-	if grouped && len(chosen.merges) > 0 && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
+	if grouped && len(chosen.prepared()) > 0 && !a.narrowed && len(a.work) > 1 && len(a.before) == 0 && len(a.suspects) > 0 {
 		l.groups.divide(run.ID, a.work, a.suspects, names(a.failed))
 		return true, nil
 	}
@@ -580,20 +580,35 @@ type preparedLanding struct {
 // chosenWork keeps temporary merges with the exact base and ordered requests
 // that produced them. A retry on a different base starts with just the work.
 type chosenWork struct {
-	head   string
-	work   []Request
-	merges mergedBatch
+	head  string
+	batch selectedBatch
+}
+
+// pendingBatch and mergedBatch both supply the requests in landing order.
+// Only a mergedBatch can provide trees for reuse.
+type selectedBatch interface{ requests() []Request }
+type pendingBatch []Request
+
+func (b pendingBatch) requests() []Request { return b }
+
+func pendingWork(head string, work []Request) chosenWork {
+	return chosenWork{head: head, batch: pendingBatch(work)}
 }
 
 func (c chosenWork) requests() []Request {
-	if len(c.merges) > 0 {
-		return c.merges.requests()
+	if c.batch == nil {
+		return nil
 	}
-	return c.work
+	return c.batch.requests()
+}
+
+func (c chosenWork) prepared() mergedBatch {
+	merges, _ := c.batch.(mergedBatch)
+	return merges
 }
 
 func (l *lander) land(ctx context.Context, head string, work []Request) (*attempt, error) {
-	return l.landIn(ctx, l.newRun("", head), chosenWork{head: head, work: work})
+	return l.landIn(ctx, l.newRun("", head), pendingWork(head, work))
 }
 
 // landIn is one more go at landing something in a run.
@@ -680,10 +695,10 @@ func (m *merging) add(q Request) error {
 // planLanding creates Git objects without moving refs. Conflicts and invalid
 // configuration go on the attempt even when there's nothing to check.
 func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error) {
-	head, merges := chosen.head, chosen.merges
+	head, merges := chosen.head, chosen.prepared()
 	if len(merges) == 0 {
 		m := merging{lander: l, head: head}
-		for _, q := range chosen.work {
+		for _, q := range chosen.requests() {
 			if err := m.add(q); err != nil {
 				return nil, err
 			}

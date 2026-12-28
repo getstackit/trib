@@ -653,7 +653,7 @@ func TestPreparedLanding(t *testing.T) {
 			l := lander{Trib: b.Trib, branch: "main"}
 			result := &attempt{head: base}
 			runs := a.runs()
-			batch, err := l.planLanding(chosenWork{head: base, work: b.queued().Requests}, result)
+			batch, err := l.planLanding(pendingWork(base, b.queued().Requests), result)
 			if err != nil || batch == nil || a.runs() != runs || a.remoteMain() != base {
 				t.Fatalf("planning: %+v, %v, runs %d", result, err, a.runs())
 			}
