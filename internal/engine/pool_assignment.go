@@ -9,8 +9,10 @@ import (
 
 // The caller holds the pool lock throughout assignment and preemption.
 
-func (t *task) first() bool         { return t.job.First() }
-func (p *Pool) yields(t *task) bool { return t.job.Level().Yields(time.Since(t.came), p.patience) }
+func (t *task) first() bool { return t.job.First() }
+func (p *Pool) yields(t *task) bool {
+	return t.preview && t.job.Aside || t.job.Level().Yields(time.Since(t.came), p.patience)
+}
 
 // on returns the jobs of a worker that are like that.
 func (p *Pool) on(w *poolWorker, like func(*task) bool) (found []*task) {

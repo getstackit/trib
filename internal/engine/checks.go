@@ -31,6 +31,7 @@ func (t *Trib) runChecks(ctx context.Context, commit string, checks []plannedChe
 // across invocations. A watcher only reuses passes within its own process.
 type checkRun struct {
 	*Trib
+	early         earlyChecks
 	shared        *runningChecks
 	persist       bool
 	retryTimeouts bool // first attempt on an ordinary multi-request batch
@@ -284,7 +285,19 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 					first := place(c)
 					job.Quick, job.TypicalSeconds = first.Quick, first.TypicalSeconds
 				}
-				if t.persist {
+				submitted := queued
+				var predicted bool
+				if early := t.early[c.name]; early != nil && !job.Forget && job.Limit == early.limit {
+					// Other jobs can start while we wait for this one.
+					if submitted != nil {
+						close(submitted)
+						submitted = nil
+					}
+					res, predicted = early.pass(ctx, t.Trib, c)
+				}
+				if predicted {
+					logger.Info("Used a predicted check", "check", c.name)
+				} else if t.persist {
 					// Nothing else waits, so a moment more is better than no commit.
 					res, err = persevere(ctx, func() (Result, error) {
 						output.Reset()
@@ -296,9 +309,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 						fmt.Fprintf(t.out, "  none  %v\n        trying again in %s\n", u, wait)
 					})
 				} else if t.shared != nil && !c.outside && !job.Forget && job.Hurry == nil {
-					res, err = t.shared.run(ctx, t.backend, queue, job, &output, queued)
-				} else if queued != nil {
-					res, err = queue.runQueued(ctx, job.scheduled(), &output, queued)
+					res, err = t.shared.run(ctx, t.backend, queue, job, &output, submitted)
+				} else if submitted != nil {
+					res, err = queue.runQueued(ctx, job.scheduled(), &output, submitted)
 				} else {
 					res, err = t.backend.Run(ctx, job.scheduled(), &output)
 				}

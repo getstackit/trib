@@ -54,13 +54,14 @@ type attemptID string
 
 // task is a job that somebody waits for.
 type task struct {
-	job    Job
-	ctx    context.Context
-	ended  chan outcome
-	came   time.Time
-	queued time.Time     // the last time
-	given  time.Time     // to its worker
-	took   time.Duration // to find a worker
+	preview bool // one speculative attempt, never queued or retried
+	job     Job
+	ctx     context.Context
+	ended   chan outcome
+	came    time.Time
+	queued  time.Time     // the last time
+	given   time.Time     // to its worker
+	took    time.Duration // to find a worker
 
 	id     attemptID // of this attempt
 	worker *poolWorker
@@ -99,6 +100,30 @@ func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued cha
 	if queued != nil {
 		close(queued)
 	}
+	return p.waitResult(t, job, out)
+}
+
+// startIdle chooses and claims a spare worker under the same lock. A
+// prediction may neither queue nor ask the pool to displace another job.
+func (p *Pool) startIdle(ctx context.Context, job Job) *task {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.waiting) > 0 || ctx.Err() != nil {
+		return nil
+	}
+	now := time.Now()
+	t := &task{job: job, ctx: ctx, ended: make(chan outcome, 1), came: now, queued: now, preview: true}
+	for _, w := range p.workers {
+		if w.load() == 0 && p.fits(t, w) {
+			p.give(t, w)
+			return t
+		}
+	}
+	return nil
+}
+
+func (p *Pool) waitResult(t *task, job Job, out io.Writer) (res Result, err error) {
+	ctx := t.ctx
 	notice := time.NewTimer(p.quiet)
 	defer notice.Stop()
 	patience := time.NewTimer(p.patience)
@@ -218,6 +243,10 @@ func (p *Pool) again(t *task, why string) {
 // back has a job wait again that a worker had, for a reason that people get to see.
 // The caller holds the pool lock.
 func (p *Pool) back(t *task, worker, why string) {
+	if t.preview {
+		t.ended <- outcome{err: context.Canceled}
+		return
+	}
 	t.queued = time.Now()
 	if t.job.Turn != nil {
 		t.job.Turn(Turn{Worker: worker, Why: why})
