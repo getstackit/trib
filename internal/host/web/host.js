@@ -88,7 +88,7 @@ function draw() {
   $("fresh").textContent = "";
   $("add").hidden = projects.some(p => !p.work);
   if (!$("add").hidden && !connected) connections();
-  $("needed").replaceChildren(...asks.length ? [el("h2", "", "Needs attention", asks.length > 1 ? el("span", "number", ` ${asks.length}`) : null), el("ul", "", ...asks.map(ask))] : []);
+  $("needed").replaceChildren(...asks.length ? [el("h2", "", "Needs attention", asks.length > 1 ? el("span", "number", ` ${asks.length}`) : null), el("ul", "attention", ...asks.map(ask))] : []);
   $("projects").replaceChildren(...all.map(p => el("li", "", heading(p), ...p.state?.stages ? [course(p.name, p.state), landed(p.name, p.state)] : [], settings(p, open))));
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }

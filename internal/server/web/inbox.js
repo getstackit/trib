@@ -3,7 +3,7 @@
 // about it, so there is nothing to put away.
 import { root } from "./address.js";
 import { icon } from "./parts/icon.js";
-import { dot, line } from "./parts/line.js";
+import { dot, line, reason } from "./parts/line.js";
 import { el, isWeb } from "./words.js";
 
 const place = `inbox ${root.pathname}`;
@@ -54,8 +54,8 @@ function leads(n, node) {
 }
 
 function ask(n, fresh) {
-  const end = leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : "View details", away(n) ? icon("leaves") : null));
-  const by = [n.note, n.why].filter(Boolean).join(" · ");
+  const end = leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : n.action || "View details", away(n) ? icon("leaves") : null));
+  const by = reason(n.why, n.note);
   return line("li", { sign: dot(n.pull ? "review" : "trouble"), title: fresh ? [n.title, el("span", "unseen", ", new")] : n.title, by, end, loud: true }, fresh ? "new" : "");
 }
 
