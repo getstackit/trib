@@ -362,7 +362,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		fmt.Fprintf(l.out, "%s is broken at %s, trying one at a time\n", l.branch, short(head))
 	case splitBatch:
 		fmt.Fprintf(l.out, "%d together failed, trying fewer\n", len(a.work))
-		if n := len(next.cleared); n > 0 && a.narrowed {
+		if n := len(next.search().cleared); n > 0 && a.narrowed {
 			fmt.Fprintf(l.out, "%d of them go first\n", n)
 		} else if n > 0 {
 			fmt.Fprintf(l.out, "%d of them can't be to blame for %s, so they go first\n", n, strings.Join(names(a.failed), ", "))
@@ -732,11 +732,12 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 	if err != nil {
 		return nil, err
 	}
+	previous := l.batch.search().failuresFor(a.work)
 	for i := range p.checks {
 		c := &p.checks[i]
 		c.telling = len(a.work) == 1 || pinpoints(*c, p.checks)
-		c.once = len(a.work) > 1 || l.canWait(a)                          // nothing is handed back for that yet
-		c.second = l.canWait(a) && slices.Contains(l.batch.failed, c.key) // it failed among other work
+		c.once = len(a.work) > 1 || l.canWait(a)                    // nothing is handed back for that yet
+		c.second = l.canWait(a) && slices.Contains(previous, c.key) // it failed among other work
 	}
 	return &landingPlan{head: head, result: a, merges: merges, verification: p}, nil
 }

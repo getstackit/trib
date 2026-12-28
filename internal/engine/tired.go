@@ -100,11 +100,7 @@ func (l *lander) countAttempt(ctx context.Context, a *attempt, tried []Request, 
 		if l.batchErrors++; l.batchErrors > 1 {
 			fmt.Fprintf(l.out, "%d together got no answer, trying fewer\n", len(tried))
 			l.batchErrors = 0
-			l.batch.forget()
-			l.batch.from, l.batch.failed = a.run.ID, nil
-			for _, q := range tried {
-				l.batch.suspects = append(l.batch.suspects, q.SHA)
-			}
+			l.batch.unanswered(a.run.ID, tried)
 			return true
 		}
 	}
@@ -139,7 +135,7 @@ func (l *lander) setAside(head string, waiting []Request) (left []Request, err e
 			if works && u.Between == 0 {
 				break // that is probably over, so it goes along with the rest
 			}
-			if (works || time.Since(u.Last) >= l.asideFor(u)) && due == nil && !l.batch.searching(waiting) {
+			if (works || time.Since(u.Last) >= l.asideFor(u)) && due == nil && !l.batch.search().involves(waiting) {
 				due = &q
 				continue
 			}
