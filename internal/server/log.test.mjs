@@ -54,7 +54,7 @@ test("labels without room fold, but never what people look for", () => {
 });
 
 test("a stage's line ends at the commit that it is on its way to", async () => {
-  const { inOrder, pathOf } = await import("./web/flow.js"), at = i => 100 * i;
+  const { inOrder, pathOf } = await import("./web/geometry.js"), at = i => 100 * i;
   const drawn = (...lanes) => { const all = inOrder(lanes); return all.map(l => pathOf(l, all, 10 + 14 * l.out, 60, at)); };
   const end = d => d.split(" ").slice(-2).map(Number);
   assert.deepEqual(end(drawn({ from: 5, to: 0, how: "moving" })[0].d), [60, 0]);

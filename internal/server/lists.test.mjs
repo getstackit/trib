@@ -12,7 +12,8 @@ class Node {
 }
 globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag) };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { groupsOf, listStretch, matcher, overview } = await import("./web/lists.js");
+const { listStretch } = await import("./web/views/stretch.js");
+const { groupsOf, matcher, overview } = await import("./web/lists.js");
 
 const first = { name: "codex", session: "thread-A" };
 const second = { name: "codex", session: "thread-B" };
@@ -163,7 +164,7 @@ test("worker backlog and overdue checks suppress the single-run ETA independentl
 });
 
 test("batch labels stay centered beside their dots when one run wraps", async () => {
-  const { layout } = await import("./web/flow.js");
+  const { layout } = await import("./web/geometry.js");
   const data = states.recovery(), bands = stretches(data, piecesOf(data));
   const recovery = bands.find(b => b.key === "recovery");
   const plan = layout(190, [{ ...recovery, heading: 40 }]);
