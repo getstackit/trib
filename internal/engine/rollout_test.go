@@ -422,3 +422,81 @@ func TestOnlyOneWatcherStartsAStep(t *testing.T) {
 		})
 	}
 }
+
+// Changing main from a rollout to one adapter must not skip the candidate's
+// migration, even if another watcher has to finish the rollout.
+func TestDeploymentUsesCandidateSteps(t *testing.T) {
+	a, b, _, first := rolling(t, "[migrate, test]", "  migrate: echo migrate >>LOG\n")
+	stop := b.watch()
+	a.passed(first)
+	stop()
+	file := a.git("show", "HEAD:trib.yaml")
+	a.write("trib.yaml", strings.Replace(file, "deploy: [migrate, test]", "deploy: test", 1)+"\n")
+	a.recordStaged("simplify deployment")
+	a.git("push", "-q", "origin", "main")
+	b.deploying("deploying")
+	stop = b.watch()
+	a.asks(first, first)
+	eventually(t, "the adapter starts", func() bool {
+		_, err := os.Stat(filepath.Join(b.repo.Dir, ".git", "asked-deploy"))
+		return err == nil
+	})
+	stop()
+	if got := a.stepped(); got != "migrate\n" {
+		t.Fatalf("before the adapter ran: %q", got)
+	}
+	b.deploying("deployed")
+	b.watch()
+	eventually(t, "the rollout finishes", func() bool { return a.promoted().State == PromotionStateDone })
+	if got := a.stepped(); got != "migrate\n" {
+		t.Errorf("after restart: %q", got)
+	}
+}
+
+func TestDeploymentKeepsSingleAdapter(t *testing.T) {
+	a, b, _, _, first := withDeploys(t)
+	b.deploying("deploying")
+	stop := b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "the adapter starts", func() bool { return a.promoted().Started })
+	stop()
+	file := a.git("show", "HEAD:trib.yaml")
+	a.write("trib.yaml", strings.Replace(file, "deploy: test", "deploy: release", 1)+"\nsteps:\n  release: echo unexpected >>"+a.log+".steps\n")
+	a.recordStaged("replace the adapter")
+	a.git("push", "-q", "origin", "main")
+	b.deploying("deployed")
+	b.watch()
+	eventually(t, "the adapter finishes", func() bool { return a.promoted().Ended != nil })
+	if got, p := a.stepped(), a.promoted(); got != "" || p.Rollout != nil || p.State != PromotionStateDone {
+		t.Errorf("steps %q, promotion %+v", got, p)
+	}
+}
+
+// A release that predates deployment settings borrows them from the branch
+// only once. A restart after a later edit must still use that revision.
+func TestDeploymentPinsFallback(t *testing.T) {
+	a, _, _, _, first := withDeploys(t)
+	candidate := a.git("rev-parse", first+"^")
+	now := Promotion{Commit: candidate}
+	p := promoter{Trib: a.Trib}
+	check := func(head string) {
+		t.Helper()
+		config, err := a.repo.config(head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stage, err := config.Stage("production")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, deploy, err := p.deploymentPlan(config, head, stage, &now)
+		if err != nil || now.Plan != first || len(deploy.Deploy) != 1 || deploy.Deploy[0] != "test" {
+			t.Fatalf("plan %s deploy %v: %v", now.Plan, deploy.Deploy, err)
+		}
+	}
+	check(first)
+	a.write("trib.yaml", strings.Replace(a.git("show", "HEAD:trib.yaml"), "deploy: test", "deploy: another", 1)+"\n")
+	a.recordStaged("change adapter")
+	check(a.git("rev-parse", "HEAD"))
+}

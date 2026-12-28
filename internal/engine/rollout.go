@@ -71,26 +71,30 @@ func (s *runningStep) state() (why string, ended *time.Time, err error) {
 	return cmp.Or(s.waits, s.usual), s.ended, s.err
 }
 
-// rolloutPlan returns what deploys a commit, and the config that has its steps. That is the
-// commit's own, so that what puts it in production is what put it in staging.
-func (p *promoter) rolloutPlan(config *Config, stage Stage, commit string) (*Config, []string, error) {
-	own, err := p.repo.config(commit)
+// deploymentPlan chooses both the dispatch method and the steps from one
+// revision. A candidate from before this stage had a deployment uses the
+// branch's settings at acceptance. Keep that choice across restarts too.
+func (p *promoter) deploymentPlan(config *Config, head string, stage Stage, now *Promotion) (*Config, Stage, error) {
+	revision := cmp.Or(now.Plan, now.Commit)
+	plan, err := p.repo.config(revision)
 	if err != nil {
-		return nil, nil, err
+		return nil, Stage{}, err
 	}
-	if then, err := own.Stage(stage.Name); err == nil && then.Deploys() {
-		return own, own.InOrder(then.Deploy), nil
+	deploy, err := plan.Stage(stage.Name)
+	if err != nil || !deploy.Deploys() {
+		if now.Plan != "" {
+			return nil, Stage{}, fmt.Errorf("no deployment for %s in %s", stage.Name, short(revision))
+		}
+		revision, plan, deploy = head, config, stage
 	}
-	return config, config.InOrder(stage.Deploy), nil
+	now.Plan = revision
+	return plan, deploy, nil
 }
 
 // rollOut takes a promotion on until it has to wait. Before a step starts, it writes that down
 // where the next trib watch finds it, since a step has an effect and can't just run again.
-func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stage Stage, rep PromotionReport, now Promotion) error {
-	plan, parts, err := p.rolloutPlan(config, stage, now.Commit)
-	if err != nil {
-		return err
-	}
+func (p *promoter) rollOut(ctx context.Context, plan *Config, ref string, stage Stage, parts []string, rep PromotionReport, now Promotion) error {
+	var err error
 	r := Rollout{Parts: parts}
 	if now.Rollout != nil {
 		r = *now.Rollout
@@ -158,6 +162,11 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 		}
 		name := r.Parts[r.Done]
 		if !plan.IsStep(name) {
+			// Record the previous step's result and the adapter's Since before
+			// calling it. A restart during that call can then resume the poll.
+			if err := p.keep(ctx, stage, &rep, now); err != nil {
+				return err
+			}
 			if p.deployPart(ctx, name, stage, &now) {
 				continue
 			}
@@ -348,6 +357,11 @@ func (p *promoter) keep(ctx context.Context, stage Stage, rep *PromotionReport, 
 	}
 	if was.State != now.State || was.Why != now.Why {
 		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
+	}
+	if now.Rollout != nil {
+		// The caller may advance it again before the next poll.
+		saved := *now.Rollout
+		now.Rollout = &saved
 	}
 	rep.Past[i] = now
 	return p.report(ctx, stage, rep)

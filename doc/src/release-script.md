@@ -196,7 +196,10 @@ aren't steps are [adapters](adapters.md#deployment):
 ```
 
 What deploys a commit is what its own `trib.yaml` says, so production gets it the same way as
-staging did. That also goes for an older commit that you go back to.
+staging did. That also goes for an older commit that you go back to. If its stage had no
+deployment instructions yet, TRIB uses the ones on the branch when it accepts the promotion.
+It remembers which revision supplied the instructions, even if the watcher restarts.
+The current branch still decides whether to allow the promotion.
 
 ## Say what runs there
 
