@@ -3,11 +3,17 @@ import { $, sheet, text } from "./tools.js";
 
 const drawn = () => $("code").open && Boolean($("code").querySelector(".file[open] diffs-container"));
 
+const fileFocus = ["focus stays inside the file", () => $("code").querySelector(".file > summary").focus(), () => {
+  const file = document.activeElement;
+  return file.matches(".file > summary") && parseFloat(getComputedStyle(file).outlineOffset) <= -parseFloat(getComputedStyle(file).getPropertyValue("--ring"));
+}];
+
 export const phone = [
   ["the line about promoting", "#offers .line", () => sheet() && text($("list")).includes("to production")],
   ["All releases", "#list [data-show^=releases]", () => sheet() && text($("list")).includes("Releases to production")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
+  fileFocus,
   ["Close", "#code .above .fold:last-child", () => !$("code").open && sheet()],
   ["Close", "#close", () => !sheet()],
 ];
@@ -31,6 +37,7 @@ export const wide = [
   ["Releases", "#list .environment [data-show='releases production']", () => text($("list")).includes("Releases to production")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
+  fileFocus,
   ["one column or two", "#code .sides", () => text($("code").querySelector(".sides")) === "One column" && drawn()],
   ["back", () => history.back(), () => !$("code").open && Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code again", "#list .piece[open] > [data-code]", drawn],

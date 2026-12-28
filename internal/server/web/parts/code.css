@@ -11,6 +11,8 @@
 .drawer .about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--around); }
 .file { margin-top: var(--between); border: 1px solid var(--line); border-radius: var(--round); overflow: clip; }
 .file > .line { display: flex; flex-wrap: wrap; gap: 0 var(--beside); padding: .375rem .75rem; border-radius: 0; background: var(--shoal); }
+/* A file clips the diff at its corners. Keep all four edges of focus inside it. */
+.file > .line { outline-offset: var(--inside); scroll-margin-top: 5rem; }
 .file > .line:hover { background: var(--picked); }
 .file > .line > .icon { align-self: center; color: var(--quiet); }
 .file:not([open]) > .line > .icon { rotate: -90deg; }
@@ -19,6 +21,7 @@
 .file > .line > .stats { font-size: var(--small); }
 .file > .lines > .detail { padding: .5rem .75rem; }
 .file diffs-container { color-scheme: inherit; --diffs-light-bg: var(--ground); --diffs-dark-bg: var(--ground); --diffs-bg-separator-override: var(--shoal); --diffs-font-family: ui-monospace, monospace; --diffs-header-font-family: system-ui, sans-serif; --diffs-font-size: var(--small); --diffs-line-height: 1.25rem; }
+@media (pointer: coarse) { .file > .line { min-height: var(--touch); } }
 @media (max-width: 899px) {
   #code { inset: 0; width: 100%; border: 0; }
   .drawer .sides { display: none; }

@@ -80,6 +80,7 @@ func TestPageDesign(t *testing.T) {
 		{"paused, phone", "components/whole.html?check&state=paused", phone},
 		{"busy, dark", "components/whole.html?check&state=busy&theme=dark", wide},
 		{"wide", "components/whole.html?check&state=busy", full},
+		{"three stage labels and a time", "components/whole.html?check&state=broken", size{1100, 900}},
 		{"narrowest with a search field, broken", "components/whole.html?check&state=broken", size{1344, 900}},
 		{"panel, hotfix is ready", "components/whole.html?check&state=hotfixReady", full},
 		{"panel, behind a dial", "components/whole.html?check&state=busy&at=dials/wait", full},
