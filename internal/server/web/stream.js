@@ -19,7 +19,7 @@ export function upperOf(data, pieces, shown) {
   upper.find(s => s.key === "drafts").hasClosed = pieces.some(p => p.state === "closed");
   // The workers run the checks, so they are shown with them.
   const checking = upper.find(s => s.key === "checking"), machines = places(data, shown);
-  if (machines) Object.assign(checking, { places: machines.nodes, least: 42 + machines.tall + (checking.note ? 17 : 0) });
+  if (machines) Object.assign(checking, { places: machines.nodes, least: 38 + machines.tall + (checking.note ? 17 : 0) });
   // One without work takes a row, so that a quiet river is short. If nothing can land, each says so.
   if (!data.queue.stopped && !data.queue.error && !data.queue.pause?.landing) for (const s of upper) if (!s.side && !s.batches && !s.pieces.length && !s.places) s.folded = true;
   return upper;
@@ -55,6 +55,8 @@ function band(b) {
   node.dataset.key = node.dataset.show = b.key;
   if (b.pieces.length) node.setAttribute("aria-label", `${[...node.children].map(n => n.textContent).join(". ")}. Use left and right arrows to choose a branch.`);
   node.style.height = `${b.height}px`;
+  // Beside a single row of dots, the words are level with it.
+  if (b.height <= 56 && !b.batches) node.classList.add("low");
   node.setAttribute("aria-pressed", String(b.key === view.show && !matcher(view.find)));
   return node;
 }
