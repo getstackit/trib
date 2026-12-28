@@ -485,7 +485,7 @@ stages:
   - name: published
     environment: github-release
     deploy: github-release
-    asks: [version, notes]   # leave out notes to keep what the workflow wrote
+    asks: [version]
     checks: [installs]
 ```
 
@@ -493,8 +493,7 @@ stages:
   login of `trib-forge-github`, which has to be allowed to write `contents`.
 - `version` has to look like `v1.4.0` or `1.4.0`. A tag that is there already for another commit is
   refused, and one for the same commit is used, so you can promote again after a failure.
-- `notes` go into the tag, where the workflow can use them, and replace the text of the release once
-  that is there if it doesn't have them.
+- The notes are what your workflow writes, or what you write on GitHub afterwards. trib doesn't keep any.
 - With read access to `actions` too, a workflow that fails ends the promotion right away. Otherwise that
   takes until the time is up.
 - The environment runs the commit of the release that GitHub calls the latest.

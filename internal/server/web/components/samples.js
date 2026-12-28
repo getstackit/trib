@@ -488,7 +488,7 @@ export function released(data, more) {
     release(6, 5, b, fix, { state: "failed", why: "page is crashed", changes: [change(b, 0), change(c, 1)] }),
     release(5, 27, fix, e, { hotfix: true, changes: [change(fix, 1)] }),
     release(4, 28, e, d, { removed: [change(d, 1)] }),
-    release(3, 29, d, e, { changes: [change(d, 0)] }),
+    release(3, 29, d, e, { with: { version: "v1.4.0" }, url: "https://code.example.com/shop/v1.4.0", changes: [change(d, 0)] }),
     release(2, 80, e, e),
     release(1, 81, e, f, { unknown: `${f.sha.slice(0, 8)} isn't in this repository any more` })], ...more };
 }

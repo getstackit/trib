@@ -124,15 +124,15 @@ The steps after it get each one as a variable with the name of the step in front
 
 ## Ask for a version
 
-A release can need something that only a person or an agent can say, such as its version or its
-notes. List the names in `asks`:
+A release can need something that only a person or an agent can say, such as its version.
+List the names in `asks`:
 
 ```yaml
 stages:
   - name: published
     environment: whats-released
     deploy: tag
-    asks: [version, notes]
+    asks: [version]
     checks: [installs]
 checks:
   installs: ./script/install-latest
@@ -141,20 +141,20 @@ steps:
   tag: ./script/tag "$TRIB_ASKED_version"
 ```
 
-Whoever promotes says each one. After an `@`, the value comes from a file:
+Whoever promotes says each one:
 
 ```sh
-trib promote -from d5f8ce69 -with version=v1.4.0 -with notes=@notes.md published 5db743e8
+trib promote -from d5f8ce69 -with version=v1.4.0 published 5db743e8
 ```
 
 - For releases on GitHub [there is an adapter](adapters.md#deployment) that makes the tag, so you may
   need no script.
-- The steps in `deploy` get them as `$TRIB_ASKED_version` and `$TRIB_ASKED_notes`. A step that others
-  need doesn't, since it runs once for all stages.
-- TRIB doesn't know what they mean. The step decides whether a version is right, and fails if not.
+- The steps in `deploy` get it as `$TRIB_ASKED_version`. A step that others need
+  doesn't, since it runs once for all stages.
+- TRIB doesn't know what it means. The step decides whether a version is right, and fails if not.
 - Without all of them nothing is promoted. The dashboard shows the command instead of a button.
-- `trib releases published` lists them, with the first line of a long one. They are in the repository,
-  so don't put a secret there. Together they can have 60,000 bytes.
+- `trib releases published` lists them. Each is one line of at most 200 bytes, kept in the repository, so
+  don't put a secret there. Release notes belong where the release is, such as on GitHub.
 - An older TRIB refuses a `trib.yaml` with `asks`, so update the one that runs `trib watch` first.
 
 ## Test the package itself
