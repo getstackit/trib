@@ -7,6 +7,10 @@ needs Python 3 and git. Then say in trib.yaml:
     hooks:
       risk: { use: codeowners, required: true }
 
+See what it makes of a branch before that, and after each change to the rules, with
+
+    trib hook risk -use ./trib-hook-codeowners [-approved ann] [branch]
+
 The owners come from CODEOWNERS on the main branch, so a change to that file is approved by its
 owners as they were. Approving your own work doesn't count.
 """

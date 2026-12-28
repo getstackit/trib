@@ -64,9 +64,51 @@ func (l *lander) reviewed(u *unlanded, q Request) (reviewed, error) {
 	if p == nil || p.Error != "" && !l.pullsKnown[q.id()] {
 		return reviewed{}, nil
 	}
-	reach := u.reach(q.SHA)
-	pulls, err := l.repo.landedPulls(p, func(sha string) bool { return reach[sha] })
+	return l.repo.reviewed(p, u, q.SHA)
+}
+
+func (r Repo) reviewed(p *Pulls, u *unlanded, sha string) (reviewed, error) {
+	reach := u.reach(sha)
+	pulls, err := r.landedPulls(p, func(sha string) bool { return reach[sha] })
 	return reviewed{pulls, reviewOf(pulls)}, err
+}
+
+func (r Repo) riskRequest(branch, head string) adapter.RiskRequest {
+	return adapter.RiskRequest{Version: adapter.Version, Event: config.RiskHook, Repo: path.Base(r.Dir), Branch: branch, Head: head}
+}
+
+// riskWork is what the hook hears about some work.
+func riskWork(u *unlanded, q Request, v reviewed, files []string) adapter.RiskWork {
+	w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files...), Review: v.review}
+	by := madeBy(u.own(q.SHA, ""), q.handedBy).or(q.Author)
+	w.Person, w.Queued = by.Person, q.queuedBy()
+	for _, a := range by.Agents {
+		if !slices.Contains(w.Agents, a.Name) {
+			w.Agents = append(w.Agents, a.Name)
+		}
+	}
+	for _, p := range v.pulls {
+		w.Pulls = append(w.Pulls, adapter.RiskPull(p))
+	}
+	return w
+}
+
+// riskSaid is what trib keeps of the answer of a hook that was told that of reviews.
+func riskSaid(w adapter.Risk, hook, told string) Risk {
+	return Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: hook, Approval: oneLine(w.Approval, 300)}
+}
+
+// holds says why work with that answer can't land on a branch, or nothing if it can.
+func (r Risk) holds(settings *Config, branch string) (why string, reason Reason) {
+	for _, name := range r.Checks {
+		if _, known := settings.Checks[name]; !known {
+			return fmt.Sprintf("the risk hook asks for the check %q, which trib.yaml on %s doesn't have", name, branch), ReasonRiskUnknown
+		}
+	}
+	if r.Approval != "" {
+		return "the risk hook holds it: " + r.Approval, ReasonNeedsApproval
+	}
+	return "", ""
 }
 
 // risks asks the project's hook for risk about work in line, once for each
@@ -122,19 +164,14 @@ func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error
 	if !ok {
 		return nil, nil
 	}
-	for _, name := range k.Checks {
-		if _, known := settings.Checks[name]; !known {
-			return &Verdict{Why: fmt.Sprintf("the risk hook asks for the check %q, which trib.yaml on %s doesn't have", name, l.branch), Reason: ReasonRiskUnknown}, nil
-		}
-	}
-	if k.Approval == "" {
+	why, reason := k.holds(settings, l.branch)
+	if why == "" {
 		return nil, nil
 	}
-	reason := ReasonNeedsApproval
-	if p := l.report.Pulls; p != nil && !p.has(q.work()) {
+	if p := l.report.Pulls; reason == ReasonNeedsApproval && p != nil && !p.has(q.work()) {
 		reason = ReasonNeedsPull
 	}
-	return &Verdict{Why: "the risk hook holds it: " + k.Approval, Reason: reason}, nil
+	return &Verdict{Why: why, Reason: reason}, nil
 }
 
 // asks returns the checks that the project's hook wants for some work.
@@ -204,7 +241,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 			answered := map[string]bool{}
 			for _, w := range a.Work {
 				if told, ok := r.about[w.Commit]; ok && contains(requests, w.Commit) {
-					known[w.Commit] = Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: name, Approval: oneLine(w.Approval, 300)}
+					known[w.Commit] = riskSaid(w, name, told)
 					answered[w.Commit] = true
 					delete(r.mute, w.Commit)
 				}
@@ -256,25 +293,14 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	if err != nil {
 		return nil // whoever needs that says so
 	}
-	in := adapter.RiskRequest{Version: adapter.Version, Event: config.RiskHook, Repo: path.Base(l.repo.Dir), Branch: l.branch, Head: head}
+	in := l.repo.riskRequest(l.branch, head)
 	r.about = map[string]string{}
 	if r.asked == nil {
 		r.asked = map[string]time.Time{}
 	}
 	for _, q := range ask {
 		v := reviews[q.SHA]
-		w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files[q.SHA]...), Review: v.review}
-		by := madeBy(u.own(q.SHA, ""), q.handedBy).or(q.Author)
-		w.Person, w.Queued = by.Person, q.queuedBy()
-		for _, a := range by.Agents {
-			if !slices.Contains(w.Agents, a.Name) {
-				w.Agents = append(w.Agents, a.Name)
-			}
-		}
-		for _, p := range v.pulls {
-			w.Pulls = append(w.Pulls, adapter.RiskPull(p))
-		}
-		in.Work = append(in.Work, w)
+		in.Work = append(in.Work, riskWork(u, q, v, files[q.SHA]))
 		r.about[q.SHA], r.asked[q.SHA] = "", time.Now()
 		if v.review != "" {
 			r.about[q.SHA] = v.String()

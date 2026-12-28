@@ -359,3 +359,59 @@ func TestRiskyWorkGetsAGroupOfItsOwn(t *testing.T) {
 		t.Errorf("groups are %s", got)
 	}
 }
+
+// A team can see what its hook makes of a branch before anything depends on it.
+func TestTryingTheRiskHook(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: {use: gate, required: true}}\n")
+	ask := func(try RiskTrial) *RiskTrialResult {
+		t.Helper()
+		r, err := a.TryRisk(t.Context(), "main", try)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	a.onTop("work", "origin/main", "one")
+	refs := a.remote("for-each-ref")
+	// Nobody else has heard of this branch yet.
+	r := ask(RiskTrial{})
+	w := r.Question.Work[0]
+	if w.Branch != "work" || w.Commit != a.git("rev-parse", "work") || !slices.Equal(w.Files, []string{"one"}) || w.Queued != "person" || w.Review != "" {
+		t.Errorf("asked about %+v", w)
+	}
+	if r.Program != "trib-hook-gate" || r.Question.Head != a.git("rev-parse", "origin/main") || !strings.Contains(r.Held, "needs somebody else") {
+		t.Errorf("got %+v", r)
+	}
+	if r := ask(RiskTrial{Branch: "work", Queued: "agent", Approved: []string{"ann"}}); r.Held != "" || r.Risk == nil || r.Question.Work[0].Queued != "agent" {
+		t.Errorf("held for %q though Ann approved it: %+v", r.Held, r)
+	}
+	if now := a.remote("for-each-ref"); now != refs {
+		t.Errorf("the remote had\n%s\nand now\n%s", refs, now)
+	}
+	// What the watcher knows of reviews counts, and it hears the same.
+	a.handOver()
+	b.pulls(adapter.Pull{Branch: "work", Author: "kim", Reviews: approved(a.git("rev-parse", "work"))[:0]})
+	l, turn := b.watcher()
+	eventually(t, "it is held", func() bool { turn(); return len(l.report.Risks) == 1 && l.report.Pulls != nil })
+	turn()
+	r = ask(RiskTrial{Branch: "work"})
+	if w := r.Question.Work[0]; w.Review != "none" || len(w.Pulls) != 1 || w.Pulls[0].By != "kim" {
+		t.Errorf("asked about %+v", w)
+	}
+	// A program that trib.yaml doesn't name, which has nothing to say.
+	program := filepath.Join(t.TempDir(), "mine")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho '{\"work\": []}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if r := ask(RiskTrial{Branch: "work", Use: program}); r.Answer != nil || !strings.Contains(r.Held, "requires its answer") {
+		t.Errorf("got %+v", r)
+	}
+	for want, try := range map[string]RiskTrial{
+		"isn't installed": {Branch: "work", Use: "absent"}, "no branch": {Branch: "nowhere"},
+		"nothing that main": {Branch: "main"}, "needs a /": {Branch: "work", Use: "my.py"},
+	} {
+		if _, err := a.TryRisk(t.Context(), "main", try); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: got %v, want %q", try, err, want)
+		}
+	}
+}
