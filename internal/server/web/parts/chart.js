@@ -31,18 +31,31 @@ const drawn = (className, says, ...what) => {
 
 const dotAt = d => {
   const dot = placed(el("i", d.odd ? "spot odd" : "spot"), d.x, d.y);
-  if (d.title) dot.title = d.title;
+  if (d.title) dot.title = [d.at, d.title].filter(Boolean).join(", ");
   return dot;
 };
 
+// The values live outside role=img, whose children are hidden from assistive technology.
+// Keep the key stable across refreshes even when the numbers in the summary change.
+function withData(name, chart, rows) {
+  if (!name || !rows.length) return chart;
+  const summary = el("summary", "", "View data");
+  summary.setAttribute("aria-label", `View data for ${name}`);
+  const table = el("table", "", el("tbody", "", ...rows.map(([at, value]) => el("tr", "", el("th", "", at), el("td", "", value)))));
+  const data = el("details", "readings", summary, table);
+  data.dataset.key = `readings ${name}`;
+  return el("div", "", chart, data);
+}
+
 // scatter has a dot for everything and lines for what is usual. Levels are lines across it with a
 // text, and marks are texts below it.
-export const scatter = ({ says, dots, lines, levels, marks, note }) => drawn("chart", says,
+export const scatter = ({ name, says, dots, lines, levels, marks, note }) => withData(name, drawn("chart", says,
   el("div", "plot", ...rules(levels), ...dots.map(dotAt), ...lines.map(line), note ? placed(el("b", `peak${note.x > .5 ? " before" : ""}`, note.text), note.x, note.y) : null),
-  el("div", "marks", ...marks.map(m => placed(el("span", "", m.text), m.x))));
+  el("div", "marks", ...marks.map(m => placed(el("span", "", m.text), m.x)))),
+  dots.map(d => [d.at, d.title]));
 
 // columns has a column for each time, made of parts from the bottom up.
-export const columns = ({ says, all, levels }) => drawn("chart", says,
+export const columns = ({ name, says, all, levels }) => withData(name, drawn("chart", says,
   el("div", "plot columns", ...rules(levels), ...all.map(c => {
     const shares = c.parts.filter(p => p.size > .004).map(p => {
       const share = el("i", `share ${p.kind}`);
@@ -53,10 +66,12 @@ export const columns = ({ says, all, levels }) => drawn("chart", says,
     if (c.title) column.title = c.title;
     return column;
   })),
-  el("div", "marks columns", ...all.map(c => el("span", c.apart ? "apart" : "", c.at))));
+  el("div", "marks columns", ...all.map(c => el("span", c.apart ? "apart" : "", c.at)))),
+  all.map(c => [c.at, c.title || c.text || "0"]));
 
 // small is a chart without words, for one of many below each other.
-export const small = ({ says, dots, lines }) => drawn("chart small", says, el("div", "plot", ...dots.map(dotAt), ...lines.map(line)));
+export const small = ({ name, says, dots, lines }) => withData(name, drawn("chart small", says, el("div", "plot", ...dots.map(dotAt), ...lines.map(line))),
+  dots.map(d => [d.at, d.title]));
 
 // strip is one bar made of parts, each a part of its width.
 export const strip = (says, parts) => drawn("strip", says, ...parts.filter(p => p.size > 0).map(p => {

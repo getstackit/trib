@@ -6,7 +6,7 @@
 .gauges .time { text-align: right; }
 .gauges .time.late { color: var(--late); font-weight: 600; }
 .gauges .length { position: relative; height: 8px; border-radius: 4px; background: var(--shoal); }
-.gauges .length i { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 4px; background: var(--done); }
+.gauges .length i { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 4px; background: var(--hollow); }
 .gauges .length .running { background: var(--water); }
 .gauges .length .late { background: var(--late); }
 .gauges .length .failed { background: var(--bad); }
@@ -21,3 +21,9 @@
 .around li { padding: var(--near) 0; }
 .reason { padding-left: var(--indent); }
 .gauges li > p .fold { min-height: 0; font-size: inherit; }
+
+@media (forced-colors: active) {
+  .gauges .length { forced-color-adjust: none; background: Canvas; outline: 1px dotted CanvasText; }
+  .gauges .length i, .gauges .length b { background: CanvasText; }
+  .gauges .length b { outline: 1px solid Canvas; }
+}
