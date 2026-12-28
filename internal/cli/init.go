@@ -15,6 +15,7 @@ import (
 
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	dry := flags.Bool("dry-run", false, "")
+	shared := flags.Bool("shared", false, "")
 	split := flags.String("split-mise", "", "")
 	var groups []string
 	flags.Func("mise", "", func(value string) error {
@@ -37,6 +38,9 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 			return fmt.Errorf("choose -mise or -split-mise")
 		}
 		sources = []setup.Source{setup.SplitMise(*split)}
+	}
+	if *shared {
+		sources = append([]setup.Source{setup.Shared}, sources...)
 	}
 	root := strings.TrimSuffix(string(top), "\n")
 	if err := setup.DraftProject(root, os.Stdout, *dry, sources...); err != nil {

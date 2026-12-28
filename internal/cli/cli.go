@@ -77,6 +77,9 @@ var commands = []command{
                                          or its tools run, and add the skill for coding
                                          agents; it commits nothing
       -dry-run                           preview files without writing them
+      -shared                            for a project that joins a running trib: its
+                                         workers have none of the project's tools, no
+                                         database and little memory
       -split-mise task                   separate the dependencies of an aggregate
       -mise task[,task...]               choose mise tasks instead of detecting checks.
                                          Repeat for separate checks. Tasks in one flag
