@@ -45,7 +45,7 @@ test("the group opened last is the one that stands out", () => {
   assert.equal(openedOf(groups), undefined);
 });
 
-const { layout } = await import("./web/flow.js");
+const { layout } = await import("./web/geometry.js");
 const { piecesOf } = await import("./web/work.js");
 const { upperOf } = await import("./web/stream.js");
 const { states } = await import("./web/components/samples.js");

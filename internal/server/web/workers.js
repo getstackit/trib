@@ -1,6 +1,6 @@
 // Draws the machines that run the checks, if trib watch hands them to others: how busy they
 // are, and for those who pick that, what each one runs and what waits.
-import { printedBy } from "./parts.js";
+import { printedBy } from "./parts/checks.js";
 import { dot, line } from "./parts/line.js";
 import { median } from "./history.js";
 import { gateOf } from "./rows.js";
