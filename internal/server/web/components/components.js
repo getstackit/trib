@@ -241,7 +241,7 @@ const components = [
     { name: "Gaps", about: "The closer two things are, the more they belong together.", examples: [["", gaps]] },
     { name: "Corners", about: "Boxes, buttons, fields and labels share one. What is above the page is a little rounder.", code: "--round, --soft", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
     { name: "Buttons", about: "Only a promotion is a filled button, so that it stands out. Everything else is a quiet one or a link.", code: ".go .fold", examples: [
-      ["Promotion", () => { const b = button("go", "Promote 00010001"); b.dataset.promote = "production"; return b; }],
+      ["Promotion", () => { const b = button("go", "Promote 00010001 to production"); b.dataset.do = "yes"; return b; }],
       ["Quiet", () => el("div", "attention", button("go", "See why"))],
       ["Link", () => button("fold", "Other versions")],
       ["Link that can’t be used", () => button("fold", "Following pay/wallet · No recent activity", { disabled: true })]] },

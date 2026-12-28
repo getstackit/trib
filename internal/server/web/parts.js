@@ -45,7 +45,7 @@ export function promotes(b, o, commit, key) {
 }
 
 // Open a review of this exact version. Only the review can request a promotion.
-const promotion = (o, f) => promotes(el("button", "go", f.hotfix ? "Review hotfix" : `Review ${short(f.commit)}`), o, f.commit, f.name);
+const promotion = (o, f) => promotes(el("button", "go", f.hotfix ? "Review hotfix" : "Review release"), o, f.commit, f.name);
 
 // A stage already at the tip needs only a status line. Its open version picker
 // has the same information and links.

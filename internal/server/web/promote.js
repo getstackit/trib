@@ -93,7 +93,6 @@ const press = (label, what, className = "go") => {
 
 function decide(data, m) {
   const e = now(data), stage = data.stages.find(s => s.name === m.stage), to = short(m.to.sha);
-  const verb = m.back ? "Go back to" : "Promote";
   if (looking.sent === m.to.sha && e?.running === m.to.sha && last(e)?.state === "done") return el("p", "", `${m.stage} runs ${to} now${{ passed: ", and it passed there", failed: ", but its checks fail there" }[stage.state] ?? ", and trib is checking it"}.`);
   const lacks = m.refused && m.to.sha === e?.ready && lacking(data, stage);
   if (m.refused) return el("p", "why", lacks ? `It can’t be promoted yet. ${lacks.why} ${lacks.wait}`.trim() : `It can’t be promoted: ${m.refused}.`);
@@ -109,8 +108,12 @@ function decide(data, m) {
   if (!data.promotes) return el("div", "decide", el("p", "detail", "To do it, run this from a clone. This page can’t, because no trib watch asks it what to promote."),
     el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"} ${m.stage} ${to}`));
   if (looking.sending) return el("p", "detail", "Sending");
-  if (!looking.sure) return el("div", "decide", press(again ? `Put ${to} back` : m.back ? `${verb} ${to}` : `Promote ${to} to ${m.stage}`, "sure"));
-  return el("div", "decide", el("p", "", again ? `All of ${m.stage} will run ${to} again.` : `${m.stage} will run ${to}${m.from ? ` instead of ${short(m.from)}` : ""}.`), press(again ? "Yes, put it back" : `Yes, ${verb.toLowerCase()} it`.replace("go back to it", "go back"), "yes"), press("Not now", "no", "fold"));
+  if (!looking.sure) return el("div", "decide", press("Continue to confirmation", "sure"));
+  const target = el("p", "", again ? `All of ${m.stage} will run ${to} again.` : `${m.stage} will run ${to}${m.from ? ` instead of ${short(m.from)}` : ""}.`);
+  target.tabIndex = -1;
+  target.dataset.key = "confirm";
+  const action = again ? `Restore ${to} on ${m.stage}` : m.back ? `Roll back ${m.stage} to ${to}` : `Promote ${to} to ${m.stage}`;
+  return el("div", "decide", target, press("Not now", "no", "fold"), press(action, "yes"));
 }
 
 // attested lists what whoever made the hotfixes that would go there answered to the project's questions.
@@ -123,8 +126,7 @@ function answersOf(f, several) {
 }
 
 // Name the exact checks without making someone open each change in turn.
-function missingProof(m) {
-  const gaps = m.changes.filter(c => !c.gone && c.proof.some(p => p.by === "none"));
+function missingProof(m, gaps) {
   if (!gaps.length) return null;
   const notes = more(`missing ${m.stage} ${m.to.sha}`, `Missing check evidence on ${plural(gaps.length, "change")}`,
     ...gaps.map(c => el("p", "", `${short(c.sha)} · ${c.title} — ${list(c.proof.filter(p => p.by === "none").map(p => p.name))}`)));
@@ -137,6 +139,8 @@ export function view(data) {
   const m = looking.manifest, current = m && m.from === m.to.sha && now(data)?.running === m.from;
   const kind = m?.back ? "rollback" : m?.verification === "hotfix" ? "hotfix" : "release";
   const title = el("h2", "", current ? `Versions for ${m.stage}` : `Review ${kind} to ${looking.stage}`);
+  title.tabIndex = -1;
+  title.dataset.key = "release-title";
   const error = looking.error ? el("p", "why", looking.error) : null;
   if (!m) return [title, error ?? el("p", "none", "Loading")];
   // A preview can name a commit outside the most recent choices.
@@ -164,7 +168,10 @@ export function view(data) {
   const relied = m.changes.filter(c => !c.gone && c.proof.length && c.proof.every(p => p.by === "commit")).length;
   const relies = relied ? ` · ${relied} ${relied === 1 ? "relies" : "rely"} on checks that whoever made them ran` : "";
   // The answers have a place of their own, so they aren't said again in a line.
-  const told = attested(m), look = m.look.filter(l => !told.some(f => f.attested.answers.some(a => l.startsWith(`${a.question} Answer by `))));
+  const gaps = m.changes.filter(c => !c.gone && c.proof.some(p => p.by === "none"));
+  // Only replace the exact manifest summary accounted for by the detailed list.
+  const summary = gaps.length ? `Nothing says that ${plural(gaps.length, "change")} passed the checks.` : null;
+  const told = attested(m), look = m.look.filter(l => l !== summary && !told.some(f => f.attested.answers.some(a => l.startsWith(`${a.question} Answer by `))));
   const busy = stage ? going(data, stage) : "", later = stage?.environment ? held(data, stage) : "";
   const p = stage && last(stage.environment);
   let follow = null;
@@ -188,8 +195,8 @@ export function view(data) {
     m.changes.length ? el("p", "detail", `${plural(m.changes.length, "change")} · `, stats(m), relies) : null,
     passed ? null : proof,
     ...(told.length ? [el("h3", "part", "About this hotfix"), ...told.map(f => answersOf(f, told.length > 1))] : []),
-    ...(look.length ? [el("h3", "part", "Worth a look"), el("ul", "look", ...look.map(l => el("li", "", l)))] : []),
-    missingProof(m),
+    ...(look.length ? [el("h3", "part", "Review before promoting"), el("ul", "look", ...look.map(l => el("li", "", l)))] : []),
+    missingProof(m, gaps),
     busy ? el("p", "why", busy, " ", follow) : null, error, decide(data, m),
     later ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null,
     ...(m.changes.length ? [el("h3", "part", m.back ? "It would take away" : "It would bring"), ...m.changes.map(c => change(c)),

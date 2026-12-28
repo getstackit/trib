@@ -1,7 +1,7 @@
 // Shows the first page of trib host with made-up projects, such as projects.html?state=busy, as
 // whole.js does for the page of one. It needs the host's own files, so only trib host can show it.
 import { clashes, sheetsAt } from "./clashes.js";
-import { faultsOf, report } from "./design.js";
+import { faultsOf, filled, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
 import { states } from "./samples.js";
 
@@ -37,5 +37,5 @@ if (asked.has("check")) {
   await drawn();
   if (!document.querySelectorAll("#projects > li").length) broken.push("Broken: it lists no projects");
   for (const more of document.querySelectorAll("#projects details")) more.open = true;
-  report([...broken, ...faultsOf(document.body), ...clashes(sheets, { only: "host.css" })]);
+  report([...broken, ...faultsOf(document.body), ...filled(document.body), ...clashes(sheets, { only: "host.css" })]);
 }

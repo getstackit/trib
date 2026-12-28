@@ -2,7 +2,6 @@
 main { padding-top: 1.5rem; }
 main > :is(section, ul):empty { display: none; }
 #needed .line { padding-block: var(--beside); }
-#needed .go.plain { border-color: var(--edge); background: var(--ground); color: var(--link); }
 #projects { container-type: inline-size; }
 #projects > li { padding: var(--apart) 0; }
 #needed + #projects { margin-top: var(--around); }

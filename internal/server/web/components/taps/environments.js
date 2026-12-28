@@ -12,9 +12,10 @@ export const everywhere = [
 ];
 
 export const candidate = [
-  ["Review candidate", "#list .environment [data-promote=production][data-commit^='0003']", () => location.pathname === `/promote/production/${"0003".repeat(3)}` && text($("list")).includes("to production")],
+  ["Review candidate", "#list .environment [data-promote=production][data-commit^='0003']", () => location.pathname === `/promote/production/${"0003".repeat(3)}` && text($("list")).includes("to production") && document.activeElement.dataset.key === "release-title"],
   ["Missing evidence", "#list .review-notes summary", () => text($("list").querySelector(".review-notes[open]")).includes("opens")],
-  ["Check destination", "#list [data-do=sure]", () => text($("list")).includes("production will run 00030003 instead of 00060006")],
-  ["Cancel", "#list [data-do=no]", () => Boolean($("list").querySelector("[data-do=sure]"))],
+  ["Check destination", "#list [data-do=sure]", () => document.activeElement.dataset.key === "confirm" && text(document.activeElement).includes("production will run 00030003 instead of 00060006")
+    && document.activeElement.nextElementSibling.dataset.do === "no" && text($("list").querySelector("[data-do=yes]")) === "Promote 00030003 to production"],
+  ["Cancel", "#list [data-do=no]", () => document.activeElement.dataset.do === "sure"],
   ["Back to all four", () => history.back(), () => $("list").querySelectorAll(".environment").length === 4],
 ];

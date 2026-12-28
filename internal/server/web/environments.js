@@ -57,11 +57,11 @@ function destination({ stage: s, requires, offer: o }) {
     el("div", "versions",
       why(s) ? el("p", troubled(s) ? "why trouble" : "detail", why(s)) : null,
       ...(e.strays ?? []).map(v => el("p", "why trouble", `${v.service} runs ${short(v.commit)} instead of ${short(v.wants)}.`)),
-      e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Put ${short(e.strays[0].wants)} back`), o, e.strays[0].wants, "back") : null,
+      e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Review restoring ${short(e.strays[0].wants)}`), o, e.strays[0].wants, "back") : null,
       ...(e.held ?? []).map(waits),
       o.news ? el("p", "why", o.news) : null,
       o.caution ? el("p", "caution", o.caution) : null,
-      ...o.from.map(f => promotes(el("button", "fold", f.hotfix ? `Review hotfix ${short(f.commit)}` : `Review candidate ${short(f.commit)} · ${plural(f.newer)}`), o, f.commit, f.name)),
+      ...o.from.map(f => promotes(el("button", "fold", f.hotfix ? `Review hotfix ${short(f.commit)}` : `Review release ${short(f.commit)} · ${plural(f.newer)}`), o, f.commit, f.name)),
       o.rest ? el("p", "detail", o.rest) : null,
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, other)));
 }

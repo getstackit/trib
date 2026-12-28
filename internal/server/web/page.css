@@ -182,11 +182,12 @@ h2 { font-size: var(--head); line-height: 1.35; }
 }
 .number { color: var(--quiet); font-weight: 400; }
 .bad > b .number { color: inherit; }
-.go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--round); background: var(--press); color: var(--on-press); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
+.go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: var(--link); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
 
-/* Only a promotion is a filled button, so that it stands out. */
-.attention .go, .offer .go, #outdated .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
-.attention .go:hover, .offer .go:hover, #outdated .go:hover { background: var(--picked); }
+.go:hover { background: var(--picked); }
+/* Only the action that sends a promotion is filled. */
+.go[data-do=yes] { border-color: var(--press); background: var(--press); color: var(--on-press); }
+.go[data-do=yes]:hover { text-decoration: underline; }
 /* The same action column for every item that needs a person. */
 .attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
 .attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
@@ -512,6 +513,8 @@ summary::-webkit-details-marker { display: none; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--beside) var(--around); margin-top: var(--around); }
 .decide + .detail { margin-top: var(--between); }
 .decide .fold { min-height: 44px; }
+.decide .go { flex-shrink: 1; height: auto; overflow-wrap: anywhere; }
+.decide > p, #list > h2[tabindex] { scroll-margin-top: var(--between); }
 .decide > p, .decide > pre { flex-basis: 100%; }
 .change { --sign: 0px; }
 .change > :not(summary) { margin-left: 0; }

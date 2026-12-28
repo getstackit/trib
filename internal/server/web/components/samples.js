@@ -469,7 +469,7 @@ export function manifest(data, more) {
   const changes = data.commits.slice(start, 5).map(change), to = data.commits[start];
   const current = running === to.sha ? { changes: [], look: [] } : {};
   return { version: 1, stage: "production", after, from: running, to, changes, files: 7, added: 106, cut: 36, verification: "verified",
-    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "1 change has a check that nothing says passed"],
+    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "Nothing says that 1 change passed the checks."],
     choices: [{ ...to, verification: "verified" }, { ...data.commits[start + 1], verification: "verified" }], ...current, ...more };
 }
 
