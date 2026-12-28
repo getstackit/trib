@@ -187,10 +187,21 @@ function answersOf(f, several) {
     el("dl", "answers", ...answers.flatMap(a => [el("dt", "", a.question), el("dd", "", a.answer)])));
 }
 
+// Name the exact checks without making someone open each change in turn.
+function missingProof(m) {
+  const gaps = m.changes.filter(c => !c.gone && c.proof.some(p => p.by === "none"));
+  if (!gaps.length) return null;
+  const notes = more(`missing ${m.stage} ${m.to.sha}`, `Missing check evidence on ${plural(gaps.length, "change")}`,
+    ...gaps.map(c => el("p", "", `${short(c.sha)} · ${c.title} — ${list(c.proof.filter(p => p.by === "none").map(p => p.name))}`)));
+  notes.className = "review-notes";
+  return notes;
+}
+
 // view draws it all.
 export function view(data) {
   const m = looking.manifest, current = m && m.from === m.to.sha && now(data)?.running === m.from;
-  const title = el("h2", "", current ? `Versions for ${m.stage}` : `Promote ${m?.verification === "hotfix" ? "a hotfix " : ""}to ${looking.stage}`);
+  const kind = m?.back ? "rollback" : m?.verification === "hotfix" ? "hotfix" : "release";
+  const title = el("h2", "", current ? `Versions for ${m.stage}` : `Review ${kind} to ${looking.stage}`);
   const error = looking.error ? el("p", "why", looking.error) : null;
   if (!m) return [title, error ?? el("p", "none", "Loading")];
   // A preview can name a commit outside the most recent choices.
@@ -233,6 +244,8 @@ export function view(data) {
   return [title,
     m.from === m.to.sha ? null : el("p", "release", el("span", "sha", m.from ? short(m.from) : "Unknown"),
       ` → ${short(m.to.sha)}${m.back ? " · Rollback" : ""}`),
+    current ? null : el("p", "candidate", m.to.title),
+    m.verification === "verified" && m.after && !current ? el("p", "detail", `Passed ${m.after}`) : null,
     field,
     el("div", "version-info", deployed ? el("span", "detail", deployed) : null,
       passed ? more(`proof ${m.stage} ${m.to.sha}`, `${plural(m.proof.length, "check")} passed`, proof) : null, releasesButton(m.stage, "All releases")),
@@ -240,6 +253,7 @@ export function view(data) {
     passed ? null : proof,
     ...(told.length ? [el("h3", "part", "About this hotfix"), ...told.map(f => answersOf(f, told.length > 1))] : []),
     ...(look.length ? [el("h3", "part", "Worth a look"), el("ul", "look", ...look.map(l => el("li", "", l)))] : []),
+    missingProof(m),
     busy ? el("p", "why", busy, " ", follow) : null, error, decide(data, m),
     later ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null,
     ...(m.changes.length ? [el("h3", "part", m.back ? "It would take away" : "It would bring"), ...m.changes.map(c => change(c)),
