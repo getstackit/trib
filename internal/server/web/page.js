@@ -326,7 +326,11 @@ $("work").addEventListener("click", e => {
     navigation.toggle("labels");
     return draw();
   }
-  if (promote) return show("promote", null, { stage: promote, commit });
+  if (promote) {
+    show("promote", null, { stage: promote, commit });
+    $("list").querySelector('[data-key="release-title"]')?.focus();
+    return;
+  }
   const to = e.target.closest("[data-show]")?.dataset;
   if (!to) return;
   // A square is too small for a finger, which gets the list of all workers instead.

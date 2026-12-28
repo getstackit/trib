@@ -38,13 +38,13 @@ export function asked(projects) {
       const url = n.pull && isWeb(n.pull.url) ? n.pull.url : "";
       waiting.push({ title: n.title, by: `${name} · ${n.note}`, look: n.pull ? "review" : "trouble", to: url || at(name, "needs"), press: url ? `Review #${n.pull.number}` : "" });
     }
-    for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.newer ? `${plural(f.newer)} to promote` : f.title, by: `${name} · to ${o.stage} · ${f.passed ?? "hotfix"}`,
-      look: f.hotfix ? "hotfix" : "landed", to: at(name, `promote/${encodeURIComponent(o.stage)}/${hash(f.commit)}`), press: `Promote ${short(f.commit)}`, go: true });
+    for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.newer ? `${plural(f.newer)} to review` : f.title, by: `${name} · to ${o.stage} · ${f.passed ?? "hotfix"}`,
+      look: f.hotfix ? "hotfix" : "landed", to: at(name, `promote/${encodeURIComponent(o.stage)}/${hash(f.commit)}`), press: f.hotfix ? "Review hotfix" : "Review release" });
   }
   return [...broken, ...waiting, ...ready];
 }
 
-export const ask = n => el("li", "", leads(n.to, { sign: dot(n.look), title: n.title, by: n.by, end: n.press ? el("span", n.go ? "go" : "go plain", n.press) : chevron(), loud: true }));
+export const ask = n => el("li", "", leads(n.to, { sign: dot(n.look), title: n.title, by: n.by, end: n.press ? el("span", "go", n.press) : chevron(), loud: true }));
 
 // calm says how a project is if somebody should know but doesn't have to do anything, such as during a pause.
 export function calm(data) {
