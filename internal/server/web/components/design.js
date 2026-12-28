@@ -135,7 +135,7 @@ function positioning(root) {
   const found = [], box = node => node.getBoundingClientRect(), beside = (node, step) => {
     for (let n = node[step]; n; n = n[step]) if (shown(n) && box(n).height > 0) return n;
   };
-  for (const node of [...root.querySelectorAll("#list > :is(h2, h3), #happened > h3, #asks > h2")].filter(shown)) {
+  for (const node of [...root.querySelectorAll("#list > :is(h2, h3), #happened > h3")].filter(shown)) {
     const before = beside(node, "previousElementSibling"), after = beside(node, "nextElementSibling");
     if (!before || !after || before.matches("h2, h3")) continue;
     const range = document.createRange();
@@ -214,7 +214,7 @@ export function pageFaults() {
   const $ = id => document.getElementById(id), found = [], style = getComputedStyle(document.documentElement);
   const gap = name => parseFloat(style.getPropertyValue(name)) * 16, box = node => node.getBoundingClientRect();
   const wide = matchMedia("(min-width: 900px)").matches;
-  const sections = (wide ? ["asks", "offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
+  const sections = (wide ? ["offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
   sections.slice(1).forEach((node, i) => {
     const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--apart");
     if (Math.abs(is - should) > near) found.push(`Positioning: #${node.id} is ${px(is)} below #${sections[i].id}, and that is ${px(should)}`);

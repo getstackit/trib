@@ -26,6 +26,7 @@ import { refreshBands } from "./stream.js";
 import { workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, troubled } from "./rows.js";
+import { read } from "./inbox.js";
 import * as navigation from "./view.js";
 import * as views from "./views.js";
 import { age, short, since } from "./words.js";
@@ -255,7 +256,7 @@ closeOnMove($("more-sections"));
 $("more-sections").addEventListener("toggle", () => {
   if ($("more-sections").matches(":popover-open")) placeMenu($("more-sections"), $("more-button"));
 });
-for (const nav of [$("sections"), $("more-sections")]) nav.addEventListener("click", e => {
+for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -393,9 +394,11 @@ $("sign-out").addEventListener("click", async () => {
   }
 });
 $("close").addEventListener("click", () => show("events"));
-$("asks").addEventListener("click", e => {
-  if (!e.target.closest("[data-fold]")) return;
-  navigation.toggle("asks");
+// Going to what something in the inbox is about is reading it, also in another tab.
+for (const type of ["click", "auxclick"]) $("list").addEventListener(type, e => {
+  const id = e.target.closest("[data-read]")?.dataset.read;
+  if (!id || e.button > 1) return;
+  read(current.wanted, id);
   draw();
 });
 $("feed").addEventListener("change", () => {

@@ -19,8 +19,8 @@ function button(label, key) {
   return b;
 }
 
-// A way back to work that needs a person while another view is open.
-export function overviewOf(upper, wanted, releases) {
+// Ways back to work and environments while another view is open.
+export function overviewOf(upper, releases) {
   const link = (to, label) => {
     const b = el("button", "fold", label);
     b.type = "button";
@@ -32,8 +32,7 @@ export function overviewOf(upper, wanted, releases) {
     .map(b => link(b.key, `${b.name} ${b.pieces.length}`));
   const release = releases.find(o => !o.current);
   const status = release && (release.moving ? "Deploying" : release.bad ? "Check deployment" : release.from.length ? "Review versions" : "Waiting");
-  return [...counts, release ? link("environments", `${release.stage} · ${status}`) : null,
-    wanted.length ? link("events", `Needs attention ${wanted.length}`) : null];
+  return [...counts, release ? link("environments", `${release.stage} · ${status}`) : null];
 }
 
 // promotes makes a button lead to the promotion of a commit to a stage.
@@ -226,55 +225,4 @@ export function put(place, nodes) {
   if (key == null) return;
   const again = [...place.querySelectorAll("[data-key]")].find(n => n.dataset.key === key);
   (again?.matches("details") ? again.firstElementChild : again)?.focus({ preventScroll: true });
-}
-
-// asksAtFirst is how much of what needs a person shows before they ask for the rest. On a
-// narrow screen the river is below that.
-const asksAtFirst = () => innerWidth < 900 ? 2 : 3;
-
-const away = n => n.pull && isWeb(n.pull.url);
-
-// leads makes a link or a button lead to what a person has to look at.
-function leads(n, node) {
-  node.dataset.key = n.key;
-  if (n.piece) node.dataset.work = n.piece.name;
-  if (away(n)) node.href = n.pull.url;
-  else {
-    node.type = "button";
-    node.dataset.show = n.pull ? "review" : n.to;
-    if (n.piece) node.dataset.piece = n.piece.name;
-  }
-  return node;
-}
-
-// A short row opens the work itself. On a wider row the action names the destination.
-function ask(n, compact = false) {
-  const sign = dot(n.pull ? "review" : "trouble");
-  if (compact) {
-    const above = n.piece?.above.length;
-    const by = above ? `${n.piece.author} · blocks ${plural(above, "other")}` : n.note;
-    return el("li", "", leads(n, line(away(n) ? "a" : "button", { sign, title: n.title, by, end: away(n) ? el("span", "chevron", icon("leaves")) : chevron(), loud: true })));
-  }
-  const end = leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : "View details", away(n) ? icon("leaves") : null));
-  const by = [n.note, n.why].filter(Boolean).join(" · ");
-  return line("li", { sign, title: n.title, by, end, loud: true });
-}
-
-// Keep both leading tasks in reach, with the whole list and its reasons one tap away.
-export function askedShort(all) {
-  if (!all.length) return [];
-  const more = el("button", "fold", "View all", icon("more"));
-  more.type = "button";
-  more.dataset.show = more.dataset.key = "needs";
-  return [el("div", "attention-top", el("h2", "", "Needs attention", el("span", "number", ` ${all.length}`)), more),
-    el("ul", "attention compact", ...all.slice(0, 2).map(n => ask(n, true)))];
-}
-
-export function asks(all, whole) {
-  if (!all.length) return [];
-  const rest = whole ? 0 : all.length - asksAtFirst(), open = whole || view.open.has("asks");
-  const fold = rest > 0 ? button(open ? "Show fewer" : `Show ${rest} more`, "asks") : null;
-  const shown = open ? all : all.slice(0, asksAtFirst());
-  const count = all.length > 1 ? el("span", "number", ` ${all.length}`) : null;
-  return [el("h2", "", "Needs attention", count), el("ul", "attention", ...shown.map(n => ask(n))), fold];
 }

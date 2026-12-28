@@ -3,10 +3,12 @@
 import * as away from "./away.js";
 import * as events from "./events.js";
 import * as groups from "./groups.js";
+import { linkTo } from "./inbox.js";
 import * as message from "./message.js";
-import { askedShort, asks, offered, offeredShort, overviewOf, put, row } from "./parts.js";
+import { offered, offeredShort, overviewOf, put, row } from "./parts.js";
 import { drawRiver } from "./river.js";
 import { rows } from "./rows.js";
+import { below } from "./address.js";
 import { sectionsFor } from "./sections.js";
 import { drawStream } from "./stream.js";
 import { view } from "./view.js";
@@ -71,12 +73,11 @@ export function overview(page) {
   drawNames(page);
   // A selected view leads its column. Keep incidents and unusual measures in sight.
   const focused = !mobile && !looked.quiet;
-  const { wanted, releases } = page;
-  put($("overview"), focused ? overviewOf(upper, wanted, releases) : []);
+  const { releases } = page;
+  put($("overview"), focused ? overviewOf(upper, releases) : []);
   $("dials").hidden = focused && looked.key !== "dial" && !measured.some(d => d.off);
   put($("offers"), focused || looked.key === "environments" ? [] : releases.map(mobile ? offeredShort : offered));
   $("find").placeholder = mobile ? "Find work and events" : "Find work and events  /";
-  put($("asks"), focused ? [] : mobile ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 }
 
@@ -92,6 +93,9 @@ export function sections(page) {
   put($("sections"), sections.primary);
   if (!sections.more.length) $("more-sections").hidePopover();
   put($("more-sections"), sections.more);
+  put($("inbox"), linkTo(page.wanted));
+  $("inbox").href = below("needs");
+  $("inbox").setAttribute("aria-current", sections.name === "Inbox" ? "page" : "false");
   return sections.name;
 }
 
