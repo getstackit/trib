@@ -10,7 +10,7 @@ import { line } from "./parts/line.js";
 import { stats } from "./parts/stats.js";
 import { age, el, list, plural, short, since } from "./words.js";
 
-const looking = { stage: null };
+let looking = { stage: null };
 let redraw = () => {};
 
 const now = data => data.stages.find(s => s.name === looking.stage)?.environment;
@@ -89,7 +89,7 @@ export const shownCommit = () => looking.manifest?.to.sha;
 
 export function open(stage, commit, draw) {
   redraw = draw;
-  Object.assign(looking, { stage, commit, manifest: null, error: "", sure: false, sending: false, sent: "" });
+  looking = { stage, commit, manifest: null, error: "", sure: false, sending: false, sent: "" };
   return load();
 }
 
@@ -100,35 +100,38 @@ async function get(path, params) {
 }
 
 async function load() {
-  const { stage, commit } = looking, same = () => looking.stage === stage && looking.commit === commit;
+  const review = looking, { stage, commit } = review;
   try {
     const manifest = await (await get("manifest.json", { stage, commit: commit ?? "" })).json();
-    if (same()) looking.manifest = manifest;
+    review.manifest = manifest;
   } catch (err) {
-    if (same()) looking.error = String(err.message);
+    review.error = String(err.message);
   }
-  redraw();
+  if (review === looking) redraw();
 }
 
 export async function act(what) {
-  const m = looking.manifest;
-  if (what === "sure" || what === "no") looking.sure = what === "sure";
-  if (what === "again") return open(looking.stage, looking.commit, redraw);
-  if (what === "yes" && m && !m.refused && !looking.sending) {
-    looking.sending = true;
-    looking.error = "";
+  // A request belongs to the review that sent it, even if somebody opens
+  // another version of the same stage before the reply arrives.
+  const review = looking;
+  const m = review.manifest;
+  if (what === "sure" || what === "no") review.sure = what === "sure";
+  if (what === "again") return open(review.stage, review.commit, redraw);
+  if (what === "yes" && m && !m.refused && !review.sending) {
+    review.sending = true;
+    review.error = "";
     redraw();
     try {
       const reply = await fetch(below("promote"), { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stage: m.stage, commit: m.to.sha, from: m.from }) });
       if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
-      looking.sent = m.to.sha;
+      review.sent = m.to.sha;
     } catch (err) {
-      looking.error = String(err.message);
+      review.error = String(err.message);
     }
-    looking.sending = looking.sure = false;
+    review.sending = review.sure = false;
   }
-  redraw();
+  if (review === looking) redraw();
 }
 
 const words = { commit: "before committing", land: "before landing", run: "", later: "on a later commit", none: "not proven" };

@@ -1,5 +1,6 @@
 // Draws status.json. Everything in it came from someone's commit, so it only
 // ever goes on the page as text.
+import { updates } from "./live.js";
 import * as events from "./events.js";
 import { matcher } from "./lists.js";
 import { below, root } from "./address.js";
@@ -664,45 +665,9 @@ $("happened").addEventListener("click", e => {
 addEventListener("resize", pin);
 addEventListener("scroll", pin, { passive: true });
 
-// listen lets trib serve say when there is something new. The browser connects again by
-// itself, unless it was told not to.
-let told = 0;
-function listen() {
-  const live = new EventSource(below("live"));
-  const on = (kind, act) => live.addEventListener(kind, e => {
-    told = reached = Date.now();
-    act?.(e.data);
-    draw();
-  });
-  on("status", text => { data = JSON.parse(text); });
-  on("happened", text => events.happened(JSON.parse(text), draw));
-  on("ping");
-  live.addEventListener("open", () => events.fresh(draw));
-  live.addEventListener("error", () => {
-    if (live.readyState === EventSource.CLOSED) setTimeout(listen, 30_000);
-  });
-}
-
-// poll asks for news, but only while nobody says when there is some.
-async function poll() {
-  if (since(told) < 40) {
-    draw();
-    return void setTimeout(poll, 3000);
-  }
-  if (told) events.fresh(draw);
-  try {
-    const reply = await fetch(below("status.json"), { signal: AbortSignal.timeout(150_000) });
-    const ended = Boolean(person) && reply.status === 401;
-    $("signed-out").hidden = $("enter").hidden = !ended;
-    $("person").hidden = !person || ended;
-    if (!reply.ok) throw new Error(reply.status);
-    data = await reply.json();
-    reached = Date.now();
-  } catch (err) {
-    console.warn("trib: no update:", err);
-  }
-  draw();
-  setTimeout(poll, 3000);
+function session(ended) {
+  $("signed-out").hidden = $("enter").hidden = !(person && ended);
+  $("person").hidden = !person || ended;
 }
 
 // arrive shows what the address says.
@@ -715,5 +680,8 @@ function arrive() {
 
 addEventListener("popstate", arrive);
 arrive();
-poll();
-listen();
+updates({
+  status: snapshot => { data = snapshot; },
+  session, events, draw,
+  reached: time => { reached = time; },
+});
