@@ -4,7 +4,8 @@ import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
 import { approvalOf, pullLink } from "./parts/pull.js";
-import { around, failedRun, headlineOf, runIcon, runOf } from "./runs.js";
+import { failedRun, headlineOf, runIcon, runOf } from "./runs.js";
+import { matching } from "./related.js";
 import { el, isWeb, length, list, plural, short } from "./words.js";
 
 // What is here is about the search in find, and about one piece of work, commit, stage or run if
@@ -12,23 +13,6 @@ import { el, isWeb, length, list, plural, short } from "./words.js";
 let events = null, more = false, asked = 0, problem = "", complete = false;
 let find = "", about = {};
 
-// things says the same as wanted.about in live.go: what the work, commit or run was a step of.
-function things(all) {
-  if (about.run) return new Set(around(about.run, all).map(id => `run ${id}`));
-  if (about.stage) return new Set(all.filter(e => e.stage === about.stage).flatMap(e => e.of ?? []).filter(key => key.startsWith("run ")));
-  if (!about.work && !about.commit) return new Set();
-  const of = new Set(all.filter(e => about.work ? e.branch === about.work : e.commit === about.commit && e.kind === "work-landed").flatMap(e => e.of ?? []));
-  for (const e of all) if (e.kind === "run-started" && of.has(`run ${e.run}`)) for (const before of e.checked ?? []) of.add(`run ${before}`);
-  return of;
-}
-
-// matching says the same as wanted.has there. It goes by all events that this page knows.
-function matching(all) {
-  const of = things(all);
-  return e => ((e.of ?? []).some(thing => of.has(thing))
-    || !about.run && (!about.work || e.branch === about.work) && (!about.stage || e.stage === about.stage)
-      && (!about.commit || e.commit === about.commit || (e.commits ?? []).includes(about.commit)));
-}
 const query = before => new URLSearchParams({ find, ...about, ...(before ? { before } : {}) });
 
 async function fetchSome(changed, before = 0) {
@@ -57,7 +41,7 @@ export function look(picked, changed) {
   if (asked && find === view.find && JSON.stringify(about) === JSON.stringify(picked)) return;
   find = view.find;
   about = picked;
-  events = find ? null : events?.filter(matching(events)) ?? null;
+  events = find ? null : events?.filter(matching(about, events)) ?? null;
   more = complete = false;
   fetchSome(changed);
 }
@@ -83,7 +67,7 @@ export function happened(some, changed) {
   // The server matches field searches, both initially and when new events arrive.
   if (find && changed) return void fresh(changed);
   if (!events) return;
-  const last = events[0]?.n ?? 0, again = new Map(some.map(e => [e.n, e])), matches = matching([...some, ...events]);
+  const last = events[0]?.n ?? 0, again = new Map(some.map(e => [e.n, e])), matches = matching(about, [...some, ...events]);
   events = [...some.filter(e => e.n > last && matches(e)), ...events.map(e => again.get(e.n) ?? e)];
 }
 
