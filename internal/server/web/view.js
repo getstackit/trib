@@ -51,7 +51,7 @@ export function follow(view, upper, commits) {
 
 // Move between lists, keeping expanded rows when the branch and its stages
 // share a list. A lane click selects one group or closes it on a second click.
-export function select(view, show, { stage = "", lane } = {}) {
+export function select(view, show, { stage = "", commit = "", lane } = {}) {
   const list = key => key === "main" || key === "quarantine" || /^(stage|commit) /.test(key) ? "main" : key;
   const openLane = lane && !view.open.has(lane);
   if (list(show) !== list(view.show)) {
@@ -62,8 +62,8 @@ export function select(view, show, { stage = "", lane } = {}) {
     for (const key of view.open) if (key.startsWith(`${view.by} `)) view.open.delete(key);
     if (openLane) view.open.add(lane);
   }
-  const step = show !== view.show || stage !== view.stage || view.find !== "";
-  Object.assign(view, { show, stage, commit: "", find: "" });
+  const step = show !== view.show || stage !== view.stage || commit !== view.commit || view.find !== "";
+  Object.assign(view, { show, stage, commit, find: "" });
   return step;
 }
 

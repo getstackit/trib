@@ -87,7 +87,7 @@ export function change(c, within = "") {
 const press = (label, what, className = "go") => {
   const b = el("button", className, label);
   b.type = "button";
-  b.dataset.act = b.dataset.key = what;
+  b.dataset.do = b.dataset.key = what;
   return b;
 };
 
@@ -155,6 +155,7 @@ export function view(data) {
     return group.children.length ? group : null;
   }));
   choice.id = "choice";
+  choice.dataset.do = "choose";
   choice.dataset.key = "choice";
   choice.setAttribute("aria-label", "Commit to promote");
   const field = el("span", "pick field", choice, icon("down"));

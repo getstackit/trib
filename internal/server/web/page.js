@@ -1,27 +1,29 @@
 // Draws status.json. Everything in it came from someone's commit, so it only
 // ever goes on the page as text.
+import { keyboard } from "./interactions/keyboard.js";
+import { raised, sheet } from "./interactions/sheets.js";
+import { placeAt, tooltips } from "./interactions/tooltips.js";
+import { riverControls } from "./interactions/river.js";
 import { updates } from "./live.js";
 import * as events from "./events.js";
 import { below, root } from "./address.js";
-import { act, open as openPromotion, shownCommit } from "./promote.js";
 import { showAccount } from "./parts/account.js";
 import { below as placeMenu, closeOnMove, dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import * as code from "./code.js";
 import { dialOf } from "./behind.js";
-import * as releases from "./releases.js";
 import { dialsOf } from "./dials.js";
-import { dials as drawDials, explain, phoneDials } from "./parts/dials.js";
+import { dials as drawDials, phoneDials } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as panel from "./panel.js";
 import { put, times } from "./parts.js";
 import { upperOf } from "./work.js";
 import { logOf } from "./log.js";
 import { model } from "./model.js";
-import { pickedRow, stackOf } from "./render.js";
+import { pickedRow } from "./render.js";
 import * as render from "./render.js";
-import { refreshBands, tipOf } from "./stream.js";
-import { explain as explainPlace, workerOf } from "./workers.js";
+import { refreshBands } from "./stream.js";
+import { workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, troubled } from "./rows.js";
 import * as navigation from "./view.js";
@@ -35,41 +37,13 @@ let spotted = 0; // the number of the event that someone picked
 
 let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
-let opener, modal = null, cursor = "";
-
-// Only the top sheet takes input. Keep the dropdown popover available above it.
-function sheet(next) {
-  if (next === modal) return;
-  const pane = $("pane"), events = $("events");
-  if (modal) {
-    modal.removeAttribute("role");
-    modal.removeAttribute("aria-modal");
-    if (modal === pane) pane.removeAttribute("aria-labelledby");
-  }
-  if ((next === pane) !== pane.classList.contains("sheet")) {
-    pane.classList.toggle("sheet", next === pane);
-    (next === pane ? pane : $("work")).append(events);
-  }
-  for (const n of document.querySelectorAll("body > [role=status], header, main > :not(#work), #work > *")) n.inert = Boolean(next && n !== next);
-  modal = next;
-  if (modal) {
-    opener = modal === events ? $("panel") : document.activeElement;
-    if (modal === pane) pane.setAttribute("aria-labelledby", "sheet-title");
-    modal.setAttribute("role", "dialog");
-    modal.setAttribute("aria-modal", "true");
-    $(modal === events ? "raise" : "close").focus({ preventScroll: true });
-  } else {
-    // What led here may have been drawn again since.
-    const again = opener?.isConnected ? opener : [...document.querySelectorAll("[data-key]")].find(n => n.dataset.key === opener?.dataset.key);
-    again?.focus({ preventScroll: true });
-  }
-}
-
+const river = riverControls(() => plan, mobile, show);
+const explained = tooltips(() => data);
+keyboard({ mobile, show, river, togglePanel });
 let current, section;
 
 // drawWork draws the river of all work and the list beside it.
 function drawWork(bad, measured) {
-  const at = cursor; // drawing the stretches again takes the focus from them for a moment
   // What people look at stays, whatever happens in it.
   // On a phone that would cover the headline.
   if (!view.show) navigation.start(bad && !mobile.matches ? "main" : "events");
@@ -78,9 +52,7 @@ function drawWork(bad, measured) {
   view.show = page.view.show;
   const { pieces, matches, looked, about } = page;
   $("work").hidden = false;
-  // Clear transient highlights before put compares the old rows to their replacements.
-  const hovered = !$("tip").hidden && $("flow").matches(":hover") && pointed?.name;
-  point();
+  const restore = river.beforeDraw();
   render.overview(page);
   events.look(about, feed);
   $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
@@ -96,10 +68,7 @@ function drawWork(bad, measured) {
   drawPanel();
   sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);
   put($("list"), content);
-  cursor = at;
-  if (cursor) tip(plan.dots.find(d => d.piece.name === cursor && d.band === document.activeElement.dataset.show));
-  else if (hovered) tip(plan.dots.find(d => d.name === hovered));
-  else pointFromList();
+  restore();
   drawn = render.historyRows(page, draw);
 }
 
@@ -172,10 +141,7 @@ function tick() {
   }
   if (moving) {
     current.log = logOf(data, view.me, current.group?.commits);
-    const hovered = pointed?.name;
-    point();
-    plan = render.stream(current, render.spotOf(current, spotted));
-    if (hovered) point(plan.dots.find(d => d.name === hovered));
+    redrawStream();
   }
   if (looked.key === views.history.key) drawn = render.historyRows(current, draw);
   if (["stretch", "run", "worker", "workers", "output"].includes(looked.key)) {
@@ -231,12 +197,17 @@ $("rows").addEventListener("click", e => {
   draw();
 });
 new ResizeObserver(() => { if (drawn.length) drawRiver($("water"), $("rows"), drawn); }).observe($("rows"));
+function redrawStream() {
+  const restore = river.beforeDraw();
+  plan = render.stream(current, render.spotOf(current, spotted));
+  restore();
+}
+
 let width = 0;
 new ResizeObserver(() => {
   pin();
   if (width !== $("flow").clientWidth && current?.data === data && plan) {
-    plan = render.stream(current, render.spotOf(current, spotted));
-    pointFromList();
+    redrawStream();
   }
   width = $("flow").clientWidth;
 }).observe($("flow"));
@@ -278,48 +249,6 @@ function show(key, name, options) {
   // Bring details into view if they start well below the top of the river.
   else if (key !== "events" && $("pane").offsetTop > $("flow").offsetTop + $("flow").offsetHeight / 2) $("pane").scrollIntoView({ block: "start" });
 }
-
-// under returns the dot that a mouse is on.
-function under(e) {
-  if (!plan || e.pointerType !== "mouse") return null;
-  const box = $("flow").getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
-  return plan.dots.find(d => Math.hypot(d.x - x, d.y - y) < 9);
-}
-
-// drawPromotion also puts the commit in the address, so that a link stays about that one.
-function drawPromotion() {
-  if (view.show === "promote" && shownCommit()) {
-    navigation.promotion(shownCommit());
-  }
-  draw();
-}
-
-// Dials and the squares of workers explain themselves to whoever points at one. So do dials to
-// whoever gets there by keyboard. A finger opens them.
-let explaining = "";
-function explained(key = explaining) {
-  const tip = $("explain"), d = key && dialsOf(data).find(o => `dial ${o.key}` === key);
-  const node = d ? $("dials").querySelector(`[data-key="${key}"]`) : key && [...$("bands").querySelectorAll("[data-tip]")].find(n => n.dataset.tip === key);
-  const says = !node ? null : d ? explain(d) : explainPlace(data, key);
-  explaining = says ? key : "";
-  tip.hidden = !says;
-  if (!says) return;
-  put(tip, says);
-  // Beside the squares, so that the others stay in sight.
-  const beside = d ? null : node.parentElement.getBoundingClientRect();
-  const box = node.getBoundingClientRect(), end = $("dials").getBoundingClientRect().right;
-  tip.style.left = `${scrollX + Math.max(16, Math.min(beside ? beside.right + 12 : box.left, end - tip.offsetWidth))}px`;
-  tip.style.top = `${scrollY + Math.min(beside ? box.top - 8 : box.bottom + 8, innerHeight - tip.offsetHeight - 8)}px`;
-}
-const placeAt = e => e.target.closest("[data-tip]")?.dataset.tip ?? "";
-$("bands").addEventListener("pointerover", e => { if (e.pointerType === "mouse") explained(placeAt(e)); });
-$("bands").addEventListener("pointerleave", () => explained(""));
-const dialAt = e => e.target.closest(".dial")?.dataset.key ?? "";
-$("dials").addEventListener("pointerover", e => { if (e.pointerType === "mouse") explained(dialAt(e)); });
-$("dials").addEventListener("pointerleave", () => explained(""));
-$("dials").addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) explained(dialAt(e)); });
-$("dials").addEventListener("focusout", () => explained(""));
-addEventListener("keydown", e => { if (e.key === "Escape") explained(""); });
 
 // A section opens in place, unless somebody wants it in another tab or window.
 closeOnMove($("more-sections"));
@@ -384,7 +313,7 @@ code.closes(() => {
   draw();
 });
 // does lets the view that somebody looks at do what they pressed in it.
-const does = (node, typed) => views.lookedAt(view.show, [], false).act?.(node.dataset, typed, draw);
+const does = (node, typed) => current?.looked.act?.(node.dataset, typed, draw);
 $("work").addEventListener("submit", e => {
   e.preventDefault();
   does(e.target, e.target.querySelector("input")?.value);
@@ -392,121 +321,26 @@ $("work").addEventListener("submit", e => {
 $("work").addEventListener("click", e => {
   const pressed = e.target.closest("button[data-do]");
   if (pressed) return void does(pressed);
-  const { promote, commit } = e.target.closest("[data-promote]")?.dataset ?? {}, what = e.target.closest("[data-act]")?.dataset.act;
-  if (what) return void act(what);
-  if (e.target.closest("[data-release]")) return releases.act(draw);
+  const { promote, commit } = e.target.closest("[data-promote]")?.dataset ?? {};
   if (e.target.closest("[data-labels]")) {
     navigation.toggle("labels");
     return draw();
   }
-  if (promote) {
-    openPromotion(promote, commit ?? null, drawPromotion);
-    return show("promote", null, { stage: promote });
-  }
+  if (promote) return show("promote", null, { stage: promote, commit });
   const to = e.target.closest("[data-show]")?.dataset;
   if (!to) return;
   // A square is too small for a finger, which gets the list of all workers instead.
   const tipped = placeAt(e), one = matchMedia("(hover: hover)").matches && !mobile.matches && workerOf(tipped), place = one ? tipped : tipped && "workers";
   explained("");
   if (place) return place === view.show && !view.find ? undefined : show(place);
-  const name = to.piece ?? under(e)?.piece.name;
-  tip();
+  const name = to.piece ?? river.under(e)?.piece.name;
+  river.tip();
   // Picking the same again in the river changes nothing. Close lets go of it.
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
   if (panel.overlay()) panel.toggle(besides);
   if (!again) show(to.show, name);
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();
-});
-// A branch can appear in several lists. Pointing at it in either view finds it in the other.
-let pointed;
-function point(dot) {
-  if (dot === pointed) return;
-  pointed = dot;
-  for (const n of $("work").querySelectorAll(".pointed")) n.classList.remove("pointed");
-  if (!dot) return;
-  dot.node.classList.add("pointed");
-  const related = stackOf(dot.piece);
-  for (const t of plan.ties) if (related(t.a)) t.node.classList.add("pointed");
-  for (const row of $("work").querySelectorAll("[data-work]")) {
-    if (row.dataset.work === dot.piece.name) row.classList.add("pointed");
-  }
-}
-
-function pointFromList() {
-  const row = $("work").querySelector("[data-work]:hover") ?? $("work").querySelector("[data-work]:focus-visible");
-  $("tip").hidden = true;
-  point(row ? plan.dots.find(d => d.name === row.dataset.work) : undefined);
-}
-for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) {
-  $("work").addEventListener(type, e => {
-    if (e.target.closest("[data-work]") && e.pointerType !== "touch") pointFromList();
-  });
-}
-
-function tip(dot) {
-  const tip = $("tip");
-  tip.hidden = !dot;
-  point(dot);
-  if (!dot) { cursor = ""; return; }
-  tip.replaceChildren(...tipOf(dot, plan));
-  tip.style.left = `${Math.max(0, Math.min(dot.x + 10, $("flow").clientWidth - tip.offsetWidth))}px`;
-  tip.style.top = `${dot.y + 12}px`;
-}
-$("flow").addEventListener("pointermove", e => { cursor = ""; tip(under(e)); });
-$("flow").addEventListener("pointerleave", () => { if (!cursor) tip(); });
-// A lane leads to its group in the list. Picking the same again lets go of it.
-$("heads").addEventListener("click", e => {
-  const head = e.target.closest("[data-lane]"), key = head?.dataset.lane;
-  if (!head) return;
-  show(mobile.matches ? "groups" : "events", null, { lane: key });
-  [...$("list").querySelectorAll("details")].find(d => d.dataset.key === key)?.scrollIntoView({ block: "nearest" });
-});
-$("bands").addEventListener("focusout", () => tip());
-$("bands").addEventListener("keydown", e => {
-  const key = e.target.dataset.show;
-  const dots = plan.dots.filter(d => d.band === key && d.name === d.piece.name);
-  if (!dots.length) return;
-  if (cursor && ["Enter", " "].includes(e.key)) {
-    e.preventDefault();
-    const name = cursor;
-    tip();
-    show(key, name);
-  } else if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-    e.preventDefault();
-    const i = dots.findIndex(d => d.piece.name === cursor);
-    const dot = e.key === "ArrowLeft" ? dots.at(i <= 0 ? -1 : i - 1) : dots[(i + 1) % dots.length];
-    cursor = dot.piece.name;
-    tip(dot);
-  }
-});
-document.addEventListener("keydown", e => {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.key !== "Escape" && e.target.matches("select, textarea")) return;
-  if (view.code || document.querySelector(":popover-open")) return;
-  if (panel.overlay()) {
-    if (e.key === "Escape") { e.preventDefault(); togglePanel(); }
-    return;
-  }
-  if (e.key === "Escape") {
-    if (e.target === $("find")) e.target.blur();
-    if (cursor) tip();
-    else if (view.find || view.show !== "events") show("events");
-    else if ($("list").querySelector(".piece[open]")) {
-      for (const d of $("list").querySelectorAll(".piece[open]")) d.open = false;
-    } else if (mobile.matches && view.open.has("events")) $("raise").click();
-    else if (!mobile.matches && !$("events").hidden) togglePanel();
-    else return;
-    e.preventDefault();
-  } else if (e.key === "/" && !e.target.matches("input")) {
-    e.preventDefault();
-    if ($("pane").classList.contains("sheet")) show("events");
-    $("find").focus();
-    $("find").select();
-  } else if (["ArrowUp", "ArrowDown"].includes(e.key) && e.target.matches(".piece > summary, .band")) {
-    const items = [...document.querySelectorAll(e.target.matches(".band") ? ".band" : ".piece > summary")].filter(n => n.getClientRects().length);
-    const next = items[items.indexOf(e.target) + (e.key === "ArrowUp" ? -1 : 1)];
-    if (next) { e.preventDefault(); next.focus(); }
-  }
 });
 mobile.addEventListener("change", () => {
   if (panel.overlay()) panel.toggle(besides);
@@ -535,9 +369,7 @@ document.addEventListener("toggle", e => {
   if (/^(piece|author|session|folder) /.test(key)) draw(); // the events are about that one, and the river shows it
 }, true);
 $("list").addEventListener("change", e => {
-  if (e.target.id !== "choice") return;
-  navigation.promotion(e.target.value, true);
-  openPromotion(view.stage, view.commit, drawPromotion);
+  if (e.target.matches("select[data-do]")) does(e.target, e.target.value);
 });
 
 $("reload").addEventListener("click", () => location.reload());
@@ -581,7 +413,7 @@ $("raise").addEventListener("click", () => {
 $("happened").addEventListener("click", e => {
   const act = e.target.closest("[data-events]")?.dataset.events, n = Number(e.target.closest("[data-event]")?.dataset.event);
   if (act) return void events[act](draw);
-  if (mobile.matches && !view.open.has("events") && !modal && e.target.closest("summary")) {
+  if (mobile.matches && !view.open.has("events") && !raised() && e.target.closest("summary")) {
     e.preventDefault();
     navigation.toggle("events");
     navigation.toggle(e.target.closest("details").dataset.key, true);
@@ -612,7 +444,6 @@ function session(ended) {
 function arrive() {
   navigation.read();
   fill();
-  if (view.show === "promote") openPromotion(view.stage, view.commit || null, drawPromotion);
   draw();
 }
 
