@@ -18,7 +18,7 @@ import { headline as drawHeadline } from "./parts/headline.js";
 import * as panel from "./panel.js";
 import { put, times } from "./parts.js";
 import { upperOf } from "./work.js";
-import { logOf } from "./log.js";
+import { logOf, refreshLog } from "./log.js";
 import { model } from "./model.js";
 import { pickedRow } from "./render.js";
 import * as render from "./render.js";
@@ -126,7 +126,7 @@ function feed() {
 }
 
 let painted = 0;
-function tick() {
+export function tick() {
   freshness();
   if (!data?.stages || document.hidden) return;
   // Most ages are in minutes. Running checks also show seconds.
@@ -136,12 +136,12 @@ function tick() {
   const moving = plan.lanes.some(l => l.how === "moving");
   if (plan.bands.some(b => b.elapsed || b.batches?.length || b.workers) || data.queue?.worker?.pool) {
     current.upper = upperOf(data, pieces, view.show);
-    if (!moving) refreshBands($("bands"), data, current.upper, plan);
+    refreshBands($("bands"), data, current.upper, plan);
     explained();
   }
   if (moving) {
     current.log = logOf(data, view.me, current.group?.commits);
-    redrawStream();
+    if (refreshLog($("log"), current.log, plan)) redrawStream();
   }
   if (looked.key === views.history.key) drawn = render.historyRows(current, draw);
   if (["stretch", "run", "worker", "workers", "output"].includes(looked.key)) {

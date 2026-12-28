@@ -122,6 +122,38 @@ export function rowsOf(line) {
   return line.all ? n + 1 : Math.min(1, n);
 }
 
+// A clock tick can change the duration on a stage label and in the
+// sentence below it. Keep those two descriptions in step.
+function notesOf(line) {
+  const labels = line.labels ?? [], bad = labels.some(l => l.bad);
+  const notes = labels.map(l => l.note).filter(Boolean);
+  return {
+    detail: labels.length ? [line.say, ...bad ? [] : notes].filter(Boolean).join(" · ") : "",
+    trouble: bad ? notes.join(" · ") : "",
+  };
+}
+
+// Only the words can change between snapshots. If a line wraps, the
+// caller needs to measure the river again before positioning its dots.
+export function refreshLog(lines, log, plan) {
+  const changed = [];
+  for (const [i, line] of log.entries()) {
+    if (!line.labels?.some(l => l.next === "moving")) continue;
+    const row = lines.children[i], { detail, trouble } = notesOf(line);
+    for (const label of row.querySelectorAll("[data-lane]")) {
+      const lane = plan.lanes[label.dataset.lane];
+      const note = line.labels.find(l => l.key === lane.key).note;
+      if (label.getAttribute("aria-label") !== note) label.setAttribute("aria-label", note);
+    }
+    const text = trouble || detail, duration = row.querySelector("[data-duration]");
+    if (!duration) return true;
+    if (duration.textContent === text) continue;
+    duration.textContent = text;
+    changed.push(i);
+  }
+  return changed.some(i => lines.children[i].offsetHeight !== plan.log[i].height);
+}
+
 // logLine draws one. Choosing a label shows what happened there, and the rest of the line
 // is about its commit. Spotted is whether an event points here. The label of a stage that is
 // on its way is at the end of its line, one of lanes. The others are in a row left of the
@@ -143,7 +175,10 @@ export function logLine(line, chosen, spotted, lanes) {
     return b;
   };
   const labels = (line.labels ?? []).map(l => [l, label(l)]), beside = labels.filter(([l]) => l.key !== "quarantine");
-  const notes = labels.map(([l]) => l.note).filter(Boolean), bad = labels.some(([l]) => l.bad);
+  const { detail, trouble } = notesOf(line);
+  const note = detail ? el("span", "detail", detail) : null;
+  const warning = trouble ? el("span", "detail note bad", trouble) : null;
+  if (line.labels?.some(l => l.next === "moving") && (warning || note)) (warning || note).dataset.duration = "";
   const folded = line.folded ?? [], here = beside.filter(([l]) => !l.next && !folded.includes(l)).map(([, b]) => b), next = beside.filter(([l]) => l.next).map(([, b]) => b);
   if (folded.length || line.all) here.push(rest(folded));
   const node = el("div", `commit${labels.length ? " at" : ""}${keysOf(line).includes(chosen) ? " chosen" : ""}${spotted ? " spotted" : ""}${line.mine ? " mine" : ""}${line.suspect ? ` ${line.suspect}` : ""}`,
@@ -152,8 +187,7 @@ export function logLine(line, chosen, spotted, lanes) {
     line.title ? title(line) : null,
     (line.suspect === "trying" || line.suspect === "cleared" && !line.labels) ? el("span", `detail ${line.suspect}`, line.suspect === "trying" ? "being tested" : "ruled out") : null,
     line.brought ? el("span", "detail hotfix", "has the hotfix") : null,
-    labels.length && (line.say || notes.length && !bad) ? el("span", "detail", [line.say, ...bad ? [] : notes].filter(Boolean).join(" · ")) : null,
-    bad && notes.length ? el("span", "detail note bad", notes.join(" · ")) : null);
+    note, warning);
   if (labels.length) node.style.setProperty("--rows", Math.max(1, rowsOf(line) + next.length));
   node.dataset.show = line.show ? line.show : line.sha ? `commit ${line.sha}` : labels.length ? labels[0][0].show ?? labels[0][0].key : "main";
   return node;
