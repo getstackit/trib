@@ -35,6 +35,13 @@ echo "$work" | while read -r commit file; do
 done
 echo ']}'
 `,
+		"trib-hook-reviews": `#!/bin/sh
+in=$(cat)
+echo "$in" >> .git/asked-reviews
+commit=$(echo "$in" | sed 's/.*"commit":"\([0-9a-f]*\)".*/\1/')
+review=$(echo "$in" | sed 's/.*"review":"\([a-z]*\)".*/\1/')
+echo "{\"work\": [{\"commit\": \"$commit\", \"level\": \"$review\"}]}"
+`,
 		"trib-step-test": `#!/bin/sh
 echo "purge $TRIB_STAGE $TRIB_WITH_zone $CDN $TRIB_SECRET_KEY$KEY$TRIB_ADAPTER_SECRET" >>"$TRIB_WITH_log"
 echo "with $CDN"

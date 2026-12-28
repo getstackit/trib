@@ -3138,15 +3138,21 @@ hooks:
   risk: rubric
 ```
 
-trib then asks `trib-hook-rubric` about work that is handed over, once for each commit. Unlike
-the other hooks, this one has to answer. It gets one JSON object on its standard input, with
+trib then asks `trib-hook-rubric` about work that is handed over, once for each commit and
+again when its reviews change. Unlike the other hooks, this one has to answer. It gets one JSON object on its standard input, with
 up to 100 pieces of work, and starts in a clone that has the commits:
 
 ```json
 {"version": 1, "event": "risk", "repo": "shop", "branch": "main", "head": "4f1c…",
  "work": [{"commit": "9ab2…", "branch": "faster-checkout", "title": "Retry failed payments",
-           "author": "Kim", "files": ["payments/retry.go"]}]}
+           "author": "Kim", "files": ["payments/retry.go"], "review": "reviewed",
+           "pulls": [{"number": 32, "url": "https://…", "by": "kim", "approved": ["ann"]}]}]}
 ```
+
+`review` is `reviewed` if somebody else approved the work, `own` if only whoever opened its pull
+request did, and `none` if nobody has or there is no pull request. `pulls` has the open pull requests,
+several for a stack. Both need an [adapter for the forge](#asking-for-a-persons-approval). Without
+one, or while it doesn't answer, trib leaves them out, so don't take that for work without a review.
 
 It prints what it makes of them:
 
