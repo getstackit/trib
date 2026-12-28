@@ -50,6 +50,7 @@ function drawNames({ pieces, data, view }) {
       return option;
     }));
   select.value = view.me;
+  select.title = select.selectedOptions[0]?.text ?? select.getAttribute("aria-label");
 }
 
 export const stackOf = piece => p => p === piece || piece.group != null && p.group === piece.group;
@@ -88,8 +89,8 @@ export function stream(page, spot) {
     lit: spot?.piece ? p => p === spot.piece : selected ? stackOf(selected) : group ? p => group.pieces.includes(p) : matches, lanes: groups.lanesOf(by, view.by) });
 }
 
-export function sections(page) {
-  const sections = sectionsFor(page, page.view.show);
+export function sections(page, narrow) {
+  const sections = sectionsFor(page, page.view.show, narrow ? 3 : 4);
   put($("sections"), sections.primary);
   if (!sections.more.length) $("more-sections").hidePopover();
   put($("more-sections"), sections.more);
@@ -104,6 +105,8 @@ export function content(page, section) {
   const content = looked.draw(page, looked.name);
   // Keep the section heading in view, including its count. More specific titles belong below it.
   const first = content[0];
+  const count = matches ? first.textContent : "";
+  if ($("result-count").textContent !== count) $("result-count").textContent = count;
   const heading = mobile && !looked.quiet && !matches && first?.matches("h2") && first.firstChild?.textContent === section;
   $("sheet-title").textContent = heading ? first.textContent : section;
   if (heading) first.hidden = true;
