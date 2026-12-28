@@ -126,7 +126,7 @@ func TestRetryDoesNotChooseTheChildBeforeItsParent(t *testing.T) {
 	parent, child := Request{SHA: "parent"}, Request{SHA: "child"}
 	l := &lander{Trib: &Trib{out: io.Discard}, every: time.Minute, below: map[string][]Request{child.SHA: {parent}}}
 	waiting := []Request{parent, child}
-	l.batch.suspects = []string{parent.SHA, child.SHA}
+	l.batch.unanswered("prior", waiting)
 	l.noteUnanswered(parent.id(), &unanswered{Base: "head", Times: triesAlone, Last: time.Now()})
 	if left, err := l.available("head", waiting); err != nil || len(left) > 0 {
 		t.Fatal(left, err)

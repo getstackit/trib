@@ -39,7 +39,7 @@ func TestBatchPolicy(t *testing.T) {
 }
 
 func TestBatchFailureDecision(t *testing.T) {
-	b := batchPolicy{failed: []EvidenceKey{"previous", "other"}}
+	b := batchPolicy{recovery: batchSearch{suspects: []string{"one"}, failed: []EvidenceKey{"previous", "other"}}}
 	for _, test := range []struct {
 		name   string
 		size   int
@@ -55,7 +55,7 @@ func TestBatchFailureDecision(t *testing.T) {
 		{"split batch first", 2, "new", false, nil, splitFirst},
 		{"batch on broken branch", 2, "new", false, []string{"build"}, investigateEnvironment},
 	} {
-		a := &attempt{work: make([]Request, test.size), failed: []plannedCheck{{key: test.key}}, before: test.before}
+		a := &attempt{work: []Request{{SHA: "one"}, {SHA: "two"}}[:test.size], failed: []plannedCheck{{key: test.key}}, before: test.before}
 		if got := b.afterFailure(a, test.twice); got != test.want {
 			t.Errorf("%s: got %+v, want %+v", test.name, got, test.want)
 		}
@@ -90,13 +90,13 @@ func TestFailedLandingPolicy(t *testing.T) {
 		{"all new failures", 2, 0, splitBatch, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := batchPolicy{limit: 8, suspects: []string{"old"}, cleared: []string{"prior"}, failed: []EvidenceKey{"prior-key"}}
+			b := batchPolicy{limit: 8, recovery: batchSearch{suspects: []string{"old"}, cleared: []string{"prior"}, failed: []EvidenceKey{"prior-key"}}}
 			a := &attempt{head: "target", work: []Request{{SHA: "a"}, {SHA: "b"}}[:tc.size], before: []string{"test", "lint"}[:tc.previous], failed: []plannedCheck{{key: "test"}, {key: "lint"}}}
 			next, action := b.afterFailedLanding(a)
 			if action != tc.action || next.limit != tc.limit {
 				t.Fatalf("action %d, next %+v", action, next)
 			}
-			if b.limit != 8 || b.suspects[0] != "old" || b.cleared[0] != "prior" || b.failed[0] != "prior-key" {
+			if b.limit != 8 || b.search().suspects[0] != "old" || b.search().cleared[0] != "prior" || b.search().failed[0] != "prior-key" {
 				t.Fatalf("changed live policy: %+v", b)
 			}
 		})
@@ -149,7 +149,7 @@ func TestOneBadPieceOnlyHalvesTheBatch(t *testing.T) {
 	try(&b, left, "", 2, 4, 8, 16, 5)
 
 	// Whatever fails outside of a search says nothing about the size of that.
-	b = batchPolicy{limit: 8, size: 30, suspects: []string{"x", "y"}}
+	b = batchPolicy{limit: 8, recovery: batchSearch{size: 30, suspects: []string{"x", "y"}}}
 	if b, _ = b.afterFailedLanding(&attempt{work: line[:1], failed: make([]plannedCheck, 1)}); b.limit != 4 {
 		t.Fatalf("limit = %d", b.limit)
 	}
@@ -175,7 +175,7 @@ func TestBatchesDoNotCutAStack(t *testing.T) {
 		}
 	}
 	// On a broken branch, what mends it has to be told apart.
-	if got := (batchPolicy{limit: 2, brokenHead: "base"}).choose("base", line[1:], below); len(got) != 1 {
+	if got := (batchPolicy{limit: 2, recovery: brokenTarget{head: "base"}}).choose("base", line[1:], below); len(got) != 1 {
 		t.Errorf("took %d on a broken branch", len(got))
 	}
 	// A long stack doesn't go beyond what may ever land together, and its failure doesn't
@@ -226,8 +226,8 @@ func TestRetryStartsWithAWaitingParent(t *testing.T) {
 	waiting := []Request{other, root, parent, child}
 	below := map[string][]Request{parent.SHA: {root}, child.SHA: {parent, root}}
 	for _, b := range []batchPolicy{
-		{suspects: []string{child.SHA}},
-		{cleared: []string{child.SHA}, suspects: []string{parent.SHA}},
+		{recovery: batchSearch{suspects: []string{child.SHA}}},
+		{recovery: batchSearch{cleared: []string{child.SHA}, suspects: []string{parent.SHA}}},
 	} {
 		got := b.choose("head", waiting, below)
 		if len(got) != 1 || got[0].SHA != root.SHA {
@@ -243,5 +243,44 @@ func TestRetryStartsWithAWaitingParent(t *testing.T) {
 		if len(got) != 1 || got[0].SHA != child.SHA {
 			t.Fatalf("lost the child after landing its parents, got %v", got)
 		}
+	}
+}
+
+func TestBatchRecoveryScopesEarlierFailures(t *testing.T) {
+	work := []Request{{SHA: "one"}, {SHA: "two"}}
+	failed := []plannedCheck{{key: "same"}}
+	original := &attempt{work: work, failed: failed, run: Run{ID: "original"}, suspects: work[:1]}
+	start := func() batchPolicy {
+		b, _ := (batchPolicy{}).afterFailedLanding(original)
+		return b
+	}
+	decision := func(b batchPolicy, sha string) failureDecision {
+		return b.afterFailure(&attempt{work: []Request{{SHA: sha}}, failed: failed}, false)
+	}
+	b := start()
+	if b.source("base", work) != "original" || decision(b, "one") != investigateEnvironment || decision(b, "other") != confirmThenInvestigate {
+		t.Fatal("a batch failure should only confirm the same input for affected work")
+	}
+	b.accept(work[1:])
+	if b.source("next", work[:1]) != "original" || decision(b, "two") != confirmThenInvestigate {
+		t.Fatal("landing cleared work lost the search or kept the cleared request")
+	}
+	b.retain(nil)
+	if b.recovery != nil || decision(b, "one") != confirmThenInvestigate {
+		t.Fatal("a withdrawal left stale evidence")
+	}
+	b = start()
+	b.accept(work)
+	if b.recovery != nil || b.source("next", work) != "" {
+		t.Fatal("completed search still active")
+	}
+	b = start()
+	b.unanswered("timeout", work)
+	if b.source("base", work) != "timeout" || decision(b, "one") != confirmThenInvestigate {
+		t.Fatal("unanswered work inherited failed evidence")
+	}
+	b, _ = start().afterFailedLanding(&attempt{head: "base", run: Run{ID: "broken"}, work: work, failed: failed, before: []string{"build"}})
+	if b.search().active() || b.source("base", work) != "broken" || b.source("next", work) != "" || decision(b, "one") != confirmThenInvestigate {
+		t.Fatal("isolation retained the previous search or followed a new head")
 	}
 }

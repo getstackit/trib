@@ -229,16 +229,17 @@ func TestPlanReusesOnlyTheChosenMerges(t *testing.T) {
 	g.stage = "fast"
 	head := b.git("rev-parse", "origin/main")
 	chosen, err := g.choose(head, waiting)
-	if err != nil || len(chosen.merges) != 2 || chosen.merges.tip() == "" ||
+	prepared := chosen.prepared()
+	if err != nil || len(prepared) != 2 || prepared.tip() == "" ||
 		!slices.Equal(batchIDs(chosen.requests()), batchIDs([]Request{waiting[0], waiting[2]})) {
-		t.Fatalf("chose %s with %d trees: %v", describe(chosen.requests()), len(chosen.merges), err)
+		t.Fatalf("chose %s with %d trees: %v", describe(chosen.requests()), len(prepared), err)
 	}
 	plan, err := g.planLanding(chosen, &attempt{head: head})
 	if err != nil || plan == nil {
 		t.Fatal("planning", err)
 	}
-	if plan.head != head || plan.verification.target != chosen.merges.tip() || plan.result.tree != chosen.merges.tree() ||
-		&plan.merges[0] != &chosen.merges[0] || len(plan.result.conflicts) != 0 || len(plan.verification.checks) == 0 {
+	if plan.head != head || plan.verification.target != prepared.tip() || plan.result.tree != prepared.tree() ||
+		&plan.merges[0] != &prepared[0] || len(plan.result.conflicts) != 0 || len(plan.verification.checks) == 0 {
 		t.Fatal("lost the chosen trees, included a skipped conflict, or skipped verification")
 	}
 	for i, merge := range plan.merges {
@@ -250,7 +251,11 @@ func TestPlanReusesOnlyTheChosenMerges(t *testing.T) {
 	// A retry on a different base must include the new files.
 	b.git("switch", "-q", "--detach", head)
 	next := b.more("later")
-	retry, err := g.planLanding(chosenWork{head: next, work: chosen.requests()}, &attempt{head: next})
+	pending := pendingWork(next, chosen.requests())
+	if pending.prepared() != nil {
+		t.Fatal("reused a tree on a new base")
+	}
+	retry, err := g.planLanding(pending, &attempt{head: next})
 	if err != nil || retry == nil {
 		t.Fatal("replanning", err)
 	}

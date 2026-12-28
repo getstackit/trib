@@ -67,7 +67,7 @@ func (g *groups) threshold() int {
 func (g *groups) settle(head string, waiting []Request) error {
 	tree := ""
 	alive := func(sha string) bool {
-		return contains(waiting, sha) && !slices.Contains(g.batch.suspects, sha) && !slices.Contains(g.batch.cleared, sha) &&
+		return contains(waiting, sha) && !g.batch.search().includes(sha) &&
 			(slices.Contains(g.ready, sha) || slices.ContainsFunc(g.running, func(r *group) bool { return r.ahead == nil && contains(r.work, sha) }))
 	}
 	var gone []*group

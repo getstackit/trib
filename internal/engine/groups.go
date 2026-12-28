@@ -78,7 +78,7 @@ type Trial struct {
 func (g *groups) useful(head string, waiting []Request) bool {
 	l := g.lander
 	return (g.most > 1 || g.ahead) && l.hotfix == "" && l.back == nil && l.report.Stopped == nil && !l.report.Quarantine.open() &&
-		head != l.retry.commit && head != l.batch.brokenHead && head != g.broken &&
+		head != l.retry.commit && !l.batch.isolating(head) && head != g.broken &&
 		!slices.ContainsFunc(waiting, func(q Request) bool {
 			_, first := l.first[q.Branch]
 			return first || q.special() // it goes by itself
@@ -129,19 +129,20 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 	}
 	maps.DeleteFunc(g.passed, func(sha string, _ RunID) bool { return gone(sha) })
 	g.split = slices.DeleteFunc(g.split, func(part splitPart) bool { return len(part.tips) == 0 })
-	if g.recovering || len(g.split)+len(g.alone)+len(g.batch.suspects)+len(g.batch.cleared) > 0 {
+	search := g.batch.search()
+	if g.recovering || len(g.split)+len(g.alone) > 0 || search.active() {
 		g.discardPreview()
 	}
 	if head == g.broken {
 		g.drop()
-		return chosenWork{head: head, work: g.report.apart(g.batch.choose(head, waiting, g.below))}, nil
+		return pendingWork(head, g.report.apart(g.batch.choose(head, waiting, g.below))), nil
 	}
 	only := func(tips []string) []Request {
 		return slices.DeleteFunc(slices.Clone(waiting), func(q Request) bool { return !slices.Contains(tips, q.SHA) })
 	}
 	defer g.tell()
 	switch {
-	case len(g.batch.cleared)+len(g.batch.suspects) > 0:
+	case search.active():
 		// Groups that passed don't pass together, so they land one after another.
 		work = g.report.apart(g.batch.choose(head, waiting, g.below))
 	case len(g.alone) > 0:
@@ -151,7 +152,7 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 		work = work[:min(len(work), g.batch.maximum())]
 	}
 
-	busy := slices.Concat(g.batch.cleared, g.batch.suspects, g.ready, g.alone)
+	busy := slices.Concat(search.cleared, search.suspects, g.ready, g.alone)
 	for _, r := range g.running {
 		for _, q := range r.work {
 			busy = append(busy, q.SHA)
@@ -194,8 +195,8 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 
 // assemble starts ordinary work only when no split or landing has priority.
 func (g *groups) assemble(head string, work, rest []Request) (chosenWork, error) {
-	if len(work) > 0 || len(g.split)+len(g.alone)+len(g.batch.suspects)+len(g.batch.cleared) > 0 {
-		return chosenWork{head: head, work: work}, nil
+	if len(work) > 0 || len(g.split)+len(g.alone) > 0 || g.batch.search().active() {
+		return pendingWork(head, work), nil
 	}
 	if len(g.running) > 0 {
 		return chosenWork{}, g.goAhead(head, rest)
@@ -208,7 +209,7 @@ func (g *groups) assemble(head string, work, rest []Request) (chosenWork, error)
 	if !g.ahead {
 		// Only the accepted requests go on to verification. The caller
 		// handles conflicts separately, including work left out of the batch.
-		return chosenWork{head: head, merges: m.merges}, nil
+		return chosenWork{head: m.head, batch: m.merges}, nil
 	}
 	if err := g.start(m); err != nil {
 		return chosenWork{}, err
@@ -595,7 +596,7 @@ func (g *groups) take(r *group) error {
 		why := explain(g.branch, r.head, f.checks, nil)
 		// One search at a time goes on in the landing. For another one, what is to blame is
 		// tried by itself while the rest lands, unless nothing shows that the check works.
-		searching := len(g.batch.suspects)+len(g.batch.cleared) > 0
+		searching := g.batch.search().active()
 		if r.found != nil && (r.found.passes || !searching) {
 			why += g.accuse(r.attempt, r.found)
 		} else {
