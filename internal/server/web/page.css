@@ -81,6 +81,8 @@
   /* What is picked is gray behind it, a little wider than its text so that nothing touches the edge. */
   --bleed: -.5rem 0 var(--picked), .5rem 0 var(--picked);
   --press-height: 40px;
+  /* How wide the events are at the right edge. */
+  --panel: clamp(20rem, 26vw, 30rem);
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -103,6 +105,12 @@ h1 { flex: 1; font-size: var(--body); }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
+/* It shows and hides the events, in a window with room for them beside the river. */
+#panel { --high: var(--press-height); gap: .3125rem; min-height: var(--high); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); }
+#panel:hover { color: var(--ink); }
+#panel[aria-expanded=true] { background: var(--picked); color: var(--ink); }
+@media (max-width: 899px) { #panel { display: none; } }
+@media (max-width: 1099px) { #panel span { position: absolute; clip-path: inset(50%); } }
 #fresh:empty { display: none; }
 #fresh, .detail { color: var(--quiet); font-size: var(--small); font-weight: 400; }
 #outdated, #signed-out { display: flex; align-items: center; justify-content: space-between; gap: var(--between); margin-bottom: var(--around); padding: .5rem .5rem .5rem 1rem; border-radius: var(--round); background: var(--shoal); }
@@ -343,36 +351,38 @@ html:not(.raised) #happened .part { display: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
   body, .raised body { max-width: none; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
-  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" auto "flow events" 1fr / 27rem minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
+  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
   #asks { grid-area: asks; margin-top: var(--beside); }
   #offers { grid-area: offers; margin-top: var(--far); }
   #asks:empty + #offers { margin-top: .3125rem; }
-  /* What is picked must not push the events out of sight. */
   #pane { grid-area: pane; margin-top: var(--far); }
   #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
   .picked > #asks:empty + #offers:empty + #pane { margin-top: 0; }
-  .picked #pane { max-height: 60dvh; margin: calc(var(--far) - var(--beside)) -.5rem 0; padding-inline: .5rem; padding-top: var(--beside); overflow: auto; }
+  .picked #pane { margin: calc(var(--far) - var(--beside)) -.5rem 0; padding-inline: .5rem; padding-top: var(--beside); }
   /* What was found is first, below the field. */
   .finding #pane { grid-area: asks; margin-top: var(--beside); }
   .finding #asks { grid-area: offers; margin-top: var(--far); }
   .finding #offers, .finding #asks:empty + #offers { grid-area: pane; margin-top: var(--far); }
-  #events, .raised #events { grid-area: events; position: static; display: block; height: auto; margin-top: var(--far); padding: 0; border: 0; box-shadow: none; }
-  html:not(.raised) #happened .part { display: block; }
-  #happened, .raised #happened { overflow: visible; }
+  /* The events are at the right edge below the header, with what is on the page beside them. */
+  #events { inset: 2.75rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
+  #events .top { min-height: 2.5rem; }
+  #events h2 { font-size: var(--body); }
   #raise { display: none; }
+  html:not(.raised) #happened .part { display: block; }
+  #events > #happened { overflow: auto; overscroll-behavior: contain; margin: 0 -1.25rem; padding: 0 1.25rem var(--apart); }
   .band > * { max-width: 9rem; }
 }
 @media (min-width: 900px) and (max-width: 1099px) {
   #sections { gap: var(--around); }
   #sections .icon { display: none; }
 }
-/* With room for a third column the events are in it, beside what is picked and not below that. */
-@media (min-width: 84rem) {
-  #work { grid-template: "flow asks events" auto "flow offers events" auto "flow pane events" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 4fr) minmax(0, 3fr); }
-  #events, .raised #events { align-self: start; margin-top: 0; }
-  .picked #pane { max-height: none; overflow: visible; }
+/* With room for it, everything else makes way for the events. */
+@media (min-width: 80rem) {
+  #events { box-shadow: none; }
+  .paneled main { padding-right: calc(var(--panel) + .5rem); }
 }
+@media (prefers-reduced-motion: reduce) { #events { animation: none; } }
 /* The branch, with what happened on it: a line for each commit, with its stages in it. */
 #river { position: relative; --side: var(--indent); }
 #river.beside { --side: 52px; }

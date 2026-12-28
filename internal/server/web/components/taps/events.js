@@ -15,7 +15,19 @@ const landing = [
   ["fold the landing", request + " > summary", () => Boolean(document.querySelector(request + ":not([open])"))],
 ];
 
+const panel = () => $("events").getClientRects().length > 0;
+const press = id => () => $(id).click();
 export const wide = [
+  ["Events at rest are hidden", () => {}, () => !panel()],
+  // In a narrower window it covers the lists, so there it only opens by hand.
+  ...matchMedia("(min-width: 80rem)").matches ? [
+    ["a commit brings its events", "#log .commit .title", () => panel() && text($("about")).startsWith("about")],
+    ["hide them", "#panel", () => !panel()],
+    ["another commit doesn’t bring them back", "#log .commit:nth-of-type(n+3) .title", () => !panel()],
+    ["ask for them again", "#panel", panel],
+    ["letting go of it hides them", press("close"), () => !panel()],
+  ] : [],
+  ["Events", "#panel", () => panel() && $("panel").getAttribute("aria-expanded") === "true"],
   ["Show problems", () => feed("problems"), () => text($("happened")).includes("failed") && !text($("happened")).includes("Send mail")],
   ["All events", () => feed("all"), () => text($("happened")).includes("test started")],
   ["Back to activity", () => feed(""), () => Boolean($("happened").querySelector("[data-show='run 4']"))],
@@ -24,6 +36,7 @@ export const wide = [
   ["the worker that it lost", "#list [data-show='worker worker-7f9c']", () => text($("list")).includes("Worker 7f9c")],
   ["back to the run", () => history.back(), () => text($("list")).includes("Started again")],
   ["Close", "#close", () => Boolean($("happened").querySelector("[data-show='run 4']"))],
+  ["Hide events", "#panel", () => !panel()],
 ];
 
 export const phone = [

@@ -2135,8 +2135,11 @@ commit that the environment had. The line joins the branch at the commit that br
 hotfix there, and is dotted while that is on its way. It is red if a person has to help. Work
 begun with `trib hotfix` is orange from the start, and so is its way through the queue to the branch.
 
-On wide screens the work is listed beside the river until you select something. With room for a
-third column, from about 1340 pixels, the events are in that.
+On wide screens the work is listed beside the river until you select something. The events are in
+a panel at the right edge. It opens by itself when you pick or search for something, with what
+happened to that, and goes when you close it. **Events** at the top opens it at any time, and it
+then stays. Hide it beside something, and it stays hidden until you press **Events** again. In a
+window below 1280 pixels it covers the lists, so there it only opens when you press that.
 On a phone, search and its results sit above the river. When the queue is idle, the empty
 stretches share a row. Details open full screen with matching events below them.
 
