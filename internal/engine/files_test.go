@@ -203,7 +203,6 @@ func TestOnlyWorkThatAFailedCheckCanSeeIsToBlame(t *testing.T) {
 		t.Errorf("ran %q", got)
 	}
 	step()
-	a.git("fetch", "-q", "origin")
 	if q := a.queued().Requests; len(q) != 1 || q[0].State != "returned" || q[0].Branch != "work-web-broken" {
 		t.Errorf("left: %+v", q)
 	}
@@ -271,7 +270,6 @@ func TestProvenWorkOvertakesWhatIsBeingChecked(t *testing.T) {
 			b.backend = arriving{b.backend, func() {
 				hand("readme")  // needs nothing either
 				hand("api/two") // would need the api check to run with api/one
-				a.git("fetch", "-q", "origin")
 			}, func() bool { return strings.Contains(files(), "readme") && strings.Contains(files(), "api/one") }, new(sync.Once)}
 			machine := newTrib(b.repo, b.backend, b.out)
 			machine.overtakeEvery = 100 * time.Millisecond
@@ -302,7 +300,6 @@ func TestProvenWorkOvertakesWhatIsBeingChecked(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			a.git("fetch", "-q", "origin")
 			left := 0
 			for _, q := range a.queued().Requests {
 				if left++; q.State != "returned" || q.Branch != "bad" {
