@@ -426,7 +426,7 @@ html:not(.raised) #happened .part { display: none; }
   .side:last-child { justify-content: flex-end; }
   #sections { flex: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
-  body:has(#work), .raised body { max-width: 100rem; padding: 0 2rem 4rem; }
+  body:has(#work), .raised body { max-width: none; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
   #work { display: grid; grid-template: "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
@@ -462,7 +462,6 @@ html:not(.raised) #happened .part { display: none; }
 @media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
 /* With room for it, everything else makes way for the events. */
 @media (min-width: 80rem) {
-  .paneled body:has(#work) { max-width: none; }
   #events { box-shadow: none; }
   .paneled main { padding-right: calc(var(--panel) + .5rem); }
 }
