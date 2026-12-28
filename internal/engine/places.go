@@ -10,7 +10,8 @@ type Place struct {
 	One  string // what is said of a single piece of work there, if that isn't the name
 	// Listed says that the page has a list of what is there, at an address made of the name.
 	Listed bool
-	// Former are the addresses it had under other names. Links to those still work.
+	// Former are the addresses it had under other names. Links to those still work, so add the old
+	// one when you change a name.
 	Former []string
 }
 

@@ -146,7 +146,59 @@ function positioning(root) {
   return found;
 }
 
-export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root)];
+// Two links without room between them read as one word, and a finger hits the wrong one.
+function touching(root) {
+  const found = [], apart = 4, pressed = [...root.querySelectorAll("a, button, summary")].filter(n => shown(n) && !n.closest("svg") && !n.querySelector("a, button, input, select"));
+  const boxOf = node => { // of the words, since what is around them in a button is room
+    const own = node.getBoundingClientRect(), walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), found = [];
+    while (walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      if (walk.currentNode.data.trim()) found.push(...[...range.getClientRects()].map(r => ({ top: r.top, bottom: r.bottom, height: r.height, left: Math.max(r.left, own.left), right: Math.min(r.right, own.right) })).filter(r => r.right > r.left));
+    }
+    return found;
+  };
+  const nearby = (a, b) => a.parentElement === b.parentElement || a.parentElement.parentElement === b.parentElement.parentElement;
+  const boxes = pressed.flatMap(node => boxOf(node).map(box => [node, box])).sort((a, b) => a[1].left - b[1].left);
+  for (const [i, [node, a]] of boxes.entries()) for (const [other, b] of boxes.slice(i + 1)) {
+    if (b.left - a.right >= apart) break;
+    if (other === node || !nearby(node, other) || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < Math.min(a.height, b.height) / 2) continue;
+    if (b.left - a.right > -apart) found.push(`Positioning: ${called(node)} and ${called(other)} are ${px(b.left - a.right)} apart, and people press either`);
+  }
+  return found;
+}
+
+// Text that doesn't fit ends in “…”, or people take what is left of it for all of it.
+function cutOff(root) {
+  const found = [];
+  for (const node of new Set(texts(root))) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const is = range.getBoundingClientRect();
+    for (let box = node; box && box !== document.body; box = above(box)) {
+      const style = getComputedStyle(box);
+      if (style.overflowX !== "hidden" && style.overflowX !== "clip") { if (style.overflowX === "auto" || style.overflowX === "scroll") break; continue; }
+      if (style.textOverflow === "ellipsis" || style.webkitLineClamp !== "none") break;
+      const at = box.getBoundingClientRect(), lost = Math.max(is.right - at.right, at.left - is.left, is.bottom - at.bottom, at.top - is.top);
+      if (lost > 2 && at.width > 1) found.push(`Alignment: ${called(node)} is cut off by ${px(lost)}, without a sign that there is more`);
+      break;
+    }
+  }
+  return found;
+}
+
+export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root), ...touching(root), ...cutOff(root)];
+
+// filled looks for buttons that look like a promotion. On this page only that is a filled button,
+// so that nobody takes something else for it. Projects of trib host have none.
+export function filled(root) {
+  const probe = root.appendChild(el("i", ""));
+  probe.style.color = "var(--press)";
+  const press = String(paint(getComputedStyle(probe).color));
+  probe.remove();
+  return [...root.querySelectorAll("button, a")].filter(n => shown(n) && !n.matches("[data-promote], [data-do=sure], [data-do=yes]") && String(paint(getComputedStyle(n).backgroundColor)) === press)
+    .map(n => `Repetition: ${called(n)} is a filled button, and only a promotion is one`);
+}
 
 // calmFaults is for a page on which nothing is broken, so nothing there may say so in red.
 export function calmFaults(root) {

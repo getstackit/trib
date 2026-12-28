@@ -8,12 +8,13 @@ import (
 	cfg "github.com/getstackit/trib/internal/config"
 )
 
-// SkippedWarning describes settings that the watcher did not recognize.
+// SkippedWarning describes settings that the watcher uses but did not recognize.
 func (s *Snapshot) SkippedWarning() string {
-	if len(s.Skipped) == 0 {
+	missed := cfg.MissedByWatch(s.Skipped)
+	if len(missed) == 0 {
 		return ""
 	}
-	return saySkipped("trib watch", s.Skipped)
+	return saySkipped("trib watch", missed)
 }
 
 // settled returns the optional settings that the watcher has seen and didn't skip.
