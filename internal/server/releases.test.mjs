@@ -17,6 +17,10 @@ test("a release says what became of it and how much it changed", () => {
   ]) assert.equal(sums(r), want);
 });
 
+test("a release says which version somebody gave it", () => {
+  assert.equal(gave(release({ with: { version: "v1.2.0" }, rollout: { given: { package_id: "7", release_url: "https://x" } } })), "version v1.2.0, package id 7");
+});
+
 test("releases are under the day that they ended on, wherever midnight is", () => {
   const now = new Date(2026, 0, 1, 0, 30);
   assert.equal(dayOf(new Date(2026, 0, 1, 0, 5), now), "Today");

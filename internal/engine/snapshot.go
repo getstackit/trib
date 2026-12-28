@@ -101,6 +101,8 @@ type EnvironmentSnapshot struct {
 	Deploys bool `json:"deploys,omitempty"`
 	// Automatic says that trib does so by itself once a commit is ready.
 	Automatic bool `json:"automatic,omitempty"`
+	// Asks names what whoever promotes has to say, such as a version.
+	Asks []string `json:"asks,omitempty"`
 	// Promotions are the last ones that trib carried out or refused, newest first.
 	Promotions []Promotion `json:"promotions,omitempty"`
 	// Hotfix has what it runs, or is about to, that didn't come from the branch.
@@ -195,7 +197,7 @@ const recentPromotions = 50
 
 func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*EnvironmentSnapshot, error) {
 	before, _ := config.Before(stage)
-	e := &EnvironmentSnapshot{After: before.Name, Deploys: stage.Deploys(), Automatic: stage.Automatic}
+	e := &EnvironmentSnapshot{After: before.Name, Deploys: stage.Deploys(), Automatic: stage.Automatic, Asks: stage.Asks}
 	rep, err := t.repo.promotions(stage.Name)
 	if err != nil {
 		return nil, err

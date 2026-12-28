@@ -386,7 +386,7 @@ const components = [
     { name: "Account", about: "Who signed in, with a menu for signing out. With less room the name is in the menu.", code: "parts/account.js, parts/pop.css", examples: [
       ["Its menu", () => above(own("#account"))]] },
     { name: "Promotion review", about: "What a promotion would change, and the last question before it happens.", code: "promote.js view", examples: [
-      ["Current version", review(states.current)], ["To decide, with missing evidence", review(quiet)], ["Asking once more", review(quiet, {}, "sure")], ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
+      ["Current version", review(states.current)], ["To decide, with missing evidence", review(quiet)], ["Asking once more", review(quiet, {}, "sure")], ["A version to choose", review(() => { const d = quiet(); d.stages.at(-1).environment.asks = ["version", "notes"]; return d; })], ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
       ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],
       ["Going back", review(quiet, { back: true, look: [] })], ["Loading failed", async () => { answers["manifest.json"] = null; await new Promise(done => openPromotion("production", null, done)); return listed(promotion(quiet())); }]] },
     { name: "Releases", about: "What went to an environment, newest first, and what each promotion changed there. The black dot is what people use now.", code: "releases.js listOf", examples: [

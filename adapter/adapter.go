@@ -197,6 +197,8 @@ type DeployRequest struct {
 	// Since is when somebody asked for this. A deployment of the same commit that failed
 	// before then doesn't count, because they want another try.
 	Since time.Time `json:"since"`
+	// With has what the stage asks for with asks in trib.yaml, by name, such as a version.
+	With map[string]string `json:"with,omitempty"`
 }
 
 // DeployAnswer is how far that has got.

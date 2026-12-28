@@ -76,6 +76,9 @@ func writeReleases(w io.Writer, report *engine.ReleaseReport) error {
 		if len(notes) > 0 {
 			fmt.Fprintf(out, "  %s\n", strings.Join(notes, ", "))
 		}
+		if said := r.Said(); len(said) > 0 {
+			fmt.Fprintf(out, "  asked for with %s\n", strings.Join(said, ", "))
+		}
 		if gave := r.Rollout.Gave(); len(gave) > 0 {
 			fmt.Fprintf(out, "  with %s\n", strings.Join(gave, ", "))
 		}

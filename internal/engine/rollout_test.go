@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -297,5 +298,75 @@ func TestSecretsAreHidden(t *testing.T) {
 		if strings.HasPrefix(kv, secretPrefix) {
 			t.Errorf("a check gets %s", kv)
 		}
+	}
+}
+
+func TestStepsHearWhatWasAsked(t *testing.T) {
+	a, b, _, first := rolling(t, "tag\n    asks: [version, notes]", `
+  tag: {run: 'echo "$TRIB_ASKED_version: $TRIB_ASKED_notes" >>LOG'}
+`)
+	b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "it is refused", func() bool { return a.promoted().Ended != nil })
+	if p := a.promoted(); p.State != PromotionStateRefused || !strings.Contains(p.Why, "asks for version and notes") {
+		t.Fatalf("%+v", p)
+	}
+	opts := PromoteOptions{Branch: "main", Stage: "production", Commit: first, From: first, With: map[string]string{"version": "v1.2.0"}, Wait: WaitOptions{NoWait: true}}
+	if err := a.Promote(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "-with notes=") {
+		t.Fatalf("without the notes: %v", err)
+	}
+	long := strings.Repeat("long ", 100)
+	opts.With["notes"] = "First line\n" + long
+	if err := a.Promote(t.Context(), opts); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it is done", func() bool { return a.promoted().State == PromotionStateDone })
+	if got := a.stepped(); got != "v1.2.0: First line\n"+long+"\n" {
+		t.Errorf("the step heard:\n%s", got)
+	}
+	if said := strings.Join(a.promoted().Said(), ", "); said != "notes First line …, version v1.2.0" {
+		t.Errorf("kept %q", said)
+	}
+}
+
+func TestAnAdapterSaysWhatTheEnvironmentRuns(t *testing.T) {
+	a, b, staging, _, _ := withDeploys(t)
+	file := a.git("show", "HEAD:trib.yaml")
+	i := strings.LastIndex(file, "environment: ")
+	file = file[:i] + "environment: test\n    asks: [version]" + file[i+strings.Index(file[i:], "\n"):]
+	a.write("trib.yaml", file)
+	a.commit("let the adapter say it")
+	a.git("push", "-q", "origin", "main")
+	first := a.git("rev-parse", "main")
+	staging.running.Store(first)
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}]}`)
+	b.watch()
+	eventually(t, "it is known", func() bool { return a.shared("env/production") == first })
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}, {"name": "two", "commit": "`+a.git("rev-parse", "main~1")+`"}]}`)
+	config, err := b.repo.config("origin/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := config.Stage("production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.runningByAdapter(t.Context(), stage); err == nil || !strings.Contains(err.Error(), "and two runs") {
+		t.Errorf("with two versions there: %v", err)
+	}
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}]}`)
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "it is refused without a version", func() bool {
+		return a.promoted().State == PromotionStateRefused && strings.Contains(a.promoted().Why, "asks for version")
+	})
+	if _, err := a.ask(t.Context(), "production", Ask{Commit: first, From: first, Time: time.Now(), With: map[string]string{"version": "v2.0.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it is done", func() bool { return a.promoted().State == PromotionStateDone })
+	heard, err := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "heard-deploy"))
+	if err != nil || !strings.Contains(string(heard), `"with":{"version":"v2.0.0"}`) {
+		t.Errorf("the adapter didn't hear the version, %v", err)
 	}
 }
