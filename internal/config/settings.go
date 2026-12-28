@@ -16,6 +16,7 @@ import (
 // and not the name of the check or stage.
 var settings = map[string]bool{
 	"predict_checks":       true, // without this, the same checks start later
+	"announce":             true, // people announce their work with trib start
 	"checks":               false,
 	"checks.mise":          false,
 	"checks.run":           false,

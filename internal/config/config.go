@@ -36,6 +36,9 @@ type Config struct {
 	} `yaml:"adapters"`
 	// Evidence says whose evidence counts. Without it, that is what trib itself landed.
 	Evidence string `yaml:"evidence"`
+	// Announce has trib commit show the work under the commit's title, as trib start does, if
+	// nobody announced it. That pushes the branch as it was before.
+	Announce bool
 	// PredictChecks lets a watcher use idle workers before the next batch closes.
 	PredictChecks bool `yaml:"predict_checks"`
 	// Approval has patterns for the files that only change with a person's approval.
