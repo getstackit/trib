@@ -19,6 +19,9 @@ const (
 	scaleIdle  = 5 * time.Minute  // how long capacity must go unused before giving it up
 	scaleAgain = time.Minute      // how often the adapter hears the number, in case a worker is gone
 	scaleSlow  = 5 * time.Minute  // how long a new worker can take to show up
+	// A cloud can replace busy workers to change their number, and gives them about ten minutes to
+	// finish. A check that has run this long, or usually does, may need more than that.
+	scaleLong = 5 * time.Minute
 )
 
 // Scale says how many workers there may be.
@@ -41,6 +44,7 @@ type load struct {
 	each     int  // how many checks one of them runs at once
 	busy     int  // workers running checks, regardless of how many each runs
 	draining bool // a departing worker is still finishing a check
+	long     bool // a check runs that could need more time than a departing worker gets
 	pending  bool // a new check or merge question, even before it can cause scale-up
 	waiting  int  // checks that have waited for a while and that another worker would help
 	aside    bool // there is something that nobody waits for
@@ -84,7 +88,7 @@ func (s *scaler) decide(now time.Time, l load) int {
 	// measuring the next step. A completely idle pool goes straight to Min.
 	half := max(least, s.want-s.want/2)
 	switch {
-	case !s.canDrain || pending || l.workers != s.want || l.busy > half || half >= s.want:
+	case !s.canDrain || pending || l.long || l.workers != s.want || l.busy > half || half >= s.want:
 		s.spareSince = time.Time{}
 	case s.spareSince.IsZero():
 		s.spareSince = now
@@ -115,6 +119,9 @@ func (p *Pool) load() (l load) {
 	l.pending = len(p.questions) > 0
 	asks := map[*poolWorker]int{}
 	for _, t := range p.running {
+		if t.worker != nil && (time.Since(t.given) >= scaleLong || t.job.Limit > time.Duration(watchLimits.times)*scaleLong) {
+			l.long = true
+		}
 		if step, ok := t.job.step(); ok && step.Asks && t.worker != nil {
 			asks[t.worker]++
 			l.asks = true

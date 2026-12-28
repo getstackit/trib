@@ -36,7 +36,7 @@ func TestLoadsAddUp(t *testing.T) {
 		{load{workers: 2, each: 3, busy: 1, waiting: 2}, load{workers: 2, each: 3, busy: 1, waiting: 1}, load{workers: 2, each: 3, busy: 1, waiting: 3}},
 		// A new worker reached only one of them.
 		{load{workers: 1, each: 3}, load{workers: 2, each: 3, aside: true}, load{workers: 2, each: 3, aside: true}},
-		{load{draining: true}, load{pending: true}, load{draining: true, pending: true}},
+		{load{draining: true}, load{pending: true, long: true}, load{draining: true, long: true, pending: true}},
 	} {
 		if got := tt.a.and(tt.b); got != tt.want {
 			t.Errorf("%+v and %+v are %+v, want %+v", tt.a, tt.b, got, tt.want)
