@@ -81,9 +81,16 @@ func TestPageDesign(t *testing.T) {
 		{"busy, dark", "components/whole.html?check&state=busy&theme=dark", wide},
 		{"wide", "components/whole.html?check&state=busy", full},
 		{"three stage labels and a time", "components/whole.html?check&state=broken", size{1100, 900}},
-		{"narrowest with a search field, broken", "components/whole.html?check&state=broken", size{1344, 900}},
+		{"narrowest with a search field, broken", "components/whole.html?check&state=broken", size{1400, 900}},
 		{"panel, hotfix is ready", "components/whole.html?check&state=hotfixReady", full},
 		{"panel, behind a dial", "components/whole.html?check&state=busy&at=dials/wait", full},
+		{"forced colors, landings", "components/whole.html?check&forced&state=busy&at=dials/wait", full},
+		{"forced colors, checks", "components/whole.html?check&forced&state=busy&at=dials/checks", wide},
+		{"forced colors, tests", "components/whole.html?check&forced&state=busy&at=tests&open=" + shaky, wide},
+		{"forced colors, gauges", "components/whole.html?check&forced&state=busy&at=landing", wide},
+		{"search keys, phone", "components/whole.html?check&keys&state=busy&person=ann&hosted", phone},
+		{"search keys, narrow window", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{900, 800}},
+		{"search keys, before the field", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{1399, 900}},
 		{"panel, pressing", "components/whole.html?check&press&state=busy", full},
 		{"a very wide screen, dark", "components/whole.html?check&state=busy&away&theme=dark", size{2560, 1300}},
 		{"work waits long, phone", "components/whole.html?check&state=slow", phone},
@@ -156,10 +163,23 @@ func TestPageDesign(t *testing.T) {
 	var stuck atomic.Bool // the others would wait just as long, for the same reason
 	check := func(b *browser, page look) {
 		t.Run(page.name, func(t *testing.T) {
+			if strings.Contains(page.path, "&forced&") {
+				media := func(value string) {
+					features := []map[string]string{{"name": "forced-colors", "value": value}}
+					if err := b.call(b.tab, "Emulation.setEmulatedMedia", map[string]any{"features": features}, nil); err != nil {
+						t.Fatal(err)
+					}
+				}
+				media("active")
+				defer media("none")
+			}
 			faults, err := b.faults(srv.URL+"/"+page.path, page.size.width, page.size.height)
 			if err != nil {
 				stuck.Store(true)
 				t.Fatal(err)
+			}
+			if strings.Contains(page.path, "&keys&") {
+				checkSearchKeys(t, b)
 			}
 			for i, f := range faults {
 				if i == 10 {

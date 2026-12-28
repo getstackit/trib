@@ -247,3 +247,49 @@ func (b *browser) faults(url string, width, height int) ([]string, error) {
 	}
 	return nil, errors.New(strings.Join(append([]string{"the page didn’t get to measuring itself"}, b.trouble...), "\n"))
 }
+
+// Synthetic DOM events don't move focus through the browser's tab order. Use the
+// browser keyboard and check what would actually receive a click at each stop.
+func checkSearchKeys(t *testing.T, b *browser) {
+	t.Helper()
+	key := func(name string, code, modifiers int) {
+		t.Helper()
+		for _, kind := range []string{"keyDown", "keyUp"} {
+			if err := b.call(b.tab, "Input.dispatchKeyEvent", map[string]any{
+				"type": kind, "key": name, "windowsVirtualKeyCode": code, "modifiers": modifiers,
+			}, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	focused := func(id string) {
+		t.Helper()
+		var got struct {
+			Result struct{ Value string }
+		}
+		expr := `(() => {
+			const n = document.activeElement, r = n.getBoundingClientRect();
+			const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+			return (n.contains(top) && n.matches(":focus-visible") ? "" : "hidden ") + (n.id || n.tagName);
+		})()`
+		if err := b.call(b.tab, "Runtime.evaluate", map[string]any{"expression": expr}, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Result.Value != id {
+			t.Fatalf("keyboard focus on %s, wanted %s", got.Result.Value, id)
+		}
+	}
+	key("/", 191, 0)
+	focused("find")
+	if err := b.call(b.tab, "Input.insertText", map[string]any{"text": "cart"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	key("Tab", 9, 0)
+	focused("end-search")
+	key("Tab", 9, 8) // Shift
+	focused("find")
+	key("Enter", 13, 0)
+	focused("H2")
+	key("Escape", 27, 0)
+	focused("begin-search")
+}
