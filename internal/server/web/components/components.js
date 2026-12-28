@@ -24,12 +24,13 @@ import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
 import { message } from "../parts/message.js";
-import { askedShort, asks, checksOf, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
+import { checksOf, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
 import { act, offers, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
 import { drawStream, tipOf, upperOf } from "../stream.js";
+import { idOf as askedOf, inbox, newOf } from "../inbox.js";
 import { sectionsFor } from "../sections.js";
 import { view } from "../view.js";
 import { needs, piecesOf } from "../work.js";
@@ -121,10 +122,11 @@ const deep = (dial, data = states.times, was = landedBefore) => () => {
 };
 const absent = (data, was = missed) => () => looking({}, () => { const d = data(), a = was(); return place("section", "away", ...away.draw(a.from, away.factsOf(a, d))); });
 const offer = (data, draw = offered) => () => place("div", "offers", ...offers(data()).map(draw));
-const attention = (data, change, draw = asks) => () => looking(change, () => {
+const attention = (data, opened = () => []) => () => {
   const d = data(), stranded = strandedFixes(d);
-  return place("section", "asks", ...draw([...stranded, ...needs(d, piecesOf(d))]).filter(Boolean));
-});
+  const wanted = [...stranded, ...needs(d, piecesOf(d))];
+  return listed(inbox(wanted, newOf(wanted, opened(wanted).map(askedOf))));
+};
 const stream = (data, options = {}) => box => looking(options.view, () => {
   const d = data(), lanes = own("#lanes"), flow = place("div", "flow", lanes, svg("dots"), place("div", "bands"), place("div", "log"), Object.assign(place("p", "tip"), { hidden: true }));
   lanes.querySelector("#by").value = options.by ?? "";
@@ -226,7 +228,7 @@ const components = [
     { name: "Corners", about: "Boxes, buttons, fields and labels share one. What is above the page is a little rounder.", code: "--round, --soft", examples: [["", () => { const node = el("div", ""); Object.assign(node.style, { width: "8rem", height: "4rem", background: "var(--shoal)", borderRadius: "var(--round)" }); return node; }]] },
     { name: "Buttons", about: "Only a promotion is a filled button, so that it stands out. Everything else is a quiet one or a link.", code: ".go .fold", examples: [
       ["Promotion", () => button("go", "Promote 00010001")],
-      ["Quiet", () => place("section", "asks", button("go", "See why"))],
+      ["Quiet", () => el("div", "attention", button("go", "See why"))],
       ["Link", () => button("fold", "Other versions")],
       ["Link that can’t be used", () => button("fold", "Following pay/wallet · No recent activity", { disabled: true })]] },
     { name: "Fields", code: "#find #me #by #choice", examples: [
@@ -236,7 +238,7 @@ const components = [
     { name: "Line", about: "One thing in a list. It takes one row where there is room, and two if somebody should read what it says.", code: "parts/line.js", examples: [
       ["Quiet", lined({ sign: sign("ready"), title: "Send mail from a queue", by: "kim · 2 commits", time: "6m" })],
       ["Loud", lined({ sign: sign("back trouble"), title: "Read stock from the new API", by: "lee · test failed", time: "12m", loud: true })],
-      ["With something to press", () => place("section", "asks", line("div", { sign: sign("review"), title: "Add a search box to the header", heading: true, by: "ann · waiting 40m", end: button("go", "Review #32"), loud: true }))],
+      ["With something to press", () => el("div", "attention", line("div", { sign: sign("review"), title: "Add a search box to the header", heading: true, by: "ann · waiting 40m", end: button("go", "Review #32"), loud: true }))],
       ["Too long for its row", lined({ sign: sign("draft"), title: "Let people pay with their phone at checkout, in every country where we sell something", by: "kim · started · pay/wallet", time: "10:46 AM" })]] },
     { name: "Folded text", about: "What is hidden until people ask for it.", code: "lists.js more", examples: [
       ["Closed", () => folded()], ["Open", () => folded(true)]] },
@@ -272,7 +274,7 @@ const components = [
     { name: "Overview", about: "Shortcuts to work and environments while another view is open.", code: "parts.js overviewOf", examples: [
       ...[["Busy", states.busy], ["Ready to release", states.healthy]].map(([name, data]) => [name, () => {
         const d = data(), pieces = piecesOf(d);
-        return place("div", "overview", ...overviewOf(upperOf(d, pieces, ""), needs(d, pieces), offers(d)).filter(Boolean));
+        return place("div", "overview", ...overviewOf(upperOf(d, pieces, ""), offers(d)).filter(Boolean));
       }])] },
     { name: "River key", code: "#symbols", examples: [["", () => above(own("#symbols"))]] },
     { name: "Notices", about: "About the page itself, above everything else.", code: "#outdated #signed-out #problem #tracking", examples: [
@@ -307,9 +309,8 @@ const components = [
       ["Up to date", offer(states.current)], ["Ready", offer(states.healthy)], ["An earlier commit passed", offer(states.broken)], ["A hotfix and main are ready", offer(states.hotfixReady)], ["A promotion would send back a hotfix", offer(states.hotfixChecked)], ["Nothing is ready", offer(states.nothingReady)], ["It lacks a hotfix", offer(states.lacks)],
       ["Deploying", offer(states.deploying)], ["Deploying failed", offer(states.deployFailed)],
       ["On a phone, up to date", offer(states.current, offeredShort)], ["On a phone, ready", offer(states.hotfixReady, offeredShort)], ["On a phone, nothing is ready", offer(states.nothingReady, offeredShort)], ["On a phone, deploying failed", offer(states.deployFailed, offeredShort)]] },
-    { name: "Needs attention", about: "What only a person can move on. The biggest blocker comes first.", code: "parts.js asks, askedShort", examples: [
-      ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky, { open: new Set(["asks"]) })],
-      ["On a phone", attention(states.busy, {}, askedShort)], ["On a phone, only one", attention(states.hotfixStuck, {}, askedShort)]] },
+    { name: "Inbox", about: "What only a person can move on. The biggest blocker comes first. What somebody opened in this browser is quieter.", code: "inbox.js", examples: [
+      ["Only flaky checks", attention(states.current)], ["A few", attention(states.busy)], ["Many", attention(manyLeft)], ["A hotfix that can’t get into main", attention(states.hotfixStuck)], ["A flaky check, after all the rest", attention(states.flaky)], ["One of them was opened", attention(states.busy, all => all.slice(0, 1))], ["Empty", attention(states.healthy)]] },
   ]],
   ["River", [
     { name: "Dots", about: "A dot is a piece of work. It is hollow until it is handed over, and larger if it changes more. The ring fills up with the checks that passed.", code: "flow.js dot", examples: [["", dots]] },
@@ -431,7 +432,7 @@ function gaps(box) {
 }
 
 function sizes(box) {
-  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["--view", place("section", "asks", el("h2", "", "Needs attention"))], ["h2", el("h2", "", "Checks")], ["--text", el("h3", "", "Show delivery dates in the basket")],
+  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["--view", place("div", "offers", el("h2", "", "production"))], ["h2", el("h2", "", "Checks")], ["--text", el("h3", "", "Show delivery dates in the basket")],
     ["--small", el("span", "detail", "landed in 2m 30s")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
     const li = el("li", "", el("code", "", name), node);
     Object.assign(li.style, { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "var(--near) var(--apart)", padding: ".5rem 0" });

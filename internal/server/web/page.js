@@ -18,8 +18,9 @@ import { dials as drawDials, explain, phoneDials } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as message from "./message.js";
 import * as panel from "./panel.js";
-import { askedShort, asks, offered, offeredShort, overviewOf, put, row, times } from "./parts.js";
+import { offered, offeredShort, overviewOf, put, row, times } from "./parts.js";
 import { drawStream, tipOf, upperOf } from "./stream.js";
+import * as inbox from "./inbox.js";
 import { explain as explainPlace, workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, rows, troubled } from "./rows.js";
@@ -57,6 +58,7 @@ function spotOf(log, pieces) {
   return { n: e.n, line, piece, found: Boolean(line || piece) };
 }
 
+let asked = []; // what needs people
 let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
 let opener, modal = null, cursor = "";
@@ -151,11 +153,10 @@ function drawWork(bad, measured) {
   // A selected view leads its column. Keep incidents and unusual measures in sight.
   const focused = !mobile.matches && !looked.quiet;
   const releases = offers(data);
-  put($("overview"), focused ? overviewOf(upper, wanted, releases) : []);
+  put($("overview"), focused ? overviewOf(upper, releases) : []);
   $("dials").hidden = focused && looked.key !== "dial" && !measured.some(d => d.off);
   put($("offers"), focused || looked.key === "environments" ? [] : releases.map(mobile.matches ? offeredShort : offered));
   $("find").placeholder = mobile.matches ? "Find work and events" : "Find work and events  /";
-  put($("asks"), focused ? [] : mobile.matches ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 
   const about = pickedOf(matches, pieces);
@@ -173,6 +174,10 @@ function drawWork(bad, measured) {
   put($("sections"), sections.primary);
   if (!sections.more.length) $("more-sections").hidePopover();
   put($("more-sections"), sections.more);
+  put($("inbox"), inbox.linkTo(wanted));
+  $("inbox").href = below("needs");
+  $("inbox").setAttribute("aria-current", sections.name === "Inbox" ? "page" : "false");
+  asked = wanted;
   views.follow(looked, data, draw);
   const content = looked.draw(page, looked.name);
   // Keep the section heading in view, including its count. More specific titles belong below it.
@@ -388,7 +393,7 @@ closeOnMove($("more-sections"));
 $("more-sections").addEventListener("toggle", () => {
   if ($("more-sections").matches(":popover-open")) placeMenu($("more-sections"), $("more-button"));
 });
-for (const nav of [$("sections"), $("more-sections")]) nav.addEventListener("click", e => {
+for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -622,9 +627,11 @@ $("sign-out").addEventListener("click", async () => {
   }
 });
 $("close").addEventListener("click", () => show("events"));
-$("asks").addEventListener("click", e => {
-  if (!e.target.closest("[data-fold]")) return;
-  navigation.toggle("asks");
+// Going to what something in the inbox is about is reading it, also in another tab.
+for (const type of ["click", "auxclick"]) $("list").addEventListener(type, e => {
+  const id = e.target.closest("[data-read]")?.dataset.read;
+  if (!id || e.button > 1) return;
+  inbox.read(asked, id);
   draw();
 });
 $("feed").addEventListener("change", () => {
