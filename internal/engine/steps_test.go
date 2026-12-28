@@ -1,12 +1,14 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -156,10 +158,49 @@ func TestFollowReportsEachFailedCheckOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		tr := Trib{out: io.Discard}
+		var out bytes.Buffer
+		tr := Trib{out: &out}
 		got, err := tr.follow(ctx, at, "one", false)
-		if err != nil || got.Failed != "build, test, test, lint" {
-			t.Fatalf("failed checks: %q, %v", got.Failed, err)
+		if !errors.Is(err, ErrChecksFailed) || got != nil || !strings.HasPrefix(out.String(), "build, test, test, lint failed,") {
+			t.Fatalf("failed checks: %q, %v", out.String(), err)
 		}
 	})
+}
+
+func TestCommitProgressOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		wire string
+	}{
+		{nil, `{"done":true,"trailers":["proof"]}`},
+		{ErrChecksFailed, `{"done":true,"broken":true}`},
+		{errors.New("offline"), `{"done":true,"error":"offline"}`},
+	} {
+		data, err := json.Marshal(endChecks([]string{"proof"}, tc.err).line())
+		if err != nil || string(data) != tc.wire {
+			t.Fatalf("log: %s, %v", data, err)
+		}
+		entry, err := readProgress(data)
+		end, ok := entry.(checkEnd)
+		if err != nil || !ok {
+			t.Fatalf("read %s: %T, %v", data, entry, err)
+		}
+		trailers, err := end.result()
+		if tc.err == nil {
+			if err != nil || !slices.Equal(trailers, []string{"proof"}) {
+				t.Fatal(trailers, err)
+			}
+		} else if err == nil || err.Error() != tc.err.Error() || len(trailers) != 0 {
+			t.Fatal(trailers, err)
+		}
+	}
+	for _, line := range []string{`{"sure":true}`, `{"broken":true}`, `{"done":true,"failed":"lint"}`, `{"done":true,"broken":true,"error":"offline"}`} {
+		if _, err := readProgress([]byte(line)); err == nil {
+			t.Fatalf("accepted %s", line)
+		}
+	}
+	entry, err := readProgress([]byte(`{"done":true,"broken":true,"trailers":["partial"]}`))
+	if err != nil || entry != (checksFailed{}) {
+		t.Fatalf("legacy failure: %v, %v", entry, err)
+	}
 }
