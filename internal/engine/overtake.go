@@ -237,11 +237,14 @@ type overtakeCandidate struct {
 
 // with returns a merge only when evidence or the active batch covers every check.
 func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool) (*overtakeCandidate, error) {
-	tree, why, err := o.repo.merge(commit, q.SHA, o.branch)
-	if err != nil || why != "" {
+	tree, err := o.repo.merge(commit, q.SHA, o.branch)
+	if isMergeConflict(err) {
+		return nil, nil
+	}
+	if err != nil {
 		return nil, err
 	}
-	config, err := o.repo.config(tree)
+	config, err := o.repo.config(string(tree))
 	if err != nil {
 		return nil, nil // landing it says what is wrong
 	}
@@ -249,7 +252,7 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 	if err != nil || stage.Environment != "" {
 		return nil, nil
 	}
-	tip, err := o.repo.commitLanding(tree, commit, q, 0, nil)
+	tip, err := o.repo.commitLanding(tree, git.CommitID(commit), q, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -267,10 +270,10 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 		}
 	}
 	if len(proofs) > 0 {
-		tip, err = o.repo.commitLanding(tree, commit, q, 0, proofs)
+		tip, err = o.repo.commitLanding(tree, git.CommitID(commit), q, 0, proofs)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return &overtakeCandidate{request: q, tree: git.TreeID(tree), commit: git.CommitID(tip), proofs: proofs}, nil
+	return &overtakeCandidate{request: q, tree: tree, commit: git.CommitID(tip), proofs: proofs}, nil
 }

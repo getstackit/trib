@@ -56,11 +56,14 @@ func (t *Trib) undo(ctx context.Context, branch, target, culprit string, c plann
 	if r.commit, err = t.repo.commitTree(ctx, message, before, culprit); err != nil {
 		return nil, "", err
 	}
-	tree, why, err := t.repo.merge(target, r.commit, branch)
-	if err != nil || why != "" {
-		return nil, why, err
+	tree, err := t.repo.merge(target, r.commit, branch)
+	if isMergeConflict(err) {
+		return nil, err.Error(), nil
 	}
-	candidate, err := t.repo.commitTree(ctx, "trib: "+r.title, tree, target, r.commit)
+	if err != nil {
+		return nil, "", err
+	}
+	candidate, err := t.repo.commitTree(ctx, "trib: "+r.title, string(tree), target, r.commit)
 	if err != nil {
 		return nil, "", err
 	}

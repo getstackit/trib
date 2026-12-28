@@ -26,8 +26,8 @@ func TestRecentAncestryMatchesGit(t *testing.T) {
 	}
 	tree := f.git("merge-tree", "--write-tree", base, left)
 	before := gitRuns(f.repo.Dir)
-	if got, why, err := f.repo.merge(base, left, "main"); err != nil || why != "" || got != tree || gitRuns(f.repo.Dir) != before {
-		t.Fatal(got, why, err)
+	if got, err := f.repo.merge(base, left, "main"); err != nil || string(got) != tree || gitRuns(f.repo.Dir) != before {
+		t.Fatal(got, err)
 	}
 	if _, err := f.repo.contains(left, strings.Repeat("f", len(left))); err == nil {
 		t.Fatal("missing ancestor treated as unrelated")
@@ -41,6 +41,18 @@ func TestRecentAncestryMatchesGit(t *testing.T) {
 	}
 	if got, err := f.repo.commit(both + "^1"); err != nil || got != base {
 		t.Fatal(got, err)
+	}
+}
+
+func TestMergeSeparatesUnrelatedHistoryFromMissingObjects(t *testing.T) {
+	f := newFixture(t)
+	head := f.git("rev-parse", "HEAD")
+	unrelated := f.git("commit-tree", "HEAD^{tree}", "-m", "another root")
+	if tree, err := f.repo.merge(head, unrelated, "main"); tree != "" || !isMergeConflict(err) || err.Error() != "it shares no history with main" {
+		t.Fatalf("unrelated commit: tree %q, %v", tree, err)
+	}
+	if tree, err := f.repo.merge(head, strings.Repeat("f", len(head)), "main"); tree != "" || err == nil || isMergeConflict(err) {
+		t.Fatalf("missing commit: tree %q, %v", tree, err)
 	}
 }
 

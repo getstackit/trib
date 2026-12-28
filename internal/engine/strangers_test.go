@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
 // These are about somebody who can't push to the repository, but whose pull request a person
@@ -77,7 +79,7 @@ func TestEvidenceOfStrangersDoesntCount(t *testing.T) {
 					t.Fatal(err)
 				}
 				head := a.git("rev-parse", "main")
-				landing, err := a.repo.commitLanding(a.git("rev-parse", "work^{tree}"), head, Request{Branch: "work", SHA: a.git("rev-parse", "work")}, 1, nil)
+				landing, err := a.repo.commitLanding(git.TreeID(a.git("rev-parse", "work^{tree}")), git.CommitID(head), Request{Branch: "work", SHA: a.git("rev-parse", "work")}, 1, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

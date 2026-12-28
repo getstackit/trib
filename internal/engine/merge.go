@@ -8,38 +8,55 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
-// merge returns the files that result from merging work into head, without
-// touching any checkout, or why they can't be merged.
-func (r Repo) merge(head, work, branch string) (tree, why string, err error) {
+// A mergeConflict is a reason to hand work back. Other errors mean Git
+// couldn't tell us whether it merges.
+type mergeConflict string
+
+func (c mergeConflict) Error() string { return string(c) }
+
+func isMergeConflict(err error) bool {
+	_, ok := errors.AsType[mergeConflict](err)
+	return ok
+}
+
+// merge computes a tree without touching any checkout.
+func (r Repo) merge(head, work, branch string) (git.TreeID, error) {
 	// When the work was based directly on head there is nothing to
 	// reconcile. Keep both parents in the landing commit as usual.
 	if isID(head) && isID(work) {
 		if tree, parents, ok := r.looseLinks(work); ok && slices.Contains(parents, head) && r.plainHistory() {
 			if kind, _, ok := r.object(head); ok && kind == "commit" {
 				if kind, _, ok := r.object(tree); ok && kind == "tree" {
-					return tree, "", nil
+					return git.TreeID(tree), nil
 				}
 			}
 		}
 	}
 	out, err := r.git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, work)
 	tree, conflicts, _ := strings.Cut(out, "\n")
-	if exitCode(err) == 1 {
+	// Missing objects can also give exit 1. Only a real merge produces a tree.
+	if exitCode(err) == 1 && isID(tree) {
 		tree, trouble := r.settle(head, work, branch)
 		if tree != "" {
-			return tree, "", nil
+			return git.TreeID(tree), nil
 		}
-		return "", fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head),
-			strings.ReplaceAll(conflicts, "\n", ", "), trouble), nil
+		return "", mergeConflict(fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head),
+			strings.ReplaceAll(conflicts, "\n", ", "), trouble))
 	}
 	if err != nil {
 		if _, none := r.git("merge-base", head, work); exitCode(none) == 1 {
-			return "", "it shares no history with " + branch, nil
+			return "", mergeConflict("it shares no history with " + branch)
 		}
+		return "", err
 	}
-	return tree, "", err
+	if !isID(tree) {
+		return "", errors.New("git merge-tree returned no tree ID")
+	}
+	return git.TreeID(tree), nil
 }
 
 func exitCode(err error) int {
@@ -50,11 +67,11 @@ func exitCode(err error) int {
 }
 
 // commitLanding makes the merge that lands some work. It has the work's author.
-func (r Repo) commitLanding(tree, head string, q Request, together int, trailers []string) (string, error) {
+func (r Repo) commitLanding(tree git.TreeID, head git.CommitID, q Request, together int, trailers []string) (string, error) {
 	return r.makeLanding(tree, head, q, together, trailers, max(0, time.Since(q.Time)).Round(time.Second), "")
 }
 
-func (r Repo) makeLanding(tree, head string, q Request, together int, trailers []string, waited time.Duration, more string) (string, error) {
+func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, together int, trailers []string, waited time.Duration, more string) (string, error) {
 	var message strings.Builder
 	// Older clients take a merge's title from the first line of its body.
 	title := strings.Join(strings.Fields(q.Title), " ")
@@ -78,7 +95,7 @@ func (r Repo) makeLanding(tree, head string, q Request, together int, trailers [
 	for _, line := range q.attested.trailers() {
 		message.WriteString(line + "\n")
 	}
-	if settled := r.settler.about(tree, q.SHA); settled != "" {
+	if settled := r.settler.about(string(tree), q.SHA); settled != "" {
 		message.WriteString(settledTrailer + ": " + settled + "\n")
 	}
 	for _, tr := range trailers {
@@ -92,7 +109,7 @@ func (r Repo) makeLanding(tree, head string, q Request, together int, trailers [
 	}
 	return r.asTrib(context.Background(), message.String(), "-c", "commit.gpgSign=false",
 		"-c", "author.name="+author, "-c", "author.email="+email,
-		"commit-tree", tree, "-p", head, "-p", q.SHA)
+		"commit-tree", string(tree), "-p", string(head), "-p", q.SHA)
 }
 
 // contains says whether a branch already has a commit.

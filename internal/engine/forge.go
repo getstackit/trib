@@ -406,25 +406,26 @@ func (r Repo) guarded(config *Config, branch, head, work string, below []string)
 	}
 	with := head
 	for _, b := range below {
-		tree, why, err := r.merge(with, b, branch)
-		if err == nil && why == "" {
-			with, err = r.commitTree(context.Background(), "trib: what was approved\n", tree, with, b)
+		tree, err := r.merge(with, b, branch)
+		if isMergeConflict(err) {
+			with = head
+			break
 		}
 		if err != nil {
 			return "", err
 		}
-		if why != "" {
-			with = head
-			break
+		with, err = r.commitTree(context.Background(), "trib: what was approved\n", string(tree), with, b)
+		if err != nil {
+			return "", err
 		}
 	}
 	span := []string{with}
-	if tree, why, err := r.merge(head, work, branch); err != nil {
-		return "", err
-	} else if why == "" {
-		span = append(span, tree)
-	} else {
+	if tree, err := r.merge(head, work, branch); isMergeConflict(err) {
 		span[0] = head + "..." + work // it conflicts for now, so this is the best there is
+	} else if err != nil {
+		return "", err
+	} else {
+		span = append(span, string(tree))
 	}
 	specs := pathspecs(config.Approval)
 	if !slices.ContainsFunc(config.Approval, func(p string) bool { return !strings.HasPrefix(p, "!") }) {
