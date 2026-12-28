@@ -44,6 +44,9 @@ func writeStatus(w io.Writer, s *engine.Snapshot) error {
 		writeStage(out, st)
 	}
 	writeQueue(out, s.Queue)
+	if note := s.SettledNote(); note != "" {
+		fmt.Fprintln(out, note)
+	}
 	return out.Flush()
 }
 
