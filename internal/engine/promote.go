@@ -76,6 +76,19 @@ type PromotionReport struct {
 	Past    []Promotion       `json:"past"`              // newest first
 	// Strays are the services that run something else than the last promotion put there.
 	Strays []Stray `json:"strays,omitempty"`
+	// Held are deployments that something else started and that wait for a person.
+	Held []HeldDeployment `json:"held,omitempty"`
+}
+
+// HeldDeployment is one that the cloud doesn't carry out until a person approves it there.
+type HeldDeployment struct {
+	Service string `json:"service"`
+	Commit  string `json:"commit"`
+	URL     string `json:"url,omitempty"`
+}
+
+func (h HeldDeployment) String() string {
+	return strings.TrimSpace(fmt.Sprintf("a deployment of %s for %s, which trib didn't start, waits for a person's approval there %s", short(h.Commit), h.Service, h.URL))
 }
 
 // Stray is a service that runs a commit that nobody promoted, as after a change to its
@@ -189,7 +202,7 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 		return err
 	} else if waiting != "" && last.Commit == asked.Commit && rep.answer(waiting).Ended == nil && time.Since(last.Time) < deployLimit {
 		id = waiting // the same command goes on waiting
-	} else if len(rep.Past) > 0 && m.From == m.To.SHA && rep.Past[0].State == PromotionStateDone {
+	} else if len(rep.Past) > 0 && m.From == m.To.SHA && rep.Past[0].State == PromotionStateDone && len(rep.Strays) == 0 {
 		fmt.Fprintf(t.out, "%s already runs %s\n", stage, short(m.To.SHA))
 		return nil
 	} else if id, err = t.ask(ctx, stage, asked); err != nil {
@@ -519,7 +532,8 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	return p.report(ctx, stage, rep)
 }
 
-// findStrays asks now and then whether every service still runs what was promoted. It only
+// findStrays asks now and then whether every service still runs what was promoted, and whether
+// anything waits there. It only
 // says so if not: somebody may have had a reason.
 func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) error {
 	if time.Since(p.strayed[stage.Name]) < strayEvery {
@@ -550,7 +564,12 @@ func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) 
 	}
 	wants := rep.Past[last].Commit
 	var strays []Stray
+	var held []HeldDeployment
 	for _, s := range services {
+		// Where trib deploys by itself, the cloud's own tries are only in the way.
+		if s.Held != nil && !stage.Automatic {
+			held = append(held, HeldDeployment{s.Name, s.Held.Commit, s.Held.URL})
+		}
 		if s.Commit == wants {
 			continue
 		}
@@ -562,10 +581,10 @@ func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) 
 		}
 		strays = append(strays, stray)
 	}
-	if slices.Equal(strays, rep.Strays) {
+	if slices.Equal(strays, rep.Strays) && slices.Equal(held, rep.Held) {
 		return nil
 	}
-	rep.Strays = strays
+	rep.Strays, rep.Held = strays, held
 	return p.report(ctx, stage, rep)
 }
 

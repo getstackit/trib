@@ -31,6 +31,16 @@ function requirement(s) {
     why(s) ? el("p", "detail", why(s)) : null, checksOf(s.checks));
 }
 
+// waits is for a deployment that something else started and the cloud holds.
+function waits(h) {
+  const see = /^https:\/\//.test(h.url ?? "") ? el("a", "", "Look at it there") : null;
+  if (see) {
+    see.href = h.url;
+    see.append(" ", icon("leaves"));
+  }
+  return el("p", "why", `A deployment of ${short(h.commit)} for ${h.service}, which trib didn’t start, waits for a person’s approval. `, see);
+}
+
 function destination({ stage: s, requires, offer: o }) {
   const e = s.environment;
   const live = e.running ? `${s.state === "stuck" ? "Last seen" : runsHotfix(s) ? "Running hotfix" : "Running"} ${short(e.running)}` : "Running version unknown";
@@ -46,6 +56,8 @@ function destination({ stage: s, requires, offer: o }) {
     el("div", "versions",
       why(s) ? el("p", troubled(s) ? "why trouble" : "detail", why(s)) : null,
       ...(e.strays ?? []).map(v => el("p", "why trouble", `${v.service} runs ${short(v.commit)} instead of ${short(v.wants)}.`)),
+      e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Put ${short(e.strays[0].wants)} back`), o, e.strays[0].wants, "back") : null,
+      ...(e.held ?? []).map(waits),
       o.news ? el("p", "why", o.news) : null,
       o.caution ? el("p", "caution", o.caution) : null,
       ...o.from.map(f => promotes(el("button", "fold", f.hotfix ? `Review hotfix ${short(f.commit)}` : `Review candidate ${short(f.commit)} · ${plural(f.newer)}`), o, f.commit, f.name)),

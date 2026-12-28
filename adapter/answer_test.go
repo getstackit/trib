@@ -100,6 +100,8 @@ func TestRead(t *testing.T) {
 		{&RunningAnswer{}, `{"services": []}`, ""},
 		{&RunningAnswer{}, `{}`, `no "services"`},
 		{&RunningAnswer{}, `{"services": [{"name": "page"}]}`, "no commit"},
+		{&RunningAnswer{}, `{"services": [{"name": "page", "commit": "a", "held": {"commit": "b"}}]}`, ""},
+		{&RunningAnswer{}, `{"services": [{"name": "page", "commit": "a", "held": {}}]}`, "no commit"},
 		{&WorkersAnswer{}, `{"have": 0}`, ""},
 		{&WorkersAnswer{}, `{}`, `no "have"`},
 		{&WorkersAnswer{}, `{"have": -1}`, "-1"},

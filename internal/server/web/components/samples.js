@@ -221,6 +221,7 @@ export const states = {
     Object.assign(staging, { state: "stuck", checks: [], error: "The version endpoint didn’t answer." });
     Object.assign(staging.environment, { running: at(3), behind: 3, ready: at(0), newer: 3, promotions: [] });
     production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
+    production.environment.held = [{ service: "shop", commit: at(0), url: "https://example.com/deployments/1" }];
   }),
   healthy: () => snapshot(),
   // Most checks passed on the work itself, so only one had to run again.

@@ -212,6 +212,12 @@ func TestWhatRuns(t *testing.T) {
 	if err != nil || len(a.Services) != 1 || a.Services[0] != (adapter.Service{Name: "page", Commit: "new"}) {
 		t.Errorf("%+v, %v", a, err)
 	}
+	f.add("s-page", "older", "NEEDS_APPROVAL", time.Now())
+	f.add("s-page", "newest", "NEEDS_APPROVAL", time.Now())
+	a, err = f.running(context.Background(), adapter.RunningRequest{Stage: "production"}, []string{"page"})
+	if err != nil || len(a.Services) != 1 || a.Services[0].Commit != "new" || a.Services[0].Held == nil || a.Services[0].Held.Commit != "newest" || !strings.Contains(a.Services[0].Held.URL, "railway.com") {
+		t.Errorf("%+v, %v", a, err)
+	}
 	if _, err := f.running(context.Background(), adapter.RunningRequest{Stage: "staging"}, []string{"page"}); err == nil {
 		t.Error("it answers for another environment")
 	}

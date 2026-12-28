@@ -244,6 +244,15 @@ type RunningAnswer struct {
 type Service struct {
 	Name   string `json:"name"`
 	Commit string `json:"commit"` // in full
+	// Held is the newest deployment that waits for a person there, if that is newer.
+	Held *Held `json:"held,omitempty"`
+}
+
+// Held is a deployment that something else than trib started, and that the place it goes to
+// only carries out once a person approves it.
+type Held struct {
+	Commit string `json:"commit"` // in full
+	URL    string `json:"url,omitempty"`
 }
 
 // DeployWithRunning is Deploy for an adapter that can also answer RunningRequests.

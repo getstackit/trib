@@ -185,4 +185,10 @@ func writeEnvironment(out io.Writer, s engine.StageSnapshot) {
 	for _, stray := range e.Strays {
 		fmt.Fprintf(out, "  %s\n", stray)
 	}
+	if len(e.Strays) > 0 {
+		fmt.Fprintf(out, "  put that back with trib promote -from %s %s %s\n", cmp.Or(short(e.Running), "unknown"), s.Name, short(e.Strays[0].Wants))
+	}
+	for _, held := range e.Held {
+		fmt.Fprintf(out, "  %s\n", held)
+	}
 }
