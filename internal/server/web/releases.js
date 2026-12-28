@@ -1,5 +1,6 @@
 // Shows what went to an environment, a line for each promotion, and what each one changed there.
 // It comes from releases.json.
+import { resource } from "./request.js";
 import { below } from "./address.js";
 import { more } from "./lists.js";
 import { opens } from "./parts/commit.js";
@@ -8,7 +9,8 @@ import { change } from "./promote.js";
 import { el, plural, short } from "./words.js";
 
 const atFirst = 20, step = 50;
-let known = null, asked = "", problem = "", most = atFirst;
+const answer = resource("Can’t get the releases: ");
+let most = atFirst, showing = "";
 
 // stageOf is the stage that a view is about, if it is one of these.
 export const stageOf = (data, show) => show.startsWith("releases ") ? data.stages.find(s => s.name === show.slice(9) && s.environment)?.name ?? "" : "";
@@ -20,27 +22,12 @@ const newsOf = (stage, data) => {
 };
 
 // follow gets the list, and again once something was promoted.
-export async function follow(stage, data, changed) {
-  if (!stage) return;
-  if (known && known.stage !== stage) {
-    known = null;
-    most = atFirst;
-  }
-  const key = newsOf(stage, data);
-  if (asked === key) return;
-  asked = key;
-  let got = null;
-  problem = "";
-  try {
-    const reply = await fetch(below(`releases.json?${new URLSearchParams({ stage, most })}`), { signal: AbortSignal.timeout(60_000) });
-    if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
-    got = await reply.json();
-  } catch (err) {
-    if (asked === key) problem = `Can’t get the releases: ${err.message}`;
-  }
-  if (asked !== key) return; // there is something newer
-  known = got ?? known;
-  changed();
+export function follow(stage, data, changed) {
+  if (!stage) return answer.stop();
+  if (stage !== showing) most = atFirst;
+  showing = stage;
+  const url = below(`releases.json?${new URLSearchParams({ stage, most })}`);
+  return answer.load(newsOf(stage, data), url, changed, stage);
 }
 
 // act shows more of the list.
@@ -110,5 +97,5 @@ export function listOf(report) {
   return nodes;
 }
 
-export const view = stage => known?.stage === stage ? [...listOf(known), problem ? el("p", "why", problem) : null]
-  : [el("h2", "", `Releases to ${stage}`), el("p", "none", problem || "Loading")];
+export const view = stage => answer.value?.stage === stage ? [...listOf(answer.value), answer.problem ? el("p", "why", answer.problem) : null]
+  : [el("h2", "", `Releases to ${stage}`), el("p", "none", answer.problem || "Loading")];

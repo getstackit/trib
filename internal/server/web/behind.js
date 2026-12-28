@@ -1,5 +1,6 @@
 // Shows what is behind a dial: how it was before, and what it comes from. The past comes from
 // history.json, which is only asked for while somebody looks.
+import { resource } from "./request.js";
 import { below } from "./address.js";
 import { dialsOf, memory, took } from "./dials.js";
 import { dayStart, hours, kinds, landings, laterName, laterRuns, reviews, runs, saved, ticks, unproven, without } from "./history.js";
@@ -10,32 +11,21 @@ import { chevron, dot, line } from "./parts/line.js";
 import { columns, key, measure, scatter, small, strip } from "./parts/chart.js";
 import { age, clock, day as dayTime, el, list, madeBy, plural } from "./words.js";
 
-let known = null, head = "", asking = "", problem = "";
+const answer = resource("Can’t get what was before: ");
 
 // dialOf returns which dial a view is about, or "".
 export const dialOf = show => show.startsWith("dial ") ? show.slice(5) : "";
 
 // follow gets the past if somebody looks at a dial, and again once something else landed or was checked.
-export async function follow(dial, data, changed) {
+export function follow(dial, data, changed) {
   // The checks after landing end without anything else landing.
   const now = [data.commits[0]?.sha, ...data.stages.slice(1).map(s => s.timings?.[0]?.time)].join(" ");
-  if (!dial || head === now || asking) return;
-  asking = now;
-  try {
-    const reply = await fetch(below("history.json"), { signal: AbortSignal.timeout(60_000) });
-    if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
-    known = await reply.json();
-    problem = "";
-  } catch (err) {
-    problem = `Can’t get what was before: ${err.message}`;
-  }
-  head = asking; // not over and over if it can't be had
-  asking = "";
-  changed();
+  if (!dial) return answer.stop();
+  return answer.load(now, below("history.json"), changed);
 }
 
 // show uses a past that somebody has already.
-export const show = past => { known = past; };
+export const show = past => { answer.value = past; };
 
 const hour = 3600e3;
 const dayName = (day, now) => day === dayStart(now) ? "Today" : day === dayStart(dayStart(now) - 1) ? "Yesterday" : new Date(day).toLocaleDateString([], { weekday: "short" });
@@ -195,10 +185,10 @@ function onTheWay(stages) {
 
 // view draws all that is behind a dial.
 export function view(data, dial, now = Date.now()) {
-  const d = dialsOf(data).find(o => o.key === dial), past = known, later = data.stages.slice(1);
+  const d = dialsOf(data).find(o => o.key === dial), past = answer.value, later = data.stages.slice(1);
   if (!d) return [el("p", "none", "trib doesn’t measure this here.")];
   const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
-  const waits = past ? null : el("p", "none", problem || "Loading");
+  const waits = past ? null : el("p", "none", answer.problem || "Loading");
   const all = { landing: () => [past && eachHour(past, now), past && withReview(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
     first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
   return [top, guidance(d), dial === "ready" ? null : waits, ...all[dial](), about].filter(Boolean);

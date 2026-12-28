@@ -1,5 +1,6 @@
 // Says what happened while somebody was away: what landed, and what went wrong and was fixed. The
 // browser remembers when they last looked, and away.json has the rest.
+import { resource } from "./request.js";
 import { below, root } from "./address.js";
 import { took } from "./dials.js";
 import { more } from "./lists.js";
@@ -22,7 +23,8 @@ export const showing = (v, now) => Boolean(v?.from) && !v.done && now - v.back <
 
 // Projects of a trib host share what the browser keeps.
 const place = `seen ${root.pathname}`;
-let visited = null, known = null, asked = "", problem = "", open = false;
+const answer = resource("Can’t get what happened: ");
+let visited = null, open = false;
 
 function keep(v) {
   visited = v;
@@ -38,27 +40,14 @@ function remembered() {
 }
 
 // follow notices that somebody looks, or closed the list, and gets what they missed.
-export async function follow(show, changed, now = Date.now()) {
+export function follow(show, changed, now = Date.now()) {
   if (document.visibilityState === "visible") keep(visit(remembered(), now));
   if (open && show !== "away") seen();
   open = show === "away";
-  if (!visited?.from || !open && !showing(visited, now)) return;
+  if (!visited?.from || !open && !showing(visited, now)) return answer.stop();
   const { from, back } = visited, key = `${from} ${back}`;
-  if (asked === key) return;
-  asked = key;
-  known = null;
-  problem = "";
-  let got = null;
-  try {
-    const reply = await fetch(below(`away.json?${new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(back).toISOString() })}`), { signal: AbortSignal.timeout(60_000) });
-    if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
-    got = await reply.json();
-  } catch (err) {
-    problem = `Can’t get what happened: ${err.message}`;
-  }
-  if (asked !== key) return; // they were away again
-  known = got;
-  changed();
+  const query = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(back).toISOString() });
+  return answer.load(key, below(`away.json?${query}`), changed, key);
 }
 
 // seen takes the summary off the page.
@@ -117,8 +106,8 @@ export const draw = (from, facts) => [el("div", "top", el("h2", "", `Since ${clo
 
 // summary is what the page has under its headline, for as long as it is news.
 export function summary(data, now = Date.now()) {
-  const facts = known && showing(visited, now) && factsOf(known, data);
-  return facts ? draw(known.from, facts) : [];
+  const facts = answer.value && showing(visited, now) && factsOf(answer.value, data);
+  return facts ? draw(answer.value.from, facts) : [];
 }
 
 const part = (title, n) => el("h3", "part", `${title} `, el("span", "number", String(n)));
@@ -165,4 +154,4 @@ export function listOf(a, data, left = a.from) {
     wrong.length || all.length ? null : el("p", "none", "Nothing landed, and nothing went wrong.")].filter(Boolean);
 }
 
-export const view = data => known ? listOf(known, data, visited?.from) : [el("p", "none", problem || "Loading")];
+export const view = data => answer.value ? listOf(answer.value, data, visited?.from) : [el("p", "none", answer.problem || "Loading")];
