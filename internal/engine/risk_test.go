@@ -141,8 +141,18 @@ func TestTheRiskHookHearsOfReviews(t *testing.T) {
 		t.Fatalf("asked %d times, want 3", len(all))
 	}
 	want := []adapter.RiskPull{{Number: 1, URL: "https://forge.example/work", By: "kim", Approved: []string{"kim", "ann"}}}
-	if last := all[2]; last.Review != "reviewed" || !reflect.DeepEqual(last.Pulls, want) {
+	if last := all[2]; last.Review != "reviewed" || last.Queued != "person" || len(last.Agents) != 0 || !reflect.DeepEqual(last.Pulls, want) {
 		t.Errorf("told %+v, want %+v", last, want)
+	}
+}
+
+func TestWhoQueuedWork(t *testing.T) {
+	for want, q := range map[string]Request{
+		"person": {}, "agent": {handedBy: Makers{Agents: []Agent{{Name: "codex"}}}}, "": {autoPull: 3},
+	} {
+		if got := q.queuedBy(); got != want {
+			t.Errorf("%+v is queued by %q, want %q", q, got, want)
+		}
 	}
 }
 

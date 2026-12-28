@@ -164,6 +164,13 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	for _, q := range ask {
 		v := reviews[q.SHA]
 		w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files[q.SHA]...), Review: v.review}
+		by := madeBy(u.own(q.SHA, ""), q.handedBy).or(q.Author)
+		w.Person, w.Queued = by.Person, q.queuedBy()
+		for _, a := range by.Agents {
+			if !slices.Contains(w.Agents, a.Name) {
+				w.Agents = append(w.Agents, a.Name)
+			}
+		}
 		for _, p := range v.pulls {
 			w.Pulls = append(w.Pulls, adapter.RiskPull(p))
 		}
@@ -189,6 +196,17 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 		done.ring()
 	}()
 	return nil
+}
+
+// queuedBy says whether an agent or a person handed the work over, or nothing if trib did.
+func (q Request) queuedBy() string {
+	switch {
+	case q.autoPull != 0:
+		return ""
+	case len(q.handedBy.Agents) > 0:
+		return "agent"
+	}
+	return "person"
 }
 
 // wants says whether trib still means to test some work.

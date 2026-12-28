@@ -354,10 +354,16 @@ type RiskRequest struct {
 
 // RiskWork is something that waits to land.
 type RiskWork struct {
-	Commit string   `json:"commit"`
-	Branch string   `json:"branch"`
-	Title  string   `json:"title"`
-	Author string   `json:"author"`
+	Commit string `json:"commit"`
+	Branch string `json:"branch"`
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	// Person is whom the work belongs to, and Agents are the tools that worked on it. Queued is
+	// "agent" or "person", for who handed it over, and is left out if trib did that by itself.
+	// All of this is what the work says about itself.
+	Person string   `json:"person,omitempty"`
+	Agents []string `json:"agents,omitempty"`
+	Queued string   `json:"queued,omitempty"`
 	Files  []string `json:"files"` // what it changes
 	// Review is "reviewed" if somebody else approved it, "own" if only whoever opened its pull
 	// request did, and "none" if nobody has. It is left out if trib doesn't know, which is so
