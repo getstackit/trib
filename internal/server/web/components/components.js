@@ -33,7 +33,7 @@ import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
 import { drawStream, tipOf } from "../stream.js";
-import { idOf as askedOf, inbox, newOf } from "../inbox.js";
+import { idOf as askedOf, inbox, linkTo, newOf } from "../inbox.js";
 import { sectionsFor } from "../sections.js";
 import { view } from "../view.js";
 import { needs, piecesOf, upperOf } from "../work.js";
@@ -132,6 +132,10 @@ const attention = (data, opened = () => []) => () => {
   const wanted = [...stranded, ...needs(d, piecesOf(d))];
   return listed(inbox(wanted, newOf(wanted, opened(wanted).map(askedOf))));
 };
+const inboxLink = (data, opened = () => []) => () => own("#inbox", n => {
+  const d = data(), wanted = needs(d, piecesOf(d));
+  n.append(...linkTo(wanted, newOf(wanted, opened(wanted).map(askedOf))).filter(Boolean));
+});
 const stream = (data, options = {}) => box => looking(options.view, () => {
   const d = data(), lanes = own("#lanes"), flow = place("div", "flow", lanes, svg("dots"), place("div", "bands"), place("div", "log"), Object.assign(place("p", "tip"), { hidden: true }));
   lanes.querySelector("#by").value = options.by ?? "";
@@ -277,6 +281,8 @@ const components = [
       n.querySelector("#me").append(new Option("Highlight my work"));
       n.querySelector("#enter").hidden = false;
     })]] },
+    { name: "Link to the inbox", about: "With how much needs people. The number stands out while something of that is new.", code: "inbox.js linkTo", examples: [
+      ["Something new", inboxLink(states.busy)], ["All of it was opened", inboxLink(states.busy, all => all)], ["Empty", inboxLink(states.healthy)]] },
     { name: "Sections", about: "Where people can go. Each opens beside the river, or over it on a phone, and only shows if there is something in it.", code: "sections.js", examples: [
       ["In the river", () => sectionExample("events")[0]], ["Behind a dial", () => sectionExample("dial wait")[0]],
       ["Phone", () => sectionExample("events", true)[0]], ["More sections", () => sectionExample("events", true)[1]],

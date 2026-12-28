@@ -32,8 +32,8 @@ export function read(wanted, id) {
 
 // linkTo is what the link to the inbox has in it, at the top of the page. Its number stands out
 // while something in there is new.
-export function linkTo(wanted) {
-  const n = newOf(wanted).length, number = wanted.length ? el("span", n ? "count new" : "count", String(wanted.length)) : null;
+export function linkTo(wanted, fresh = newOf(wanted)) {
+  const n = fresh.length, number = wanted.length ? el("span", n ? "count new" : "count", String(wanted.length)) : null;
   return [icon("inbox"), el("span", "name", "Inbox"), number, n ? el("span", "unseen", `, ${n} new`) : null];
 }
 
