@@ -1,13 +1,19 @@
 // The links at the top of the page. On a phone each covers the page until it is closed.
 import { $, sheet, text } from "./tools.js";
 
-const link = name => `#sections [data-key="section ${name}"]`, current = () => text($("sections").querySelector("[aria-current]"));
+const link = name => `header [data-key="section ${name}"]`, current = () => text(document.querySelector("header nav [aria-current]"));
 const phone = () => matchMedia("(max-width: 899px)").matches;
 
+export const more = phone() ? [
+  ["More sections", "#more-button", () => $("more-sections").matches(":popover-open") && $("sections").scrollWidth <= $("sections").clientWidth],
+] : [];
+
 function opens(name, path, words) {
+  const secondary = phone() && name !== "Environments";
   return [
-    [name, link(name), () => (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
-    [`Close ${name}`, "#close", () => current() === "River" && !sheet()],
+    ...(secondary ? more : []),
+    [name, link(name), () => (!phone() || text($("sheet-title")).startsWith(name)) && (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
+    [`Close ${name}`, "#close", () => current() === "River" && !sheet() && (!secondary || document.activeElement === $("more-button"))],
   ];
 }
 

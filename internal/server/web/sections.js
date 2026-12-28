@@ -25,9 +25,9 @@ const sectionOf = show => sections.find(s => s.has?.test(show)) ?? sections[0];
 
 // links draws them all, with the one that somebody is in marked. They are real links, so that
 // one can be opened in another tab.
-export function links(page, show) {
+export function sectionsFor(page, show) {
   const here = sectionOf(show);
-  return sections.map(s => {
+  const links = sections.map(s => {
     const to = s.opens(page);
     if (!to) return null;
     const a = el("a", "", icon(s.name.toLowerCase()), s.name);
@@ -37,4 +37,11 @@ export function links(page, show) {
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
   });
+  const primary = links.slice(0, 3).filter(Boolean), more = links.slice(3).filter(Boolean);
+  if (!page.mobile || primary.length + more.length <= 4) return { primary: [...primary, ...more], more: [], name: here.name };
+  const button = el("button", "", "More", icon("down"));
+  button.type = "button";
+  button.id = button.dataset.key = "more-button";
+  button.setAttribute("popovertarget", "more-sections");
+  return { primary: [...primary, button], more, name: here.name };
 }

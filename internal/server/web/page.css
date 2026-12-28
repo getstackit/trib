@@ -101,8 +101,12 @@ header img { align-self: center; margin-right: .125rem; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
-#sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
-#sections a:hover { color: var(--ink); }
+#sections a, #more-button, #more-sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
+#sections a:hover, #more-button:hover { color: var(--ink); }
+#more-button { padding: 0; font: inherit; border-inline: none; background: none; cursor: pointer; }
+#more-sections a { padding-inline: var(--between); border-radius: var(--round); min-height: 44px; color: var(--ink); }
+#more-sections a:is(:hover, :focus-visible) { background: var(--raised-picked); outline-offset: -2px; }
+#sheet-title { display: none; }
 #sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
@@ -141,6 +145,7 @@ a { color: var(--link); }
 #offers { margin-top: var(--apart); }
 #offers:empty { display: none; }
 .offer + .offer { margin-top: var(--around); }
+.offer .top h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--near) var(--between); overflow-wrap: anywhere; }
 .offer .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--between); }
 .offer li { display: flex; align-items: center; justify-content: space-between; gap: var(--between); padding: .375rem 0; overflow-wrap: anywhere; }
 .offer .fold { flex: none; }
@@ -153,13 +158,13 @@ a { color: var(--link); }
 @media (max-width: 480px) { .offer .go { min-width: 0; } }
 #offers { container-type: inline-size; }
 @container (max-width: 29rem) {
-  .offer h2 .detail { display: none; }
-  .offer .current .detail { display: block; }
+  .offer .top h2 .detail { flex-basis: 100%; }
+  .offer li { flex-wrap: wrap; }
 }
 
 h2 { font-size: var(--head); line-height: 1.35; }
 @media (min-width: 900px) {
-  #lanes h2, #asks h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
+  #lanes h2, #asks h2, #asks:empty + #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
   #asks h2 .number { font-size: var(--body); }
   #list > .part { font-size: var(--head); }
   #list > .part:first-child { padding-top: 0; }
@@ -172,15 +177,27 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--round); background: var(--press); color: var(--on-press); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
 
 /* Only a promotion is a filled button, so that it stands out. */
-#asks .go, .next .go, #outdated .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
-#asks .go:hover, .next .go:hover, #outdated .go:hover { background: var(--picked); }
-/* What is next, with its button below it, or beside it where there is room. */
+#asks .go, .attention .go, .offer .go, #outdated .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
+#asks .go:hover, .attention .go:hover, .offer .go:hover, #outdated .go:hover { background: var(--picked); }
+/* The same action column for every item that needs a person. */
 #asks { container-type: inline-size; }
-.next { display: grid; background: var(--shoal); gap: var(--between); margin: var(--beside) 0; padding: .875rem 1rem 1rem; border-radius: var(--round); overflow-wrap: anywhere; }
-.next h3 { font-size: var(--head); font-weight: 600; line-height: 1.35; }
-.next .why { margin-top: var(--near); }
-.next .go { justify-content: center; }
-@container (min-width: 27rem) { .next { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: .75rem 1rem; } }
+.attention-top { display: flex; align-items: center; justify-content: space-between; }
+.attention-top .fold { font-size: var(--small); }
+.attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
+.attention li + li { border-top: 1px solid var(--line); }
+.attention .line { padding-block: var(--between); }
+.attention .line .title { font-weight: 600; font-size: var(--body); }
+.attention .go { min-width: 8rem; justify-content: center; }
+.attention .line:has(.pointed) { box-shadow: inset 0 0 0 2px var(--water); }
+.attention.compact { margin: 0; }
+.attention.compact .line { min-height: 44px; padding-block: var(--near); }
+.attention.compact .line .title { font-size: var(--text); }
+.attention.compact .line .by { white-space: nowrap; }
+.attention.compact .chevron { color: var(--link); }
+@container (max-width: 27rem) {
+  .attention .line:has(.go) { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--indent) minmax(0, 1fr); }
+  .attention .line > .go { grid-area: action; margin: var(--beside) 0 0; }
+}
 #asks > .fold { margin-left: var(--indent); }
 
 /* All work: a dot for each piece, over buttons for each stretch of the river. */
@@ -266,7 +283,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .here .label { min-height: 28px; max-width: 8rem; padding: 0; }
 .here.all { flex-direction: column; align-items: flex-end; gap: 0; }
 .here .rest b { color: var(--press); background: none; }
-.tags .next { position: absolute; z-index: 2; top: calc(8px + 28px * var(--down)); left: calc(var(--gutter, 0px) + 6px + 14px * var(--out)); min-height: 28px; max-width: 8rem; margin: 0; padding: 0; transform: translateX(-100%); white-space: nowrap; }
+.tags .next { display: grid; position: absolute; z-index: 2; top: calc(8px + 28px * var(--down)); left: calc(var(--gutter, 0px) + 6px + 14px * var(--out)); min-height: 28px; max-width: 8rem; margin: 0; padding: 0; transform: translateX(-100%); white-space: nowrap; }
 .tags .label b { overflow: hidden; text-overflow: ellipsis; }
 /* A stage that isn't there yet is only an outline. */
 .label.next { align-items: center; }
@@ -390,9 +407,9 @@ html:not(.raised) #happened .part { display: none; }
   }
   #list .part [data-show^="worker "] { font-weight: 600; }
   #asks { grid-area: asks; margin-top: var(--near); }
-  #offers { grid-area: offers; margin-top: var(--far); }
-  #asks:empty + #offers { margin-top: var(--beside); }
-  #pane { grid-area: pane; margin-top: var(--far); }
+  #offers { grid-area: offers; margin-top: var(--around); padding-block: var(--beside); border-block: 1px solid var(--line); }
+  #asks:empty + #offers { margin-top: 0; border-top: 0; padding-top: var(--near); }
+  #pane { grid-area: pane; margin-top: var(--apart); }
   #work:not(.picked) > #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
   .picked #pane { margin: 0 -.5rem; padding-inline: .5rem; padding-top: var(--near); }
   /* The events are at the right edge below the header, with what is on the page beside them. */
@@ -476,13 +493,14 @@ summary::-webkit-details-marker { display: none; }
 
 /* What a promotion would change. */
 .pick:has(#choice) { margin: var(--beside) 0; }
-#choice { min-height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
+#choice { min-height: var(--press-height); padding: 0 2.25rem 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
 .version-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--around); }
 .version-info details[open] { flex-basis: 100%; }
 .answers dt { font-size: var(--small); color: var(--quiet); margin-top: var(--beside); }
 .answers dd { margin: 0; font-size: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .look li { padding: .1875rem 0 .1875rem .75rem; border-left: 3px solid var(--done); margin-top: var(--near); font-size: var(--text); overflow-wrap: anywhere; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--beside) var(--around); margin-top: var(--around); }
+.decide + .detail { margin-top: var(--between); }
 .decide .fold { min-height: 44px; }
 .decide > p, .decide > pre { flex-basis: 100%; }
 .change { --sign: 0px; }
@@ -508,6 +526,10 @@ body { font-variant-numeric: tabular-nums; }
 #asks:empty { display: none; }
 .commit:hover, .band:hover { background: var(--picked); }
 .release { margin-top: var(--between); font-weight: 600; }
+.candidate { overflow-wrap: anywhere; font-weight: 600; }
+.review-notes { margin-block: var(--beside); padding: var(--between) var(--around); background: var(--surface); border-radius: var(--round); font-size: var(--text); }
+.review-notes summary { font-weight: 600; }
+.review-notes p { overflow-wrap: anywhere; }
 #tracking:not(:empty) { display: flex; flex-wrap: wrap; gap: 0 var(--around); align-items: center; padding: .375rem .75rem; background: var(--shoal); border-radius: var(--round); margin-top: var(--between); }
 #tracking .fold:first-child { margin-right: auto; text-align: left; overflow-wrap: anywhere; }
 .piece[open] > summary { color: var(--link); }
@@ -516,7 +538,6 @@ body { font-variant-numeric: tabular-nums; }
 #dots:has(.pip.pointed) .pip:not(.pointed, .dim) { opacity: .35; }
 #dots .pip.pointed { opacity: 1; }
 [data-work].pointed { background: var(--picked); }
-.next:has(.pointed) { box-shadow: inset 0 0 0 2px var(--water); }
 #dots .pointed .core { stroke: var(--ink); stroke-width: 2; }
 @media (max-width: 899px) {
   html:has(.sheet) { overflow: hidden; }
@@ -526,6 +547,7 @@ body { font-variant-numeric: tabular-nums; }
   .sheet #raise { display: none; }
   html:not(.raised) .sheet #happened .part { display: block; }
   html:not(.raised) .sheet .event .line > .title { white-space: normal; }
+  .sheet #sheet-title { display: block; font-size: var(--head); align-self: center; }
   .sheet #close { margin-left: auto; }
   html:not(.raised) #work > #events { flex-direction: row; align-items: center; height: calc(3.5rem + env(safe-area-inset-bottom)); }
   html:not(.raised) #work > #events .top { order: 1; }
@@ -577,7 +599,12 @@ body { font-variant-numeric: tabular-nums; }
   :root { --far: 1.75rem; --title: 1.375rem; }
   body { padding-top: var(--beside); }
   #sections { order: 1; flex: 1 0 100%; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
-  #sections a { flex-direction: column; justify-content: center; gap: 0; font-size: var(--small); line-height: 1rem; }
+  #sections a, #more-button { min-height: 44px; justify-content: center; font-size: var(--small); }
+  @media (max-width: 440px) {
+    #sections a .icon { display: none; }
+    #sections { gap: var(--near); }
+    #more-button { gap: 0; }
+  }
   #dials { border-top: 1px solid var(--line); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
   #state { padding-top: .5rem; }
@@ -586,15 +613,15 @@ body { font-variant-numeric: tabular-nums; }
   #state.bad ~ #work .offer > .newer { display: none; } /* What newer commits wait for is in the headline then. */
   #state p.detail { display: none; } /* The dial has it, and the river has to be on the first screen. */
   #work > :is(#asks, #offers) { margin-top: 0; }
-  #work > #asks:not(:empty), #work > #asks:empty + #offers { margin-top: var(--between); }
-  :is(#asks, .offer) > .line, #asks > ul > li > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
-  :is(#asks, .offer) > .line > .title, #asks > ul > li > .line > .title { font-weight: 600; }
+  #work > #asks:not(:empty) + #offers { margin-top: var(--between); }
+  .offer > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
+  .offer > .line > .title { font-weight: 600; }
   .offer + .offer { margin-top: 0; }
   #flow { margin-top: var(--beside); }
   #work.finding { display: flex; flex-direction: column; }
   .finding #pane { order: -1; margin-top: var(--beside); }
 }
-@media (pointer: coarse) { .commit .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
+@media (pointer: coarse) { .commit:not(.at) .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
 header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }

@@ -156,7 +156,7 @@ export function pageFaults() {
   const wide = matchMedia("(min-width: 900px)").matches;
   const sections = (wide ? ["asks", "offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
   sections.slice(1).forEach((node, i) => {
-    const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--far");
+    const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--apart");
     if (Math.abs(is - should) > near) found.push(`Positioning: #${node.id} is ${px(is)} below #${sections[i].id}, and that is ${px(should)}`);
   });
   // The river is the main view, so a phone shows its start at once, whatever is above it. The font of this check is wide.

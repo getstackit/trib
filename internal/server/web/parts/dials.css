@@ -1,4 +1,10 @@
 /* What dials.js draws: all measures beside each other, and below them why some are off. */
+#dials:has(.speed-summary) { padding-top: 0; }
+#dials:has(.speed-summary:only-child) { padding-bottom: 0; }
+.speed-summary { display: flex; align-items: center; gap: var(--near) var(--beside); justify-content: space-between; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; font: inherit; font-size: var(--small); color: var(--quiet); cursor: pointer; }
+.speed-summary b { white-space: nowrap; color: var(--ink); }
+.speed-summary span:last-child { display: flex; align-items: center; color: var(--link); }
+.speed-summary[aria-expanded=true] .icon { transform: rotate(180deg); }
 .dials { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--beside); }
 .dials > li { display: grid; }
 .dial { display: grid; grid-template: "name" auto "value" auto "gauge" auto / minmax(0, 1fr); align-content: start; row-gap: 2px; padding: .25rem 0; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; font-size: var(--text); line-height: 1.35; text-align: left; white-space: nowrap; cursor: pointer; }

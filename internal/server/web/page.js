@@ -14,7 +14,7 @@ import { dialOf } from "./behind.js";
 import * as releases from "./releases.js";
 import * as groups from "./groups.js";
 import { dialsOf } from "./dials.js";
-import { dials as drawDials, explain } from "./parts/dials.js";
+import { dials as drawDials, explain, phoneDials } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as message from "./message.js";
 import * as panel from "./panel.js";
@@ -24,7 +24,7 @@ import { explain as explainPlace, workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, rows, troubled } from "./rows.js";
 import * as navigation from "./view.js";
-import { links } from "./sections.js";
+import { sectionsFor } from "./sections.js";
 import * as views from "./views.js";
 import { needs, piecesOf } from "./work.js";
 import { age, el, personOf, short, since } from "./words.js";
@@ -57,6 +57,7 @@ function spotOf(log, pieces) {
   return { n: e.n, line, piece, found: Boolean(line || piece) };
 }
 
+let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
 let opener, modal = null, cursor = "";
 
@@ -67,6 +68,7 @@ function sheet(next) {
   if (modal) {
     modal.removeAttribute("role");
     modal.removeAttribute("aria-modal");
+    if (modal === pane) pane.removeAttribute("aria-labelledby");
   }
   if ((next === pane) !== pane.classList.contains("sheet")) {
     pane.classList.toggle("sheet", next === pane);
@@ -76,6 +78,7 @@ function sheet(next) {
   modal = next;
   if (modal) {
     opener = modal === events ? $("panel") : document.activeElement;
+    if (modal === pane) pane.setAttribute("aria-labelledby", "sheet-title");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     $(modal === events ? "raise" : "close").focus({ preventScroll: true });
@@ -166,9 +169,17 @@ function drawWork(bad, measured) {
   drawNames(pieces);
 
   const page = { data, upper, pieces, measured, wanted, matches, by, sorted, mobile: mobile.matches };
-  put($("sections"), links(page, view.show));
+  const sections = sectionsFor(page, view.show);
+  put($("sections"), sections.primary);
+  if (!sections.more.length) $("more-sections").hidePopover();
+  put($("more-sections"), sections.more);
   views.follow(looked, data, draw);
   const content = looked.draw(page, looked.name);
+  // Keep the section heading in view, including its count. More specific titles belong below it.
+  const first = content[0];
+  const heading = mobile.matches && !looked.quiet && !matches && first?.matches("h2") && first.firstChild?.textContent === sections.name;
+  $("sheet-title").textContent = heading ? first.textContent : sections.name;
+  if (heading) first.hidden = true;
   $("work").classList.toggle("picked", !looked.quiet);
   $("work").classList.toggle("finding", Boolean(matches));
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
@@ -255,7 +266,8 @@ function draw() {
   put($("state"), drawHeadline(h));
   const measured = dialsOf(data);
   colorLevels($("work"), data.stages);
-  put($("dials"), drawDials(measured, dialOf(view.show), h.dial));
+  const gauges = mobile.matches ? phoneDials : drawDials;
+  put($("dials"), gauges(measured, dialOf(view.show), h.dial, expandedDials));
   drawWork(h.bad && !h.dial, measured);
   explained();
   put($("times"), measured.length ? [] : times(data)); // it is behind the dials
@@ -372,10 +384,18 @@ $("dials").addEventListener("focusout", () => explained(""));
 addEventListener("keydown", e => { if (e.key === "Escape") explained(""); });
 
 // A section opens in place, unless somebody wants it in another tab or window.
-$("sections").addEventListener("click", e => {
+closeOnMove($("more-sections"));
+$("more-sections").addEventListener("toggle", () => {
+  if ($("more-sections").matches(":popover-open")) placeMenu($("more-sections"), $("more-button"));
+});
+for (const nav of [$("sections"), $("more-sections")]) nav.addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
+  if (nav === $("more-sections")) {
+    nav.hidePopover();
+    $("more-button").focus({ preventScroll: true });
+  }
   show(to);
   if (!mobile.matches) window.scrollTo(0, 0);
 });
@@ -385,6 +405,11 @@ $("overview").addEventListener("click", e => {
 });
 // Picking the same again lets go of it.
 $("dials").addEventListener("click", e => {
+  if (e.target.closest(".speed-summary")) {
+    expandedDials = !expandedDials;
+    draw();
+    return;
+  }
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to) return;
   explained("");

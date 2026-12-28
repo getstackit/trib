@@ -64,16 +64,17 @@ export function promotes(b, o, commit, key) {
   return b;
 }
 
-// The branch may have moved past the commit that passed. Name the same target as the preview.
-const promotion = (o, f) => promotes(el("button", "go", f.hotfix ? "Promote hotfix" : `Promote ${short(f.commit)}`), o, f.commit, f.name);
+// Open a review of this exact version. Only the review can request a promotion.
+const promotion = (o, f) => promotes(el("button", "go", f.hotfix ? "Review hotfix" : `Review ${short(f.commit)}`), o, f.commit, f.name);
 
 // A stage already at the tip needs only a status line. Its open version picker
 // has the same information and links.
 export function offered(o) {
   if (o.current && view.show === "promote" && view.stage === o.stage && !view.find.trim()) return null;
   const other = promotes(el("button", "fold", "Other versions"), o, o.runs, "other");
-  const title = o.current ? el("h2", "current", o.stage, el("span", "detail", ` ${short(o.runs)} · Up to date`))
-    : el("h2", "", `Promote to ${o.stage}`);
+  const waiting = !o.from.length && !o.news && !o.caution;
+  const note = o.current ? `${short(o.runs)} · Up to date` : waiting ? o.rest : "";
+  const title = el("h2", "", o.stage, note ? el("span", "detail", note) : null);
   return el("section", "offer",
     el("div", "top", title, el("div", "acts", other)),
     o.caution ? el("p", "caution", o.caution) : null,
@@ -82,11 +83,11 @@ export function offered(o) {
       const go = promotion(o, f), label = el("span", `label${f.hotfix ? " hotfix" : ""}`, el("b", "", f.name));
       return el("li", "", el("div", "", el("div", "from", label, el("span", "title", f.title)), el("p", "detail", f.note)), go);
     })) : null,
-    o.rest && !o.current ? el("p", "detail", o.rest) : null);
+    o.rest && !waiting ? el("p", "detail", o.rest) : null);
 }
 
 // shortOf says how much would go out, since that takes less room than what the newest of it is.
-const shortOf = (f, stage) => f.newer ? { title: `${plural(f.newer, "commit")} to promote`, by: `to ${stage} · ${f.passed}` } : { title: f.title, by: `to ${stage} · ${f.note}` };
+const shortOf = (f, stage) => f.newer ? { title: `${plural(f.newer, "commit")} to review`, by: `to ${stage} · ${f.passed}` } : { title: f.title, by: `to ${stage} · ${f.note}` };
 
 // offeredShort is a line for each thing that can be promoted, with its button, or one that says
 // why nothing can and leads to the other versions.
@@ -268,28 +269,34 @@ function leads(n, node) {
   return node;
 }
 
-// next draws what should be looked at first, with all that there is to say.
-const next = n => el("li", "next", el("div", "", el("h3", "", n.title), el("p", "detail", n.note), n.why ? el("p", "why", n.why) : null),
-  leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : "See why", away(n) ? icon("leaves") : null)));
+// A short row opens the work itself. On a wider row the action names the destination.
+function ask(n, compact = false) {
+  const sign = dot(n.pull ? "review" : "trouble");
+  if (compact) {
+    const above = n.piece?.above.length;
+    const by = above ? `${n.piece.author} · blocks ${plural(above, "other")}` : n.note;
+    return el("li", "", leads(n, line(away(n) ? "a" : "button", { sign, title: n.title, by, end: away(n) ? el("span", "chevron", icon("leaves")) : chevron(), loud: true })));
+  }
+  const end = leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : "View details", away(n) ? icon("leaves") : null));
+  const by = [n.note, n.why].filter(Boolean).join(" · ");
+  return line("li", { sign, title: n.title, by, end, loud: true });
+}
 
-const ask = n => el("li", "", leads(n, line(away(n) ? "a" : "button", { sign: dot(n.pull ? "review" : "trouble"), title: n.title, by: n.note, end: chevron(), loud: true })));
-
-// askedShort is one line for all that needs attention, which leads to it. A phone has the river
-// on its first screen because of that.
+// Keep both leading tasks in reach, with the whole list and its reasons one tap away.
 export function askedShort(all) {
-  if (all.length < 2) return all.length ? [el("ul", "", ask(all[0]))] : [];
-  const [n] = all, above = n.piece?.above.length;
-  const b = line("button", { sign: dot(n.pull ? "review" : "trouble"), title: n.title, by: `first of ${all.length} that need you · ${above ? `blocks ${plural(above, "other")}` : n.note}`, end: chevron(), loud: true });
-  b.type = "button";
-  b.dataset.show = b.dataset.key = "needs";
-  return [b];
+  if (!all.length) return [];
+  const more = el("button", "fold", "View all", icon("more"));
+  more.type = "button";
+  more.dataset.show = more.dataset.key = "needs";
+  return [el("div", "attention-top", el("h2", "", "Needs attention", el("span", "number", ` ${all.length}`)), more),
+    el("ul", "attention compact", ...all.slice(0, 2).map(n => ask(n, true)))];
 }
 
 export function asks(all, whole) {
   if (!all.length) return [];
   const rest = whole ? 0 : all.length - asksAtFirst(), open = whole || view.open.has("asks");
   const fold = rest > 0 ? button(open ? "Show fewer" : `Show ${rest} more`, "asks") : null;
-  const [first, ...others] = open ? all : all.slice(0, asksAtFirst());
+  const shown = open ? all : all.slice(0, asksAtFirst());
   const count = all.length > 1 ? el("span", "number", ` ${all.length}`) : null;
-  return [el("h2", "", "Needs attention", count), el("ul", "", first.key === "flaky" ? ask(first) : next(first), ...others.map(ask)), fold];
+  return [el("h2", "", "Needs attention", count), el("ul", "attention", ...shown.map(n => ask(n))), fold];
 }
