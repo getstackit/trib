@@ -354,7 +354,8 @@ func (t *Trib) changedSince(stage Stage, since time.Time) bool {
 		return false
 	}
 	rep, err := t.repo.promotions(stage.Name)
-	return err == nil && len(rep.Past) > 0 && rep.Past[0].State == PromotionStateDone && rep.Past[0].Ended.After(since)
+	last := rep.lastDeployment()
+	return err == nil && last != nil && last.State == PromotionStateDone && last.Ended.After(since)
 }
 
 // close waits for every round to end, once the context they run in is cancelled.

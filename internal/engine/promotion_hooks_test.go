@@ -180,3 +180,34 @@ func TestPromotionHooksScopeCandidatesToTheDestination(t *testing.T) {
 		return !m.Candidate && m.Verification == VerificationVerified && m.Refused == "review failed"
 	})
 }
+
+func TestDeploymentFinishesWhileAnotherRequestAwaitsReview(t *testing.T) {
+	a, b, _, prod, first, next := withPromotionHooks(t)
+	b.deploying("deploying")
+	b.answers("review", `{"passed":true}`)
+	b.events = newRecorder(b.repo, "main")
+	p := promoter{Trib: b.Trib, branch: "main"}
+	round := func() {
+		t.Helper()
+		if err := p.round(t.Context(), 0); err != nil {
+			t.Fatal(err)
+		}
+		p.hooks.wg.Wait()
+	}
+	a.asks(first, next)
+	round()
+	round()
+	if got := a.promoted(); !got.Started {
+		t.Fatalf("not started: %+v", got)
+	}
+
+	// A different request needs its own hook result. The current deployment
+	// can finish in the very round that starts the review.
+	a.asks(first, first)
+	b.deploying("deployed")
+	prod.running.Store(next)
+	round()
+	if got := a.promoted(); got.Commit != next || got.State != PromotionStateDone {
+		t.Fatalf("while checking the new request: %+v", got)
+	}
+}

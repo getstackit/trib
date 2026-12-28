@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -521,58 +520,96 @@ func (p *promoter) round(ctx context.Context, every time.Duration) error {
 	return errors.Join(errs...)
 }
 
-// advance takes the last Ask for a stage one step further, if it isn't over.
+// lastDeployment skips requests that never replaced anything. Stop at the
+// latest accepted request, even if older reports left a deployment open.
+func (r PromotionReport) lastDeployment() *Promotion {
+	for i := range r.Past {
+		if r.Past[i].State != PromotionStateRefused {
+			return &r.Past[i]
+		}
+	}
+	return nil
+}
+
+func (r PromotionReport) active() *Promotion {
+	if last := r.lastDeployment(); last != nil && last.State == PromotionStateDeploying && last.Ended == nil {
+		return last
+	}
+	return nil
+}
+
+func (r *PromotionReport) record(now Promotion) {
+	r.Past = append([]Promotion{now}, r.Past...)
+	if len(r.Past) > keepPromotions {
+		// Trim many at once, because an event carries the whole list when
+		// some go. Even a long run of refusals must leave the deployment.
+		last := r.lastDeployment()
+		r.Past = r.Past[:keepPromotions*9/10]
+		if last != nil && r.lastDeployment() == nil {
+			r.Past = append(r.Past, *last)
+		}
+	}
+}
+
+// consider answers a new request. Only accepting it replaces a deployment.
+// advance saves an acceptance together with its plan before starting it.
+func (p *promoter) consider(ctx context.Context, config *Config, ref string, stage Stage, rep *PromotionReport, id string, asked Ask) error {
+	now := Promotion{Ask: asked, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
+	why, err := p.refuse(config, ref, stage, asked)
+	if err != nil {
+		return err
+	}
+	if why == "" && stage.Promotion != nil {
+		review, err := p.repo.reviewPromotion(ref, *rep, asked.From, asked.Commit)
+		if err != nil {
+			return err
+		}
+		if review.Commit != "" {
+			now.Review = &review
+		}
+		var checking bool
+		why, checking = review.block(stage)
+		if checking {
+			return nil // never accept while waiting, recheck From and freshness next poll
+		}
+	}
+	if why != "" {
+		now.end(PromotionStateRefused, why, time.Now().UTC())
+	} else {
+		if active := rep.active(); active != nil {
+			active.end(PromotionStateFailed, "somebody asked for "+short(asked.Commit)+" instead", time.Now().UTC())
+		}
+		rep.Strays = nil
+	}
+	rep.record(now)
+	if now.Ended != nil {
+		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
+		return p.report(ctx, stage, rep)
+	}
+	return nil
+}
+
+// advance considers the latest request and follows the active deployment,
+// even while a later request waits for review or after it was refused.
 func (p *promoter) advance(ctx context.Context, config *Config, ref string, stage Stage) error {
 	id, asked, err := p.asked(stage.Name)
-	if err != nil || id == "" {
+	if err != nil {
 		return err
 	}
 	rep, err := p.repo.promotions(stage.Name)
 	if err != nil {
 		return err
 	}
-	now := rep.answer(id)
-	if now.Ended != nil {
-		return nil
-	}
-	if now.ID == "" {
-		now = Promotion{Ask: asked, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
-		why, err := p.refuse(config, ref, stage, asked)
-		if err != nil {
+	if id != "" && rep.answer(id).ID == "" {
+		if err := p.consider(ctx, config, ref, stage, &rep, id, asked); err != nil {
 			return err
 		}
-		if why == "" && stage.Promotion != nil {
-			review, err := p.repo.reviewPromotion(ref, rep, asked.From, asked.Commit)
-			if err != nil {
-				return err
-			}
-			if review.Commit != "" {
-				now.Review = &review
-			}
-			var checking bool
-			why, checking = review.block(stage)
-			if checking {
-				return nil // never accept while waiting, recheck From and freshness next poll
-			}
-		}
-		if why != "" {
-			now.end(PromotionStateRefused, why, time.Now().UTC())
-		} else if len(rep.Past) > 0 && rep.Past[0].Ended == nil {
-			rep.Past[0].end(PromotionStateFailed, "somebody asked for "+short(asked.Commit)+" instead", time.Now().UTC())
-		}
-		if now.Ended == nil {
-			rep.Strays = nil // these get something else now
-		}
-		rep.Past = append([]Promotion{now}, rep.Past...)
-		if len(rep.Past) > keepPromotions {
-			// Many at once, because an event has to carry the whole list whenever some go.
-			rep.Past = rep.Past[:keepPromotions*9/10]
-		}
-		if now.Ended != nil {
-			fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
-			return p.report(ctx, stage, &rep)
-		}
 	}
+	active := rep.active()
+	if active == nil {
+		return nil
+	}
+	now := *active
 	// Current policy decides whether to accept. The candidate decides how
 	// to deploy, including when it needs just one adapter.
 	unplanned := now.Plan == ""
@@ -596,7 +633,6 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	if now.Rollout != nil || plan.RollsOut(deploy) {
 		return p.rollOut(ctx, plan, ref, stage, plan.InOrder(deploy.Deploy), rep, now)
 	}
-	was := now
 	observation := deploymentObservation{adapter: deploy.Deploy[0]}
 	observation.deployErr = p.repo.askAdapter(ctx, "trib-deploy-"+observation.adapter, adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
 		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted, With: now.With}, &observation.answer)
@@ -611,15 +647,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 		}
 		observation.running, observation.runningErr = runs.commit, runs.err
 	}
-	now = now.observed(observation, time.Now().UTC())
-	if reflect.DeepEqual(now, was) {
-		return nil
-	}
-	rep.Past[slices.IndexFunc(rep.Past, func(o Promotion) bool { return o.ID == id })] = now
-	if now.State != was.State || now.Why != was.Why {
-		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
-	}
-	return p.report(ctx, stage, &rep)
+	return p.keep(ctx, stage, &rep, now.observed(observation, time.Now().UTC()))
 }
 
 // findStrays asks now and then whether every service still runs what was promoted, and whether
@@ -633,8 +661,8 @@ func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) 
 	if err != nil {
 		return err
 	}
-	last := slices.IndexFunc(rep.Past, func(o Promotion) bool { return o.State != PromotionStateRefused })
-	if last < 0 || rep.Past[last].State != PromotionStateDone {
+	last := rep.lastDeployment()
+	if last == nil || last.State != PromotionStateDone {
 		return nil
 	}
 	if p.strayed == nil {
@@ -652,7 +680,7 @@ func (p *promoter) findStrays(ctx context.Context, config *Config, stage Stage) 
 		}
 		services = append(services, answer.Services...)
 	}
-	wants := rep.Past[last].Commit
+	wants := last.Commit
 	var strays []Stray
 	var held []HeldDeployment
 	for _, s := range services {
