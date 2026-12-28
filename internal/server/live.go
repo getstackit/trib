@@ -401,6 +401,7 @@ func pageOfEvents(events []engine.Event, before int64, want wanted) eventsReply 
 
 // about finds what the work, commit or run that someone looks at was a step of, because all
 // that happened there matters, such as the checks of work that landed together.
+// The page does the same in related.js for the events that it has, and the same cases test both.
 func (w wanted) about(events []engine.Event, of [][]string) map[string]bool {
 	if w.run != "" {
 		return around(events, w.run)
