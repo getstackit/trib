@@ -84,7 +84,7 @@ func TestPromotionHooksRetryAndApprove(t *testing.T) {
 			t.Fatal(err)
 		}
 		rep.Reviews[0].Hooks[0].Checked = time.Now().Add(-hookRetry)
-		if err := p.report(t.Context(), Stage{Name: "production"}, rep); err != nil {
+		if err := p.report(t.Context(), Stage{Name: "production"}, &rep); err != nil {
 			t.Fatal(err)
 		}
 		round()

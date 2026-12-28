@@ -399,6 +399,10 @@ func (r Repo) readReport(ref string, into any) error {
 	if err != nil || commit == "" {
 		return err
 	}
+	return r.readReportAt(ref, commit, into)
+}
+
+func (r Repo) readReportAt(ref, commit string, into any) error {
 	data, err := r.git("cat-file", "blob", commit+":"+reportFile)
 	if err != nil {
 		return err

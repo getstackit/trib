@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"fmt"
 	"maps"
 	"reflect"
@@ -24,8 +25,9 @@ type Rollout struct {
 	Done  int      `json:"done"`  // how many of them are
 	// Running is a step from just before it starts until trib knows how it ended.
 	Running string     `json:"running,omitempty"`
-	Began   *time.Time `json:"began,omitempty"` // when the next part, or the last wait, did
-	Tries   int        `json:"tries,omitempty"` // how often it said that it isn't done yet
+	Attempt string     `json:"attempt,omitempty"` // distinguishes even two starts of the same step at the same time
+	Began   *time.Time `json:"began,omitempty"`   // when the next part, or the last wait, did
+	Tries   int        `json:"tries,omitempty"`   // how often it said that it isn't done yet
 	// Given has what the steps so far gave, by the variable that the next ones get it as.
 	Given map[string]string `json:"given,omitempty"`
 }
@@ -37,7 +39,7 @@ type runningSteps struct {
 }
 
 type runningStep struct {
-	promotion, commit, name string
+	promotion, commit, name, attempt string
 
 	key  EvidenceKey // what its answer is kept for, if others need it
 	done func()      // tells the others that they can go on, if they do
@@ -96,24 +98,26 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 	now.Rollout = &r
 	at := time.Now().UTC()
 	last := p.steps.by[stage.Name]
-	switch {
-	case last != nil && last.promotion != now.ID:
+	if last != nil && last.promotion != now.ID {
 		if _, ended, _ := last.state(); ended == nil {
 			// Two at once could undo each other's work, and stopping one leaves it half done.
 			now.Why = fmt.Sprintf("waits until %s has ended, which still runs for %s", last.name, short(last.commit))
-			return p.keep(ctx, stage, rep, now)
+			return p.keep(ctx, stage, &rep, now)
 		}
 		delete(p.steps.by, stage.Name)
-	case last != nil && r.Running != "":
+		last = nil
+	}
+	switch {
+	case last != nil && r.Running != "" && r.Attempt == last.attempt:
 		why, ended, err := last.state()
 		if ended == nil {
 			now.Why = why
-			return p.keep(ctx, stage, rep, now)
+			return p.keep(ctx, stage, &rep, now)
 		}
 		if ctx.Err() != nil {
 			return nil // it was cut off, and the next trib watch says so
 		}
-		r.Running = ""
+		r.Running, r.Attempt = "", ""
 		switch late := untold(err); {
 		case err == nil:
 			r.take(last.name, last.given)
@@ -132,7 +136,7 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 			if _, _, ok, err := p.answered(plan, r.Running, now.Commit, r.Given); err != nil {
 				return err
 			} else if ok {
-				r.Running = "" // the answer was kept just before trib watch was replaced
+				r.Running, r.Attempt = "", "" // the answer was kept just before trib watch was replaced
 				break
 			}
 		}
@@ -144,7 +148,7 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 		}
 		if r.Done >= len(r.Parts) {
 			// What a step says can go by what was promoted, so that has to be known first.
-			if err := p.keep(ctx, stage, rep, now); err != nil {
+			if err := p.keep(ctx, stage, &rep, now); err != nil {
 				return err
 			}
 			if err := p.confirm(ctx, ref, stage, &now); err != nil {
@@ -204,22 +208,24 @@ func (p *promoter) rollOut(ctx context.Context, config *Config, ref string, stag
 				continue
 			}
 		}
-		r.Running, now.Started = name, true
+		// Git treats an identical target as up to date even with a lease.
+		// Give each attempt its own report and only consume its own result.
+		r.Running, r.Attempt, now.Started = name, rand.Text(), true
 		if r.Tries == 0 {
 			now.Why = name + " is running"
 		}
-		if err := p.keep(ctx, stage, rep, now); err != nil {
+		if err := p.keep(ctx, stage, &rep, now); err != nil {
 			done()
 			return err
 		}
-		s := &runningStep{promotion: now.ID, commit: now.Commit, name: name, key: key, done: done, usual: now.Why}
+		s := &runningStep{attempt: r.Attempt, promotion: now.ID, commit: now.Commit, name: name, key: key, done: done, usual: now.Why}
 		p.startStep(ctx, stage, plan.Steps[name], s, vars, given, left)
 		return nil
 	}
 	if ctx.Err() != nil {
 		return nil
 	}
-	return p.keep(ctx, stage, rep, now)
+	return p.keep(ctx, stage, &rep, now)
 }
 
 // Gave lists what the steps gave, such as a package's version, apart from addresses, which are
@@ -334,7 +340,7 @@ func (p *promoter) confirm(ctx context.Context, ref string, stage Stage, now *Pr
 }
 
 // keep writes down where a promotion is, if that is news.
-func (p *promoter) keep(ctx context.Context, stage Stage, rep PromotionReport, now Promotion) error {
+func (p *promoter) keep(ctx context.Context, stage Stage, rep *PromotionReport, now Promotion) error {
 	i := slices.IndexFunc(rep.Past, func(o Promotion) bool { return o.ID == now.ID })
 	was := rep.Past[i]
 	if reflect.DeepEqual(was, now) {

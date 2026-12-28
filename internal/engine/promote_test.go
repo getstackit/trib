@@ -393,7 +393,7 @@ func TestServicesThatRunSomethingElse(t *testing.T) {
 	defer b.startRecording(context.Background(), "main")()
 	p.events = b.events
 	ended := time.Now().UTC()
-	if err := p.report(context.Background(), stage, PromotionReport{Past: []Promotion{
+	if err := p.report(context.Background(), stage, &PromotionReport{Past: []Promotion{
 		{Commit: "other", State: "refused", Ended: &ended}, {Commit: first, State: "done", Ended: &ended}}}); err != nil {
 		t.Fatal(err)
 	}
