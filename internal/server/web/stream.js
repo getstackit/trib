@@ -117,7 +117,8 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));
   plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === l.key))));
   // Labels get about a third of the width, so that the titles keep the rest.
-  const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines);
+  plan.stageHeight = parseFloat(getComputedStyle(lines).getPropertyValue("--stage-height"));
+  const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines, plan.stageHeight);
   log = log.map(line => line.labels ? { ...line, folded: view.open.has("labels") ? [] : foldLabels(line.labels, wide, room, chosen), all: view.open.has("labels") && foldLabels(line.labels, wide, room).length > 0 } : line);
   // What is at a commit already is above what is on its way there.
   for (const lane of plan.lanes) lane.down += rowsOf(log.find(line => line.labels?.some(o => o.key === lane.key)));
@@ -134,11 +135,11 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
 
 // measureIn returns how wide a label with some words is in a place, without drawing it there.
 let pen;
-function measureIn(place) {
+function measureIn(place, height) {
   const style = getComputedStyle(place), size = parseFloat(style.getPropertyValue("--label")) * parseFloat(getComputedStyle(document.documentElement).fontSize);
   pen ??= document.createElement("canvas").getContext("2d");
   pen.font = `700 ${size}px ${style.fontFamily}`;
-  return words => Math.min(128, pen.measureText(words).width + 8);
+  return words => Math.max(height, Math.min(128, pen.measureText(words).width + 8));
 }
 
 // tipOf says what a dot is.
