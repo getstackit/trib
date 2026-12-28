@@ -39,13 +39,14 @@ export function start(show) {
 }
 
 // follow goes after the work that a link has open, if it has moved on since.
-export function follow(upper, commits) {
+export function follow(view, upper, commits) {
   // An address has only the start of a hash.
   const picked = view.show.startsWith("commit ") && commits.find(c => `commit ${c.sha}`.startsWith(view.show));
-  if (picked) view.show = `commit ${picked.sha}`;
+  if (picked) return `commit ${picked.sha}`;
 
   const has = s => s.pieces.some(p => view.open.has(`piece ${p.name}`)), here = upper.find(s => s.key === view.show);
-  if (here && !view.find && !has(here)) view.show = upper.find(has)?.key ?? view.show;
+  if (here && !view.find && !has(here)) return upper.find(has)?.key ?? view.show;
+  return view.show;
 }
 
 // Move between lists, keeping expanded rows when the branch and its stages

@@ -294,3 +294,16 @@ export function stretches(data, pieces) {
       note: stuck ? "stopped" : broke.length ? `${list(broke)} failed` : paused ? `paused by ${paused.by}` : left != null ? `lands in ${about(left)}` : checking[0]?.ring ? `${checking[0].ring.passed}/${checking[0].ring.of} passed` : checking.length ? "lands if it passes" : "" },
   ];
 }
+
+// upperOf lists the stretches above the branch. Where work stops is only there if some did,
+// or if people are looking at it.
+export function upperOf(data, pieces, shown) {
+  if (!data.queue) return [];
+  const upper = stretches(data, pieces).filter(s => !(s.side || s.batches) || s.pieces.length || s.key === shown);
+  upper.find(s => s.key === "drafts").hasClosed = pieces.some(p => p.state === "closed");
+  // The workers run the checks, so they are shown with them.
+  upper.find(s => s.key === "checking").workers = Boolean(data.queue.worker?.pool);
+  // One without work takes a row, so that a quiet river is short. If nothing can land, each says so.
+  if (!data.queue.stopped && !data.queue.error && !data.queue.pause?.landing) for (const s of upper) if (!s.side && !s.batches && !s.pieces.length && !s.workers) s.folded = true;
+  return upper;
+}
