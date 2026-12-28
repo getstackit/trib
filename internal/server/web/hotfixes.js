@@ -1,6 +1,6 @@
 // Says which hotfixes there are, so that log.js and flow.js can draw them beside the branch.
 // They are on top of what an environment runs, and the branch gets them later.
-import { underWay } from "./promote.js";
+import { underWay } from "./deployment.js";
 import { length, list, pieceIs, short, since } from "./words.js";
 
 // baseOf is the place in data.commits that an environment parts from. That is what it runs,

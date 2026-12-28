@@ -2,10 +2,11 @@
 // destination. The watcher decides which commit qualifies, even after a rollback.
 import { runsHotfix } from "./hotfixes.js";
 import { more, releasesButton } from "./lists.js";
-import { checksOf, promotes } from "./parts.js";
+import { checksOf } from "./parts/checks.js";
+import { promotes } from "./parts.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
-import { offers } from "./promote.js";
+import { offers } from "./offers.js";
 import { troubled, why } from "./rows.js";
 import { el, plural, short } from "./words.js";
 

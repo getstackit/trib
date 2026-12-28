@@ -1,7 +1,7 @@
 // Draws how long checks take, each as a bar with a mark at the time that it usually takes. What
 // passed before and didn't run again is one line. It is given how long each took so far, and notes
 // that go below a check.
-import { printedBy } from "../parts.js";
+import { printedBy } from "./checks.js";
 import { el, length } from "../words.js";
 import { mark } from "./icon.js";
 

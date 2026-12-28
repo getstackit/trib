@@ -3,33 +3,14 @@
 import { more, runLink } from "./lists.js";
 import { messageOf } from "./message.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
-import { icon, mark } from "./parts/icon.js";
+import { checksOf } from "./parts/checks.js";
+import { icon } from "./parts/icon.js";
 import { chevron, dot, line } from "./parts/line.js";
 import { message } from "./parts/message.js";
 import { pullsOf, pullsShort } from "./parts/pull.js";
 import { proven, stagesOf } from "./parts/stages.js";
 import { view } from "./view.js";
 import { age, clock, el, isWeb, length, personOf, plural, short, since } from "./words.js";
-
-// check draws how one went. A note given for it is said instead, and nothing if that is empty.
-export function check(c, said) {
-  let note = c.state;
-  if (typeof said === "string") note = said;
-  else if (c.evidence) note = `skipped, evidence in ${short(c.evidence)}`;
-  else if (c.state === "running") note = `running for ${length(since(c.started))}`;
-  else if (c.seconds) note = `${c.state} in ${length(c.seconds)}`;
-  return el("li", c.state, mark(c.state), printedBy(c.name, c.tape), note ? el("span", "detail", note) : null);
-}
-
-// printedBy names a check. If trib watch has what it prints, picking the name shows that.
-export function printedBy(name, tape) {
-  if (!tape) return name;
-  const b = el("button", "fold printed", name);
-  b.type = "button";
-  b.dataset.show = b.dataset.key = `output ${tape}`;
-  b.title = `See what ${name} prints`;
-  return b;
-}
 
 function button(label, key) {
   const b = el("button", "fold", label);
@@ -100,9 +81,6 @@ export function offeredShort(o) {
     o.from.length && o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
     o.from.length && o.rest ? el("p", "detail newer", o.rest) : null);
 }
-
-// checksOf draws checks beside each other, because most of them only passed.
-export const checksOf = checks => checks?.length ? el("ul", "checks", ...checks.map(c => check(c))) : null;
 
 // pick is something in the history that people can pick, to see more of it.
 function pick(tag, className, key, ...children) {
