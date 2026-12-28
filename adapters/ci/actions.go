@@ -115,6 +115,7 @@ func (w workflow) read(file string, d *setup.Draft) {
 			continue
 		}
 		var before []string
+		var prepared *setup.Database // what the steps before need
 		for _, s := range j.Steps {
 			run := strings.TrimSpace(s.Run)
 			from := file + ", job " + w.Jobs.Content[i].Value
@@ -134,6 +135,15 @@ func (w workflow) read(file string, d *setup.Draft) {
 				continue
 			}
 			env, needs := s.environment(w.Env, j.Env)
+			store := len(j.Services) > 0 && storeWords.MatchString(run+" "+needs)
+			var db *setup.Database
+			if store && d.Shared {
+				var port string
+				if db, port = postgres(j.Services); db != nil && !strings.Contains(run, port) {
+					// A throwaway one has a port of its own. The quotes around the value end for it.
+					env, store = strings.ReplaceAll(env, port, `'"$PGPORT"'`), false
+				}
+			}
 			why := ""
 			switch {
 			case strings.Contains(run+needs, "${{"):
@@ -144,7 +154,7 @@ func (w workflow) read(file string, d *setup.Draft) {
 				why = "it needs the shell " + s.Shell
 			case background.MatchString(run):
 				why = "it starts something in the background, which can get in the way of other checks"
-			case len(j.Services) > 0 && storeWords.MatchString(run+" "+needs):
+			case store:
 				why = "it seems to need " + strings.Join(sorted(j.Services), " and ") + ", which trib doesn't start"
 			case machineWords.MatchString(run):
 				why = "it changes the machine it runs on"
@@ -158,12 +168,46 @@ func (w workflow) read(file string, d *setup.Draft) {
 			run = wrap(run, firstOf(s.Directory, j.Defaults.Run.Directory, w.Defaults.Run.Directory), env, s.Shell == "bash")
 			if isSetup {
 				before = append(before, run)
+				if db != nil {
+					prepared = db
+				}
 				continue
 			}
-			d.Add(setup.Check{Name: nameOf(s, first), Run: join(append(slices.Clone(before), run)), From: from})
+			if db == nil {
+				db = prepared
+			}
+			d.Add(setup.Check{Name: nameOf(s, first), Run: join(append(slices.Clone(before), run)), From: from, Postgres: db})
 		}
 	}
 }
+
+// postgres returns the database of a job that has a plain Postgres and nothing else beside it, and
+// the port that its steps find it on.
+func postgres(services map[string]yaml.Node) (db *setup.Database, port string) {
+	for _, node := range services {
+		var s struct {
+			Image string            `yaml:"image"`
+			Env   map[string]string `yaml:"env"`
+			Ports []string          `yaml:"ports"`
+		}
+		if len(services) > 1 || node.Decode(&s) != nil {
+			return nil, ""
+		}
+		image, tag, _ := strings.Cut(s.Image, ":")
+		if path.Base(image) != "postgres" || strings.Contains(s.Image+s.Env["POSTGRES_USER"]+s.Env["POSTGRES_DB"], "${{") {
+			return nil, ""
+		}
+		db = &setup.Database{User: firstOf(s.Env["POSTGRES_USER"], "postgres"), Version: postgresVersion.FindString(tag)}
+		db.Name = firstOf(s.Env["POSTGRES_DB"], db.User)
+		port = "5432"
+		if len(s.Ports) == 1 {
+			port, _, _ = strings.Cut(s.Ports[0], ":")
+		}
+	}
+	return db, port
+}
+
+var postgresVersion = regexp.MustCompile(`^\d+(\.\d+)?`)
 
 // environment returns the variables of a step as the start of a command, and their values.
 func (s step) environment(outer ...map[string]string) (prefix, values string) {
@@ -212,7 +256,7 @@ func join(runs []string) string {
 	}
 	lines := false
 	for i, r := range runs {
-		if strings.Contains(r, "\n") {
+		if strings.Contains(r, "\n") || strings.Contains(r, " #") { // a comment ends with its line
 			lines = true
 			runs[i] = "(\n" + r + "\n)"
 		} else if strings.HasPrefix(r, "cd ") || strings.HasPrefix(r, "export ") {

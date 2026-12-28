@@ -32,15 +32,21 @@ Nothing happens to the new repository yet. The watcher says that there is no
 
 ## 3. Write trib.yaml on a branch
 
-`trib init -dry-run` drafts it from the project's CI. The workers are shared and may
-have less memory than your CI, so look at these before you merge the draft.
+`trib init -shared` drafts it from the project's CI, for workers that have mise and Git but
+none of the project's tools. Add `-dry-run` to look at it first. Besides `trib.yaml` it writes
+what the checks need, and it changes no file that is there.
 
-- **Tools.** The workers have none of the project's tools. Pin them in `mise.toml`,
-  and the worker installs what a check needs. A database works as well, for example
-  with `"conda:postgresql"`.
-- **Memory.** Try the heaviest check alone and look at what it uses, which
-  `trib check` prints. A linter for Go can take 2 GB. `GOMEMLIMIT=1GiB GOGC=50` in front of
-  the command roughly halves that, and it gets slower.
+- **Tools.** Each check starts with `scripts/tools.sh`, which lets mise install the tools in
+  `mise.toml`. If the project has no such file, it gets one. If tools are missing in yours,
+  the command prints the lines to add. Pin those that say `latest`.
+- **A database.** If a job in GitHub Actions has a plain Postgres as its service, its checks start a
+  throwaway one of the same version with `scripts/postgres.sh`, on a port of its own. Checks
+  that need other services are listed, and left out.
+- **Memory.** golangci-lint gets `GOMEMLIMIT=1GiB GOGC=50`, which roughly halves the 2 GB that it
+  can take, and makes it slower. For other heavy checks, `trib check` prints what they use.
+
+Two things are left to you:
+
 - **Time limits.** The first run on a worker starts with empty caches and shares the
   CPUs with other checks. Expect several times what it takes on your machine, and
   raise limits that are inside a command, such as `golangci-lint run --timeout`.
@@ -50,7 +56,7 @@ have less memory than your CI, so look at these before you merge the draft.
 Commit it and look at the checks once:
 
 ```sh
-git add trib.yaml
+git add trib.yaml mise.toml scripts
 trib check
 ```
 

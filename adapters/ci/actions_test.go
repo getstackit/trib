@@ -112,3 +112,33 @@ func TestStepsStopAtTheFirstFailure(t *testing.T) {
 		t.Error("passes in a folder that isn't there")
 	}
 }
+
+// Shared workers have no database, so a check starts the one that its job has beside it.
+func TestDraftsAThrowawayPostgres(t *testing.T) {
+	for services, want := range map[string]string{
+		`{db: {image: 'postgres:17-alpine', env: {POSTGRES_USER: me, POSTGRES_DB: shop}, ports: ['5433:5432']}}`: "set -e\n(\nexport URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make migrate # first\n)\n(export URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make test-db)",
+		`{db: {image: 'postgis/postgis:17-3.5', ports: ['5433:5432']}}`:                                          "",
+		`{db: {image: postgres}, cache: {image: redis}}`:                                                         "",
+	} {
+		dir := t.TempDir()
+		os.MkdirAll(filepath.Join(dir, ".github/workflows"), 0o755)
+		text := "on: push\njobs:\n  all:\n    services: " + services + "\n    env: {URL: 'postgres://me@localhost:5433/shop'}\n" +
+			"    steps: [{run: 'make migrate # first'}, {run: make test-db}]\n"
+		if err := os.WriteFile(filepath.Join(dir, ".github/workflows/ci.yml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		d := setup.Draft{Shared: true}
+		if err := gitHubActions(os.DirFS(dir), &d); err != nil {
+			t.Fatal(err)
+		}
+		if want == "" {
+			if len(d.Checks) != 0 {
+				t.Errorf("%s: %+v", services, d.Checks)
+			}
+			continue
+		}
+		if len(d.Checks) != 1 || d.Checks[0].Run != want || *d.Checks[0].Postgres != (setup.Database{User: "me", Name: "shop", Version: "17"}) {
+			t.Errorf("%s: %+v", services, d.Checks)
+		}
+	}
+}

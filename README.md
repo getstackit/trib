@@ -131,6 +131,9 @@ batching, approvals and retries.
 ### Projects using mise
 
 To preview a project without writing files, use `trib init -dry-run`.
+If the project joins a TRIB that already runs, use `trib init -shared`. Its checks then get
+their tools from mise, a throwaway Postgres if CI has one, and a memory limit for golangci-lint.
+See [Add a project to a running TRIB](doc/src/add-project.md).
 It also suggests how to integrate with pre-commit, Husky, Lefthook, hk or
 an existing Git hook. `trib doctor` checks local configuration, mise availability,
 hooks and the most recently fetched watcher capabilities without running tasks. It also says

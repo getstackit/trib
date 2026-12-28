@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,7 @@ type Check struct {
 	Name, Run string
 	From      string // where it comes from
 	Mise      []string
+	Postgres  *Database // what it needs beside it, only for shared workers
 }
 
 type skipped struct{ run, from, why string }
@@ -29,6 +31,7 @@ type skipped struct{ run, from, why string }
 // Draft is what a project's files say about how to check it.
 type Draft struct {
 	Checks  []Check
+	Shared  bool // whether its checks run on workers that several projects share
 	skipped []skipped
 }
 
@@ -80,14 +83,14 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 	put := func(name string, data []byte) error {
 		if dry {
 			fmt.Fprintf(out, "would create %s\n", name)
-			if name == config.File {
+			if name == config.File || name == miseNames[0] {
 				fmt.Fprint(out, string(data))
 			}
 			return nil
 		}
 		return create(top, name, data)
 	}
-	var wrote []string
+	var wrote, notes []string
 	var d Draft
 	if _, err := top.Lstat(config.File); err == nil {
 		fmt.Fprintf(out, "%s is there already, so it stays as it is\n", config.File)
@@ -108,6 +111,24 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 			d.explain(out)
 			return fmt.Errorf("%w: write a %s yourself, such as\n\n%s", ErrNothing, config.File, example)
 		}
+		own := slices.Clone(d.Checks)
+		if d.Shared {
+			var more map[string]string
+			more, notes = d.share(top.FS())
+			for _, name := range slices.Sorted(maps.Keys(more)) {
+				if _, err := top.Lstat(name); err == nil {
+					fmt.Fprintf(out, "%s is there already, so it stays as it is\n", name)
+					continue
+				}
+				if err := put(name, []byte(more[name])); err != nil {
+					return err
+				}
+				if !dry {
+					fmt.Fprintf(out, "wrote %s\n", name)
+				}
+				wrote = append(wrote, name)
+			}
+		}
 		data, err := d.file()
 		if err != nil {
 			return err
@@ -118,7 +139,7 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 		if !dry {
 			fmt.Fprintf(out, "wrote %s with %s:\n", config.File, count(len(d.Checks), "check"))
 		}
-		for _, c := range d.Checks {
+		for _, c := range own {
 			fmt.Fprintf(out, "  %s\n      %s\n", c.Name, FirstLine(c.Run))
 		}
 		wrote = append(wrote, config.File)
@@ -142,6 +163,9 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 	}
 	d.explain(out)
 	if dry {
+		if len(notes) > 0 {
+			fmt.Fprintf(out, "\nto look at:\n     %s\n", strings.Join(notes, "\n     "))
+		}
 		fmt.Fprintln(out, "preview only, no files changed")
 		return nil
 	}
@@ -169,7 +193,10 @@ Next:
 			fmt.Fprintln(out, "     "+warning)
 		}
 	}
-	if slices.ContainsFunc(d.Checks, func(c Check) bool { return len(c.Mise) == 0 && strings.Contains(c.Run, "mise ") }) {
+	for _, note := range notes {
+		fmt.Fprintln(out, "     "+note)
+	}
+	if !d.Shared && slices.ContainsFunc(d.Checks, func(c Check) bool { return len(c.Mise) == 0 && strings.Contains(c.Run, "mise ") }) {
 		fmt.Fprint(out, `     mise only runs in folders that it trusts, and trib's are in your cache. Allow them with
        mise settings add trusted_config_paths ~/.cache/trib    (macOS: ~/Library/Caches/trib)
 `)
@@ -275,7 +302,8 @@ func count(n int, what string) string {
 
 // FirstLine is enough of a command to recognize it by.
 func FirstLine(s string) string {
-	line, more, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(s), "set -e\n"), "\n")
+	s = strings.TrimPrefix(strings.TrimSpace(s), "set -e\n")
+	line, more, _ := strings.Cut(s, "\n")
 	if more != "" {
 		line += " ..."
 	}
