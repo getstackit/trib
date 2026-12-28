@@ -464,3 +464,73 @@ func TestPuttingThePromotedVersionBack(t *testing.T) {
 		t.Errorf("won't put it back: %s", said)
 	}
 }
+
+// The latest request may have an answer while an earlier deployment still needs one.
+func TestRefusalDuringDeployment(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		name := "finish"
+		if replace {
+			name = "replace"
+		}
+		t.Run(name, func(t *testing.T) {
+			a, b, _, _, first := withDeploys(t)
+			b.earlyRun("fast", "staging", "production")
+			b.deploying("deploying")
+			b.events = newRecorder(b.repo, "main")
+			p := promoter{Trib: b.Trib, branch: "main"}
+			round := func() PromotionReport {
+				t.Helper()
+				if err := p.round(t.Context(), 0); err != nil {
+					t.Fatal(err)
+				}
+				rep, err := b.repo.promotions("production")
+				if err != nil {
+					t.Fatal(err)
+				}
+				return rep
+			}
+			a.asks(first, first)
+			original := round().Past[0]
+			if !original.Started {
+				t.Fatalf("not started: %+v", original)
+			}
+			id, err := a.ask(t.Context(), "production", Ask{From: first, Commit: first, Time: time.Now().Add(-2 * AskFresh)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rep := round()
+			if rep.answer(id).State != PromotionStateRefused || rep.answer(original.ID).State != PromotionStateDeploying {
+				t.Fatalf("after refusal: %+v", rep.Past)
+			}
+			want := PromotionStateDone
+			if replace {
+				a.asks(first, first)
+				want = PromotionStateFailed
+			}
+			b.deploying("deployed")
+			rep = round()
+			if got := rep.answer(original.ID); got.State != want || got.Ended == nil || rep.answer(id).State != PromotionStateRefused {
+				t.Fatalf("want original %s and refusal preserved: %+v", want, rep.Past)
+			}
+			if replace && (rep.Past[0].State != PromotionStateDone || !strings.Contains(rep.answer(original.ID).Why, "instead")) {
+				t.Errorf("replacement: %+v", rep.Past)
+			}
+			if !p.changedSince(Stage{Name: "production", Deploy: []string{"test"}}, original.Accepted) {
+				t.Error("the environment did not notice the deployment")
+			}
+		})
+	}
+}
+
+func TestTrimmingRefusalsKeepsTheDeployment(t *testing.T) {
+	rep := PromotionReport{Past: make([]Promotion, keepPromotions)}
+	refused := Promotion{State: PromotionStateRefused}
+	for i := range rep.Past {
+		rep.Past[i] = refused
+	}
+	rep.Past[len(rep.Past)-1] = Promotion{ID: "original", State: PromotionStateDeploying}
+	rep.record(refused)
+	if got := rep.active(); got == nil || got.ID != "original" || len(rep.Past) >= keepPromotions {
+		t.Fatalf("active %+v after trimming to %d", got, len(rep.Past))
+	}
+}

@@ -19,7 +19,7 @@ func (p *promoter) askItself(ctx context.Context, config *Config, ref string, st
 		return nil
 	}
 	rep, err := p.repo.promotions(stage.Name)
-	if err != nil {
+	if err != nil || rep.active() != nil {
 		return err
 	}
 	// A request that nobody has answered, or a deployment under way, comes first. Otherwise a
