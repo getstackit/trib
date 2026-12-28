@@ -16,6 +16,11 @@ checks:
     mise: fmt:check
     anywhere: true
     files: [mise.toml, "**/*.go"]
+  # A check that lacks a file only says that it doesn't exist. This says which check needs it.
+  inputs:
+    mise: test:inputs
+    anywhere: true
+    files: ["!*.md", "!LICENSE", "!.github", "!doc/src", "!doc/vhs"]
   # In the same checkout, lint can reuse packages built by vet. Go also needs a file of each
   # folder that it builds in, but not what is in them, so these are ones that hardly ever change.
   # Without one for a new go:embed, vet fails here.
@@ -67,7 +72,7 @@ checks:
   # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core
-    files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!adapters/trib-*/**", "!adapters/internal"]
+    files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!internal/integration/inputs", "!adapters/trib-*/**", "!adapters/internal"]
     tests: junit.xml
     anywhere: true
   page:
@@ -98,7 +103,7 @@ checks:
 
 stages:
   - name: fast
-    checks: [format, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
+    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
   - name: soak
     checks: [soak, races]
   - name: staging

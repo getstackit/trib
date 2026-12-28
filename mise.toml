@@ -73,6 +73,10 @@ run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --ju
 description = "Check that EVENTS.md has every event and field"
 run = "go test -vet=off ./doc"
 
+[tasks."test:inputs"]
+description = "Check that trib.yaml gives each check the files that its Go packages need"
+run = "go test -vet=off ./internal/integration/inputs"
+
 [tasks."test:docs"]
 description = "Build the docs site and fail on what is broken, such as a link that leads nowhere"
 dir = "doc"
