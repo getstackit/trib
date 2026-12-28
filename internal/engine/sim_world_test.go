@@ -30,7 +30,7 @@ type simOptions struct {
 	groups               int  // batches of work tried at once
 	ahead                bool // the next batch is tried on top of the one that runs
 	risk                 bool // a hook says how risky work is
-	gated                bool // nothing lands without its answer, and it can ask for an approval
+	gated                bool // nothing lands without its answer, and it can ask for an approval and more checks
 	quarantines, reverts bool // what the watcher does about a broken main
 	declared             bool // checks say which files they need
 	quick                bool // one of those takes much less time than the other
@@ -86,6 +86,7 @@ type world struct {
 	nth           map[string]int
 	codes         map[string]code
 	moves         []move
+	deeper        map[string]bool // work that the risk hook wants the check deep for
 	publications  [][]pushed
 	extra         []*work              // what nobody looks after yet, as after a push right before the watcher's
 	watcher       string               // the clone of the newest watcher

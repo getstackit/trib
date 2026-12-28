@@ -36,6 +36,8 @@ type Risk struct {
 	Hook string `json:"hook,omitempty"` // the one that said so
 	// Approval is why the work is held, until the hook leaves this out.
 	Approval string `json:"approval,omitempty"`
+	// Checks are what the work has to pass besides the usual checks.
+	Checks []string `json:"checks,omitempty"`
 }
 
 // reviewed is what the hook hears about the pull requests of some work.
@@ -117,7 +119,15 @@ func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error
 			return &Verdict{Why: why, Reason: ReasonRiskUnknown}, nil
 		}
 	}
-	if !ok || k.Approval == "" {
+	if !ok {
+		return nil, nil
+	}
+	for _, name := range k.Checks {
+		if _, known := settings.Checks[name]; !known {
+			return &Verdict{Why: fmt.Sprintf("the risk hook asks for the check %q, which trib.yaml on %s doesn't have", name, l.branch), Reason: ReasonRiskUnknown}, nil
+		}
+	}
+	if k.Approval == "" {
 		return nil, nil
 	}
 	reason := ReasonNeedsApproval
@@ -125,6 +135,39 @@ func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error
 		reason = ReasonNeedsPull
 	}
 	return &Verdict{Why: "the risk hook holds it: " + k.Approval, Reason: reason}, nil
+}
+
+// asks returns the checks that the project's hook wants for some work.
+func (l *lander) asks(work []Request) (names []string) {
+	if l.hotfix != "" {
+		return nil
+	}
+	for _, q := range work {
+		for _, name := range l.report.Risks[q.SHA].Checks {
+			if !q.special() && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
+}
+
+// stageFor returns the stage that some work has to pass before it lands, with those checks.
+func (l *lander) stageFor(config *Config, head string, work []Request) (Stage, error) {
+	stage, err := l.stageOf(config, head, work[0].skipped)
+	if err != nil {
+		return stage, err
+	}
+	for _, name := range l.asks(work) {
+		if slices.Contains(stage.Checks, name) {
+			continue
+		}
+		if _, ok := config.Checks[name]; !ok {
+			return stage, fmt.Errorf("the risk hook asks for the check %q, which the trib.yaml of this work doesn't have", name)
+		}
+		stage.Checks = append(slices.Clip(stage.Checks), name)
+	}
+	return stage, nil
 }
 
 // askRisk takes in what the hook said, and asks it about what is new in line.
@@ -161,7 +204,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 			answered := map[string]bool{}
 			for _, w := range a.Work {
 				if told, ok := r.about[w.Commit]; ok && contains(requests, w.Commit) {
-					known[w.Commit] = Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone, Told: told, Hook: name, Approval: oneLine(w.Approval, 300)}
+					known[w.Commit] = Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: name, Approval: oneLine(w.Approval, 300)}
 					answered[w.Commit] = true
 					delete(r.mute, w.Commit)
 				}
@@ -287,6 +330,9 @@ func (r Risk) String() string {
 	s := "risk: " + r.Level
 	if r.Reason != "" {
 		s += ", " + r.Reason
+	}
+	if len(r.Checks) > 0 {
+		s += ", has to pass " + strings.Join(r.Checks, ", ") + " too"
 	}
 	if r.Alone {
 		s += " (tested by itself)"

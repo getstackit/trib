@@ -705,7 +705,7 @@ func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error
 		a.outcome = &failedLanding{why: err.Error()}
 		return nil, nil
 	}
-	stage, err := l.stageOf(config, head, a.work[0].skipped)
+	stage, err := l.stageFor(config, head, a.work)
 	if err != nil {
 		a.outcome = &failedLanding{why: err.Error()}
 		return nil, nil
@@ -832,7 +832,11 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	} else if err != nil && f == nil {
 		return nil, err
 	}
-	if a.head != head {
+	// The hook may have been asked again meanwhile. What passed still counts for the next try.
+	more := slices.ContainsFunc(l.asks(a.work), func(name string) bool {
+		return !slices.ContainsFunc(p.checks, func(c plannedCheck) bool { return c.name == name })
+	})
+	if a.head != head || more {
 		a.outcome = overtaken{}
 		return nil, nil
 	}
@@ -960,10 +964,15 @@ func (l *lander) passes(head string, c plannedCheck) bool {
 	if l.live.distrusts(c.name) {
 		return false
 	}
+	// Nobody may have run a check here that only some work has to pass.
+	usual := slices.Contains(stage.Checks, c.name)
+	if !usual {
+		stage.Checks = []string{c.name}
+	}
 	p, err := l.planCommit(head, config, stage)
 	return err == nil && !slices.ContainsFunc(p.checks, func(b plannedCheck) bool {
 		return b.name == c.name && l.doubts(b)
-	}) && (p.tagged == head || slices.ContainsFunc(p.checks, func(b plannedCheck) bool {
+	}) && (usual && p.tagged == head || slices.ContainsFunc(p.checks, func(b plannedCheck) bool {
 		return b.name == c.name && (b.evidence != "" || l.didPass(b))
 	}))
 }

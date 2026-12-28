@@ -145,6 +145,13 @@ func (p *party) risk(cmd *exec.Cmd) error {
 		if p.gated {
 			// People take a while, and so does a program that knows what to do.
 			r := adapter.Risk{Commit: w.Commit, Level: "some", Alone: p.chance(30, "alone", w.Commit)}
+			if p.later && p.chance(30, "checks", w.Commit) {
+				p.count("work with more checks")
+				r.Checks = []string{"deep"}
+				p.mu.Lock()
+				p.deeper[w.Commit] = true
+				p.mu.Unlock()
+			}
 			if p.chance(20, "approval", w.Commit, now) {
 				p.count("work held by the risk hook")
 				r.Approval = "somebody has to look at it"

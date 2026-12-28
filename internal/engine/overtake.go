@@ -251,7 +251,7 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 	if err != nil {
 		return nil, nil // landing it says what is wrong
 	}
-	stage, err := config.Stage(o.stage)
+	stage, err := o.stageFor(config, o.head, []Request{q})
 	if err != nil || stage.Environment != "" {
 		return nil, nil
 	}

@@ -44,8 +44,17 @@ echo "{\"work\": [{\"commit\": \"$commit\", \"level\": \"$review\"}]}"
 `,
 		"trib-hook-careful": `#!/bin/sh
 printf '{"work": ['
-tr '{' '\n' | sed -n 's/.*"commit":"\([0-9a-f]*\)".*"files":\["\([a-z/]*\)"\].*/\1 \2/p' | while read -r commit file; do
+(cat; echo) | tr '{' '\n' | sed -n 's/.*"commit":"\([0-9a-f]*\)".*"files":\["\([a-z/]*\)"\].*/\1 \2/p' | while read -r commit file; do
 	case $file in pay) more=', "approval": "it is about money"' ;; *) more= ;; esac
+	echo "$comma{\"commit\": \"$commit\", \"level\": \"some\"$more}"
+	comma=,
+done
+echo ']}'
+`,
+		"trib-hook-scan": `#!/bin/sh
+printf '{"work": ['
+(cat; echo) | tr '{' '\n' | sed -n 's/.*"commit":"\([0-9a-f]*\)".*"files":\["\([a-z/]*\)"\].*/\1 \2/p' | while read -r commit file; do
+	case $file in pay|leak) more=', "checks": ["security"]' ;; odd) more=', "checks": ["nothing"]' ;; *) more= ;; esac
 	echo "$comma{\"commit\": \"$commit\", \"level\": \"some\"$more}"
 	comma=,
 done

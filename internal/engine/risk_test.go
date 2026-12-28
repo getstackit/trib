@@ -192,6 +192,70 @@ func TestNothingOvertakesPastTheRiskHook(t *testing.T) {
 	}
 }
 
+// Work has to pass the checks that the hook names, and other work doesn't run them.
+func TestTheRiskHookAddsChecks(t *testing.T) {
+	a, b := twoMachines(t)
+	a.write("trib.yaml", strings.ReplaceAll(`checks:
+  good: echo good >> LOG
+  security: echo security >> LOG; if test -e leak; then echo it has a secret; exit 1; fi
+stages: [{name: fast, checks: [good]}]
+hooks: {risk: scan}
+`, "LOG", a.log))
+	a.git("commit", "-q", "-am", "ask for a scan")
+	a.git("push", "-q", "origin", "main")
+	if err := b.run(); err != nil {
+		t.Fatal(err)
+	}
+	a.ran()
+	_, turn := b.watcher()
+	files := func() string { return a.remote("ls-tree", "-r", "--name-only", "main") }
+	hand := func(file string) { a.work(file, file, "1\n"); a.handOver() }
+
+	hand("plain")
+	eventually(t, "ordinary work lands", func() bool { turn(); return strings.Contains(files(), "plain") })
+	if ran := a.ran(); strings.Contains(ran, "security") {
+		t.Errorf("ran %s for work that needs no scan", ran)
+	}
+	hand("pay")
+	eventually(t, "work that was scanned lands", func() bool { turn(); return strings.Contains(files(), "pay") })
+	if ran := a.ran(); !strings.Contains(ran, "security") {
+		t.Errorf("ran only %s", ran)
+	}
+	if message := a.remote("log", "-1", "--format=%B", "main"); !strings.Contains(message, "security") {
+		t.Errorf("the landing has no evidence of the scan:\n%s", message)
+	}
+	hand("leak")
+	hand("odd")
+	hand("other")
+	eventually(t, "the rest is decided", func() bool {
+		turn()
+		q := a.queued().Requests
+		return strings.Contains(files(), "other") && len(q) == 2 && slices.ContainsFunc(q, func(q Request) bool { return q.State == "returned" })
+	})
+	for _, q := range a.queued().Requests {
+		want, reason := "security failed", ReasonCheckFailed
+		if q.Branch == "odd" {
+			want, reason = `asks for the check "nothing"`, ReasonRiskUnknown
+		}
+		if !strings.Contains(q.Why, want) || q.Reason != reason {
+			t.Errorf("%s is %s for %s: %s", q.Branch, q.State, q.Reason, q.Why)
+		}
+	}
+	if got := files(); strings.Contains(got, "leak") || strings.Contains(got, "odd") {
+		t.Errorf("landed\n%s", got)
+	}
+}
+
+func TestWhichChecksTheRiskHookAsksFor(t *testing.T) {
+	l := &lander{report: QueueReport{Risks: map[string]Risk{"a": {Checks: []string{"x"}}, "b": {Checks: []string{"x", "y"}}}}}
+	if got := l.asks([]Request{{SHA: "a"}, {SHA: "b"}, {SHA: "c"}}); !slices.Equal(got, []string{"x", "y"}) {
+		t.Errorf("asks for %v", got)
+	}
+	if got := l.asks([]Request{{SHA: "a", reverts: "c"}}); got != nil {
+		t.Errorf("asks for %v of what trib reverts", got)
+	}
+}
+
 // The hook hears who reviewed what, and again once somebody has.
 func TestTheRiskHookHearsOfReviews(t *testing.T) {
 	a, b := withForge(t, "hooks: {risk: reviews}\n")

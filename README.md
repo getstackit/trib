@@ -3168,6 +3168,7 @@ It prints what it makes of them:
 - `level` can be any short text, and `reason` is optional. `trib status` and the page show
   them, and nothing else depends on them.
 - With `approval`, trib holds the work, and shows that text as the reason. See below.
+- With `checks`, the work has to pass those checks too before it lands. See below.
 - With `alone`, the work is tested by itself, so that it can't sink a batch of safer work if
   it fails. It still lands by the same rules, and at the same place in line.
 - Work waits up to 10 seconds for its answer, and is then tested as usual. If the program
@@ -3187,6 +3188,22 @@ trib asks again when a pull request is opened or its reviews change, and every 5
 goes on once the answer leaves `approval` out. That can also depend on something trib doesn't know, such
 as a sign-off in another tool. An open pull request [needs an approval](#asking-for-a-persons-approval)
 of its own as well.
+
+#### Letting it ask for more checks
+
+Some work needs checks that would be too slow or too costly for all of it, such as a security scan. Define the
+check in `trib.yaml`. It doesn't have to be in any stage. Then the hook can name it:
+
+```json
+{"work": [{"commit": "9ab2…", "level": "high", "checks": ["security-scan"]}]}
+```
+
+That work has to pass `security-scan` besides the usual checks before it lands, and is tested by itself.
+trib runs it once the work is handed over, so nobody has to know about it before. As with every check, its command comes from the `trib.yaml` in the
+work. If yours must not be changed on the way, let the hook ask for an approval of work that changes `trib.yaml`.
+trib holds the work if `trib.yaml` on main has no check of that name.
+
+#### Requiring its answer
 
 If work must never land without asking, say so:
 

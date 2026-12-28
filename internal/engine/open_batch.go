@@ -110,7 +110,7 @@ func (g *groups) tryPreview(head string, waiting []Request) {
 		g.discardPreview()
 		return
 	}
-	stage, err := g.stageOf(config, m.head, nil)
+	stage, err := g.stageFor(config, m.head, m.merges.requests())
 	if err != nil || stage.Environment != "" {
 		g.discardPreview()
 		return

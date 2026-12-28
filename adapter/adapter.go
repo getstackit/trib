@@ -397,6 +397,9 @@ type Risk struct {
 	// asks again once the reviews change, and every few minutes. The work goes on when the
 	// answer leaves this out.
 	Approval string `json:"approval,omitempty"`
+	// Checks are names of checks in trib.yaml that the work has to pass before it lands,
+	// besides the usual ones. It is then tested by itself.
+	Checks []string `json:"checks,omitempty"`
 }
 
 // PromotionRequest asks a hook about a change to one destination. The same
