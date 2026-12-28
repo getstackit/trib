@@ -1798,6 +1798,10 @@ production runs 5db743e8, and it passed there
   repository. So you need no access to where things run, but you do need to be able to push refs
   other than branches. `trib status` says how it goes, and [`trib releases`](#what-went-out) what went
   out before.
+- If a service there runs something that nobody promoted, as after a change to its settings,
+  `trib status` and the page say so. The page has a button that puts the promoted version back, and
+  `trib status` the command for it. They also show a deployment that something else started and that
+  waits for a person where you deploy, if the adapter can tell.
 - Anyone who can push that can promote, agents too, and the name is the one in their git
   settings.
 

@@ -448,13 +448,16 @@ or after 5 if the adapter only fails.
 An adapter can also answer what runs there, which trib asks every two minutes. If a service
 runs something else than the last promotion put there, `trib status` says so. trib doesn't change it.
 An adapter that can't tell exits with an error, as for any question it doesn't know.
+A service can also have `held`: the newest deployment that something else than trib started and
+that waits there for a person's approval, with its `commit` and `url`. trib shows that too, except on
+a stage with `automatic`, where the cloud's own deployments are only in the way.
 
 ```json
 {"version": 1, "ask": "running", "stage": "production"}
 ```
 
 ```json
-{"services": [{"name": "page", "commit": "5db743e8…"}, {"name": "watcher", "commit": "1f0aa9c2…"}]}
+{"services": [{"name": "page", "commit": "5db743e8…"}, {"name": "watcher", "commit": "1f0aa9c2…", "held": {"commit": "9496ae46…", "url": "https://…"}}]}
 ```
 
 **With Railway:**

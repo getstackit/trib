@@ -103,14 +103,31 @@ func (r railway) running(ctx context.Context, req adapter.RunningRequest, servic
 		if err != nil {
 			return a, err
 		}
+		var held *adapter.Held
 		for _, e := range all.Edges {
-			if d := e.Node; (d.Status == "SUCCESS" || d.Status == "SLEEPING") && d.Meta.CommitHash != "" {
-				a.Services = append(a.Services, adapter.Service{Name: name, Commit: d.Meta.CommitHash})
+			d := e.Node
+			if d.Meta.CommitHash == "" {
+				continue
+			}
+			if d.Status == "SUCCESS" || d.Status == "SLEEPING" {
+				if held != nil && held.Commit == d.Meta.CommitHash {
+					held = nil
+				}
+				a.Services = append(a.Services, adapter.Service{Name: name, Commit: d.Meta.CommitHash, Held: held})
 				break
+			}
+			// Railway does this if it doesn't know who pushed, such as an app.
+			if d.Status == "NEEDS_APPROVAL" && held == nil {
+				held = &adapter.Held{Commit: d.Meta.CommitHash, URL: link(at, name, d.ID)}
 			}
 		}
 	}
 	return a, nil
+}
+
+// link is where a person sees a deployment.
+func link(at api.Place, service, id string) string {
+	return fmt.Sprintf("https://railway.com/project/%s/service/%s?environmentId=%s&id=%s", at.ProjectID, at.Services[service], at.EnvironmentID, id)
 }
 
 func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services []string) (a adapter.DeployAnswer, err error) {
@@ -137,7 +154,7 @@ func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services
 			continue
 		}
 		a.State = state
-		a.URL = fmt.Sprintf("https://railway.com/project/%s/service/%s?environmentId=%s&id=%s", at.ProjectID, at.Services[name], at.EnvironmentID, d.ID)
+		a.URL = link(at, name, d.ID)
 		a.Why = fmt.Sprintf("%s is %s", name, strings.ToLower(strings.ReplaceAll(d.Status, "_", " ")))
 		if state == adapter.Failed && i > 0 {
 			a.Why += fmt.Sprintf(", but %s already runs %.8s", strings.Join(services[:i], " and "), req.Commit)

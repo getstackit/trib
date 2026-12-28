@@ -423,4 +423,44 @@ func TestServicesThatRunSomethingElse(t *testing.T) {
 	if got := look(first); len(got) > 0 {
 		t.Errorf("still complains about %v", got)
 	}
+	look(first + `", "held": {"commit": "0123456789", "url": "https://example.com/1"}, "x": "`)
+	if rep, err := b.repo.promotions("production"); err != nil || len(rep.Strays) > 0 || len(rep.Held) != 1 || !strings.Contains(rep.Held[0].String(), "01234567 for watcher") {
+		t.Errorf("%+v, %v", rep, err)
+	}
+	stage.Automatic = true
+	look(first + `", "held": {"commit": "0123456789"}, "x": "`)
+	if rep, err := b.repo.promotions("production"); err != nil || len(rep.Held) > 0 {
+		t.Errorf("complains about what is only in the way: %+v, %v", rep.Held, err)
+	}
+}
+
+func TestPuttingThePromotedVersionBack(t *testing.T) {
+	a, b, _, _, first := withDeploys(t)
+	stop := b.watch()
+	eventually(t, "production passes", func() bool { return a.shared("confidence/production") == first })
+	stop()
+	ended := time.Now().UTC()
+	rep := PromotionReport{Past: []Promotion{{Commit: first, State: PromotionStateDone, Ended: &ended}}}
+	again := func() string {
+		t.Helper()
+		data, err := json.Marshal(rep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.repo.publish(t.Context(), protocol.Done+"production", string(data), true); err != nil {
+			t.Fatal(err)
+		}
+		a.out.Reset()
+		if err := a.Promote(t.Context(), PromoteOptions{Branch: "main", Stage: "production", Commit: first, From: first, Wait: WaitOptions{NoWait: true}}); err != nil {
+			t.Fatal(err)
+		}
+		return a.out.String()
+	}
+	if said := again(); !strings.Contains(said, "already runs") {
+		t.Errorf("deploys what runs: %s", said)
+	}
+	rep.Strays = []Stray{{Service: "watcher", Commit: "0123456789", Wants: first}}
+	if said := again(); !strings.Contains(said, "asked for") {
+		t.Errorf("won't put it back: %s", said)
+	}
 }

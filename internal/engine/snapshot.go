@@ -102,6 +102,8 @@ type EnvironmentSnapshot struct {
 	Hotfix *HotfixLine `json:"hotfix,omitempty"`
 	// Strays are the services that run something that nobody promoted.
 	Strays []Stray `json:"strays,omitempty"`
+	// Held are deployments that trib didn't start and that wait for a person.
+	Held []HeldDeployment `json:"held,omitempty"`
 }
 
 func (t *Trib) Snapshot(ctx context.Context, branch string) (*Snapshot, error) {
@@ -190,7 +192,7 @@ func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*E
 	if err != nil {
 		return nil, err
 	}
-	e.Promotions, e.Strays = rep.Past[:min(len(rep.Past), recentPromotions)], rep.Strays
+	e.Promotions, e.Strays, e.Held = rep.Past[:min(len(rep.Past), recentPromotions)], rep.Strays, rep.Held
 	if _, e.Running, err = t.repo.tag(stage.EnvironmentTag()); err != nil {
 		return nil, err
 	}

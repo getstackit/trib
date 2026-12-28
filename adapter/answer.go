@@ -193,6 +193,9 @@ func (a RunningAnswer) check() error {
 		if s.Name == "" || s.Commit == "" {
 			return fmt.Errorf("service %d has no name or no commit", i+1)
 		}
+		if s.Held != nil && s.Held.Commit == "" {
+			return fmt.Errorf("what is held for service %d has no commit", i+1)
+		}
 	}
 	return nil
 }
