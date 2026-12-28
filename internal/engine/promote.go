@@ -103,6 +103,7 @@ type Promotion struct {
 	Ask
 	ID     string           `json:"id"`               // of the commit that holds the Ask
 	Review *PromotionReview `json:"review,omitempty"` // hook evidence at the decision
+	Plan   string           `json:"plan,omitempty"`   // commit supplying the deployment instructions
 	// State is deploying, done, failed or refused. Done means that it runs there, and
 	// not that it passed the stage's checks.
 	State    PromotionState `json:"state"`
@@ -518,7 +519,6 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	if now.Ended != nil {
 		return nil
 	}
-	was := now
 	if now.ID == "" {
 		now = Promotion{Ask: asked, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
 		why, err := p.refuse(config, ref, stage, asked)
@@ -552,21 +552,37 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 			// Many at once, because an event has to carry the whole list whenever some go.
 			rep.Past = rep.Past[:keepPromotions*9/10]
 		}
-		// This has to be known before anything starts, or trib would start it again.
-		if err := p.report(ctx, stage, &rep); err != nil {
+		if now.Ended != nil {
+			fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
+			return p.report(ctx, stage, &rep)
+		}
+	}
+	// Current policy decides whether to accept. The candidate decides how
+	// to deploy, including when it needs just one adapter.
+	unplanned := now.Plan == ""
+	plan, deploy, err := p.deploymentPlan(config, ref, stage, &now)
+	if err != nil {
+		return err
+	}
+	if unplanned {
+		// Also pin the plan of an older watcher's unfinished promotion.
+		if now.Started && now.Rollout == nil && plan.RollsOut(deploy) {
+			now.end(PromotionStateFailed, "an adapter already started this deployment; check it before starting the candidate's steps", time.Now().UTC())
+		}
+		if err := p.keep(ctx, stage, &rep, now); err != nil {
 			return err
 		}
-		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
 		if now.Ended != nil {
 			return nil
 		}
-		was = now
+		fmt.Fprintf(p.out, "%s: %s\n", stage.Name, now)
 	}
-	if config.RollsOut(stage) {
-		return p.rollOut(ctx, config, ref, stage, rep, now)
+	if now.Rollout != nil || plan.RollsOut(deploy) {
+		return p.rollOut(ctx, plan, ref, stage, plan.InOrder(deploy.Deploy), rep, now)
 	}
-	observation := deploymentObservation{adapter: stage.Deploy[0]}
-	observation.deployErr = p.repo.askAdapter(ctx, "trib-deploy-"+stage.Deploy[0], adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
+	was := now
+	observation := deploymentObservation{adapter: deploy.Deploy[0]}
+	observation.deployErr = p.repo.askAdapter(ctx, "trib-deploy-"+observation.adapter, adapter.DeployRequest{Version: adapter.Version, Ask: "deploy",
 		Stage: stage.Name, Commit: now.Commit, Since: now.Accepted, With: now.With}, &observation.answer)
 	if ctx.Err() != nil {
 		return nil // whoever comes next goes on from here
