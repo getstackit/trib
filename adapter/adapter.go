@@ -53,6 +53,8 @@ type StacksAnswer struct {
 type StackedBranch struct {
 	Name string `json:"name"`
 	On   string `json:"on"`
+	// Locked says why the branch must not land yet, if somebody locked it in the tool.
+	Locked string `json:"locked,omitempty"`
 }
 
 // PullsRequest asks which pull requests are open, and what people said about them.

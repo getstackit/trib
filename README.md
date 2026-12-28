@@ -696,9 +696,10 @@ ignore: ["*.md"]
 
 - A setting of a check, a stage, an adapter or a hook has that in front, without the name of
   the check or stage: `checks.files`, `stages.notice`, `adapters.stacks`, `hooks.broken`.
-- `trib status`, the page and `trib events` say what `trib watch` goes without. That ends by
-  itself once it runs a version that knows the setting. `trib commit` says the same about the
-  version that you run.
+- `trib status` says what `trib watch` goes without, if it would use that. That ends by itself
+  once it runs a version that knows the setting. `trib events` has when it began and ended.
+  `trib commit` says the same about the version that you run. `trib status` also says which of
+  these settings `trib watch` knows by now, so that you can take them out of `optional`.
 - Some settings can't be optional, such as `approval` and `adapters.forge`: work could land that
   should have waited. A version that knows them refuses a file that says otherwise. One that
   doesn't know them can't, so change `trib.yaml` with the version that the setting came with.
@@ -1642,8 +1643,10 @@ That can be `trib land`, changing the pull request's base, or waiting for the wa
 **Seeing it on GitHub.** Run the watcher with `-land -forge-status https://your-dashboard.example`,
 and each open pull request gets a check called `trib` that says where it stands: that it waits for
 an approval, how many are before it in line, how many of its checks have passed, why it was handed
-back, or which commit it landed as. The check has the comments that make sense then, and
-a link to the dashboard. Use one without secrets, since everybody who sees the repository sees it.
+back, or which commit it landed as. If an agent or a person already ran checks with
+`trib commit`, it says so before the work is queued, with who ran each one. That is what the
+commits say, by the same rules as when landing: a pass only counts for the files it was for. The
+check has the comments that make sense then, and a link to the dashboard. Use one without secrets, since everybody who sees the repository sees it.
 
 Only a GitHub App may write checks, so give it read and write access to `checks`. With another login
 that may write commit statuses, trib uses one of those, `TRIB / main`. If it may do neither, trib
@@ -2505,6 +2508,8 @@ For a standalone password-protected page, set `TRIB_METRICS_TOKEN` to a
 separate random secret of at least 20 characters. This lets a scraper read only
 `GET /metrics`. Put the same token in the scraper's credentials file. Use HTTPS
 when scraping across a network.
+
+<!-- not tested: settings of Prometheus -->
 
 ```yaml
 scrape_configs:

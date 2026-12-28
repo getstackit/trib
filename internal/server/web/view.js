@@ -1,3 +1,4 @@
+// @ts-check
 // Keeps what someone looks at in the page's address, so that a reload, the back button
 // and a link all bring it back. Only what people do changes it. News never does.
 
@@ -6,6 +7,7 @@ import { below, layout, parse, root, write } from "./address.js";
 // show is what someone picked in the river, "promote" for what a promotion would change, or
 // "events" if it is nothing. A promotion is about a stage and a commit. Open has the keys of
 // what someone opened, by is what all work is grouped by, me is whose work stands out, code is whose code is in the drawer, and unfold those of the history that they unfolded.
+/** @type {import("./model.js").View} */
 export const view = { show: "", track: "", stage: "", commit: "", find: "", feed: "", by: "", me: "", code: "", open: new Set(), unfold: new Set() };
 
 // What isn't in the address is in the browser's history: how the page is laid out, and what it
@@ -13,7 +15,7 @@ export const view = { show: "", track: "", stage: "", commit: "", find: "", feed
 // link doesn't have it.
 export function read() {
   const { show, open = [] } = history.state ?? {};
-  Object.assign(view, parse(new URL(location)));
+  Object.assign(view, parse(new URL(location.href)));
   for (const key of open) if (layout.includes(key)) view.open.add(key); // an older page may have had more
   view.me ||= localStorage.getItem("me") ?? "";
   view.show ||= show ?? "";
@@ -51,6 +53,11 @@ export function follow(view, upper, commits) {
 
 // Move between lists, keeping expanded rows when the branch and its stages
 // share a list. A lane click selects one group or closes it on a second click.
+/**
+ * @param {import("./model.js").View} view
+ * @param {string} show
+ * @param {{stage?: string, commit?: string, lane?: string}} [options]
+ */
 export function select(view, show, { stage = "", commit = "", lane } = {}) {
   const list = key => key === "main" || key === "quarantine" || /^(stage|commit) /.test(key) ? "main" : key;
   const openLane = lane && !view.open.has(lane);

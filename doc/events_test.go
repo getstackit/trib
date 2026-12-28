@@ -102,7 +102,7 @@ func compare(t *testing.T, what string, code, document []string) {
 	t.Helper()
 	for _, name := range code {
 		if !slices.Contains(document, name) {
-			t.Errorf("EVENTS.md lacks the %s %q from the code", what, name)
+			t.Errorf("EVENTS.md lacks the %s %q from the code. Say there when it is written and what it means", what, name)
 		}
 	}
 	for i, name := range document {

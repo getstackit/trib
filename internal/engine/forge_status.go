@@ -34,6 +34,8 @@ func (t *Trib) reportToForge(parent context.Context, branch string, every time.D
 		defer tick.Stop()
 		since := time.Now().Add(-landedBefore)
 		sent := map[string]adapter.StatusRequest{}
+		side := newTrib(t.repo, t.backend, t.out) // the watcher uses its own at the same time
+		known := map[string]attested{}
 		var next time.Time
 		var refs, problem string
 		wait := reportsAgain
@@ -48,7 +50,15 @@ func (t *Trib) reportToForge(parent context.Context, branch string, every time.D
 				continue
 			}
 			if err == nil {
-				err = repo.sendProgress(ctx, branch, t.ForgeStatusURL, since, sent)
+				err = repo.sendProgress(ctx, branch, t.ForgeStatusURL, since, sent, func(sha string) attested {
+					a, ok := known[sha]
+					if !ok {
+						// Without a trib.yaml that can be read there is nothing to say.
+						a, _ = side.attests(sha, branch)
+						known[sha] = a
+					}
+					return a
+				})
 			}
 			if ctx.Err() != nil {
 				return
@@ -74,7 +84,7 @@ type standing struct {
 	text, details string
 }
 
-func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.Time, sent map[string]adapter.StatusRequest) error {
+func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.Time, sent map[string]adapter.StatusRequest, attests func(sha string) attested) error {
 	head, err := r.newest(branch)
 	if err != nil {
 		return err
@@ -93,10 +103,21 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 	}
 	updates := map[string]adapter.StatusRequest{}
 	put := func(sha string, p standing) {
+		switch p.place {
+		case adapter.PlaceApproval, adapter.PlaceLine, adapter.PlaceOutside:
+			if p.state != "pending" {
+				break
+			}
+			a := attests(sha)
+			if p.place == adapter.PlaceApproval && a.passed > 0 {
+				p.text += ". " + a.String()
+			}
+			p.details = strings.TrimSpace(p.details + "\n\n" + a.details())
+		}
 		text := strings.Join(strings.Fields(p.text), " ")
 		if all := []rune(text); len(all) > 140 {
-			if p.details == "" {
-				p.details = text
+			if !strings.Contains(p.details, p.text) {
+				p.details = strings.TrimSpace(text + "\n\n" + p.details)
 			}
 			text = string(all[:139]) + "…"
 		}

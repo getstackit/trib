@@ -31,7 +31,7 @@ func TestSnapshotRendering(t *testing.T) {
 }
 
 func TestStatusWarningsAndDeployment(t *testing.T) {
-	s := engine.Snapshot{Branch: "main", Commits: []engine.Commit{{SHA: "abcdefghij", Title: "update"}}, Skipped: []string{"someday"}, Stages: []engine.StageSnapshot{
+	s := engine.Snapshot{Branch: "main", Commits: []engine.Commit{{SHA: "abcdefghij", Title: "update"}}, Skipped: []string{"announce", "someday"}, Stages: []engine.StageSnapshot{
 		{Name: "fast", Behind: 1, Checks: []engine.CheckStatus{{Name: "good", Evidence: "0123456789"}}},
 		{Name: "production", State: "passed", Environment: &engine.EnvironmentSnapshot{Running: "123456789", Ready: "abcdefghij", Newer: 1, After: "staging"}},
 		{Name: "elsewhere", State: "passed", Environment: &engine.EnvironmentSnapshot{Running: "123456789", Ready: "abcdefghij", Newer: 1, After: "staging", Deploys: true, Refused: "it lacks a hotfix"}},

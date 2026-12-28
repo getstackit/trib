@@ -8,6 +8,9 @@ import (
 	"github.com/getstackit/trib/adapter"
 )
 
+// nobody says that no check has passed.
+func nobody(string) attested { return attested{} }
+
 func TestPublishForgeStatus(t *testing.T) {
 	a, b := withForge(t, "")
 	a.onTop("work", "origin/main", "one")
@@ -18,7 +21,7 @@ func TestPublishForgeStatus(t *testing.T) {
 	sent := map[string]adapter.StatusRequest{}
 	report := func() error {
 		a.queued()
-		return a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Time{}, sent)
+		return a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Time{}, sent, nobody)
 	}
 	a.answers("pulls", `{"sent":true}`)
 	if err := report(); err != nil || sent[head].State != "pending" || sent[head].Description != "Waits for an approval" {
@@ -49,7 +52,7 @@ func TestPullsOutsideTheQueueHaveAStatusToo(t *testing.T) {
 	says := func(place, text string) {
 		t.Helper()
 		a.queued()
-		if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent); err != nil {
+		if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent, nobody); err != nil {
 			t.Fatal(err)
 		}
 		if got := sent[head]; got.Place != place || !strings.Contains(got.Description, text) {
@@ -68,7 +71,7 @@ func TestPullsOutsideTheQueueHaveAStatusToo(t *testing.T) {
 
 	clear(sent) // the watcher started again
 	a.queued()
-	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent); err != nil || len(sent) != 1 || sent[head].Place != adapter.PlaceLanded {
+	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent, nobody); err != nil || len(sent) != 1 || sent[head].Place != adapter.PlaceLanded {
 		t.Fatal(sent, err)
 	}
 }
@@ -81,7 +84,7 @@ func TestWorkWithoutAPullHasNoStatus(t *testing.T) {
 	a.wantLanded("work")
 	sent := map[string]adapter.StatusRequest{}
 	a.answers("pulls", "invalid")
-	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Time{}, sent); err != nil || len(sent) != 0 {
+	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Time{}, sent, nobody); err != nil || len(sent) != 0 {
 		t.Fatal(sent, err)
 	}
 }
@@ -105,4 +108,38 @@ func TestStandingInTheQueue(t *testing.T) {
 			t.Errorf("got %+v, want %+v", got, tc)
 		}
 	}
+}
+
+func TestWhatAnAgentRanIsInTheStatus(t *testing.T) {
+	a, b := withForge(t, "")
+	a.branchOff("work", "origin/main")
+	a.write("one", "")
+	a.git("add", "one")
+	if err := a.commitFor("main"); err != nil {
+		t.Fatal(err, a.out)
+	}
+	a.git("commit", "-q", "--amend", "--no-edit", "--trailer", agentTrailer+": claude-code")
+	a.git("push", "-q", "origin", "work")
+	head := a.git("rev-parse", "HEAD")
+	b.pulls(adapter.Pull{Branch: "work", Head: head})
+	b.mustTick()
+	a.queued()
+	a.answers("pulls", `{"sent":true}`)
+	sent := map[string]adapter.StatusRequest{}
+	side := newTrib(a.repo, a.backend, a.out)
+	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now(), sent, func(sha string) attested {
+		got, err := side.attests(sha, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := sent[head]
+	if !strings.HasPrefix(got.Description, "Waits for an approval. ") || !strings.HasSuffix(got.Description, " checks already passed") ||
+		!strings.Contains(got.Details, ", run by claude-code for "+short(head)) {
+		t.Errorf("%+v", got)
+	}
+	t.Log(got.Description, got.Details)
 }

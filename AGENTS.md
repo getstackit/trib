@@ -91,24 +91,20 @@ the proposed next step before proceeding.
 ## Change how the page looks
 
 `trib serve` shows every part of its page with made-up data at `/components/`. Look at the part
-there in light, dark and at phone width. When you add a part or a new state of one, add it to
-`internal/server/web/components/components.js`, with its data in `samples.js` beside that.
+there in light, dark and at phone width. Add a new part or a new state of one to
+`internal/server/web/components/components.js`, with its data in `samples.js` beside that. The
+tests notice a part without an example, but not a state.
 
 `script/trib check page` runs the page's tests on what is staged, and `script/trib commit` doesn't
 repeat them if they passed. Don't run `mise run test:page` right before a commit, since that counts
-for nothing. The tests open the parts and the whole page in Chromium or Chrome, and fail with
-what breaks the rules below. They also fail when two style files use one class name for different
-things, see `components/clashes.js`. What it measures is in `components/design.js`, and `?check` in the
-address shows the same on the page. `/components/whole.html?state=busy` is the whole page in one
-of the states of `samples.js`. It also presses its way through that, see `components/taps.js`.
+for nothing. The tests open the parts and the whole page in Chromium or Chrome, and say what breaks
+a rule of `components/design.js` or `components/clashes.js`. `?check` in the address shows the same.
+`/components/whole.html?state=busy` is the whole page in one of the states of `samples.js`. The
+tests also press their way through that, see `components/taps.js`.
 The first page of trib host, in `internal/host/web`, has the same styles, so it opens that too. A
 `trib host` shows it with made-up projects at `/page/components/projects.html?state=busy`, or `quiet`
 or `broken`. The test brings its own font, which is a wide one, so it
 measures the same on every machine.
-
-What the places of work are called, such as “queued” or “handed back”, is said only in
-`internal/engine/places.go`. The page, the commands and the terminal view take it from there. After a
-change, run `go generate ./internal/server`, and add the old address to `Former`.
 
 What the page works out has small tests in `internal/server/*.test.mjs`. `node --test
 internal/server/*.test.mjs` is the quickest way to run them. `test:page` runs them in the browser.
@@ -120,39 +116,28 @@ What people can look at, such as what is behind a dial, is a view with a file of
 What several views draw goes in `internal/server/web/parts/`, a file for each part with its
 styles beside it. A part draws what it is given and knows nothing about queues or promotions.
 
-The drawer with the code of a change is `code.js`. It draws with a library, https://diffs.com, which
-is in one file with only what the page needs, `web/vendor/diffs.js`. The browser gets that once
-somebody opens the drawer. It is made from `internal/server/viewer`: to update the library or add a
-language, change it there, run `mise run build:viewer` (it needs Node and npm), and commit both.
-
 What opens above the page has the class `pop`, from `parts/pop.css`. For a choice write a plain
 `<select>` in a `pick`, and `parts/pop.js` gives it our own list.
 
-The design rests on four things. Sizes, gaps and colors are variables at the top of `page.css`;
-use those instead of new numbers.
+The design rests on four things. The tests measure contrast, gaps, colors, filled buttons, and
+whether things line up, touch or are cut off. The rest needs your eye.
 
 - **Contrast.** What people look for is large, bold or black, and what is said about it is small
   and gray. Color has a meaning: blue is what is queued or running, or can be pressed. What is
   done is gray, and what people use is black. The river’s lanes have four colors that mean nothing
   but whose work it is. Words are red only for what is
-  broken now. What failed and is over has a red dot and plain words. Text has a contrast of at
-  least 4.5:1, and what people can press or type in at least 3:1.
+  broken now. What failed and is over has a red dot and plain words.
 - **Repetition.** A line is a dot, a title, and below or beside it who and what happened, in
   every list. It takes one row where there is room, and two if somebody should read what it says.
-  Draw it with `parts/line.js`. Only a promotion is a filled button.
+  Draw it with `parts/line.js`.
   An event has an icon for its dot, which says what sort of thing happened. Work is always a dot,
   as in the river. Icons are in `parts/icon.js`, and the words beside one say the same as it.
 - **Alignment.** Dots, text and times are at the same places in every list.
-- **Positioning.** What belongs together is closer than what doesn't: `--near`, `--beside`,
-  `--between`, `--around`, `--apart` and `--far`. The check finds gaps and colors without a name.
-
-## Add an event, a field or a reason
-
-Say in `EVENTS.md` when it is written and what it means. The `events-doc` check fails without that.
+- **Positioning.** What belongs together is closer than what doesn't. The gaps have names, from
+  `--near` to `--far`, at the top of `page.css`.
 
 ## Add a setting to trib.yaml
 
-List it in `internal/config/settings.go`, and say there whether a version that doesn't know it
-may go on without it. It may not if work could then land, or a stage pass, that shouldn't. If
-it may, `trib.yaml` can use it here right away: name it under `optional`, and take it out of
-there once production runs a version that knows it. If it may not, promote first.
+Say in `internal/config/settings.go` whether a version that doesn't know it may go on without it.
+If it may, `trib.yaml` can use it here right away under `optional`, and `trib status` says when to
+take it out of there. If it may not, promote first.
