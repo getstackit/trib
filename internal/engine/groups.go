@@ -35,6 +35,10 @@ type groups struct {
 	rejected    bool             // a split proved a request was at fault
 	recovering  bool             // handling an earlier failure
 	recent      []bool           // which of the last batches passed
+
+	predictionHead string
+	predict        bool
+	preview        *openBatch
 }
 
 // A split only investigates the checks that failed. The assembled landing
@@ -83,6 +87,7 @@ func (g *groups) useful(head string, waiting []Request) bool {
 
 // drop gives up on all of them.
 func (g *groups) drop() {
+	g.discardPreview()
 	for _, r := range g.running {
 		r.stop()
 	}
@@ -97,6 +102,9 @@ func (g *groups) drop() {
 
 // takeAnswers finds out what became of the groups so far, and starts none but to make sure.
 func (g *groups) takeAnswers(head string, waiting []Request) error {
+	if g.preview != nil && (g.recovering || len(waiting) == 0) {
+		g.discardPreview()
+	}
 	if err := g.settle(head, waiting); err != nil {
 		return err
 	}
@@ -121,6 +129,9 @@ func (g *groups) choose(head string, waiting []Request) (chosenWork, error) {
 	}
 	maps.DeleteFunc(g.passed, func(sha string, _ RunID) bool { return gone(sha) })
 	g.split = slices.DeleteFunc(g.split, func(part splitPart) bool { return len(part.tips) == 0 })
+	if g.recovering || len(g.split)+len(g.alone)+len(g.batch.suspects)+len(g.batch.cleared) > 0 {
+		g.discardPreview()
+	}
 	if head == g.broken {
 		g.drop()
 		return chosenWork{head: head, work: g.report.apart(g.batch.choose(head, waiting, g.below))}, nil
@@ -448,6 +459,9 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 	ctx, cancel := context.WithCancel(g.ctx)
 	r.stop = cancel
 	runChecks := checkRun{Trib: t}
+	if r.primary() && g.preview != nil {
+		runChecks.early = g.takePreview(r)
+	}
 	if why == nil && run.From == "" && !g.clean && g.hotfix == "" {
 		runChecks.onPass = r.completed
 		runChecks.retryTimeouts = len(r.work) > 1
@@ -468,6 +482,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 		defer g.done.ring()
 		defer close(r.done)
 		defer cancel()
+		defer runChecks.early.stop()
 		_, r.err = runChecks.execute(ctx, commit, r.checks, note)
 		if f, failed := errors.AsType[*failure](r.err); failed && why == nil && len(inputs.merges) > 1 && pinpoints(quickest(f.checks), r.checks) {
 			// Only the search result survives. If we split later, the current

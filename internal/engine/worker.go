@@ -55,6 +55,7 @@ func (r Repo) readWorker(branch string) (Worker, error) {
 }
 
 type workerReporter struct {
+	predict bool
 	mu      sync.Mutex
 	request RequestID
 	checks  []CheckStatus
@@ -143,6 +144,9 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 			}
 			w.mu.Lock()
 			report := Worker{Version: Version(), Updated: last.Updated, Capabilities: []string{"progressive-stacks", goesOn, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, "request-evidence"}, Request: w.request, Checks: w.checks, Forge: w.forge}
+			if w.predict {
+				report.Capabilities = append(report.Capabilities, "predict-checks")
+			}
 			w.mu.Unlock()
 			if !lands {
 				// Requests wait until somebody turns landing on, but nobody does the rest.

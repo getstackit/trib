@@ -159,6 +159,9 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if l.groups != nil {
+		l.groups.configurePrediction(head)
+	}
 	l.tidyMutes(ctx)
 	paused, err := l.paused(ctx)
 	if err != nil {

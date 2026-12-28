@@ -15,6 +15,7 @@ import (
 // The settings of a check, of a stage and so on have the name of that section in front,
 // and not the name of the check or stage.
 var settings = map[string]bool{
+	"predict_checks":       true, // without this, the same checks start later
 	"checks":               false,
 	"checks.mise":          false,
 	"checks.run":           false,

@@ -107,6 +107,10 @@ func (g *groups) settle(head string, waiting []Request) error {
 
 // goAhead tries a single successor on the primary batch's predicted tree.
 func (g *groups) goAhead(head string, waiting []Request) error {
+	if g.predict {
+		g.tryPreview(head, waiting)
+		return nil
+	}
 	if !g.ahead || len(g.running) != 1 || !g.running[0].primary() || len(waiting) == 0 {
 		return nil
 	}

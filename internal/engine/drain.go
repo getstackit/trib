@@ -142,6 +142,7 @@ func (g *groups) checkpoint() *interruptedBatch {
 // A group outlives a landing turn. Shutdown can also arrive between
 // turns, while Watch is asleep. Join the checks before the last report.
 func (g *groups) interrupt() {
+	g.discardPreview()
 	for _, r := range g.running {
 		r.stop()
 	}
@@ -157,6 +158,7 @@ func (g *groups) interrupt() {
 }
 
 func (g *groups) shutdown() {
+	g.discardPreview()
 	if len(g.running) == 0 {
 		return
 	}

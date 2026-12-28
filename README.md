@@ -1429,6 +1429,24 @@ tries the failed checks on smaller parts. Cleared work can land while the
 search continues. Every landing still has to meet all the requirements on
 the combined tree. Matching evidence counts as usual.
 
+### Checking individual inputs before the next batch closes
+
+With a pool of workers, set `predict_checks: true` in `trib.yaml` to let idle
+workers start checks on waiting work as if the current batch had landed.
+Even one waiting request can get a head start. Later requests can still join
+the next batch. If they change the API but leave the web files alone, for
+example, the API check stops and the web check can finish.
+
+The watcher tries each check at most once per preview. It skips checks that
+need steps or have muted tests. Predictions give way to required work. The
+watcher plans the actual batch again and only uses fresh passes that match
+its inputs, settings and platform. A failed or interrupted prediction leaves
+the check to run as usual. Nothing is added to the submitted commits.
+
+This is off by default. While active, `trib status` lists `predict-checks` on
+the landing worker. It takes precedence over `-ahead` and its size threshold.
+Both modes pause during failure recovery.
+
 ### Testing the next batch before its turn
 
 `trib watch -land -workers ADDR -ahead` puts the next batch together while one is still

@@ -36,6 +36,8 @@ type Config struct {
 	} `yaml:"adapters"`
 	// Evidence says whose evidence counts. Without it, that is what trib itself landed.
 	Evidence string `yaml:"evidence"`
+	// PredictChecks lets a watcher use idle workers before the next batch closes.
+	PredictChecks bool `yaml:"predict_checks"`
 	// Approval has patterns for the files that only change with a person's approval.
 	Approval []string `yaml:"approval"`
 	// Cleanup is how long after work landed trib deletes its branch, or "never".
