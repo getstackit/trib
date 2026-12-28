@@ -43,6 +43,8 @@ function band(b) {
   node.dataset.key = node.dataset.show = b.key;
   if (b.pieces.length) node.setAttribute("aria-label", `${[...node.children].map(n => n.textContent).join(". ")}. Use left and right arrows to choose a branch.`);
   node.style.height = `${b.height}px`;
+  // Beside a single row of dots, the words are level with it.
+  if (b.height <= 56 && !b.batches) node.classList.add("low");
   node.setAttribute("aria-pressed", String(b.key === view.show && !matcher(view.find)));
   return node;
 }
@@ -72,7 +74,7 @@ function emptyQueue(upper, queue) {
 function withWorkers(data, upper) {
   const machines = places(data, view.show);
   return upper.map(b => b.workers && machines ? { ...b, places: machines.nodes,
-    least: 42 + machines.tall + (b.note ? 17 : 0) } : { ...b });
+    least: 38 + machines.tall + (b.note ? 17 : 0) } : { ...b });
 }
 
 // A clock tick changes the durations and worker squares, but the dots
