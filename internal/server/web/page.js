@@ -1,9 +1,11 @@
 // Draws status.json. Everything in it came from someone's commit, so it only
 // ever goes on the page as text.
+import { updates } from "./live.js";
 import * as events from "./events.js";
 import { matcher } from "./lists.js";
 import { below, root } from "./address.js";
-import { act, offers, open as openPromotion, shownCommit } from "./promote.js";
+import { offers } from "./offers.js";
+import { act, open as openPromotion, shownCommit } from "./promote.js";
 import { strandedFixes } from "./hotfixes.js";
 import { logOf, shows } from "./log.js";
 import { showAccount } from "./parts/account.js";
@@ -159,7 +161,7 @@ function drawWork(bad, measured) {
   put($("away"), away.summary(data));
 
   const about = pickedOf(matches, pieces);
-  events.look(about, draw);
+  events.look(about, feed);
   $("about").textContent = about.work ? `about “${pieces.find(p => p.name === about.work)?.title ?? about.work}”`
     : about.commit ? `about ${short(about.commit)}` : about.run ? "about one landing run" : about.stage ? `of ${about.stage}` : view.find.trim() ? `with “${view.find.trim()}”` : "";
   const spot = spotOf(log, pieces);
@@ -247,9 +249,33 @@ async function showProjects() {
 }
 $("project").addEventListener("change", e => { location.href = below(e.target.value ? `../${encodeURIComponent(e.target.value)}/` : "../../"); });
 
-function draw() {
-  $("fresh").textContent = !reached ? "Loading"
+function freshness() {
+  const text = !reached ? "Loading"
     : since(reached) > 40 ? `Lost touch with trib serve ${age(since(reached))} ago` : "";
+  if ($("fresh").textContent !== text) $("fresh").textContent = text;
+}
+
+// A run uses events for its checks and its place on the river.
+function feed() {
+  if (spotted || view.show === "checking" || view.show.startsWith("run ")) draw();
+  else if (data?.stages) put($("happened"), events.draw(null));
+}
+
+let painted = 0;
+function tick() {
+  freshness();
+  if (!data?.stages || document.hidden) return;
+  // Most ages are in minutes. Running checks also show seconds.
+  if (Date.now() - painted >= 30_000) return draw();
+  if (plan?.bands.some(b => b.elapsed || b.batches?.length || b.places) || plan?.lanes.some(l => l.how === "moving") || view.show.startsWith("output ")) {
+    drawWork(false, dialsOf(data));
+    explained();
+  }
+}
+
+function draw() {
+  painted = Date.now();
+  freshness();
   code.follow(view.code, data?.queue?.forge?.commit_url);
   if (!data) return;
   // The view is in the address, so a reload keeps it. People choose when, because they may
@@ -664,45 +690,9 @@ $("happened").addEventListener("click", e => {
 addEventListener("resize", pin);
 addEventListener("scroll", pin, { passive: true });
 
-// listen lets trib serve say when there is something new. The browser connects again by
-// itself, unless it was told not to.
-let told = 0;
-function listen() {
-  const live = new EventSource(below("live"));
-  const on = (kind, act) => live.addEventListener(kind, e => {
-    told = reached = Date.now();
-    act?.(e.data);
-    draw();
-  });
-  on("status", text => { data = JSON.parse(text); });
-  on("happened", text => events.happened(JSON.parse(text), draw));
-  on("ping");
-  live.addEventListener("open", () => events.fresh(draw));
-  live.addEventListener("error", () => {
-    if (live.readyState === EventSource.CLOSED) setTimeout(listen, 30_000);
-  });
-}
-
-// poll asks for news, but only while nobody says when there is some.
-async function poll() {
-  if (since(told) < 40) {
-    draw();
-    return void setTimeout(poll, 3000);
-  }
-  if (told) events.fresh(draw);
-  try {
-    const reply = await fetch(below("status.json"), { signal: AbortSignal.timeout(150_000) });
-    const ended = Boolean(person) && reply.status === 401;
-    $("signed-out").hidden = $("enter").hidden = !ended;
-    $("person").hidden = !person || ended;
-    if (!reply.ok) throw new Error(reply.status);
-    data = await reply.json();
-    reached = Date.now();
-  } catch (err) {
-    console.warn("trib: no update:", err);
-  }
-  draw();
-  setTimeout(poll, 3000);
+function session(ended) {
+  $("signed-out").hidden = $("enter").hidden = !(person && ended);
+  $("person").hidden = !person || ended;
 }
 
 // arrive shows what the address says.
@@ -715,5 +705,8 @@ function arrive() {
 
 addEventListener("popstate", arrive);
 arrive();
-poll();
-listen();
+updates({
+  status: snapshot => { data = snapshot; },
+  session, events, draw, feed, tick,
+  reached: time => { reached = time; freshness(); },
+});

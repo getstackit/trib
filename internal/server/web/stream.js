@@ -1,6 +1,8 @@
 // Draws the river as a whole: the dots of all work on its water, the names of the stretches
 // beside them, and the branch below with its stages.
-import { checksText, drawFlow, inOrder, layout, reach } from "./flow.js";
+import { drawFlow } from "./flow.js";
+import { inOrder, layout, reach } from "./geometry.js";
+import { checksText } from "./parts/checks.js";
 import { sign } from "./groups.js";
 import { lanesOf } from "./lanes.js";
 import { matcher } from "./lists.js";

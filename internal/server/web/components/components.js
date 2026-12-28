@@ -18,14 +18,17 @@ import { headline as drawHeadline } from "../parts/headline.js";
 import { icon, icons } from "../parts/icon.js";
 import { dot as sign, line } from "../parts/line.js";
 import { stats } from "../parts/stats.js";
-import { listMatches, listStretch, matcher, more, overview } from "../lists.js";
+import { listStretch } from "../views/stretch.js";
+import { listMatches, matcher, more, overview } from "../lists.js";
 import { landingOf } from "../landing.js";
 import { logOf } from "../log.js";
 import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
 import { message } from "../parts/message.js";
-import { askedShort, asks, checksOf, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
-import { act, offers, open as openPromotion, view as promotion } from "../promote.js";
+import { checksOf } from "../parts/checks.js";
+import { askedShort, asks, offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
+import { offers } from "../offers.js";
+import { act, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
 import { headline, rows } from "../rows.js";
 import { groupsFor, lanesOf, listOf } from "../groups.js";
@@ -253,7 +256,7 @@ const components = [
       for (const li of all.children) Object.assign(li.style, { display: "flex", alignItems: "center", gap: "var(--beside)" });
       return all;
     }]] },
-    { name: "Checks", about: "Beside each other, because most of them only passed.", code: "parts.js checksOf", examples: [["All states", () => checksOf([
+    { name: "Checks", about: "Beside each other, because most of them only passed.", code: "parts/checks.js checksOf", examples: [["All states", () => checksOf([
       { name: "vet", state: "passed", seconds: 12 }, { name: "format", state: "passed", evidence: "0002".repeat(10) }, { name: "test", state: "running", started: ago(74) }, { name: "soak", state: "waiting" }, { name: "lint", state: "failed", seconds: 41 }])]] },
   ]],
   ["Top of the page", [
@@ -334,7 +337,7 @@ const components = [
       ["One is starting", worker(() => pooled({ workers: pool().workers.slice(1), waiting: {} }))], ["None", worker(() => pooled({ wanted: undefined, workers: [] }))]] },
   ]],
   ["Lists", [
-    { name: "Work", about: "A line for each piece of work. A stack is one thing, with a bar for how far it has got and all its steps.", code: "lists.js listStretch", examples: [
+    { name: "Work", about: "A line for each piece of work. A stack is one thing, with a bar for how far it has got and all its steps.", code: "views/stretch.js listStretch", examples: [
       ["In progress", stretch("drafts")], ["Queued, with a stack and work that was put first", stretch("line")], ["Handed back, one opened", stretch("back", "stock/api")], ["To approve", stretch("review")], ["A hotfix goes first", stretch("line", "", {}, states.urgent)], ["A check failed", stretch("aside", "stock/api", {}, states.urgent)], ["No answer about it, opened", stretch("aside", "mail/queue", {}, states.unanswered)], ["Landing, opened", stretch("checking", "cart/total")],
       ["Landing together", stretch("checking", "", {}, states.landing)], ["Landing, slower than usual", stretch("checking", "", {}, states.landingSlow)], ["Landing, a check failed", stretch("checking", "", {}, states.landingFailed)], ["Landing by author", stretch("checking", "", { by: "author" }, states.landing)],
       [placeHeading("recovery"), stretch("recovery", "stock/api", {}, states.recovery)], [placeHeading("ahead"), stretch("ahead", "mail/queue", {}, states.batches)],

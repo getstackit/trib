@@ -168,7 +168,8 @@ var commands = []command{
 	{"watch", `  trib watch [-every 10s]                keep doing that as new commits arrive;
                                          takes the same flags as run; without
                                          -stage, it follows every stage
-      -forge-status https://...          publish queue progress with a dashboard link
+      -forge-status https://...          say on each pull request where it stands, with a
+                                         link to the dashboard at this address
       -land                              also land the work handed over by trib
                                          land, together if they pass together
       -batch 64                          cap requests per landing (0 for no cap)
@@ -328,6 +329,8 @@ var commands = []command{
                                          TRIB_PROJECTS; -addr is where workers connect, and
                                          each one takes work from all projects
       -page http://...                   with -watch, the page of trib host -pages
+      -forge-status https://...          with -watch, as for trib watch, with that page's
+                                         address in public; needs -land after the --
       -share TRIB_ADAPTER_...            with -watch, which TRIB_ADAPTER_ variables all
                                          projects get, by how they begin; the first project
                                          gets all of them

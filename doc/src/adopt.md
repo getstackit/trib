@@ -167,11 +167,11 @@ using the GitHub adapter in that watcher process.
 To require review even for manual submissions, see
 [approval rules](landing.md#asking-for-a-persons-approval).
 
-If `trib help watch` lists `-forge-status`, you can show progress on GitHub.
-Give the token permission to write commit statuses and add
-`-forge-status https://your-dashboard.example` to the watcher command.
-Use your own dashboard URL without secrets. The success status follows landing,
-so requiring it before the watcher can push would block the queue.
+To show on each pull request where it stands, add
+`-forge-status https://your-dashboard.example` to the watcher command, with your own
+address and no secrets in it. A GitHub App needs write access to checks for that, and a
+token write access to commit statuses. The check only passes once the work has landed, so
+requiring it before the watcher can push would block the queue.
 
 ## Reuse local checks
 

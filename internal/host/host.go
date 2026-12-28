@@ -90,6 +90,9 @@ type Watching struct {
 	// Page is the address of the page that has all of these projects, or empty. The first one
 	// is at the top there too, since it may have been there alone before.
 	Page string
+	// StatusPage is where people find that page, which each trib watch links to on the forge, or
+	// empty if it doesn't say there how work is doing.
+	StatusPage string
 	// PagePassword opens that page.
 	PagePassword string
 	// WorkPassword is for the workers, which take work from all projects.

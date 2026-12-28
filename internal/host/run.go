@@ -113,6 +113,9 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 			if at := h.pageOf(p.Name); at != "" {
 				watch = append(watch, "-page", at)
 			}
+			if at := h.under(h.Watching.StatusPage, p.Name); at != "" {
+				watch = append(watch, "-forge-status", at)
+			}
 			watch = append(watch, h.Watching.Flags...)
 		} else {
 			watch = append(watch, "-page", "http://"+page)

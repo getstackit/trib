@@ -2,7 +2,8 @@
 // stage is at, with all stages that are there, and what is between them.
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
-import { lacking, underWay } from "./promote.js";
+import { underWay } from "./deployment.js";
+import { lacking } from "./offers.js";
 import { failing, gateOf, isLive, openQuarantine, outage, quarantineOf, troubled } from "./rows.js";
 import { clock, el, personOf, placeName, plural } from "./words.js";
 

@@ -248,7 +248,7 @@ looking by itself.
 - To hear from GitHub at once, [add a webhook](https://getstackit.github.io/trib/monitoring/#watching-from-a-server).
 - It needs `TRIB_ADAPTER_GITHUB_TOKEN`: a fine-grained token for the repository, with
   read access to pull requests. To [report queue progress on GitHub](doc/src/adopt.md#submit-from-github),
-  also grant write access to commit statuses. Reporting is off by default.
+  also grant write access to commit statuses. A GitHub App needs write access to checks instead. Reporting is off by default.
 - It makes one request for every 100 open pull requests, one for those closed last, two for each branch's reviews
   and comments, and one for each person who approved. GitHub allows 5,000 an hour, which is
   enough for about 35 branches with a pull request.
@@ -270,8 +270,6 @@ looking by itself.
 - A rule on GitHub that main needs a pull request also stops trib, unless its key may bypass
   the rule. "Dismiss stale approvals" undoes an approval when the work is handed over after
   it, because that adds a commit. Leave it off, since trib checks that itself.
-
-**Not there yet:** posting a commit's state back, which would take a token that can write.
 
 ## Builds
 
@@ -569,7 +567,10 @@ Only count people who may change the repository.
 
 With `trib watch -land -forge-status URL` the watcher separately asks the
 forge adapter for `status` with version 1, remote, target, commit, state
-(pending, failure, error or success), description and url. Answer
+(pending, failure, error or success), description and url. For a forge that can show more,
+`place` is `outside` (nobody has queued it), `approval` (it waits for a person), `line`, `checks`,
+`back` (it was handed back) or `landed`, and `details` has more lines about it. It asks about every
+open pull request, and about what became of it. Answer
 `{"sent":true}` after delivery. Delivery can repeat on restart and has
 no effect on whether work may land.
 

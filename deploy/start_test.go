@@ -24,14 +24,14 @@ func TestWatchersGetTheirSettings(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for tool, does := range map[string]string{"trib": "env", "git": `mkdir -p repo`} {
+			for tool, does := range map[string]string{"trib": `env; echo "$*"`, "git": `mkdir -p repo`} {
 				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+does+"\n"), 0o755); err != nil { //nolint:gosec // it has to run
 					t.Fatal(err)
 				}
 			}
 			cmd := exec.CommandContext(t.Context(), "sh", script, "watch")
 			cmd.Dir = home
-			cmd.Env = slices.Concat([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "SECRET=x"}, how, settings)
+			cmd.Env = slices.Concat([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + home, "SECRET=x", "TRIB_FORGE_STATUS=https://trib.example.com"}, how, settings)
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatal(err, string(out))
@@ -41,6 +41,9 @@ func TestWatchersGetTheirSettings(t *testing.T) {
 				if !slices.Contains(got, want) {
 					t.Errorf("trib doesn't get %s", want)
 				}
+			}
+			if !strings.Contains(string(out), " -forge-status https://trib.example.com") {
+				t.Error("it doesn't say on the forge how work is doing")
 			}
 			if slices.Contains(got, "SECRET=x") {
 				t.Error("trib gets what isn't meant for it")

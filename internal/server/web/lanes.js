@@ -1,7 +1,7 @@
 // Says which stages are under way, so that log.js and flow.js can draw a line for each beside
 // the branch, from the commit that it has passed to the one that it is on its way to.
 import { baseOf } from "./hotfixes.js";
-import { underWay } from "./promote.js";
+import { underWay } from "./deployment.js";
 import { failing, gateOf } from "./rows.js";
 import { length, list, placeName, plural, since } from "./words.js";
 

@@ -109,7 +109,10 @@ func testTheAppsLogin(t *testing.T, host string) {
 	mux.HandleFunc("GET /app/installations", app7(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `[{"id": 1}, {"id": 2, "suspended_at": "2026-01-01T00:00:00Z"}]`)
 	}))
-	mux.HandleFunc("GET /repos/ann/project/installation", app7(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"id": 1}`) }))
+	checks := "read"
+	mux.HandleFunc("GET /repos/ann/project/installation", app7(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"id": 1, "permissions": {"contents": "write", "checks": %q}}`, checks)
+	}))
 	var asked string
 	mux.HandleFunc("POST /app/installations/1/access_tokens", app7(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -163,6 +166,14 @@ func testTheAppsLogin(t *testing.T, host string) {
 	login, err := a.access(ctx, adapter.AccessRequest{Kept: made.Kept, URL: on("https://github.com/ann/project.git")})
 	if err != nil || login.Password != "ghs_x" || login.Env["TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET"] != "a secret" || !strings.Contains(asked, `"repositories":["project"]`) {
 		t.Error(login, err, asked)
+	}
+	// GitHub gives no login that may do more than the app.
+	if strings.Contains(asked, "checks") {
+		t.Error(asked)
+	}
+	checks = "write"
+	if _, err := a.access(ctx, adapter.AccessRequest{Kept: made.Kept, URL: project.URL}); err != nil || !strings.Contains(asked, `"checks":"write"`) {
+		t.Error(asked, err)
 	}
 	for _, url := range []string{on("https://github.com/ann/other.git"), "https://example.com/ann/project.git", on("git@github.com:ann/project.git"), on("https://github.com:8443/ann/project.git")} {
 		if _, err := a.access(ctx, adapter.AccessRequest{Kept: made.Kept, URL: url}); err == nil {
