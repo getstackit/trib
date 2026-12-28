@@ -155,7 +155,7 @@ const drawn = new WeakMap(); // the dots of each river, by piece
 // the closer to it its line runs, so none cross. Lines that go to the same commit have their
 // labels below each other.
 export function inOrder(lanes) {
-  const from = l => l.from ?? Infinity, sorted = lanes.toSorted((a, b) => from(b) - from(a));
+  const from = l => l.from ?? Infinity, sorted = lanes.toSorted((a, b) => from(b) - from(a) || b.to - a.to);
   return sorted.map((lane, out) => ({ ...lane, out, down: sorted.slice(out + 1).filter(l => l.to === lane.to).length }));
 }
 
@@ -265,10 +265,11 @@ export function drawFlow(svg, plan, lit, track, me) {
 // the commit that it is on its way to, and where its label is. If a line closer to the branch goes
 // there too, this one runs into it above its own label. What failed didn't get there, so it stops
 // at its label. At says how far down a commit is.
+const stops = lane => ["failed", "triage"].includes(lane.how);
 export function pathOf(lane, lanes, x, branchAt, at) {
-  const { from, to, out, down } = lane, failed = lane.how === "failed", goal = at(to), label = goal + stacked * down;
+  const { from, to, out, down } = lane, failed = stops(lane), goal = at(to), label = goal + stacked * down;
   const start = from == null ? label + bend : at(from), up = Math.sign((failed ? label : goal) - start);
-  const next = up < 0 && lanes.find(l => l.out > out && l.to === to && l.how !== "failed" && (l.from == null || l.from > to));
+  const next = up < 0 && lanes.find(l => l.out > out && l.to === to && !stops(l) && (l.from == null || l.from > to));
   // Neighbors can be closer together than two whole bends.
   const turn = failed ? bend : Math.min(bend, Math.abs(goal - start) / 2);
   const leave = from == null ? `M${x} ${start}` : `M${branchAt} ${start}C${branchAt} ${start + turn * .55 * up} ${x} ${start + turn * .4 * up} ${x} ${start + turn * up}`;
@@ -280,16 +281,19 @@ export function pathOf(lane, lanes, x, branchAt, at) {
 // laneNodes draws that line. Only what is running now is hatched, and the hatching moves the way
 // that the stage does.
 function laneNodes(lane, lanes, x, branchAt, commits, spot) {
-  const { level, how } = lane, failed = how === "failed", color = failed ? "var(--bad)" : "var(--water)";
+  const { how, to } = lane, failed = stops(lane), color = failed ? "var(--bad)" : "var(--water)";
   const { d, label, up } = pathOf(lane, lanes, x, branchAt, i => spot(commits.find(l => i >= l.from && i <= l.to)));
   const line = (stroke, width, more) => svgNode("path", { d, fill: "none", stroke, "stroke-width": width, ...more });
   const nodes = [];
-  if (how === "moving") {
-    const hatch = svgNode("pattern", { id: `hatch-${level}`, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+  if (how === "moving" || how === "triage") {
+    const id = `hatch-${lane.key.replace(/\W/g, "-")}`, hatch = svgNode("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
     hatch.append(svgNode("rect", { width: 6, height: 6, fill: "var(--ground)" }), svgNode("rect", { width: 6, height: 3, fill: color }));
     if (!still.matches) hatch.append(svgNode("animateTransform", { attributeName: "patternTransform", type: "translate", additive: "sum", from: "0 0", to: `0 ${6 * up}`, dur: "1.2s", repeatCount: "indefinite" }));
-    nodes.push(hatch, line(color, 2 * trunk + 1), line(`url(#hatch-${level})`, 2 * trunk - 1));
+    nodes.push(hatch, line(color, 2 * trunk + 1), line(`url(#${id})`, 2 * trunk - 1));
   } else nodes.push(line(color, 2.5, failed ? {} : { "stroke-dasharray": "1.5 5", "stroke-linecap": "round" }));
+  // The commits that trib looks through are on the line: rings can be it, small ones can't.
+  for (const l of commits) if (lane.triage?.all.includes(l.from) && l.suspect && l.from !== to) nodes.push(svgNode("circle", { cx: x, cy: spot(l), class: l.suspect,
+    ...{ trying: { r: 6, fill: "var(--water)", stroke: "var(--ground)" }, maybe: { r: 5, fill: "var(--ground)", stroke: "var(--bad)" }, cleared: { r: 4.5, fill: "var(--done)", stroke: "var(--ground)" } }[l.suspect], "stroke-width": 2 }));
   if (failed) nodes.push(svgNode("circle", { cx: x, cy: label, r: 5.5, fill: color, stroke: color, "stroke-width": 2.5 }),
     svgNode("path", { d: `M${x - 2.5} ${label - 2.5}l5 5m0 -5l-5 5`, stroke: "light-dark(#fff, #191919)", "stroke-width": 1.75, "stroke-linecap": "round" }));
   return nodes;
