@@ -24,7 +24,11 @@ func TestPageUnits(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("../web"))))
 	mux.Handle("/units/", http.StripPrefix("/units/", http.FileServer(http.Dir("testdata"))))
-	for _, file := range files {
+	served, err := filepath.Glob("../*.mjs") // with what the tests import
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range served {
 		text, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

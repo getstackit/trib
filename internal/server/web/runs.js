@@ -1,23 +1,11 @@
 // Works out what a landing run did from its events, newest first. A run is one go at landing
 // some work: it goes on top of the branch, is checked once, and then it lands or it doesn't.
+import { around } from "./related.js";
 import { clock, length, list, pieceIs } from "./words.js";
 
 export const runIcon = state => ({ landed: "merged", passed: "passed", interrupted: "returned", postponed: "held", running: "started" })[state] ?? "failed";
 
 const ends = { "hotfix-landed": "landed", "work-landed": "landed", "work-returned": "returned", "work-held": "held" };
-
-// around says the same as in groups.go: a run, those that checked its work, the one it was split from, and those that what
-// it left undone was tried in next. It takes all events, newest first.
-export function around(id, all) {
-  const found = new Set([id]), left = new Set();
-  for (const e of all.toReversed()) {
-    if (e.run === id && e.branch) left[["work-landed", "hotfix-landed", "work-returned"].includes(e.kind) ? "delete" : "add"](e.branch);
-    else if (e.run && left.delete(e.branch)) found.add(e.run);
-    if (e.run === id) for (const before of [e.from, ...e.checked ?? []]) if (before) found.add(before);
-    if (e.from === id) found.add(e.run);
-  }
-  return [...found];
-}
 
 // interrupt notes that a check had to stop and starts again, which is at a time that comes later.
 function interrupt(c, what) {
