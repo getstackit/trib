@@ -223,12 +223,41 @@ func checkoutBatch(r Repo) (objectBatch, bool) {
 	return objectBatch{repo: r, newHash: newHash, storage: &simReports{repo: r}}, ok
 }
 
-// stageFixture replaces a single root file in a plain fixture's index.
+// Each ancestor can change how Git stages this path.
+func plainFixturePath(dir, name string) bool {
+	if !fs.ValidPath(name) || name == "." {
+		return false
+	}
+	for {
+		part, rest, more := strings.Cut(name, "/")
+		if strings.EqualFold(part, ".git") {
+			return false
+		}
+		if !more {
+			return true
+		}
+		dir = filepath.Join(dir, part)
+		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+			return false
+		}
+		for _, special := range []string{".git", ".gitignore", ".gitattributes"} {
+			if _, err := os.Lstat(filepath.Join(dir, special)); !os.IsNotExist(err) {
+				return false
+			}
+		}
+		name = rest
+	}
+}
+
+// stageFixture replaces a single file in a plain fixture's index.
 // In simulated clones (name == "") the client owns the whole checkout:
 // stage its regular files and drop deleted ones in the same index write.
 // Leave merges, attributes, ignored paths and unusual indexes to Git.
 func stageFixture(r Repo, name string) bool {
-	if name != "" && (!filepath.IsLocal(name) || filepath.Base(name) != name) || os.Getenv("GIT_INDEX_FILE") != "" {
+	if os.Getenv("GIT_INDEX_FILE") != "" {
+		return false
+	}
+	if name != "" && !plainFixturePath(r.Dir, name) {
 		return false
 	}
 	batch, ok := checkoutBatch(r)
@@ -262,7 +291,7 @@ func stageFixture(r Repo, name string) bool {
 		return false
 	}
 	for _, e := range idx.Entries {
-		if e.Stage != 0 || e.IntentToAdd || e.SkipWorktree || strings.HasPrefix(e.Name, name+"/") {
+		if e.Stage != 0 || e.IntentToAdd || e.SkipWorktree || strings.HasPrefix(e.Name, name+"/") || strings.HasPrefix(name, e.Name+"/") {
 			return false
 		}
 	}
@@ -409,6 +438,11 @@ func TestFixtureStagingMatchesGit(t *testing.T) {
 	}
 	write("trib.yaml", "unstaged\n")
 	write("src/a", "nested\n")
+	check("src/a", "src/a")
+	write("src/a", "changed")
+	check("src/a", "src/a")
+	write("src/lib/src/x", "deep")
+	check("src/lib/src/x", "src/lib/src/x")
 	write("one", "first\n")
 	check("one", "one")
 	write("one", "second\n")
@@ -425,6 +459,21 @@ func TestFixtureStagingMatchesGit(t *testing.T) {
 	if err := os.Remove(filepath.Join(f.repo.Dir, ".git/index.lock")); err != nil {
 		t.Fatal(err)
 	}
+	for _, special := range []string{".gitignore", ".gitattributes", ".git"} {
+		write("src/"+special, "custom")
+		if stageFixture(f.repo, "src/lib/src/x") {
+			t.Fatal("ignored", special)
+		}
+		if err := os.Remove(filepath.Join(f.repo.Dir, "src", special)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("src", filepath.Join(f.repo.Dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if stageFixture(f.repo, "link/a") || stageFixture(f.repo, "src/../one") {
+		t.Fatal("unsafe path")
+	}
 	write(".gitattributes", "* text\n")
 	if stageFixture(f.repo, "trib.yaml") {
 		t.Fatal("ignored attributes")
@@ -432,6 +481,11 @@ func TestFixtureStagingMatchesGit(t *testing.T) {
 }
 
 func BenchmarkFixtureStaging(b *testing.B) {
+	for _, file := range []string{"file", "src/lib/file"} {
+		b.Run(file, func(b *testing.B) { benchmarkStageFile(b, file) })
+	}
+}
+func benchmarkStageFile(b *testing.B, file string) {
 	for _, method := range []string{"git", "native"} {
 		b.Run(method, func(b *testing.B) {
 			r := Repo{Dir: b.TempDir()}
@@ -441,15 +495,18 @@ func BenchmarkFixtureStaging(b *testing.B) {
 			if err := firstCheckout(b.Context(), r, []byte("settings")); err != nil {
 				b.Fatal(err)
 			}
+			if err := os.MkdirAll(filepath.Join(r.Dir, filepath.Dir(file)), 0755); err != nil {
+				b.Fatal(err)
+			}
 			for i := 0; b.Loop(); i++ {
-				if err := os.WriteFile(filepath.Join(r.Dir, "file"), fmt.Appendf(nil, "change %d\n", i), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(r.Dir, file), fmt.Appendf(nil, "change %d\n", i), 0644); err != nil {
 					b.Fatal(err)
 				}
 				if method == "git" {
-					if _, err := r.run("add", "file"); err != nil {
+					if _, err := r.run("add", file); err != nil {
 						b.Fatal(err)
 					}
-				} else if !stageFixture(r, "file") {
+				} else if !stageFixture(r, file) {
 					b.Fatal("staging failed")
 				}
 			}
