@@ -44,16 +44,25 @@ func (r Repo) fixtureQuery(args []string) (string, bool) {
 	if config || url {
 		return dir + "\n", true
 	}
+	remote, ok := plainOrigin(r)
+	if !ok || remote.Dir != dir || sessionFor(remote) == nil {
+		return "", false
+	}
+	return fixtureRemoteRefs(remote, nil, args)
+}
+
+// The simulator owns a separate view that it invalidates at every
+// push, including races and pushes whose acknowledgements are lost.
+func fixtureRemoteRefs(remote Repo, view *simRefView, args []string) (string, bool) {
+	if len(args) < 4 || !slices.Equal(args[:3], []string{"ls-remote", "--refs", "origin"}) {
+		return "", false
+	}
 	for _, ref := range args[3:] {
 		if !strings.HasPrefix(ref, "refs/") || strings.ContainsAny(ref, "*?[\\") {
 			return "", false
 		}
 	}
-	remote, ok := plainOrigin(r)
-	if !ok || remote.Dir != dir || sessionFor(remote) == nil {
-		return "", false
-	}
-	refs, ok := fixtureRefs(remote)
+	refs, ok := view.read(remote)
 	if !ok || refs["HEAD"] == "" {
 		return "", false
 	}
@@ -109,5 +118,32 @@ func TestFixtureOriginQueries(t *testing.T) {
 	b.git("remote", "set-url", "origin", "file://"+remote.Dir)
 	if _, ok := b.repo.fixtureQuery([]string{"remote", "get-url", "origin"}); ok {
 		t.Fatal("custom URL")
+	}
+}
+
+func TestSimulationRemoteQueries(t *testing.T) {
+	a, _, p := simulationClones(t)
+	p.originView = new(simRefView)
+	remote, ok := p.localOrigin()
+	if !ok {
+		t.Fatal("no local origin")
+	}
+	const ref = "refs/heads/main"
+	check := func(want string) {
+		t.Helper()
+		got, err := (git.Repository{Dir: p.repo.Dir, Exec: p.run}).Run(t.Context(), "ls-remote", "--refs", "origin", ref)
+		if err != nil || got != want+"\t"+ref || p.seen["git commands"] != 0 {
+			t.Fatal(got, err, p.seen)
+		}
+	}
+	check(a.git("rev-parse", "HEAD"))
+	finish := p.originView.writing()
+	a.push("changed")
+	next := a.git("rev-parse", "HEAD")
+	check(next)
+	finish()
+	check(next)
+	if _, ok := fixtureRemoteRefs(remote, p.originView, []string{"ls-remote", "--refs", "origin", "refs/heads/*"}); ok {
+		t.Fatal("accepted pattern")
 	}
 }
