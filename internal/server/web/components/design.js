@@ -57,12 +57,15 @@ function contrasts(root) {
     const needs = node.closest("[aria-hidden=true]") ? seen : readable; // a sign, beside words that say the same
     if (is < needs) found.push(`Contrast: ${called(node)} has ${times(is)} with what is behind it, and needs ${times(needs)}`);
   }
-  for (const node of root.querySelectorAll(".plot .spot")) {
+  for (const node of root.querySelectorAll(".plot .spot, .gauges .length i, .gauge .range, .gauge .needle, .share, .key i")) {
     if (!shown(node)) continue;
     const style = getComputedStyle(node), back = behind(above(node)), color = paint(style.backgroundColor).slice();
     color[3] *= Number(style.opacity);
-    const is = contrast(over(color, back), back);
-    if (is < seen) { found.push(`Contrast: a chart point has ${times(is)} against the plot and needs ${times(seen)}`); break; }
+    let is = contrast(over(color, back), back);
+    // Open points and striped bars have a contrasting edge in place of a solid fill.
+    if (parseFloat(style.borderTopWidth)) is = Math.max(is, contrast(over(paint(style.borderTopColor), back), back));
+    if (parseFloat(style.outlineWidth)) is = Math.max(is, contrast(over(paint(style.outlineColor), back), back));
+    if (is < seen) { found.push(`Contrast: a chart mark (${node.className}) has ${times(is)} against the plot and needs ${times(seen)}`); break; }
   }
   for (const node of controls(root)) {
     if (getComputedStyle(node).borderTopStyle === "none") continue; // it looks like a link

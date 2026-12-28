@@ -34,8 +34,8 @@ const often = t => `${t.flaky} of ${plural(t.runs, "run")}`;
 function history(t) {
   if (!t.past?.length) return null;
   const top = Math.max(.001, ...t.past.map(p => p.seconds)), failed = t.past.filter(p => p.failed).length;
-  return small({ says: `Its last ${plural(t.past.length, "run")}, of which ${failed} failed`, lines: [],
-    dots: t.past.map((p, i) => ({ x: .01 + .98 * i / Math.max(1, t.past.length - 1), y: .1 + .8 * p.seconds / top, odd: p.failed, title: `${p.failed ? "Failed" : "Passed"} after ${length(p.seconds)}, ${clock(p.time)}` })) });
+  return small({ name: [t.check, t.group, t.name].filter(Boolean).join(" / "), says: `Its last ${plural(t.past.length, "run")}, of which ${failed} failed`, lines: [],
+    dots: t.past.map((p, i) => ({ x: .01 + .98 * i / Math.max(1, t.past.length - 1), y: .1 + .8 * p.seconds / top, odd: p.failed, at: clock(p.time), title: `${p.failed ? "Failed" : "Passed"} after ${length(p.seconds)}` })) });
 }
 
 // lastTime says when a test failed, and for which work.

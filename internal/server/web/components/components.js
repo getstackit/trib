@@ -43,7 +43,7 @@ import { el, placeHeading } from "../words.js";
 import { places, view as workers } from "../workers.js";
 import { clashes, sheetsAt, undrawn } from "./clashes.js";
 import { faultsOf, filled, report, styleFaults } from "./design.js";
-import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
+import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, recentLandings, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
 
 const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
 // A sheet made here leaves out what page.css imports, so those are put before it.
@@ -312,7 +312,7 @@ const components = [
     { name: "A dial explained", about: "What a dial says to somebody who points at it: what it measures, how that is now, and what matters most about it.", code: "parts/dials.js explain", examples: [
       ["In range", pointed("landing", states.healthy)], ["Off", pointed("wait", states.slow)], ["Near its limit", pointed("checks", states.slow)], ["Nothing to measure", pointed("wait", states.idle)], ["Nothing is usual yet", pointed("wait", states.young)]] },
     { name: "Behind a dial", about: "What somebody gets who picks one: what it comes from now and what to do, and how it was before.", code: "behind.js, parts/causes.js, history.js, parts/chart.js", examples: [
-      ["Since queue moved", deep("landing", states.broken)], ["Time to land", deep("wait")], ["Time to land is off", deep("wait", states.slow)], ["Nothing lands", deep("landing", states.outage)], ["Check duration", deep("checks")], ["Only later checks ran", deep("checks", states.times, () => ({ ...landedBefore(), landings: [] }))], ["Runs that landed", deep("first")], ["What is flaky", deep("first", states.flaky)], ["Newest version", deep("ready", states.stageFailed)], ["Newest version, being checked", deep("ready", states.busy)],
+      ["Since queue moved", deep("landing", states.broken)], ["Time to land", deep("wait")], ["Landing data", () => opened(".readings", [deep("wait", states.times, recentLandings)()])[0]], ["Time to land is off", deep("wait", states.slow)], ["Nothing lands", deep("landing", states.outage)], ["Check duration", deep("checks")], ["Only later checks ran", deep("checks", states.times, () => ({ ...landedBefore(), landings: [] }))], ["Runs that landed", deep("first")], ["What is flaky", deep("first", states.flaky)], ["Newest version", deep("ready", states.stageFailed)], ["Newest version, being checked", deep("ready", states.busy)],
       ["A new project", deep("wait", states.young, () => ({ landings: landedBefore().landings.slice(-1), checks: ["test"], later: [], last: {}, failed: [] }))], ["Nothing landed yet", deep("checks", states.idle, () => ({ landings: [], checks: ["test"], later: [], last: {}, failed: [] }))], ["It can’t be had", deep("wait", states.healthy, () => null)]] },
     { name: "Environments", about: "Where each version runs, what comes next and which checks it needs.", code: "environments.js", examples: [
       ["Four environments", () => listed(environments.view(states.environments()))],

@@ -56,3 +56,8 @@
   .dial > .value, .dial > .name { white-space: normal; }
   .dial > .chevron { display: block; grid-area: chevron; align-self: center; justify-self: end; color: var(--quiet); }
 }
+
+@media (forced-colors: active) {
+  .gauge .range, .gauge .needle { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .gauge .needle { --level: CanvasText; outline: 2px solid Canvas; }
+}

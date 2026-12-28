@@ -49,6 +49,11 @@ export function answered(fix) {
 export const dials = (change = {}) => Object.entries({ landing: { value: 194, limit: 900 }, wait: { value: 287, limit: 684 }, checks: { value: 206, limit: 342 }, first: { value: 9, of: 10, limit: 7 }, ready: { value: 0, limit: 1800 } })
   .map(([name, d]) => ({ name, ...d, ...change[name] }));
 
+export function recentLandings() {
+  const past = landedBefore();
+  return { ...past, landings: past.landings.slice(-4) };
+}
+
 // landedBefore is what history.json has: two days of landings, busier in the evening, with a slow spell.
 export function landedBefore() {
   const landings = [], ran = { format: 1.2, vet: 12, test: 104 };
