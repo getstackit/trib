@@ -7,7 +7,7 @@ import { act, offers, open as openPromotion, shownCommit } from "./promote.js";
 import { strandedFixes } from "./hotfixes.js";
 import { logOf, shows } from "./log.js";
 import { showAccount } from "./parts/account.js";
-import { dropdowns } from "./parts/pop.js";
+import { below as placeMenu, closeOnMove, dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import * as code from "./code.js";
 import { dialOf } from "./behind.js";
@@ -18,7 +18,7 @@ import { dials as drawDials, explain } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as message from "./message.js";
 import * as panel from "./panel.js";
-import { askedShort, asks, offered, offeredShort, put, row, times } from "./parts.js";
+import { askedShort, asks, offered, offeredShort, overviewOf, put, row, times } from "./parts.js";
 import { drawStream, tipOf, upperOf } from "./stream.js";
 import { explain as explainPlace, workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
@@ -145,11 +145,14 @@ function drawWork(bad, measured) {
   const hovered = !$("tip").hidden && $("flow").matches(":hover") && pointed?.name;
   point();
   const matches = upper.length ? matcher(view.find) : null, looked = views.lookedAt(view.show, upper, Boolean(matches));
-  const showingEnvironments = looked.key === "environments";
-  // On a phone both are lines to leave room for the river.
-  put($("offers"), showingEnvironments ? [] : offers(data).map(mobile.matches ? offeredShort : offered));
+  // A selected view leads its column. Keep incidents and unusual measures in sight.
+  const focused = !mobile.matches && !looked.quiet;
+  const releases = offers(data);
+  put($("overview"), focused ? overviewOf(upper, wanted, releases) : []);
+  $("dials").hidden = focused && looked.key !== "dial" && !measured.some(d => d.off);
+  put($("offers"), focused || looked.key === "environments" ? [] : releases.map(mobile.matches ? offeredShort : offered));
   $("find").placeholder = mobile.matches ? "Find work and events" : "Find work and events  /";
-  put($("asks"), mobile.matches ? askedShort(wanted) : asks(wanted));
+  put($("asks"), focused ? [] : mobile.matches ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 
   const about = pickedOf(matches, pieces);
@@ -170,6 +173,7 @@ function drawWork(bad, measured) {
   $("work").classList.toggle("finding", Boolean(matches));
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
   $("close").hidden = Boolean(looked.quiet);
+  $("close").lastChild.textContent = mobile.matches || matches ? "Close" : "Back to River";
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(spot));
   besides = Boolean(view.find.trim() || Object.keys(about).length);
@@ -373,6 +377,11 @@ $("sections").addEventListener("click", e => {
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   show(to);
+  if (!mobile.matches) window.scrollTo(0, 0);
+});
+$("overview").addEventListener("click", e => {
+  const to = e.target.closest("[data-show]")?.dataset.show;
+  if (to) show(to);
 });
 // Picking the same again lets go of it.
 $("dials").addEventListener("click", e => {
@@ -574,6 +583,10 @@ $("enter").addEventListener("click", () => location.reload()); // which asks the
 const { person } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
 dropdowns();
+closeOnMove($("symbols"));
+$("symbols").addEventListener("toggle", () => {
+  if ($("symbols").matches(":popover-open")) placeMenu($("symbols"), $("key"));
+});
 $("sign-out").addEventListener("click", async () => {
   try {
     const reply = await fetch(below("sign-out"), { method: "POST" });

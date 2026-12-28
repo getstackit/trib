@@ -6,6 +6,8 @@
 .line > .go { grid-area: 1 / 3 / 3 / 4; align-self: center; margin-left: var(--between); }
 .line:has(> .go) > .by { grid-column: 2; }
 .line > .chevron { grid-area: 1 / 3 / 3 / 4; align-self: center; margin-left: var(--between); color: var(--quiet); }
+summary.line:not(:has(> .icon)) > .title::after { content: ""; display: inline-block; width: .4rem; height: .4rem; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: translateY(-.1875rem) rotate(45deg); margin-left: var(--beside); }
+[open] > summary.line:not(:has(> .icon)) > .title::after { transform: rotate(225deg); }
 /* Its tip is at the edge, where the times of other lines end. */
 .chevron { overflow: hidden; }
 .chevron > .icon { display: block; margin-right: -.25rem; }

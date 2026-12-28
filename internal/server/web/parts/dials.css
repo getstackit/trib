@@ -26,17 +26,24 @@
 @keyframes appear { from { opacity: 0; } }
 .gauge { position: relative; height: 12px; }
 .gauge::before { content: ""; position: absolute; inset: 5.5px 0 auto; border-top: 1px solid var(--bed); }
-.gauge .range { position: absolute; top: 2px; height: 8px; border-radius: 4px; background: var(--bed); }
+.gauge .range { position: absolute; top: 3px; height: 6px; border-radius: 4px; background: var(--hollow); }
 .gauge .needle { position: absolute; top: 0; left: clamp(0px, var(--at) - 6px, 100% - 12px); width: 12px; height: 12px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--ground); transition: left .6s; }
 .gauge:is(.late, .bad) .needle { background: var(--level); }
 @media (prefers-reduced-motion: reduce) { .gauge .needle { transition: none; } }
 @container (max-width: 21rem) { .dials { column-gap: var(--near); } .dial > .value { font-size: var(--small); } }
 @container (min-width: 56rem) {
   .dials { column-gap: var(--apart); }
+  .dials li + li { position: relative; }
+  .dials li + li::before { content: ""; position: absolute; inset: var(--beside) auto var(--beside) calc(-.5 * var(--apart)); border-left: 1px solid var(--line); }
   .dial { grid-template: "name chevron" auto "value value" auto "gauge gauge" auto "normal normal" auto / minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--near); padding: .375rem 0 .5rem; }
   .dial > .brief { display: none; }
   .dial > .full { display: block; }
   .dial > .normal { display: block; grid-area: normal; color: var(--quiet); font-size: var(--small); white-space: normal; }
   .dial > .value { font-size: var(--head); }
+  .dials:not(:has(.normal)) .dial { grid-template: "name chevron" auto "value gauge" auto / auto minmax(3rem, 1fr); align-items: center; }
+  .dials:not(:has(.normal)) .dial > .name { grid-column: 1 / -1; padding-right: var(--around); white-space: normal; }
+  .dial > .gauge { width: 100%; max-width: 7rem; justify-self: end; }
+  .dials:has(.normal) .gauge { max-width: none; }
+  .dial > .value, .dial > .name { white-space: normal; }
   .dial > .chevron { display: block; grid-area: chevron; align-self: center; justify-self: end; color: var(--quiet); }
 }

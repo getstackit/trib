@@ -14,16 +14,17 @@
 @import "parts/stats.css";
 :root {
   color-scheme: light dark;
-  --ground: light-dark(#fff, #191919);
-  --ink: light-dark(#191919, #efefef);
-  --quiet: light-dark(#5f6368, #a3a7ab);
-  --line: light-dark(#e2e2e2, #343434);
+  --surface: light-dark(#f5f8fb, #1e2936);
+  --ground: light-dark(#fff, #161d26);
+  --ink: light-dark(#142132, #eff4fc);
+  --quiet: light-dark(#536176, #b1bed0);
+  --line: light-dark(#dbe2ea, #37404a);
   /* Around what people can press or type in, so that it is seen as that. */
-  --edge: light-dark(#7c848c, #747b82);
-  --bed: light-dark(#d5d9de, #41464c);
-  --shoal: light-dark(#eef1f4, #24282d);
-  --hollow: light-dark(#7d8894, #8b96a1);
-  --picked: light-dark(#f3f4f5, #242628);
+  --edge: light-dark(#78879c, #98a5b8);
+  --bed: light-dark(#d3deea, #475468);
+  --shoal: light-dark(#e9eff6, #263442);
+  --hollow: light-dark(#728196, #95a6bb);
+  --picked: light-dark(#eff4fa, #253144);
   /* What is above the page, and what somebody points at in it. */
   --raised: light-dark(#fff, #262a2e);
   --raised-edge: light-dark(#dcdfe3, #41474d);
@@ -33,15 +34,15 @@
   /* Blue is for what moves, or can be pressed. What is done is gray, and what people use is black. */
   --water: light-dark(#257de0, #4a9bf0);
   --done: light-dark(#98a3af, #6b7580);
-  --tag: light-dark(#e3e7ec, #363c43);
-  --link: light-dark(#1b66bd, #6db1f7);
+  --tag: light-dark(#e5ebf3, #364457);
+  --link: light-dark(#135db3, #85c3ff);
   --good: light-dark(#006c10, #35bd49);
-  --first: light-dark(#9333c9, #d49bff);
-  --hotfix: light-dark(#b45309, #f2a33c);
+  --first: light-dark(#7d2cb2, #d49bff);
+  --hotfix: light-dark(#984609, #ffb756);
   /* What is slow and not broken. */
   --late: var(--hotfix);
   --late-ground: light-dark(#fdf3e6, #3a2a17);
-  --bad: light-dark(#c32c2d, #f06a6b);
+  --bad: light-dark(#b52127, #ff8286);
   --bad-ground: light-dark(#fdf0f0, #452122);
   /* Behind the white name of a hotfix, or of a stage that failed. */
   --hotfix-fill: light-dark(#b45309, #9a5410);
@@ -59,7 +60,8 @@
   --on-press: light-dark(#fff, #10202f);
   /* What people use. A long history of it would be the brightest thing in the dark. */
   --used: light-dark(#191919, #a3a7ab);
-  /* Text is one of five sizes: the headline, headings, what the page says itself, lines, and what is said about them. */
+  /* Headline, view, group, body, row, supporting detail and stage label. */
+  --view: 1.375rem;
   --title: 1.625rem;
   --body: 1rem;
   --text: .9375rem;
@@ -101,7 +103,7 @@ h1 { flex: 1; font-size: var(--body); }
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
 #sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
 #sections a:hover { color: var(--ink); }
-#sections [aria-current] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+#sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
@@ -126,7 +128,13 @@ h1:has(+ #hosted:not([hidden])) { display: none; }
 a { color: var(--link); }
 :focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
 
-#dials { container-type: inline-size; margin-top: var(--around); }
+#dials { container-type: inline-size; padding-block: var(--beside); border-bottom: 1px solid var(--line); }
+#overview { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--apart); padding-block: var(--beside); border-bottom: 1px solid var(--line); }
+#overview:empty { display: none; }
+#overview .fold { font-size: var(--small); overflow-wrap: anywhere; }
+#overview [data-show=events] { margin-left: auto; font-weight: 600; }
+#overview .fold:not(:hover, [data-show=events]) { color: var(--quiet); }
+#overview .fold:hover { text-decoration: underline; }
 #dials:empty { display: none; }
 
 /* What can be promoted, and from where. */
@@ -150,6 +158,15 @@ a { color: var(--link); }
 }
 
 h2 { font-size: var(--head); line-height: 1.35; }
+@media (min-width: 900px) {
+  #lanes h2, #asks h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
+  #asks h2 .number { font-size: var(--body); }
+  #list > .part { font-size: var(--head); }
+  #list > .part:first-child { padding-top: 0; }
+  #list > .piece > summary { min-height: var(--press-height); }
+  #list > .piece + .piece { border-top: 1px solid var(--line); }
+  #list section > .part:has([data-show^="worker "]) { border-top: 1px solid var(--line); margin-top: var(--between); padding-top: var(--between); }
+}
 .number { color: var(--quiet); font-weight: 400; }
 .bad > b .number { color: inherit; }
 .go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--round); background: var(--press); color: var(--on-press); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -192,10 +209,18 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .band.bad b { color: var(--bad); }
 .band .places { margin-block: var(--near); }
 /* What the river is grouped by, and the names of its lanes. */
-#lanes { position: relative; min-height: var(--press-height); margin-bottom: var(--near); }
-#lanes .pick { margin-left: -.5rem; }
+#lanes { position: relative; display: flex; align-items: center; gap: var(--between); min-height: var(--press-height); margin-bottom: var(--near); }
+#lanes .pick { margin-left: auto; }
+#lanes:has(.lane) { align-items: flex-start; }
+#lanes:has(.lane) :is(h2, #key) { display: none; }
+#lanes:has(.lane) .pick { margin-left: -.5rem; }
+#symbols { padding: var(--around); }
+#symbols p + p { margin-top: var(--beside); }
+#key { font-size: var(--small); }
+#heads:empty { display: none; }
 #lanes .pick > * { color: var(--link); }
 #by { max-width: 8.375rem; }
+.band[aria-pressed=true], .commit.chosen { box-shadow: inset 3px 0 var(--link); }
 .lane { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--near); min-height: var(--press-height); padding: var(--near) 0; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; cursor: pointer; }
 .lane .step { flex: none; padding-left: 0; }
 .lane .detail { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.2; hyphens: auto; }
@@ -214,13 +239,13 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #bands.empty .band { width: auto; margin: 0; padding: 0; justify-content: center; min-height: var(--press-height); }
 #bands.empty + #log { margin-top: var(--beside); }
 #log { position: relative; }
-.commit { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 26px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
+.commit { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
 .commit.at { display: block; min-height: calc(16px + 28px * var(--rows)); padding-block: .6875rem .5rem; }
 .commit.chosen { background: var(--picked); }
 .commit.spotted { box-shadow: 0 0 0 2px var(--water); }
 .commit .title { flex: 1 1 3.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What a stage has got to is in words below the commit. */
-.commit.at .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; white-space: normal; }
+.commit.at .title { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; white-space: normal; }
 .commit.at > .detail { display: block; }
 .commit.mine .title.title, .piece.mine > summary .title, .row.mine > .head .title { color: var(--ink); font-weight: 600; }
 .commit .detail.hotfix { flex: none; }
@@ -257,6 +282,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
 /* The search is for all of the page, so it is in the header. */
 #browse { position: relative; flex: 0 1 16rem; display: flex; align-items: center; }
+#find:not(:focus) { background-color: var(--surface); }
 #find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
 #browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
 /* With less room it is a sign, until somebody types in it. Then it is the whole row. */
@@ -346,26 +372,27 @@ html:not(.raised) #happened .part { display: none; }
   h1:has(~ #sections) { flex: none; }
   /* The sections stay in reach of who reads what one of them opened. */
   /* One line from edge to edge, and the section that people are in is marked on its end. */
-  header:has(#sections) { --high: 2.75rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
+  header:has(#sections) { --high: 3.5rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
   #sections a { min-height: var(--high); }
   html, .raised { scroll-padding: 4rem 0 1rem; }
-  body, .raised body { max-width: none; padding: 0 2rem 4rem; }
+  body:has(#work), .raised body { max-width: 100rem; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
   #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
-  #asks { grid-area: asks; margin-top: var(--beside); }
+  #flow::after { content: ""; position: absolute; inset: 0 calc(-.5 * var(--far)) 0 auto; border-right: 1px solid var(--line); }
+  @media (min-width: 84rem) {
+    #work { column-gap: calc(var(--far) + var(--apart)); }
+    #flow::after { right: calc(-.5 * (var(--far) + var(--apart))); }
+  }
+  #list .part [data-show^="worker "] { font-weight: 600; }
+  #asks { grid-area: asks; margin-top: var(--near); }
   #offers { grid-area: offers; margin-top: var(--far); }
-  #asks:empty + #offers { margin-top: .3125rem; }
+  #asks:empty + #offers { margin-top: var(--beside); }
   #pane { grid-area: pane; margin-top: var(--far); }
-  #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
-  .picked > #asks:empty + #offers:empty + #pane { margin-top: 0; }
-  .picked #pane { margin: calc(var(--far) - var(--beside)) -.5rem 0; padding-inline: .5rem; padding-top: var(--beside); }
-  /* What was found is first, below the field. */
-  .finding #pane { grid-area: asks; margin-top: var(--beside); }
-  .finding #asks { grid-area: offers; margin-top: var(--far); }
-  .finding #offers, .finding #asks:empty + #offers { grid-area: pane; margin-top: var(--far); }
+  #work:not(.picked) > #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
+  .picked #pane { margin: 0 -.5rem; padding-inline: .5rem; padding-top: var(--near); }
   /* The events are at the right edge below the header, with what is on the page beside them. */
-  #events { inset: 2.75rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
+  #events { inset: 3.5rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
   #events .top { min-height: 2.5rem; }
   #events h2 { font-size: var(--body); }
   #events:not([aria-modal]) #raise { display: none; }
@@ -381,6 +408,7 @@ html:not(.raised) #happened .part { display: none; }
 }
 /* With room for it, everything else makes way for the events. */
 @media (min-width: 80rem) {
+  .paneled body:has(#work) { max-width: none; }
   #events { box-shadow: none; }
   .paneled main { padding-right: calc(var(--panel) + .5rem); }
 }
@@ -528,14 +556,12 @@ body { font-variant-numeric: tabular-nums; }
 .job.slow > .detail { font-weight: 600; color: var(--ink); }
 .trouble.detail, .why.trouble { color: var(--bad); }
 
-/* A stack is one thing in a list: how far it has got as a bar, then each step with its number. */
+/* The count belongs to the whole stack. The line joins its numbered steps. */
 .stack { margin: var(--near) 0 var(--between); }
-.progress { display: flex; gap: 4px; margin: .125rem 0 var(--near) var(--indent); }
-.progress i { flex: 1; height: 8px; border-radius: 4px; background: var(--hollow); }
-.progress :is(.checking, .ready) { background: var(--water); }
-.progress .holds { background: var(--ink); }
-.progress .trouble { background: var(--bad); }
-.progress .draft { background: var(--bed); box-shadow: inset 0 0 0 1.5px var(--hollow); }
+.stack > .line:first-child .title { font-weight: 600; }
+.stack > .piece { position: relative; }
+.stack > .piece::before { content: ""; position: absolute; inset: 0 auto 0 9px; border-left: 1px solid var(--line); }
+.stack .step { z-index: 1; background: var(--ground); }
 .step { padding-left: 5.5px; color: var(--quiet); font-size: var(--small); }
 .later > summary > .title { color: var(--quiet); }
 .stack a.time { color: var(--link); font-weight: 600; text-decoration: none; }
@@ -548,7 +574,7 @@ body { font-variant-numeric: tabular-nums; }
   body { padding-top: var(--beside); }
   #sections { order: 1; flex: 1 0 100%; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
   #sections a { flex-direction: column; justify-content: center; gap: 0; font-size: var(--small); line-height: 1rem; }
-  #dials { margin-top: var(--beside); }
+  #dials { border-top: 1px solid var(--line); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
   #state { padding-top: .5rem; }
   #state p { font-size: var(--text); }
@@ -564,7 +590,7 @@ body { font-variant-numeric: tabular-nums; }
   #work.finding { display: flex; flex-direction: column; }
   .finding #pane { order: -1; margin-top: var(--beside); }
 }
-@media (pointer: coarse) { :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
+@media (pointer: coarse) { .commit .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
 header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }

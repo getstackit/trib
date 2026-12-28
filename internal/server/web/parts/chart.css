@@ -8,7 +8,7 @@
 .plot:not(.columns) > .rule { left: calc(-1 * var(--scale)); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.spot { position: absolute; width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--hollow); opacity: .5; }
+.spot { position: absolute; width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--hollow); }
 .spot.odd { opacity: 1; background: var(--ink); }
 .peak { position: absolute; margin: 0 0 -.625rem var(--beside); font-size: var(--small); line-height: 1.25rem; white-space: nowrap; }
 .peak.before { transform: translateX(-100%); margin-left: calc(-1 * var(--beside)); }

@@ -57,6 +57,13 @@ function contrasts(root) {
     const needs = node.closest("[aria-hidden=true]") ? seen : readable; // a sign, beside words that say the same
     if (is < needs) found.push(`Contrast: ${called(node)} has ${times(is)} with what is behind it, and needs ${times(needs)}`);
   }
+  for (const node of root.querySelectorAll(".plot .spot")) {
+    if (!shown(node)) continue;
+    const style = getComputedStyle(node), back = behind(above(node)), color = paint(style.backgroundColor).slice();
+    color[3] *= Number(style.opacity);
+    const is = contrast(over(color, back), back);
+    if (is < seen) { found.push(`Contrast: a chart point has ${times(is)} against the plot and needs ${times(seen)}`); break; }
+  }
   for (const node of controls(root)) {
     if (getComputedStyle(node).borderTopStyle === "none") continue; // it looks like a link
     const back = behind(above(node)), style = getComputedStyle(node);
@@ -70,7 +77,7 @@ const controls = root => [...root.querySelectorAll(".go, input, select")].filter
 
 function repetition(root) {
   const style = getComputedStyle(root), of = name => parseFloat(style.getPropertyValue(name)) * (style.getPropertyValue(name).trim().endsWith("rem") ? 16 : 1);
-  const sizes = ["--title", "--head", "--body", "--text", "--small", "--label"].map(of), odd = new Map();
+  const sizes = ["--title", "--view", "--head", "--body", "--text", "--small", "--label"].map(of), odd = new Map();
   for (const node of texts(root)) {
     const size = parseFloat(getComputedStyle(node).fontSize);
     if (!sizes.some(s => Math.abs(s - size) < .1)) odd.set(size, node);

@@ -38,6 +38,23 @@ function button(label, key) {
   return b;
 }
 
+// A way back to work that needs a person while another view is open.
+export function overviewOf(upper, wanted, releases) {
+  const link = (to, label) => {
+    const b = el("button", "fold", label);
+    b.type = "button";
+    b.dataset.show = to;
+    b.dataset.key = "overview " + to;
+    return b;
+  };
+  const counts = upper.filter(b => ["line", "checking"].includes(b.key) && b.pieces.length)
+    .map(b => link(b.key, `${b.name} ${b.pieces.length}`));
+  const release = releases.find(o => !o.current);
+  const status = release && (release.moving ? "Deploying" : release.bad ? "Check deployment" : release.from.length ? "Review versions" : "Waiting");
+  return [...counts, release ? link("environments", `${release.stage} · ${status}`) : null,
+    wanted.length ? link("events", `Needs attention ${wanted.length}`) : null];
+}
+
 // promotes makes a button lead to the promotion of a commit to a stage.
 export function promotes(b, o, commit, key) {
   b.type = "button";
