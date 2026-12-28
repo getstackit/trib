@@ -64,7 +64,7 @@ func (c command) usage() string {
 		return c.help + ref + "      -stage name                        follow a single stage\n" + checks + local
 	case "start", "drop", "cleanup":
 		return c.help + ref
-	case "promote", "releases", "serve", "tui", "adapter":
+	case "promote", "releases", "serve", "tui", "adapter", "hook":
 		return c.help + ref + local
 	case "reconcile", "status", "conflicts", "explain", "times", "tests", "bottlenecks", "events", "evidence":
 		return c.help + local
@@ -296,6 +296,15 @@ var commands = []command{
       -stage production                  the stage to ask a deploy adapter about, instead
                                          of those that name it in trib.yaml
 `, adapterCommand},
+	{"hook", `  trib hook risk [branch]                show what the hook that says how risky work is would
+                                         hear about a branch, what it answers, and what trib
+                                         would do then; it runs here and changes nothing
+      -use name                          the hook to ask, instead of the one in trib.yaml;
+                                         or the path of a program, such as ./my-rules
+      -queued agent                      as if an agent, or a person, had queued it
+      -approved ann,kim                  as if they had approved its pull requests
+      -json                              show it for programs
+`, hookCommand},
 	{"serve", `  trib serve [-addr 127.0.0.1:7337]      show the same on a web page; to let other
                                          machines in, set TRIB_PASSWORD
       -people name                       let people sign in with their own account, with

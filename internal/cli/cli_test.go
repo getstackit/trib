@@ -54,6 +54,9 @@ func TestCommandValidation(t *testing.T) {
 		"work -most -1":                 "-most",
 		"drop extra":                    "unexpected argument",
 		"adapter check":                 "forge github",
+		"hook":                          "hook risk",
+		"hook risk -queued robot":       "agent or person",
+		"hook risk one two":             "one branch",
 		"adapter check forge github -stage production": "only for deploy",
 	} {
 		var out strings.Builder

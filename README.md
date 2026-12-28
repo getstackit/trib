@@ -3222,6 +3222,37 @@ asks again after 30 seconds, and `trib status` says what went wrong. If it leave
 waits too. A version of trib that doesn't know this setting refuses the file, so update
 trib everywhere first.
 
+#### Trying your rules first
+
+`trib hook risk` asks the hook about a branch here, as the watcher would, and says what trib would do with the
+answer. It changes nothing, and the branch needn't be handed over or pushed. So you can try a program before
+`trib.yaml` names it:
+
+```
+$ trib hook risk -use ./trib-hook-codeowners split-orders
+/home/kim/shop/trib-hook-codeowners hears about split-orders:
+  {
+    "commit": "9ab2…",
+    …
+    "queued": "person",
+    "files": [
+      "models/order.go"
+    ],
+    "review": "none"
+  }
+it answers:
+  {
+    "commit": "9ab2…",
+    "level": "owned",
+    "approval": "needs @acme/data for models/order.go"
+  }
+so the work waits: the risk hook holds it: needs @acme/data for models/order.go
+```
+
+Add `-approved ann` to see what changes once Ann approved it, and `-queued agent` or `-queued person` for work
+that somebody else queued. Reviews are those that the watcher last heard of, so a branch that isn't pushed
+has none. The hook runs with the settings of your machine, which may lack tokens that the watcher has.
+
 Hotfixes [have rules of their own](#what-a-hotfix-needs), and the hook isn't asked about them. Neither is it
 about what trib reverts or puts back by itself.
 
