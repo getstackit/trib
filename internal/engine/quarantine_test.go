@@ -376,7 +376,9 @@ func TestQuarantineRange(t *testing.T) {
 func TestReplayWithExplicitBase(t *testing.T) {
 	f := newFixture(t)
 	base := f.git("rev-parse", "HEAD")
-	work := f.more("change")
+	f.write("change", "original")
+	f.commit("add change")
+	work := f.git("rev-parse", "HEAD")
 	// Main contains the work in its history but no longer has its files.
 	onto := f.git("commit-tree", base+"^{tree}", "-p", work, "-m", "quarantine")
 	compare := func(onto string) {
@@ -398,10 +400,19 @@ func TestReplayWithExplicitBase(t *testing.T) {
 		}
 	}
 	compare(onto)
-	replayed, conflict, err := f.repo.replay(t.Context(), work, onto)
-	if err != nil || conflict != "" || f.git("rev-parse", replayed+"^{tree}") != f.git("rev-parse", work+"^{tree}") {
-		t.Fatal(replayed, conflict, err)
+	replayed, err := f.repo.replay(t.Context(), work, onto)
+	if err != nil || f.git("rev-parse", replayed+"^{tree}") != f.git("rev-parse", work+"^{tree}") {
+		t.Fatal(replayed, err)
 	}
 	f.write("change", "different")
-	compare(f.git("commit-tree", f.git("write-tree"), "-p", onto, "-m", "new change"))
+	other := f.git("commit-tree", f.git("write-tree"), "-p", onto, "-m", "new change")
+	compare(other)
+	replayed, err = f.repo.replay(t.Context(), work, other)
+	if files, ok := errors.AsType[conflictingFiles](err); !ok || !slices.Equal(files, []string{"change"}) || replayed != "" {
+		t.Fatalf("conflicting replay: %q, %v", replayed, err)
+	}
+	replayed, err = f.repo.replay(t.Context(), work, strings.Repeat("f", len(work)))
+	if _, ok := errors.AsType[conflictingFiles](err); ok || err == nil || replayed != "" {
+		t.Fatalf("missing replay target: %q, %v", replayed, err)
+	}
 }

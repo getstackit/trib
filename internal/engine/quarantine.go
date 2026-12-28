@@ -366,17 +366,18 @@ func (t *Trib) sort(ctx context.Context, head, stage string, items []string) (ba
 		var line []string // items again, each on top of the last
 		tip := head
 		for _, item := range items {
-			next, conflicts, err := t.repo.replay(ctx, item, tip)
-			if err != nil {
-				return nil, nil, err
-			}
-			if conflicts != "" {
+			next, err := t.repo.replay(ctx, item, tip)
+			if files, ok := errors.AsType[conflictingFiles](err); ok {
+				conflicts := files.Error()
 				why := "conflicts with newer work in " + conflicts
 				if len(out) > 0 {
 					why = "builds on what stays in quarantine, in " + conflicts
 				}
 				leave(item, why)
 				continue
+			}
+			if err != nil {
+				return nil, nil, err
 			}
 			line, tip = append(line, next), next
 		}
@@ -473,27 +474,24 @@ func (t *Trib) tryAll(ctx context.Context, commit, stageName string, want func(p
 
 // replay makes the same change as a commit on top of another one, and returns the new
 // commit or the files in which that conflicts. A merge's change is all that it merged.
-func (r Repo) replay(ctx context.Context, commit, onto string) (replayed, conflicts string, err error) {
+func (r Repo) replay(ctx context.Context, commit, onto string) (string, error) {
 	out, err := r.replayTree(ctx, commit, onto)
-	tree, files, _ := strings.Cut(out, "\n")
-	if exitCode(err) == 1 {
-		return "", strings.ReplaceAll(files, "\n", ", "), nil
-	} else if err != nil {
-		return "", "", err
+	tree, err := readMergeTree(out, err)
+	if err != nil {
+		return "", err
 	}
 	details, err := r.git("log", "-1", "--format=%an%n%ae%n%P%n%s%n%b", commit)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	name, rest, _ := strings.Cut(details, "\n")
 	email, rest, _ := strings.Cut(rest, "\n")
 	parents, rest, _ := strings.Cut(rest, "\n")
 	subject, body, _ := strings.Cut(rest, "\n")
 	title := historyTitle(parents, subject, body)
-	replayed, err = r.asTrib(ctx, fmt.Sprintf("%s\n\nThis is %s again, which trib had quarantined.\n", title, commit),
+	return r.asTrib(ctx, fmt.Sprintf("%s\n\nThis is %s again, which trib had quarantined.\n", title, commit),
 		"-c", "commit.gpgSign=false", "-c", "author.name="+name, "-c", "author.email="+email,
-		"commit-tree", tree, "-p", onto)
-	return replayed, "", err
+		"commit-tree", string(tree), "-p", onto)
 }
 
 // Replay the change against its first parent, even when the target

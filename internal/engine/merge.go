@@ -37,24 +37,47 @@ func (r Repo) merge(head, work, branch string) (git.TreeID, error) {
 		}
 	}
 	out, err := r.git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, work)
-	tree, conflicts, _ := strings.Cut(out, "\n")
-	// Missing objects can also give exit 1. Only a real merge produces a tree.
-	if exitCode(err) == 1 && isID(tree) {
-		tree, trouble := r.settle(head, work, branch)
-		if tree != "" {
-			return git.TreeID(tree), nil
+	tree, err := readMergeTree(out, err)
+	if files, ok := errors.AsType[conflictingFiles](err); ok {
+		settled, trouble := r.settle(head, work, branch)
+		if settled != "" {
+			return git.TreeID(settled), nil
 		}
-		return "", mergeConflict(fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head),
-			strings.ReplaceAll(conflicts, "\n", ", "), trouble))
+		return "", mergeConflict(fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head), files, trouble))
 	}
 	if err != nil {
 		if _, none := r.git("merge-base", head, work); exitCode(none) == 1 {
 			return "", mergeConflict("it shares no history with " + branch)
 		}
+	}
+	return tree, err
+}
+
+// conflictingFiles keeps Git's paths separate until a caller needs a message.
+type conflictingFiles []string
+
+func (files conflictingFiles) Error() string { return strings.Join(files, ", ") }
+
+// readMergeTree reads a single --name-only --no-messages result. Missing
+// objects can also give exit 1. Only a real merge produces a tree, and
+// only a clean merge has a tree we can commit.
+func readMergeTree(out string, err error) (git.TreeID, error) {
+	// With -z Git terminates the tree ID and each raw path with NUL.
+	// Otherwise Git quotes paths that contain newlines.
+	separator := "\n"
+	if strings.Contains(out, "\x00") {
+		separator = "\x00"
+	}
+	tree, names, _ := strings.Cut(out, separator)
+	names = strings.TrimRight(names, separator)
+	if err != nil {
+		if exitCode(err) == 1 && isID(tree) && names != "" {
+			return "", conflictingFiles(strings.Split(names, separator))
+		}
 		return "", err
 	}
-	if !isID(tree) {
-		return "", errors.New("git merge-tree returned no tree ID")
+	if !isID(tree) || names != "" {
+		return "", errors.New("invalid tree from git merge-tree")
 	}
 	return git.TreeID(tree), nil
 }
