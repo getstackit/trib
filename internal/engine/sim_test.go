@@ -117,7 +117,7 @@ func simulate(t *testing.T, o simOptions) (w *world) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		w = &world{simOptions: o, t: t, minutes: &minutes, ctx: ctx, dir: dir, start: time.Now(),
-			seen: map[string]int{}, spoke: map[string]int{}, nth: map[string]int{}, codes: map[string]code{}, returned: map[string]Verdict{}, out: map[string]stays{}, stepped: map[string]string{}, racing: o.pushes}
+			seen: map[string]int{}, deeper: map[string]bool{}, spoke: map[string]int{}, nth: map[string]int{}, codes: map[string]code{}, returned: map[string]Verdict{}, out: map[string]stays{}, stepped: map[string]string{}, racing: o.pushes}
 		for i := range o.outages {
 			from := time.Minute + time.Duration(pick(o.seed, "outage", i)%uint64(12*time.Minute))
 			w.outage = append(w.outage, outage{from, from + 30*time.Second + time.Duration(pick(o.seed, "lasts", i)%uint64(12*time.Minute))})
@@ -387,6 +387,19 @@ func (w *world) verdict(clients []*client, settled bool) {
 			was, now := p.read(last).fails("all"), p.read(m.commit).fails("all")
 			if m.by == "watcher" && was == "" && now != "" {
 				w.fail("trib broke main with %.8s: %s", m.commit, now)
+			}
+			if m.by == "watcher" && len(w.deeper) > 0 && p.read(last).fails("deep") == "" {
+				if why := p.read(m.commit).fails("deep"); why != "" {
+					message, err := p.repo.git("log", "-1", "--format=%B", m.commit)
+					if err != nil {
+						w.fail("can't read %.8s: %v", m.commit, err)
+					}
+					for sha := range w.deeper {
+						if strings.Contains(message, "request="+sha) {
+							w.fail("%.8s landed as %.8s without the check that the risk hook asked for: %s", sha, m.commit, why)
+						}
+					}
+				}
 			}
 			if m.by == "watcher" && slices.ContainsFunc(w.pausedAt, func(s span) bool { return m.at.After(s.from) && m.at.Before(s.to) }) {
 				w.fail("trib moved main to %.8s while landing was paused", m.commit)

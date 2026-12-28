@@ -384,7 +384,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 		config, err := g.repo.config(r.tree)
 		var stage Stage
 		if err == nil {
-			stage, err = g.stageOf(config, m.head, nil)
+			stage, err = g.stageFor(config, m.head, r.work)
 		}
 		if err != nil || stage.Environment != "" {
 			if on != nil {

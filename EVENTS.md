@@ -326,7 +326,7 @@ Work waits for something that ends by itself:
 | `making-sure` | It failed, and trib finds out whether it is to blame. |
 | `no-answer` | trib tried it several times and couldn't tell. In the end it comes back for that. |
 | `quarantine` | It builds on commits in quarantine. It comes back if those stay out. |
-| `risk-unknown` | The project requires an answer of its `risk` hook, and there is none yet. |
+| `risk-unknown` | The project requires an answer of its `risk` hook, and there is none yet, or the hook asks for a check that main doesn't have. |
 
 Work came back:
 
