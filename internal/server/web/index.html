@@ -16,6 +16,7 @@
   <h1 id="repo">trib</h1>
   <span id="hosted" class="pick plain" hidden><select id="project" aria-label="Project" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
   <nav id="sections" aria-label="Sections"></nav>
+  <nav id="more-sections" class="pop" aria-label="More sections" popover></nav>
   <div id="browse">
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0 -9zM10.3 10.3l3.4 3.4"/></svg>
     <input id="find" type="search" placeholder="Find work and events" aria-keyshortcuts="/" aria-label="Find work, events, a name, an agent session or a folder" autocomplete="off">
@@ -45,6 +46,7 @@
     <div id="offers" aria-label="What can be promoted" role="group"></div>
     <section id="pane" aria-label="Details" hidden>
       <div id="tools">
+        <strong id="sheet-title"></strong>
         <button id="close" class="fold" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>Close</button>
       </div>
       <div id="list"></div>
