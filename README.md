@@ -3189,6 +3189,11 @@ goes on once the answer leaves `approval` out. That can also depend on something
 as a sign-off in another tool. An open pull request [needs an approval](#asking-for-a-persons-approval)
 of its own as well.
 
+[`examples/trib-hook-codeowners`](https://github.com/getstackit/trib/blob/main/examples/trib-hook-codeowners)
+is one to start from. It holds work until the owners in your `CODEOWNERS` approved it, never counting
+the author, and holds what an agent queued until somebody approved that. Its rules are a few lines of Python
+at the top.
+
 #### Letting it ask for more checks
 
 Some work needs checks that would be too slow or too costly for all of it, such as a security scan. Define the
