@@ -421,14 +421,16 @@ type promoter struct {
 	told      bool      // the page says that somebody asked for something
 	collected time.Time // when it last said what
 
-	hooks   promotionHooks
-	steps   runningSteps
-	strayed map[string]time.Time // when it last looked for strays, by stage
+	notifications *hooks
+	after         func(string, Promotion)
+	hooks         promotionHooks
+	steps         runningSteps
+	strayed       map[string]time.Time // when it last looked for strays, by stage
 }
 
 // startPromoting does that until ctx is cancelled. The returned function waits for the end.
-func (t *Trib) startPromoting(ctx context.Context, branch string, every time.Duration) (wait func()) {
-	p := &promoter{Trib: t.watchTask(t.backend), branch: branch}
+func (t *Trib) startPromoting(ctx context.Context, branch string, every time.Duration, notifications *hooks) (wait func()) {
+	p := &promoter{Trib: t.watchTask(t.backend), branch: branch, notifications: notifications}
 	var asked bell // nobody rings it without a page
 	if p.page != nil {
 		asked = p.page.asked
@@ -471,6 +473,12 @@ func (p *promoter) round(ctx context.Context, every time.Duration) error {
 	config, err = p.repo.config(head)
 	if err != nil {
 		return err
+	}
+	p.after = nil
+	if name := config.Hooks["promoted"].Use; name != "" && p.notifications != nil {
+		p.after = func(stage string, done Promotion) {
+			p.notifications.promoted(ctx, config, name, head, p.branch, stage, done)
+		}
 	}
 	hooks := hookRound{results: p.hooks.collect()}
 	var errs []error

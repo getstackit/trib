@@ -373,8 +373,9 @@ func (c *Config) Stage(name string) (Stage, error) {
 //	taken-out    trib took a commit out, and somebody has to mend it
 //	handed-back  work can't land as it is
 //	flaky        a check failed and then passed on the same files
+//	promoted     an environment confirmed the promoted commit
 //	disproved    a check passed, but fails from nothing on the same commit
-var HookEvents = []string{"broken", "blamed", "mended", "stopped", "started", "taken-out", "handed-back", "flaky", "disproved"}
+var HookEvents = []string{"broken", "blamed", "mended", "stopped", "started", "taken-out", "handed-back", "flaky", "disproved", "promoted"}
 
 // Hook is a program that hears of an event. In trib.yaml it is only the name, unless it says more.
 type Hook struct {

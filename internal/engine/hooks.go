@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
 	"strings"
 	"sync"
 	"syscall"
@@ -25,11 +26,28 @@ const (
 
 // HookInput is what a hook gets on its standard input.
 type HookInput struct {
-	Version int    `json:"version"`
-	Event   string `json:"event"`
-	Repo    string `json:"repo"`
-	Branch  string `json:"branch"`
-	Break   Break  `json:"break"` // as trib explain -json has it; for mended and started, as it last was
+	Version int               `json:"version"`
+	Event   string            `json:"event"`
+	Repo    string            `json:"repo"`
+	Branch  string            `json:"branch"`
+	Break   Break             `json:"break,omitzero"` // as trib explain -json has it; for mended and started, as it last was
+	Stage   string            `json:"stage,omitempty"`
+	ID      string            `json:"id,omitempty"`
+	Commit  string            `json:"commit,omitempty"`
+	From    string            `json:"from,omitempty"`
+	With    map[string]string `json:"with,omitempty"`
+	URL     string            `json:"url,omitempty"`
+}
+
+// promoted sends the same release identity to installed hooks and repository steps.
+func (h *hooks) promoted(ctx context.Context, config *Config, name, head, branch, stage string, done Promotion) {
+	in := HookInput{Version: adapter.Version, Event: "promoted", Repo: path.Base(h.repo.Dir), Branch: h.repo.at(branch),
+		Stage: stage, ID: done.ID, Commit: done.Commit, From: done.From, With: done.With, URL: done.URL}
+	if step, ok := config.Steps[name]; ok {
+		h.startStep(ctx, name, step, head, in)
+	} else {
+		h.start(ctx, name, in)
+	}
 }
 
 // hooks tells a project's own programs what happens. It looks at what trib explain
@@ -215,6 +233,11 @@ func (h *hooks) startStep(ctx context.Context, name string, step cfg.Step, commi
 		vars := []string{"TRIB_EVENT=" + in.Event, "TRIB_COMMIT=" + in.Break.Commit, "TRIB_STAGE=" + in.Break.Stage,
 			"TRIB_BRANCH=" + in.Break.Branch, "TRIB_TITLE=" + in.Break.Title, "TRIB_CULPRIT=" + in.Break.Culprit,
 			"TRIB_WHY=" + in.Break.Why, "TRIB_BREAK=" + string(about)}
+		if in.Event == "promoted" {
+			vars = []string{"TRIB_EVENT=" + in.Event, "TRIB_COMMIT=" + in.Commit, "TRIB_STAGE=" + in.Stage, "TRIB_BRANCH=" + in.Branch,
+				"TRIB_FROM=" + in.From, "TRIB_URL=" + in.URL, "TRIB_PROMOTION=" + string(about)}
+			vars = append(vars, Ask{With: in.With}.variables()...)
+		}
 		began := time.Now()
 		limited, cancel := context.WithTimeout(ctx, step.Longest())
 		defer cancel()

@@ -168,3 +168,25 @@ steps:
 		t.Error("a secret shows")
 	}
 }
+
+func TestPromotedHook(t *testing.T) {
+	a, b, _, first := rolling(t, "tag\n    asks: [version]", `
+  tag: 'true'
+  notify:
+    run: printf '%s\n' "$TRIB_PROMOTION" >>LOG
+hooks: {promoted: notify}
+`)
+	stop := b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "missing version refused", func() bool { return a.promoted().State == PromotionStateRefused })
+	if err := a.Promote(t.Context(), PromoteOptions{Branch: "main", Stage: "production", From: first, Commit: first, With: map[string]string{"version": "v1.2.3"}, Wait: WaitOptions{NoWait: true}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "hook ran", func() bool { return strings.HasSuffix(a.stepped(), "\n") })
+	stop()
+	var in HookInput
+	if err := json.Unmarshal([]byte(a.stepped()), &in); err != nil || in.Event != "promoted" || in.Stage != "production" || in.Commit != first || in.From != first || in.ID == "" || in.ID != a.promoted().ID || in.With["version"] != "v1.2.3" || strings.Contains(a.stepped(), `"break"`) {
+		t.Fatalf("got %s: %v", a.stepped(), err)
+	}
+}

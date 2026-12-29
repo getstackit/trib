@@ -364,5 +364,12 @@ func (p *promoter) keep(ctx context.Context, stage Stage, rep *PromotionReport, 
 		now.Rollout = &saved
 	}
 	rep.Past[i] = now
-	return p.report(ctx, stage, rep)
+	if err := p.report(ctx, stage, rep); err != nil {
+		return err
+	}
+	// Only the watcher that recorded success can send the notification.
+	if was.State != PromotionStateDone && now.State == PromotionStateDone && p.after != nil {
+		p.after(stage.Name, now)
+	}
+	return nil
 }

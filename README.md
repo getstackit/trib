@@ -3059,11 +3059,19 @@ runs `trib watch`. Several events can have the same one.
 | `started` | that is over |
 | `handed-back` | work can't land as it is |
 | `flaky` | a check failed and then passed on the same files ([more](#checks-that-failed-first)) |
+| `promoted` | a promotion succeeded and the environment confirmed the commit |
 | `disproved` | a check passed on a commit, but fails there from nothing ([more](#evidence-that-was-wrong)) |
 
 ### What a hook gets
 
-The program gets one JSON object on its standard input. For a flaky check it looks like this:
+The program gets one JSON object on its standard input. For `promoted`, it has `version`, `event`,
+`repo`, `branch`, `stage`, the promotion `id`, `commit`, and, when known, the previous commit
+`from`, answers `with` and deployment `url`. Filter by stage, since this includes automatic
+promotions and rollbacks. Match the id in `trib releases -json` for the changes.
+Only the watcher that records success starts the hook. It runs independently of the stage's
+checks. A restart does not replay it. Older watchers can skip it with `optional: [hooks.promoted]`.
+
+For a flaky check it looks like this:
 
 ```json
 {
@@ -3128,6 +3136,9 @@ It gets no standard input, but these variables: `TRIB_EVENT`, `TRIB_WHY`, `TRIB_
 `TRIB_COMMIT`, `TRIB_BRANCH`, `TRIB_TITLE` and `TRIB_CULPRIT`, which are empty if there is nothing to
 say, and `TRIB_BREAK` with the whole JSON object from above. Print that with `printf %s`, since `echo`
 changes it in some shells. If it is very long, the `output` and the `suspects` are left out.
+
+For `promoted`, a step gets `TRIB_EVENT`, `TRIB_STAGE`, `TRIB_COMMIT`, `TRIB_BRANCH`, `TRIB_FROM`,
+`TRIB_URL`, each answer as `TRIB_ASKED_name`, and the JSON as `TRIB_PROMOTION` (up to 64 KiB).
 
 The script comes from the newest commit on the branch, even if that is the one that broke. With exit
 status 75 it runs again, until its `limit` is over. `risk` can't be a step, because it has to answer.
