@@ -10,7 +10,7 @@ import (
 )
 
 // places and kinds are the paths that the page has for what people look at. A name follows
-// each of the kinds. web/address.js says what they stand for.
+// each of the kinds. internal/ui/web/address.js says what they stand for.
 var (
 	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine"}
 	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases"}

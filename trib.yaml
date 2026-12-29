@@ -27,7 +27,7 @@ checks:
   static-analysis:
     mise: [vet, lint]
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, script/lint, script/lint.yml, script/with-engine, "**/*.go", internal/host/web/host.css, internal/server/web/favicon.svg, "internal/setup/*.sh", skills/trib/SKILL.md]
+    files: [go.mod, go.sum, mise.toml, script/lint, script/lint.yml, script/with-engine, "**/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, "internal/setup/*.sh", skills/trib/SKILL.md]
   # Engine tests use the server in external tests and exercise the Stackit
   # adapter when installed. Keep all four pieces on the same set of inputs. They ask the
   # server only for data, never for the page's own files.
@@ -35,7 +35,7 @@ checks:
     mise: test:engine:1
     tests: junit.xml
     anywhere: true
-    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", internal/server/web/favicon.svg]
+    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg]
   test-2:
     mise: test:engine:2
     tests: junit.xml
@@ -78,7 +78,7 @@ checks:
   page:
     mise: test:page
     tests: junit.xml
-    files: [go.mod, go.sum, mise.toml, internal/host/web, internal/httpx, internal/server/design, "internal/server/*.mjs", internal/server/viewer, internal/server/web]
+    files: [go.mod, go.sum, mise.toml, internal/httpx, internal/ui]
   # Run two simulations at a time with new seeds each hour, giving way to landing checks.
   # Stop at the budget once at least one simulation has finished. A hotfix runs one at
   # a time at full priority. The simulator is in the engine's tests, so it has their inputs.

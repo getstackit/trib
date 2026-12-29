@@ -12,6 +12,7 @@ import (
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/server"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 // openPeople gets the adapter that people sign in with ready.
@@ -52,7 +53,7 @@ func (h *Host) projectAt(path string) (name, within string) {
 }
 
 func ownFile(path string) bool {
-	_, err := fs.Stat(web, "web"+path)
+	_, err := fs.Stat(ui.Host, strings.TrimPrefix(path, "/"))
 	return err == nil
 }
 

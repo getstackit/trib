@@ -92,7 +92,7 @@ the proposed next step before proceeding.
 
 `trib serve` shows every part of its page with made-up data at `/components/`. Look at the part
 there in light, dark and at phone width. Add a new part or a new state of one to
-`internal/server/web/components/components.js`, with its data in `samples.js` beside that. The
+`internal/ui/web/components/components.js`, with its data in `samples.js` beside that. The
 tests notice a part without an example, but not a state.
 
 `script/trib check page` runs the page's tests on what is staged, and `script/trib commit` doesn't
@@ -101,19 +101,19 @@ for nothing. The tests open the parts and the whole page in Chromium or Chrome, 
 a rule of `components/design.js` or `components/clashes.js`. `?check` in the address shows the same.
 `/components/whole.html?state=busy` is the whole page in one of the states of `samples.js`. The
 tests also press their way through that, see `components/taps.js`.
-The first page of trib host, in `internal/host/web`, has the same styles, so it opens that too. A
+The first page of trib host, in `internal/ui/host`, has the same styles, so it opens that too. A
 `trib host` shows it with made-up projects at `/page/components/projects.html?state=busy`, or `quiet`
 or `broken`. The test brings its own font, which is a wide one, so it
 measures the same on every machine.
 
-What the page works out has small tests in `internal/server/*.test.mjs`. `node --test
-internal/server/*.test.mjs` is the quickest way to run them. `test:page` runs them in the browser.
+What the page works out has small tests in `internal/ui/test/*.test.mjs`. `node --test
+internal/ui/test/*.test.mjs` is the quickest way to run them. `test:page` runs them in the browser.
 
 What people can look at, such as what is behind a dial, is a view with a file of its own in
-`internal/server/web/views/` and a line in `views.js`, which says what a view has. Its steps for
+`internal/ui/web/views/` and a line in `views.js`, which says what a view has. Its steps for
 `?press` have a file in `components/taps/`. `page.js` needs no change for a new one.
 
-What several views draw goes in `internal/server/web/parts/`, a file for each part with its
+What several views draw goes in `internal/ui/web/parts/`, a file for each part with its
 styles beside it. A part draws what it is given and knows nothing about queues or promotions.
 
 What opens above the page has the class `pop`, from `parts/pop.css`. For a choice write a plain

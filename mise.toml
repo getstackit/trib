@@ -101,11 +101,11 @@ depends = ["test:engine", "test:packages"]
 
 [tasks."test:page"]
 description = "Run the page's own tests in Chromium, and measure its contrast, sizes, edges and gaps"
-run = "TRIB_BROWSER=\"${TRIB_BROWSER:-find}\" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' ./internal/server/design"
+run = "TRIB_BROWSER=\"${TRIB_BROWSER:-find}\" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' ./internal/ui/design"
 
 [tasks."build:viewer"]
-description = "Make the library that draws code on the page, after a change in internal/server/viewer"
-dir = "internal/server/viewer"
+description = "Make the library that draws code on the page, after a change in internal/ui/viewer"
+dir = "internal/ui/viewer"
 run = "npm ci && node build.mjs"
 
 [tasks."test:scripts"]

@@ -13,6 +13,7 @@ import (
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 const peoplePassword = "a long enough password"
@@ -335,7 +336,7 @@ func TestThePageSaysWhoLooks(t *testing.T) {
 			t.Errorf("got %s, want %s", got, want)
 		}
 	}
-	page, err := Files().Open("index.html")
+	page, err := ui.Dashboard.Open("index.html")
 	if err != nil {
 		t.Fatal(err)
 	}

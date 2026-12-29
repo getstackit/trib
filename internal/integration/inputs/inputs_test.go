@@ -35,7 +35,7 @@ var packagesOf = map[string][]string{
 	"soak":            {"./internal/engine"},
 	"test-adapters":   {"./adapters/..."},
 	"events-doc":      {"./doc"},
-	"page":            {"./internal/server/design"},
+	"page":            {"./internal/ui/design"},
 	"test-packages":   {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs"},
 }
 

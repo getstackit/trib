@@ -15,7 +15,7 @@ type Place struct {
 	Former []string
 }
 
-// Run `go generate ./internal/server` after a change to these, which tells the page.
+// Run `go generate ./internal/ui` after a change to these, which tells the page.
 var (
 	PlaceProgress = Place{Key: "drafts", Name: "in progress", Listed: true}
 	PlaceReturned = Place{Key: "back", Name: "handed back", Listed: true}

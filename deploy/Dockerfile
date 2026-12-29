@@ -47,7 +47,7 @@ RUN setpriv --reuid=checks --regid=checks --clear-groups \
 # so the runner and both builds stay warm. Seed golangci-lint's package
 # cache too. New workers can then reuse analysis of unchanged dependencies.
 RUN setpriv --reuid=checks --regid=checks --clear-groups \
-	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go test -vet=off -run "^$" ./adapters/... ./internal/server/design && \
+	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go test -vet=off -run "^$" ./adapters/... ./internal/ui/design && \
 	go tool gotestsum --version && \
 	script/with-engine both go vet ./... && \
 	script/lint --all && \

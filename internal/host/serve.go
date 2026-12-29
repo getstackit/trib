@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,10 +15,8 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/httpx"
 	"github.com/getstackit/trib/internal/server"
+	"github.com/getstackit/trib/internal/ui"
 )
-
-//go:embed web
-var web embed.FS
 
 // Serve runs the host and its page until ctx is cancelled.
 func (h *Host) Serve(ctx context.Context, addr string) error {
@@ -77,13 +74,10 @@ func (h *Host) Handler() http.Handler {
 	if h.Watching != nil {
 		return h.forWorkers()
 	}
-	files, err := fs.Sub(web, "web")
-	if err != nil {
-		panic(err) // the files are built in
-	}
+	files := ui.Host
 	mux := http.NewServeMux()
 	mux.Handle("/", h.first(files))
-	mux.Handle("/page/", http.StripPrefix("/page/", http.FileServerFS(server.Files())))
+	mux.Handle("/page/", http.StripPrefix("/page/", http.FileServerFS(ui.Dashboard)))
 	mux.HandleFunc("GET /projects.json", func(w http.ResponseWriter, r *http.Request) {
 		all := []Status{}
 		for _, p := range h.Projects() {

@@ -6,11 +6,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/getstackit/trib/internal/ui"
 )
 
 // A path that only one of them knows would work until somebody reloads the page.
 func TestThePageAndItsScriptKnowTheSamePaths(t *testing.T) {
-	script, err := fs.ReadFile(Files(), "address.js")
+	script, err := fs.ReadFile(ui.Dashboard, "address.js")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,17 +32,6 @@ func TestThePageAndItsScriptKnowTheSamePaths(t *testing.T) {
 	slices.Sort(want)
 	if got := slices.Sorted(slices.Values(kinds)); !slices.Equal(got, want) {
 		t.Errorf("trib serve has the kinds %q, and address.js %q", got, want)
-	}
-}
-
-// The page can't ask Go what a place is called, so it has a copy.
-func TestThePageHasTheNamesOfPlaces(t *testing.T) {
-	script, err := fs.ReadFile(Files(), "names.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(script) != Names() {
-		t.Error("web/names.js isn't what internal/engine/places.go says, run go generate ./internal/server")
 	}
 }
 

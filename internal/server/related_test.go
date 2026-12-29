@@ -12,7 +12,7 @@ import (
 
 // related.test.mjs runs the same cases on what the page does by itself.
 func TestEventsOfWhatPeoplePicked(t *testing.T) {
-	text, err := os.ReadFile("related.cases.mjs")
+	text, err := os.ReadFile("../ui/test/related.cases.mjs")
 	if err != nil {
 		t.Fatal(err)
 	}
