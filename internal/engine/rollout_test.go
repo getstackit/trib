@@ -379,9 +379,19 @@ func TestAnAdapterSaysWhatTheEnvironmentRuns(t *testing.T) {
 // Both watchers have seen the same acceptance. Whichever one records the start first
 // gets to run the step, even when its replacement is the one with stale information.
 func TestOnlyOneWatcherStartsAStep(t *testing.T) {
+	t.Run("local", func(t *testing.T) { testOneWatcher(t, false) })
+	t.Run("git", func(t *testing.T) { testOneWatcher(t, true) })
+}
+
+func testOneWatcher(t *testing.T, gitTransport bool) {
 	for _, winner := range []string{"older", "newer"} {
 		t.Run(winner, func(t *testing.T) {
 			a, b, _, first := rolling(t, "release", "  release: echo release >>LOG\n")
+			if gitTransport {
+				// The second watcher inherits this remote when it copies the first.
+				a.useGitTransport()
+				b.useGitTransport()
+			}
 			ctx := t.Context()
 			a.asks(first, first)
 			if err := b.repo.fetch(ctx, "main"); err != nil {
@@ -401,7 +411,7 @@ func TestOnlyOneWatcherStartsAStep(t *testing.T) {
 			if err != nil || id == "" {
 				t.Fatalf("request %q: %v", id, err)
 			}
-			now := Promotion{Ask: ask, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
+			now := Promotion{Ask: ask, ID: id, Plan: first, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
 			if err := older.report(ctx, stage, &PromotionReport{Past: []Promotion{now}}); err != nil {
 				t.Fatal(err)
 			}
@@ -423,6 +433,19 @@ func TestOnlyOneWatcherStartsAStep(t *testing.T) {
 			}
 			if err == nil || two.steps.by[stage.Name] != nil {
 				t.Error("second watcher claimed the step")
+			}
+			// The losing writer must not replace the claim seen on a fresh fetch.
+			if err := a.repo.fetch(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			rep, err := a.repo.promotions(stage.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := rep.answer(id).Rollout
+			started := one.steps.by[stage.Name]
+			if got == nil || started == nil || got.Running != "release" || got.Attempt == "" || got.Attempt != started.attempt {
+				t.Fatalf("published rollout %+v does not match the winning step", got)
 			}
 		})
 	}

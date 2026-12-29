@@ -53,7 +53,12 @@ func TestStagesStayOnTheWatchedBranch(t *testing.T) {
 }
 
 func TestStageTagRaceAcrossBranches(t *testing.T) {
-	a, b := twoMachines(t)
+	t.Run("local", func(t *testing.T) { testStageTagRace(t, twoMachines) })
+	t.Run("git", func(t *testing.T) { testStageTagRace(t, gitTransferMachines) })
+}
+
+func testStageTagRace(t *testing.T, machines func(*testing.T) (*fixture, *fixture)) {
+	a, b := machines(t)
 	a.work("release", "other", "")
 	release := a.git("rev-parse", "release")
 	b.backend = raceBackend{b.backend, func() {
@@ -62,7 +67,7 @@ func TestStageTagRaceAcrossBranches(t *testing.T) {
 	if err := b.run(); err == nil || !strings.Contains(err.Error(), "confidence/fast") {
 		t.Errorf("expected a tag conflict, got %v", err)
 	}
-	if got := a.shared("confidence/fast"); got != release {
+	if got := a.git("ls-remote", "origin", "refs/tags/confidence/fast"); !strings.HasPrefix(got, release+"\t") {
 		t.Fatalf("overwrote %s with %s", release, got)
 	}
 }

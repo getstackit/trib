@@ -159,12 +159,16 @@ func fixtureBranchPush(here Repo, args []string) git.Transaction {
 
 // Exercise the real Git transport in publication tests. Only plain local
 // paths qualify for the fixture shortcut, so use Git's file protocol here.
+func (f *fixture) useGitTransport() {
+	f.t.Helper()
+	f.git("remote", "set-url", "origin", "file://"+f.git("remote", "get-url", "origin"))
+}
+
 func gitTransferMachines(t *testing.T) (*fixture, *fixture) {
 	t.Helper()
 	a, b := twoMachines(t)
-	for _, f := range []*fixture{a, b} {
-		f.git("remote", "set-url", "origin", "file://"+f.git("remote", "get-url", "origin"))
-	}
+	a.useGitTransport()
+	b.useGitTransport()
 	return a, b
 }
 
