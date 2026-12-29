@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sign in · trib</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/page.css">
+<header>
+  <img src="/favicon.svg" alt="" width="24" height="24">
+  <b>trib</b>
+  <a class="enter" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in</a>
+</header>
+<main id="sign-in">
+  <h1>Sign in to trib</h1>
+  {{with .Problem}}<p class="why" role="alert">{{.}}</p>{{end}}
+  <a class="go" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in with {{.Tool}}</a>
+</main>
+</html>

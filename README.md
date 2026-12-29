@@ -3769,7 +3769,8 @@ runs the same CLI so existing install commands keep working. Command parsing
 lives in `internal/cli`. Both the CLI and the web server in `internal/server`
 use `internal/engine` for verification, landing, and repository status.
 `internal/ui` embeds the dashboard from `web/` and the project list from `host/`.
-Their JavaScript tests live in `internal/ui/test` and the browser checks in `internal/ui/design`.
+The sign-in and connection forms live in `internal/ui/templates`.
+The JavaScript tests live in `internal/ui/test` and the browser checks in `internal/ui/design`.
 
 For the agent workflow, including Stackit worktrees and the Git fallback,
 see [AGENTS.md](AGENTS.md).

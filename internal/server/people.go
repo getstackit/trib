@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"slices"
@@ -343,31 +342,11 @@ func noAccess(who person) string {
 	return who.Name + " can’t open this page. It is for people who can push to the repository, or read it if it is private."
 }
 
-var signInPage = template.Must(template.New("").Parse(`<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Sign in · trib</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/page.css">
-<header>
-  <img src="/favicon.svg" alt="" width="24" height="24">
-  <b>trib</b>
-  <a class="enter" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in</a>
-</header>
-<main id="sign-in">
-  <h1>Sign in to trib</h1>
-  {{with .Problem}}<p class="why" role="alert">{{.}}</p>{{end}}
-  <a class="go" href="/sign-in{{with .View}}?to={{.}}{{end}}">Sign in with {{.Tool}}</a>
-</main>
-</html>
-`))
-
 // page asks someone to sign in.
 func (p *people) page(w http.ResponseWriter, status int, view, problem string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	signInPage.Execute(w, struct{ Tool, Problem, View string }{p.tool, problem, view})
+	ui.SignIn.Execute(w, struct{ Tool, Problem, View string }{p.tool, problem, view})
 }
 
 // visitor is somebody who signed in. Without a name nobody did.
