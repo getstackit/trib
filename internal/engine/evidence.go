@@ -89,7 +89,8 @@ func parseTrailers(message string) []evidence {
 	return found
 }
 
-// The old form starts with "check passed" and names every field. A compact
+// The old form starts with "check passed" and names every field. Clients up to v0.2.1 still write it,
+// and so does history from before 2026-12-29. A compact
 // record has a fixed prefix so missing fields cannot shift the platform or
 // hide a mute. Only named extensions may follow it.
 func readEvidence(fields []string) (evidence, bool) {

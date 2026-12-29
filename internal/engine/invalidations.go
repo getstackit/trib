@@ -42,7 +42,7 @@ func (t *Trib) openStage(ctx context.Context, stage string, shared bool) error {
 	return nil
 }
 
-// Include disproofs from watchers that only wrote live reports. The second
+// Include disproofs from watchers that only wrote live reports, which b7e7d9ca was the last to do. The second
 // return says whether the next publication should carry them forward.
 func evidenceReport(repo Repo, stage string, events *recorder) (Report, bool, error) {
 	last, err := repo.report(stage)

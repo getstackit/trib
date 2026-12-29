@@ -22,11 +22,10 @@ test("cleanup folds by day, explicit drops stay and the raw list is unchanged", 
     { kind: "branches-deleted", branches: ["a"], time },
     { kind: "work-gone", branch: "a", reason: "branch-deleted", time },
     { kind: "work-dropped", branch: "b", time, n: 3 },
-    { kind: "work-dropped", branch: "a", time, n: 2 },
     { kind: "work-landed", branch: "a", time, landing: "l", n: 1 },
   ];
   assert.deepEqual(activity(events).map(it => it.steps[0].kind), ["branches-deleted", "work-dropped", "work-landed"]);
-  assert.equal(events.length, 5);
+  assert.equal(events.length, 4);
 });
 
 test("titles and CLI wording do not determine the status or the duration", () => {

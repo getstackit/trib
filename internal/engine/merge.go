@@ -96,7 +96,7 @@ func (r Repo) commitLanding(tree git.TreeID, head git.CommitID, q Request, toget
 
 func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, together int, trailers []string, waited time.Duration, more string) (string, error) {
 	var message strings.Builder
-	// Older clients take a merge's title from the first line of its body.
+	// All versions so far take a merge's title from the first line of its body, see historyTitle.
 	title := strings.Join(strings.Fields(q.Title), " ")
 	if title == "" {
 		title = "Land " + q.Branch

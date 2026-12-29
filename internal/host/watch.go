@@ -27,8 +27,6 @@ func (h *Host) forWorkers() http.Handler {
 		json.NewEncoder(w).Encode(names)
 	})
 	mux.HandleFunc("/p/{name}/work/", h.toWork)
-	// A worker from before there were several projects works for the first one.
-	mux.HandleFunc("/work/", h.toFirst(h.toWork))
 	return mux
 }
 

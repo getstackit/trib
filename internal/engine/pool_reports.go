@@ -30,7 +30,7 @@ type moreReports struct{}
 func (h heartbeat) line() jobNews { return jobNews{Closing: h.closing} }
 func (o jobOutput) line() jobNews { return jobNews{Printed: o} }
 func (r jobRetry) line() jobNews {
-	// Even a silent failure must send "doubt":"" so older watchers see it.
+	// Even a silent failure must send "doubt":"" which is what says that it runs again.
 	output := r.output
 	if output == nil {
 		output = []byte{}
@@ -63,10 +63,10 @@ type jobNews struct {
 	More bool `json:"more,omitempty"`
 }
 
-// event accepts the extra compatibility fields older watchers need, but
+// event accepts the fields that come along with another, but
 // never lets field order choose between two conflicting answers.
 func (n jobNews) event() workerEvent {
-	if n.Full && !n.Leaves || n.Untold != nil && n.Error == "" || n.Output != nil && n.Result == nil {
+	if n.Full && !n.Leaves || n.Untold != nil && n.Error == "" || n.Took != 0 && n.Doubt == nil || n.Output != nil && n.Result == nil {
 		return nil
 	}
 	var event workerEvent
@@ -81,8 +81,7 @@ func (n jobNews) event() workerEvent {
 	if n.Closing {
 		add(heartbeat{closing: true})
 	}
-	// Older workers omitted empty output, leaving only the duration.
-	if n.Doubt != nil || n.Took != 0 {
+	if n.Doubt != nil {
 		add(jobRetry{n.Doubt, n.Took})
 	}
 	if n.Full {

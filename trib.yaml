@@ -2,9 +2,6 @@
 # checks only events-doc and docs do, and they name them.
 ignore: ["*.md", LICENSE, doc, .github]
 
-# Production's trib may not know this yet.
-optional: [announce, hooks.promoted]
-
 # trib commit shows the work to others, under the title of its first commit.
 announce: true
 
