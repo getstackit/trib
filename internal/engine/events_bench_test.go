@@ -11,21 +11,7 @@ import (
 func BenchmarkEvents(b *testing.B) {
 	for _, size := range []int{100, 1000, 10000} {
 		b.Run(fmt.Sprint(size), func(b *testing.B) {
-			log := newEventLog(Repo{}, "main")
-			history := make([]Event, 0, size)
-			for i := range size {
-				commit := fmt.Sprintf("%040x", i+1)
-				report := fmt.Appendf(nil, `{"head":"%s","waiting":%d}`, commit, i%20)
-				events := changing([]Event{{Kind: WorkLanded, Branch: fmt.Sprintf("work/%d", i), Commit: commit}}, "queue/main", report)
-				batch, _, err := log.batch(events)
-				if err != nil {
-					b.Fatal(err)
-				}
-				if err := log.take(batch); err != nil {
-					b.Fatal(err)
-				}
-				history = append(history, batch...)
-			}
+			log, history := benchmarkHistory(b, size)
 			data, err := json.Marshal(history)
 			if err != nil {
 				b.Fatal(err)
@@ -67,4 +53,25 @@ func BenchmarkEvents(b *testing.B) {
 			}
 		})
 	}
+}
+
+func benchmarkHistory(b *testing.B, size int) (*eventLog, []Event) {
+	b.Helper()
+	log := newEventLog(Repo{}, "main")
+	history := make([]Event, 0, size)
+	for i := range size {
+		commit := fmt.Sprintf("%040x", i+1)
+		report := fmt.Appendf(nil, `{"head":"%s","waiting":%d}`, commit, i%20)
+		events := changing([]Event{{Kind: WorkLanded, Branch: fmt.Sprintf("work/%d", i), Commit: commit}}, "queue/main", report)
+		batch, _, err := log.batch(events)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := log.take(batch); err != nil {
+			b.Fatal(err)
+		}
+		history = append(history, batch...)
+	}
+
+	return log, history
 }
