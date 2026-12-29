@@ -125,7 +125,6 @@ checks:
     PYTHON
   # This can run again on a worker if Actions cannot answer. Only read public files.
   release-downloads:
-    builds: github
     run: script/check-release --published
     limit: 15m
 
