@@ -1,0 +1,11 @@
+/* The count belongs to the whole stack. The line joins its numbered steps. */
+.stack { margin: var(--near) 0 var(--between); }
+.stack > .line:first-child .title { font-weight: 600; }
+.stack > .piece { position: relative; }
+.stack > .piece::before { content: ""; position: absolute; inset: 0 auto 0 9px; border-left: 1px solid var(--line); }
+.stack .step { z-index: 1; background: var(--ground); }
+.step { padding-left: 5.5px; color: var(--quiet); font-size: var(--small); }
+.later > summary > .title { color: var(--quiet); }
+.stack a.time { color: var(--link); font-weight: 600; text-decoration: none; }
+.piece.member > * { margin-left: 0; }
+.stack > details:not(.piece) > summary { margin-left: var(--indent); }

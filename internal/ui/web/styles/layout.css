@@ -1,0 +1,31 @@
+#sheet-title { display: none; }
+@media (min-width: 900px) {
+  #lanes h2, #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
+}
+#pane { margin-top: var(--apart); scroll-margin-top: 0; }
+#tools { float: right; position: relative; z-index: 1; display: flex; gap: var(--around); margin: -.625rem 0 var(--near) var(--around); }
+#close, #parent { gap: var(--near); min-height: var(--touch); }
+.raised { scroll-padding-bottom: calc(50dvh + 1rem); }
+.raised body { padding-bottom: calc(50dvh + 3rem); }
+@media (min-width: 900px) {
+  html, .raised { scroll-padding: 4rem 0 1rem; }
+  body:has(#work), .raised body { max-width: none; padding: 0 2rem 4rem; }
+  #work { display: grid; grid-template: "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
+  #work > #flow::after { content: ""; position: absolute; inset: 0 calc(-.5 * var(--far)) 0 auto; border-right: 1px solid var(--line); }
+  @media (min-width: 84rem) {
+    #work { column-gap: calc(var(--far) + var(--apart)); }
+    #work > #flow::after { right: calc(-.5 * (var(--far) + var(--apart))); }
+  }
+  #pane { grid-area: pane; margin-top: var(--apart); }
+  #work:not(.picked) > #offers:empty + #pane { margin-top: var(--beside); }
+  .picked #pane { margin: 0 -.5rem; padding-inline: .5rem; padding-top: var(--near); }
+}
+@media (max-width: 899px) {
+  html:has(.sheet) { overflow: hidden; }
+  #pane.sheet { position: fixed; inset: 0; z-index: 5; padding: 0 1rem max(1rem, env(safe-area-inset-bottom)); background: var(--ground); overflow: auto; overscroll-behavior: contain; margin: 0; scroll-padding-top: 4rem; }
+  .sheet #tools { position: sticky; top: 0; float: none; justify-content: space-between; display: flex; margin: 0 0 var(--between); padding: .375rem 0; border-bottom: 1px solid var(--line); background: var(--ground); }
+  .sheet #sheet-title { display: block; font-size: var(--head); align-self: center; }
+  .sheet #close { margin-left: auto; }
+  #work.finding { display: flex; flex-direction: column; }
+  .finding #pane { order: -1; margin-top: var(--beside); }
+}

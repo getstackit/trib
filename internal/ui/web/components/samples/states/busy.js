@@ -1,0 +1,15 @@
+// A lot is on its way.
+import { minutes } from "../project.js";
+import { fewSessions, manySessions } from "../sessions.js";
+import { busy, request } from "../work.js";
+import { crew, pool } from "../workers.js";
+
+export default {
+  busy: () => busy(),
+  fewSessions, manySessions,
+  fourWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(4)); }),
+  manyWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(16)); }),
+  hugeCrew: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(80)); }),
+  silent: () => busy((d, { queue }) => { queue.worker = { state: "quiet", updated: minutes(7) }; }),
+  unanswered: () => busy((d, { queue }) => { queue.requests[5] = request("mail/queue", "Send mail from a queue", "kim", "held", { tries: 3, since: minutes(4), why: "trib couldn’t tell whether this can land in 3 tries on 0001ab12, so other work goes first: test: no space left on device" }); }),
+};

@@ -1,4 +1,4 @@
-/* Only what is around the examples. How they look themselves is in page.css. */
+/* Only what is around the examples. How they look themselves is in the styles of the page. */
 html { scroll-padding: 5rem 0 2rem; }
 body, .raised body { max-width: 80rem; padding: 0 1.5rem 6rem; }
 header { position: sticky; top: 0; z-index: 4; flex-wrap: wrap; padding: .75rem 0; background: var(--ground); border-bottom: 1px solid var(--line); }

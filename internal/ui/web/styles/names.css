@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#f5f8fb, #1e2936);
+  --ground: light-dark(#fff, #161d26);
+  --ink: light-dark(#142132, #eff4fc);
+  --quiet: light-dark(#536176, #b1bed0);
+  --line: light-dark(#dbe2ea, #37404a);
+  /* Around what people can press or type in, so that it is seen as that. */
+  --edge: light-dark(#78879c, #98a5b8);
+  --bed: light-dark(#d3deea, #475468);
+  --shoal: light-dark(#e9eff6, #263442);
+  --hollow: light-dark(#728196, #95a6bb);
+  --picked: light-dark(#eff4fa, #253144);
+  /* What is above the page, and what somebody points at in it. */
+  --raised: light-dark(#fff, #262a2e);
+  --raised-edge: light-dark(#dcdfe3, #41474d);
+  --raised-picked: light-dark(#eef1f4, #353a40);
+  --shade: light-dark(rgb(0 0 0 / .1), rgb(0 0 0 / .35));
+  --new: light-dark(#c3ccd6, #4b535c);
+  /* Blue is for what moves, or can be pressed. What is done is gray, and what people use is black. */
+  --water: light-dark(#257de0, #4a9bf0);
+  --done: light-dark(#98a3af, #6b7580);
+  --tag: light-dark(#e5ebf3, #364457);
+  --link: light-dark(#135db3, #85c3ff);
+  --good: light-dark(#006c10, #35bd49);
+  --first: light-dark(#7d2cb2, #d49bff);
+  --hotfix: light-dark(#984609, #ffb756);
+  /* What is slow and not broken. */
+  --late: var(--hotfix);
+  --late-ground: light-dark(#fdf3e6, #3a2a17);
+  --bad: light-dark(#b52127, #ff8286);
+  --bad-ground: light-dark(#fdf0f0, #452122);
+  /* Behind the white name of a hotfix, or of a stage that failed. */
+  --hotfix-fill: light-dark(#b45309, #9a5410);
+  --bad-fill: light-dark(#c32c2d, #b33a3b);
+  --on-fill: #fff;
+  /* Around the ring of a dot, where checks haven't passed yet. */
+  --rim: light-dark(#b3bcc6, #555e67);
+  /* Whose work it is, by the lane it was in. People with any kind of color vision can tell them
+     apart, and none is close to what failed, a hotfix, what goes first or what moves. */
+  --lane-1: light-dark(#cf2f72, #ea69bd);
+  --lane-2: light-dark(#046038, #4fe0f0);
+  --lane-3: light-dark(#7a7a00, #cfe04a);
+  --lane-4: light-dark(#74307f, #3f9d2f);
+  --press: light-dark(#0f4c97, #6db1f7);
+  --on-press: light-dark(#fff, #10202f);
+  /* What people use. A long history of it would be the brightest thing in the dark. */
+  --used: light-dark(#191919, #a3a7ab);
+  /* Headline, view, group, body, row, decision, supporting detail and stage label. */
+  --view: 1.375rem;
+  --title: 1.625rem;
+  --body: 1rem;
+  --text: .9375rem;
+  --decision: .875rem;
+  --small: .8125rem;
+  --label: .6875rem;
+  --head: 1.125rem;
+  --round: 7px;
+  --soft: 10px;
+  /* Gaps: within a line, between lines that belong together, between things in a row, around and
+     between boxes, between groups, between sections. */
+  --near: .25rem;
+  --beside: .5rem;
+  --between: .75rem;
+  --around: 1rem;
+  --apart: 1.5rem;
+  --far: 2.5rem;
+  /* Every list has its dots and its text at the same places. */
+  --indent: 1.75rem;
+  /* What is picked is gray behind it, a little wider than its text so that nothing touches the edge. */
+  --bleed: -.5rem 0 var(--picked), .5rem 0 var(--picked);
+  --press-height: 40px;
+  --touch: 44px;
+  --stage-height: 28px;
+  --stage-top: calc(22px - var(--stage-height) / 2);
+  --ring: 2px;
+  --inside: calc(-1 * var(--ring));
+  /* How wide the events are at the right edge. */
+  --panel: clamp(20rem, 26vw, 30rem);
+}
+@media (pointer: coarse) {
+  :root { --stage-height: var(--touch); }
+}
+@media (max-width: 899px) {
+  :root { --far: 1.75rem; --title: 1.375rem; }
+}
+@media (pointer: coarse) {
+  :root { --press-height: var(--touch); }
+}

@@ -133,7 +133,7 @@ func (h *Host) Handler() http.Handler {
 	if h.people != nil {
 		signs := http.NewServeMux()
 		h.people.Add(signs)
-		for _, path := range []string{"/sign-in", "/signed-in", "/sign-out", "/page.css", "/parts/account.css", "/favicon.svg", "/icon.png"} {
+		for _, path := range []string{"/sign-in", "/signed-in", "/sign-out", "/page.css", "/styles/{file}", "/parts/account.css", "/favicon.svg", "/icon.png"} {
 			open.Handle(path, signs)
 		}
 		// A project's page asks for this below its own address.

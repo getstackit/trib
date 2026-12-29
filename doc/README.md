@@ -54,7 +54,7 @@ uv run --no-project --with playwright==1.63.0 python vhs/dashboard.py
 Both scripts build the CLI from this checkout and use temporary repositories.
 The terminal demos use the quickstart configuration. The queue and stage views use
 sample branches and confidence tags with a local bare remote. The other
-views use the dashboard's own [sample reports](../internal/ui/web/components/samples.js)
+views use the dashboard's own [sample reports](../internal/ui/web/components/samples)
 at `/components/whole.html` in the same local server.
 Each dashboard view is taken in light and dark, such as `queue.png` and `queue-dark.png`.
 Pages link to the light one, and the site shows the one that fits.

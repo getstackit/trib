@@ -91,15 +91,16 @@ the proposed next step before proceeding.
 ## Change how the page looks
 
 `trib serve` shows every part of its page with made-up data at `/components/`. Look at the part
-there in light, dark and at phone width. Add a new part or a new state of one to
-`internal/ui/web/components/components.js`, with its data in `samples.js` beside that. The
-tests notice a part without an example, but not a state.
+there in light, dark and at phone width. A part has a file
+in `internal/ui/web/components/examples/`, with an example per line for each of its states. A new
+part also needs a line in `components.js`. Their data is in `samples/`, and a state of the whole
+project in `samples/states/`. The tests notice a part without an example, but not a state.
 
 `script/trib check page` runs the page's tests on what is staged, and `script/trib commit` doesn't
 repeat them if they passed. Don't run `mise run test:page` right before a commit, since that counts
 for nothing. The tests open the parts and the whole page in Chromium or Chrome, and say what breaks
 a rule of `components/design.js` or `components/clashes.js`. `?check` in the address shows the same.
-`/components/whole.html?state=busy` is the whole page in one of the states of `samples.js`. The
+`/components/whole.html?state=busy` is the whole page in one of the states in `samples/states/`. The
 tests also press their way through that, see `components/taps.js`.
 The first page of trib host, in `internal/ui/host`, has the same styles, so it opens that too. A
 `trib host` shows it with made-up projects at `/page/components/projects.html?state=busy`, or `quiet`
@@ -115,6 +116,11 @@ What people can look at, such as what is behind a dial, is a view with a file of
 
 What several views draw goes in `internal/ui/web/parts/`, a file for each part with its
 styles beside it. A part draws what it is given and knows nothing about queues or promotions.
+
+All other styles are in `internal/ui/web/styles/`, a file for each part of the page, with what it
+needs on a phone or a wide screen in the same file. `page.css` only lists them. The order there
+counts, because a later file wins where two rules are equally specific. Changes to one file by
+several people at once often conflict, so put a new part in a file of its own.
 
 What opens above the page has the class `pop`, from `parts/pop.css`. For a choice write a plain
 `<select>` in a `pick`, and `parts/pop.js` gives it our own list.
@@ -136,7 +142,7 @@ whether things line up, touch or are cut off. The rest needs your eye.
   keyboard, next to others. To show another part like that, give its nodes the class `hovered` or `focused`.
 - **Alignment.** Dots, text and times are at the same places in every list.
 - **Positioning.** What belongs together is closer than what doesn't. The gaps have names, from
-  `--near` to `--far`, at the top of `page.css`.
+  `--near` to `--far`, in `styles/names.css`.
 
 ## Add a setting to trib.yaml
 

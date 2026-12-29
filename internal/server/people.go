@@ -269,7 +269,7 @@ func (p *people) add(mux *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	})))
 	// The page for signing in needs these.
-	for _, name := range []string{"/page.css", "/parts/account.css", "/favicon.svg", "/icon.png"} {
+	for _, name := range []string{"/page.css", "/styles/{file}", "/parts/account.css", "/favicon.svg", "/icon.png"} {
 		mux.Handle("GET "+name, http.FileServerFS(ui.Dashboard))
 	}
 }

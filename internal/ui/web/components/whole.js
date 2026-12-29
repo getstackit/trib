@@ -27,7 +27,20 @@ const count = Number(asked.get("benchmark"));
 const benchmark = [100, 500, 1000].includes(count);
 const data = benchmark ? workload(count) : (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
-const answers = { "status.json": data, "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }), "manifest.json": manifest(data), "releases.json": released(data), "code.json": code(), "file.txt": file, "message.json": messages, "history.json": landedBefore(), "tests.json": tested(), "away.json": missed(), mute: "taken", "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }] };
+const answers = {
+  "status.json": data,
+  "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }),
+  "manifest.json": manifest(data),
+  "releases.json": released(data),
+  "code.json": code(),
+  "file.txt": file,
+  "message.json": messages,
+  "history.json": landedBefore(),
+  "tests.json": tested(),
+  "away.json": missed(),
+  mute: "taken",
+  "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }],
+};
 // With away, somebody looks who wasn't here for three hours.
 localStorage.setItem(`seen ${new URL("../", location).pathname}`, JSON.stringify(asked.has("away") ? { last: Date.now() - 3 * 3600e3 } : null));
 localStorage.removeItem("events panel");
