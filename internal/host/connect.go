@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,6 +21,7 @@ import (
 	"github.com/getstackit/trib/internal/adapterexec"
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 // Connection is an account whose repositories the host can reach. An adapter set it up.
@@ -80,26 +80,6 @@ func (h *Host) connection(id string) *Connection {
 	return nil
 }
 
-var connectPage = template.Must(template.New("").Parse(`<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Connect {{.Tool}} · trib</title>
-<link rel="stylesheet" href="page/page.css">
-<link rel="stylesheet" href="host.css">
-<header><h1>Connect {{.Tool}}</h1></header>
-<main class="connect">
-<p>{{.Tool}} makes an app that belongs to {{if .Owner}}{{.Owner}}{{else}}you{{end}}. Then you choose which repositories it can see.
-trib keeps its key on this server.</p>
-<form method="post" action="{{.Action}}">
-{{range $name, $value := .Fields}}<input type="hidden" name="{{$name}}" value="{{$value}}">
-{{end}}<button class="go" type="submit">Continue to {{.Tool}}</button>
-</form>
-<p><a href="./">Back to the projects</a></p>
-</main>
-</html>
-`))
-
 // connect shows the form that starts it at the tool.
 func (h *Host) connect(w http.ResponseWriter, r *http.Request) {
 	id, state := strings.ToLower(rand.Text()), rand.Text()
@@ -121,7 +101,7 @@ func (h *Host) connect(w http.ResponseWriter, r *http.Request) {
 	h.mu.Unlock()
 	to, _ := url.Parse(a.Action) // which is an address, or there would be no answer
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action https://"+to.Host)
-	connectPage.Execute(w, struct {
+	ui.Connect.Execute(w, struct {
 		adapter.ConnectAnswer
 		Owner string
 	}{a, owner})

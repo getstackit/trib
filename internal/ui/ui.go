@@ -3,18 +3,25 @@ package ui
 
 import (
 	"embed"
+	"html/template"
 	"io/fs"
 )
 
 //go:generate go run ./names web/names.js
 
-//go:embed web host
+//go:embed web host templates
 var files embed.FS
 
 // Each server sees only the files it serves, rooted at its own index.html.
 var (
 	Dashboard = subtree("web")
 	Host      = subtree("host")
+)
+
+// These pages are rendered on the server, outside both static file trees.
+var (
+	SignIn  = template.Must(template.ParseFS(files, "templates/sign-in.html"))
+	Connect = template.Must(template.ParseFS(files, "templates/connect.html"))
 )
 
 func subtree(dir string) fs.FS {
