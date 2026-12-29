@@ -406,7 +406,8 @@ type Check struct {
 	Files []string
 	// Env names the only variables that the command gets, besides the usual ones. An
 	// empty list means none, and without a list it gets all.
-	Env []string
+	Env     []string
+	Secrets []string // names the operator must allow for this check
 	// Needs are steps that have to be done before it, such as one that makes a package. The
 	// check gets what they give. Plan is where they are, see Used.
 	Needs []string
@@ -453,6 +454,8 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 			}
 		case "needs":
 			err = value.Decode(&c.Needs)
+		case "secrets":
+			err = value.Decode(&c.Secrets)
 		case "env":
 			c.Env = []string{}
 			err = value.Decode(&c.Env)
@@ -485,6 +488,14 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 func (c Check) validate() error {
 	if c.Run == "" {
 		return errors.New("has no command")
+	}
+	for i, name := range c.Secrets {
+		if !validVariable.MatchString(name) || slices.Contains(c.Secrets[:i], name) {
+			return fmt.Errorf("invalid or repeated secret name %q", name)
+		}
+	}
+	if len(c.Secrets) > 0 && (c.Builds != "" || c.Tests != "") {
+		return errors.New("checks with secrets cannot use builds or test reports")
 	}
 	if err := validPatterns(c.Files); err != nil {
 		return fmt.Errorf("files %w", err)
@@ -528,7 +539,7 @@ func validPatterns(patterns []string) error {
 var validVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func (c Check) Equal(other Check) bool {
-	return c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) &&
+	return c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) && slices.Equal(c.Secrets, other.Secrets) &&
 		(c.Env == nil) == (other.Env == nil) && slices.Equal(c.Env, other.Env)
 }
 
@@ -548,6 +559,9 @@ func (c Check) Command() string {
 	command := c.Script()
 	if len(c.Needs) > 0 {
 		command += fmt.Sprintf("\n# needs %q", c.Needs)
+	}
+	if len(c.Secrets) > 0 {
+		command += fmt.Sprintf("\n# secrets %q", c.Secrets)
 	}
 	if c.Env != nil {
 		command += fmt.Sprintf("\n# gets only %q", c.Env)

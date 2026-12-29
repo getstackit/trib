@@ -21,7 +21,7 @@ func TestSecretsAreResolvedOncePerAttempt(t *testing.T) {
 		t.Fatal("offered the wrong keys")
 	}
 	job := StepJob{Secrets: []string{"ROTATING"}, Gives: []string{"id"}}
-	values, err := secretEnv(t.Context(), job)
+	values, err := secretEnv(t.Context(), job.scheduled())
 	if err != nil || !slices.Equal([]string{"ROTATING=a=b"}, values) {
 		t.Fatal("wrong environment")
 	}
@@ -71,16 +71,16 @@ func TestSecretPolicy(t *testing.T) {
 		t.Fatal("failed to supply and redact the requested value", err)
 	}
 	for _, project := range []string{"", "two", "unknown"} {
-		if _, err := p.resolve(t.Context(), project, job); err == nil {
+		if _, err := p.resolve(t.Context(), project, job.scheduled()); err == nil {
 			t.Fatalf("allowed another project %q", project)
 		}
 	}
 	t.Setenv(SecretProjectVariable, "one")
-	if _, err := secretEnv(t.Context(), job); err != nil {
+	if _, err := secretEnv(t.Context(), job.scheduled()); err != nil {
 		t.Fatal(err)
 	}
 	job.Check = "other"
-	if _, err := secretEnv(t.Context(), job); err == nil {
+	if _, err := secretEnv(t.Context(), job.scheduled()); err == nil {
 		t.Fatal("allowed another step")
 	}
 }
@@ -91,13 +91,13 @@ func TestSecretPolicyNeverFallsBack(t *testing.T) {
 	const rule = "- {name: TOKEN, env: TOKEN, steps: [publish]}\n"
 	for _, body := range []string{"[]", "invalid private", "- {name: TOKEN, env: TOKEN}", rule + rule, rule + "---\n[]", rule + "- {private: bad}"} {
 		useSecretFile(t, body)
-		if _, err := secretEnv(t.Context(), job); err == nil || strings.Contains(err.Error(), "private") {
+		if _, err := secretEnv(t.Context(), job.scheduled()); err == nil || strings.Contains(err.Error(), "private") {
 			t.Fatal("accepted or printed an invalid rule")
 		}
 	}
 	for _, path := range []string{"", "relative", filepath.Join(t.TempDir(), "missing")} {
 		t.Setenv(secretFile, path)
-		if _, err := secretEnv(t.Context(), job); err == nil {
+		if _, err := secretEnv(t.Context(), job.scheduled()); err == nil {
 			t.Fatal("bypassed missing rules")
 		}
 	}
@@ -131,7 +131,7 @@ printf '{"value":"issued-%s"}' "$(wc -l < "$TRIB_PROVIDER_STORE_LOG" | tr -d ' '
 		t.Fatal("missing provider offer", err)
 	}
 	job := StepJob{Check: "publish", Secrets: []string{"TOKEN", "DENIED"}}
-	if _, err := p.resolve(t.Context(), "", job); err == nil {
+	if _, err := p.resolve(t.Context(), "", job.scheduled()); err == nil {
 		t.Fatal("allowed unknown key")
 	}
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
@@ -160,7 +160,7 @@ func TestSecretProviderFailureIsPrivate(t *testing.T) {
 		`printf '{"value":"%070000d"}' 0`,
 	} {
 		fakeProvider(t, script)
-		if env, err := secretEnv(t.Context(), job); err == nil || env != nil || strings.Contains(err.Error(), "private") {
+		if env, err := secretEnv(t.Context(), job.scheduled()); err == nil || env != nil || strings.Contains(err.Error(), "private") {
 			t.Fatal("returned a private failure or used a fallback")
 		}
 	}
@@ -185,7 +185,7 @@ func TestSecretStageComesFromWatcher(t *testing.T) {
 		if !ok {
 			t.Fatal("missing step")
 		}
-		_, err := secretEnv(t.Context(), step)
+		_, err := secretEnv(t.Context(), step.scheduled())
 		if (err == nil) != (stage == "production") {
 			t.Errorf("unexpected decision for %q: %v", stage, err)
 		}
@@ -207,5 +207,64 @@ func TestWorkerReceivesSecretStage(t *testing.T) {
 	_, out, err := b.tryStep(ctx, "publish", step, a.git("rev-parse", "HEAD"), []string{"TRIB_STAGE=production"}, nil, false, func(string) {})
 	if err != nil || out.all.String() != "***\n" {
 		t.Fatal("worker did not run the authorized step", err)
+	}
+}
+
+func TestCheckSecretsRequireAnExplicitGrant(t *testing.T) {
+	t.Setenv("TRIB_SECRET_TOKEN", "private")
+	job := CheckJob{Check: "fetch", Kind: "fast", Secrets: []string{"TOKEN"}}.scheduled()
+	for _, rules := range []secretPolicy{
+		nil,
+		{"": {"TOKEN": {Env: "TOKEN", Steps: []string{"fetch"}}}},
+		{"": {"TOKEN": {Env: "TOKEN", Checks: []string{"other"}}}},
+		{"": {"TOKEN": {Env: "TOKEN", Checks: []string{"fetch"}, Stage: "soak"}}},
+	} {
+		if _, err := rules.resolve(t.Context(), "", job); err == nil {
+			t.Error("a check got a credential without a grant")
+		}
+	}
+	legacy := Offer{Steps: true, Secrets: []string{"TOKEN"}}
+	if legacy.trusted(job) {
+		t.Error("sent a secret check to a legacy worker")
+	}
+	checks := Offer{Steps: true, CheckSecrets: []string{"TOKEN"}}
+	if !checks.trusted(job) || checks.trusted(StepJob{Check: "fetch", Secrets: []string{"TOKEN"}}.scheduled()) {
+		t.Error("worker confused step and check credentials")
+	}
+}
+
+func TestCheckSecretsOnWorker(t *testing.T) {
+	useSecretFile(t, "- {name: TOKEN, env: READ, checks: [fetch], stage: fast}")
+	t.Setenv("TRIB_SECRET_READ", "read-only")
+	a, b := shareFixture(t, newSerialFixture(t))
+	pool, addr := pooled(t, b)
+	worker(t, a, addr, "fast=1", 1)
+	c, err := config.Parse([]byte(`
+checks:
+  fetch:
+    env: []
+    secrets: [TOKEN]
+    run: test "$TOKEN" = read-only && test -z "$TRIB_SECRET_READ$TRIB_GIVES" && test ! -f left && touch left && echo "$TOKEN"
+stages: [{name: fast, checks: [fetch]}]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := plannedCheck{name: "fetch", kind: "fast", Check: c.Checks["fetch"]}
+	j := plan.jobFor(a.git("rev-parse", "HEAD"))
+	j.Keep = true
+	plain := j
+	plain.Secrets = nil
+	if executionOf(j) == executionOf(plain) {
+		t.Error("coalesced checks with different secret requests")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for range 2 {
+		var out bytes.Buffer
+		res, err := pool.Run(ctx, j.scheduled(), &out)
+		if err != nil || !res.Passed() || out.String() != "***\n" {
+			t.Fatal("expected a clean checkout and a masked value", err)
+		}
 	}
 }

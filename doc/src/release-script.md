@@ -234,7 +234,7 @@ stages:
 
 - TRIB makes the package as soon as a commit passed `fast`, and the later stages get that same one.
 - The check runs again for each new package, and for a commit that has the same one it doesn't.
-- It gets no secrets. Without the step's own, it can only test what it can read.
+- It receives none of the step’s secrets. A check can request its own with `secrets` if the operator grants access with `checks` in `TRIB_SECRETS_FILE`.
 - If the step fails, that says nothing about the commit, so the stage waits. TRIB tries the step again
   after 5 minutes, and later up to every hour. It also may if it was cut off, so a step that a check
   needs has to be safe to run again.

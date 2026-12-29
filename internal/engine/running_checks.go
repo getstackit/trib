@@ -18,19 +18,19 @@ type runningChecks struct {
 // Evidence identifies equivalent file contents. A job can also see its Git commit,
 // worker environment and checkout mode, so use the actual job for sharing.
 type checkExecution struct {
-	priority                    scheduler.Priority
-	check                       CheckName
-	kind                        StageName
-	commit, command, files, env string
-	since                       string
-	keep, once, restrictedEnv   bool
+	priority                             scheduler.Priority
+	check                                CheckName
+	kind                                 StageName
+	commit, command, files, env, secrets string
+	since                                string
+	keep, once, restrictedEnv            bool
 }
 
 func executionOf(job CheckJob) checkExecution {
 	return checkExecution{
 		priority: job.Priority, check: job.Check, kind: job.Kind,
 		commit: job.Commit, command: job.Command, files: fmt.Sprintf("%q", job.Files),
-		env: fmt.Sprintf("%q", job.Env), restrictedEnv: job.Env != nil,
+		secrets: fmt.Sprintf("%q", job.Secrets), env: fmt.Sprintf("%q", job.Env), restrictedEnv: job.Env != nil,
 		since: job.Since, keep: job.Keep, once: job.Once,
 	}
 }

@@ -26,7 +26,7 @@ func (j Job) wire() protocol.WorkerJob {
 		w.Step, w.StepStage, w.Secrets, w.Gives = true, step.Stage, step.Secrets, step.Gives
 	} else if check, ok := j.check(); ok {
 		w.Keep, w.Once, w.Forget = check.Keep, check.Once, check.Forget
-		w.Tests, w.Muted = check.Tests, check.Muted
+		w.Tests, w.Muted, w.CheckSecrets = check.Tests, check.Muted, check.Secrets
 	}
 	return w
 }
@@ -36,11 +36,11 @@ func (sent SentJob) execution() Job {
 	command := jobCommand{Check: w.Check, Command: w.Command, Commit: w.Commit, Files: w.Files,
 		Env: w.Env, Kind: w.Kind, Began: w.Began, Rank: w.Rank, Aside: w.Aside, Limit: w.Limit, Since: sent.Since}
 	// Even a contradictory legacy message cannot give a step retry options
-	// or a check access to secrets.
+	// or a check access to a step's secrets.
 	if w.Step {
 		return StepJob{jobCommand: command, Stage: w.StepStage, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
-	return CheckJob{jobCommand: command, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
+	return CheckJob{jobCommand: command, Secrets: w.CheckSecrets, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
 }
 
 // Older workers send two flags for one outcome. Keep those flags at the

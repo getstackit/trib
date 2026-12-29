@@ -15,7 +15,7 @@ can say that one branch builds on another, but not that something should land.
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
 | [Builds](#builds) | run this check on this commit | runs it on this machine or a worker | works, with GitHub Actions |
-| [Secrets](#secrets) | fetch one credential for a step | reads a variable on the machine | works, with GitHub Apps and your own programs |
+| [Secrets](#secrets) | fetch one credential for a check or step | reads a variable on the machine | works, with GitHub Apps and your own programs |
 | [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
 | [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
 | [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | works, with Railway |
@@ -98,7 +98,7 @@ Return a JSON object on stdout, up to 64 KiB, with one nonblank string.
 The Go helper is `adapter.Secrets`. Exit with a nonzero status on failure.
 TRIB discards stderr and never quotes a failed reply in a job.
 Keep the provider and its credentials out of reach of the user running checks.
-A step that receives a credential can use or disclose it.
+A check or step that receives a credential can use or disclose it.
 
 ### GitHub App tokens
 
