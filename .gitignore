@@ -3,3 +3,4 @@
 junit.xml
 junit-adapters.xml
 /internal/server/viewer/node_modules/
+/dist/

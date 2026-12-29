@@ -54,6 +54,18 @@ builds the newest commit on the branch, even if nobody promoted it.
 
 `trib status` says when a service runs a commit that nobody promoted. Promoting puts it right.
 
+## Saving the promoted commit
+
+For a service pinned to a commit, TRIB updates the saved pin after the deployment
+succeeds. It can replace an earlier pin for that service. If other settings are
+staged or the returned pins differ from the ones requested, TRIB leaves the
+changes unapplied and reports a warning. Check the staged changes before applying
+them yourself.
+
+Avoid editing the environment while TRIB saves the pins. TRIB reads back the
+patch just before applying it, but another edit can still arrive between those
+two requests.
+
 ## Changing the login
 
 Keep the old key or token until one landing has gone through every stage with the new one. A
