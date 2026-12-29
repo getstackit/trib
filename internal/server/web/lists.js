@@ -251,11 +251,11 @@ export function matcher(text) {
   } : null;
 }
 
-// overview lists some of all work that is on its way, the closest to landing first. Asked is
+// overview lists some of all work that is on its way, its sections in the order of the river. Asked is
 // the work that is listed under what needs a person. A stack is only listed where all of it is.
 export function overview(upper, pieces, asked) {
   const of = closedOf(pieces);
-  const rest = upper.toReversed().map(s => [s, lines(s.key, s.pieces.filter(p => p.group ? s.pieces.includes(furthest(p.group)) : !asked.has(p)), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
+  const rest = upper.map(s => [s, lines(s.key, s.pieces.filter(p => p.group ? s.pieces.includes(furthest(p.group)) : !asked.has(p)), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
   if (!of.length && !rest.length) return [];
   return [...rest.flatMap(([s, listed]) => [heading(s.name), ...listed]),
     of.length ? more("closed", plural(of.length, "closed pull request"), ...lines("closed", of)) : null];

@@ -99,6 +99,15 @@ test("all work at a glance has every piece once, a stack where all of it is", ()
   }
 });
 
+test("all work at a glance has its sections in the order of the river", () => {
+  for (const data of [spread, states.busy()]) {
+    const pieces = piecesOf(data), upper = stretches(data, pieces), names = upper.map(s => s.name);
+    const headings = overview(upper, pieces, new Set()).filter(n => n?.className === "part").map(n => n.textContent);
+    assert.ok(headings.length > 1);
+    assert.deepEqual(headings, names.filter(n => headings.includes(n)));
+  }
+});
+
 test("the forecast is only there for what the river doesn’t say", () => {
   const stages = [{ name: "fast", checks: [], timings: [{ by: "land", checks: [{ name: "test", seconds: 120 }] }] }];
   const of = (...requests) => landing({ ...spread, stages, queue: { ...spread.queue, requests } });
