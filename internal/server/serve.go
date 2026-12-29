@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -23,10 +22,8 @@ import (
 
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/ui"
 )
-
-//go:embed web
-var web embed.FS
 
 // refreshEvery limits how often viewers can make trib ask the remote for news.
 const refreshEvery = 3 * time.Second
@@ -124,15 +121,6 @@ func readTokens(password string) (map[string]string, error) {
 	return tokens, nil
 }
 
-// Files are the ones that the page is made of.
-func Files() fs.FS {
-	files, err := fs.Sub(web, "web")
-	if err != nil {
-		panic(err) // the files are built in
-	}
-	return files
-}
-
 // Handler answers for the page.
 func Handler(ctx context.Context, t *engine.Trib, branch, password string) http.Handler {
 	return handler(ctx, t, branch, password, nil, false, nil)
@@ -141,7 +129,7 @@ func Handler(ctx context.Context, t *engine.Trib, branch, password string) http.
 // If a page is hosted, trib host has the list of projects two levels above it. Tokens each
 // open one path, for reading.
 func handler(ctx context.Context, t *engine.Trib, branch, password string, tokens map[string]string, hosted bool, who *people) http.Handler {
-	files := Files()
+	files := ui.Dashboard
 	version, err := pageVersion(files)
 	if err != nil {
 		panic(err)

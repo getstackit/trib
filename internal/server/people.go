@@ -21,6 +21,7 @@ import (
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/httpx"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 const (
@@ -270,7 +271,7 @@ func (p *people) add(mux *http.ServeMux) {
 	})))
 	// The page for signing in needs these.
 	for _, name := range []string{"/page.css", "/parts/account.css", "/favicon.svg", "/icon.png"} {
-		mux.Handle("GET "+name, http.FileServerFS(Files()))
+		mux.Handle("GET "+name, http.FileServerFS(ui.Dashboard))
 	}
 }
 
