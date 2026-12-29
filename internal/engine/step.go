@@ -26,35 +26,6 @@ const (
 	mostGiven     = 16 << 10
 )
 
-func secretNames() (names []string) {
-	for _, kv := range os.Environ() {
-		if name, ok := strings.CutPrefix(kv, secretPrefix); ok {
-			name, value, _ := strings.Cut(name, "=")
-			if value == "" {
-				continue
-			}
-			names = append(names, name)
-		}
-	}
-	slices.Sort(names)
-	return names
-}
-
-// resolvedSecrets lives only on the executor for one attempt. Use the exact
-// same values for the process, output masking and checking what it gives back.
-type resolvedSecrets []string
-
-func secretEnv(job StepJob) (env resolvedSecrets, err error) {
-	for _, name := range job.Secrets {
-		value := os.Getenv(secretPrefix + name)
-		if value == "" {
-			return nil, fmt.Errorf("%s needs %s, and this machine has no %s%s", job.Check, name, secretPrefix, name)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
-}
-
 // A project without steps can have an ordinary stage called release.
 // Workers serving several projects must distinguish it from a step.
 func (o Offer) releaseOnly() bool {
