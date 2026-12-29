@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +145,48 @@ func TestChangedCommitDoesNotCarryLocalPass(t *testing.T) {
 	b.mustTick()
 	if a.runs() != 2 {
 		t.Fatal(a.runs(), a.out, b.out)
+	}
+}
+
+func TestRequestEvidenceWithLongOrUnreadableReport(t *testing.T) {
+	for _, mode := range []string{"older than 200", "malformed", "malformed on watcher"} {
+		t.Run(mode, func(t *testing.T) {
+			a, b := twoMachines(t)
+			b.useGitTransport()
+			head, c, _ := submitWithProof(t, a)
+			report := "{"
+			if mode == "older than 200" {
+				blocked := []Disproof{{Key: c.key, Check: c.name, Commit: head}}
+				for i := range 200 {
+					blocked = disproving(blocked, []Disproof{{Check: c.name, Key: EvidenceKey(fmt.Sprintf("%032x", i))}})
+				}
+				report = asJSON(t, Report{Disproved: blocked})
+			}
+			ref := protocol.Live + c.kind
+			if err := a.repo.publish(t.Context(), ref, report, true); err != nil {
+				t.Fatal(err)
+			}
+			stop := func() {}
+			if mode == "malformed on watcher" {
+				stop = b.startReporting(t.Context())
+			}
+			err := tickWith(b.Trib)
+			stop()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "malformed on watcher" {
+				if _, err := b.repo.report(c.kind); err == nil {
+					t.Error("overwrote unreadable disproofs")
+				}
+			}
+			tip := a.remoteMain()
+			if b.git("rev-parse", tip+"^2") != head {
+				t.Fatal("unexpected merge")
+			}
+			if a.runs() != 1 || strings.Contains(b.git("log", "-1", "--format=%B", tip), "via=request") {
+				t.Error("landed using previously disproved request evidence")
+			}
+		})
 	}
 }

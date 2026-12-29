@@ -32,9 +32,6 @@ type Flake struct {
 }
 
 const (
-	// keepDisproved is how much disproved evidence a report carries. That is far more than
-	// the recent history, where evidence comes from, should ever have.
-	keepDisproved = 200
 	// keepFlakes is how many flakes a report carries and a snapshot shows, and flakeOutputs
 	// how many of them have what the check printed.
 	keepFlakes   = 50
@@ -78,28 +75,28 @@ func disproving(old, wrong []Disproof) []Disproof {
 			all = append(all, d)
 		}
 	}
-	return all[:min(len(all), keepDisproved)]
+	// Old passes can still arrive on requests. Only a fresh pass retires a key.
+	return all
 }
 
 // disproved says whether evidence with a key turned out to be wrong for a stage, and the
 // check hasn't passed from nothing on those files since.
 func (t *Trib) disproved(stage string, key EvidenceKey) bool {
-	all, ok := t.live.disproofs(stage)
-	if !ok {
-		rep, _ := t.repo.report(stage) // like what else it says, this can get lost
-		all = rep.Disproved
+	if r := t.live; r != nil {
+		r.mu.Lock()
+		if r.stage == stage {
+			all, unreadable := r.report.Disproved, r.unreadable
+			r.mu.Unlock()
+			return unreadable || disprovedBy(all, key)
+		}
+		r.mu.Unlock()
 	}
-	return slices.ContainsFunc(all, func(d Disproof) bool { return d.Key == key })
+	rep, err := t.repo.report(stage)
+	return err != nil || disprovedBy(rep.Disproved, key)
 }
 
-// disproofs also says whether this reports on the stage. If not, others may know more.
-func (r *reporter) disproofs(stage string) (all []Disproof, ok bool) {
-	if r == nil {
-		return nil, false
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.report.Disproved, r.stage == stage
+func disprovedBy(all []Disproof, key EvidenceKey) bool {
+	return slices.ContainsFunc(all, func(d Disproof) bool { return d.Key == key })
 }
 
 // doubts says whether a check has to run from nothing, whatever says that it passed.
