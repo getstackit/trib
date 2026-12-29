@@ -320,31 +320,6 @@ func (t *Trib) checkPreparedPull(ref string, state *submissionState, s *stackLan
 	return nil
 }
 
-// stackOf returns the stack that a request to land its top is about, as long as the pull
-// requests are still the same. It is only for showing it: each of them needs an approval
-// either way.
-func (r Repo) stackOf(u *unlanded, pulls *Pulls, q Request) (*StackSummary, error) {
-	if q.landing == nil || pulls == nil || pulls.Open[q.Branch].Number == 0 {
-		return nil, nil
-	}
-	found := &StackSummary{Approval: "individual"}
-	for _, m := range q.landing.Members {
-		pull, err := r.pull(pulls, m.Branch, m.Commit)
-		if err != nil {
-			return nil, err
-		}
-		if pull == nil || pull.Number != m.Number || u.tips[m.Branch] != m.Commit {
-			return nil, nil
-		}
-		approved := pull.State == "approved"
-		if !approved {
-			found.Approval = "pending"
-		}
-		found.Members = append(found.Members, StackPull{m.Branch, m.Commit, m.Number, m.Into, pull.Title, pull.URL, approved})
-	}
-	return found, nil
-}
-
 func (t *Trib) awaitStack(ctx context.Context, target, local string, s localStack, wait WaitOptions) error {
 	waiting, cancel := wait.context(ctx)
 	defer cancel()

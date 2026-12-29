@@ -74,6 +74,63 @@ func TestStackRequestMustMatchTheLandingPull(t *testing.T) {
 	}
 }
 
+func TestStackSummaryFollowsThePreparedPulls(t *testing.T) {
+	a, _, plan, pulls := preparedStack(t)
+	head := a.remoteMain()
+	u := &unlanded{target: "main", tips: map[string]string{}}
+	for _, pull := range pulls {
+		u.tips[pull.Branch] = pull.Head
+	}
+	for _, method := range []string{"top", "separate"} {
+		t.Run(method, func(t *testing.T) {
+			p := plan
+			bottom, top, landing := pulls[0], pulls[1], pulls[2]
+			if method == "top" {
+				p.Combines, p.Combined = false, nil
+				top.Into = "main" // the forge has taken the stack apart
+			}
+			stack := landingOf(p)
+			q := Request{Branch: stack.Pull.Branch, SHA: stack.Pull.Commit, landing: stack}
+			check := func(want string) {
+				t.Helper()
+				current := &Pulls{Open: map[string]adapter.Pull{bottom.Branch: bottom, top.Branch: top}}
+				if method == "separate" {
+					current.Open[landing.Branch] = landing
+				}
+				got, err := a.repo.stackOf(u, head, q, current)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want == "" {
+					if got != nil {
+						t.Fatalf("grouped a changed stack: %+v", got)
+					}
+				} else if got == nil || got.Approval != want || len(got.Members) != 2 || got.Members[1].Base != bottom.Branch {
+					t.Fatalf("want %s for the original two members, got %+v", want, got)
+				}
+			}
+			bottom.Reviews = approved(bottom.Head)
+			check("pending")
+			top.Reviews = approved(top.Head)
+			check("individual")
+			if method == "separate" {
+				top.Reviews = nil
+				landing.Reviews = approved(landing.Head)
+				check("consolidated")
+				top.Into = "main"
+				check("")
+				top.Into = bottom.Branch
+			}
+			bottom.Number++
+			check("")
+			bottom.Number--
+			u.tips[bottom.Branch] = head
+			check("")
+			u.tips[bottom.Branch] = bottom.Head
+		})
+	}
+}
+
 func TestCombinedApproval(t *testing.T) {
 	for _, mode := range []string{"individual", "combined", "revoked", "moved"} {
 		t.Run(mode, func(t *testing.T) {
