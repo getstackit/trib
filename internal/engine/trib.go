@@ -192,7 +192,16 @@ func (t *Trib) plan(ref, stageName string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return target.planFor(t, config, stage)
+	p, err := target.planFor(t, config, stage)
+	if err != nil || stage.Environment != "" || p.waiting != "" {
+		return p, err
+	}
+	// Check the exact tag used by the plan. It is also the expected
+	// value for publication. Environments can roll back or run a hotfix.
+	if why, err := t.repo.confidenceConflict(head, stage.Tag(), p.tagged); err != nil || why != "" {
+		return &plan{waiting: why, stage: stage, tagged: p.tagged, tagRaw: p.tagRaw}, err
+	}
+	return p, nil
 }
 
 // place starts a plan with where a commit is from the stage's tag. Only an environment can
@@ -615,6 +624,20 @@ func (t *Trib) share(ctx context.Context, branch string, p *plan) error {
 			return pushErr // nobody moved it, so the push failed for another reason
 		}
 		if tagged != "" {
+			if p.stage.Environment == "" {
+				head, err := t.repo.commit(remoteBranchRef(branch))
+				if err != nil {
+					return err
+				}
+				if on, err := t.repo.onMainline(head, p.target); err != nil || !on {
+					return errors.Join(pushErr, err)
+				}
+				if why, err := t.repo.confidenceConflict(head, tag, tagged); err != nil {
+					return err
+				} else if why != "" {
+					return errors.New(why)
+				}
+			}
 			pending, err := t.repo.count(tagged, p.target)
 			if err != nil {
 				return err
