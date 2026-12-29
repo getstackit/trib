@@ -136,7 +136,7 @@ func TestCheckAnAdapterThatIsNotThere(t *testing.T) {
 	if err := a.CheckAdapter(context.Background(), "forge", "absent", "main", ""); err == nil || !strings.Contains(err.Error(), "trib-forge-absent isn't installed") {
 		t.Error(err)
 	}
-	if err := a.CheckAdapter(context.Background(), "builds", "x", "main", ""); err == nil || !strings.Contains(err.Error(), "stacks, forge") {
+	if err := a.CheckAdapter(context.Background(), "nothing", "x", "main", ""); err == nil || !strings.Contains(err.Error(), "stacks, forge") {
 		t.Error(err)
 	}
 }

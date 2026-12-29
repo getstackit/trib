@@ -48,6 +48,8 @@ type Pool struct {
 	wanted    *int                   // how many workers there should be, if that changes
 	most      int                    // how many there can be, if that changes
 	batches   int                    // how many batches of work are tried at once
+
+	builds builds
 }
 
 // An attemptID belongs to one assignment. Retrying a task gives it a new ID.
@@ -91,11 +93,23 @@ func (p *Pool) Run(ctx context.Context, job Job, out io.Writer) (res Result, err
 }
 
 func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued chan<- struct{}) (res Result, err error) {
+	check, isCheck := job.check()
+	if isCheck && check.Forget {
+		p.mu.Lock()
+		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
+		p.mu.Unlock()
+	}
+	if isCheck && check.Builds != "" {
+		if queued != nil {
+			close(queued) // it waits for no worker, so whatever comes next needn't either
+			queued = nil
+		}
+		if res, answered, err := p.build(ctx, check, out); answered {
+			return res, err
+		}
+	}
 	t := &task{job: job, ctx: ctx, ended: make(chan outcome, 1), came: time.Now(), queued: time.Now()}
 	p.mu.Lock()
-	if check, ok := job.check(); ok && check.Forget {
-		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
-	}
 	p.put(t)
 	p.mu.Unlock()
 	if queued != nil {

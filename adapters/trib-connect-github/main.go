@@ -48,15 +48,18 @@ type kept struct {
 // a permission for that.
 var permissions = map[string]string{"contents": "write", "workflows": "write", "pull_requests": "read", "issues": "read", "metadata": "read"}
 
-// checksPermission lets trib say on a pull request how it is doing. Apps from before trib did that
-// lack it, and GitHub refuses a login that asks for more than its app has.
-const checksPermission = "checks"
+// extras are for what a project may do without. With checks, trib says on a pull request how it is
+// doing, and with actions, trib-builds-github starts workflows. Not every app has them, and GitHub
+// refuses a login that asks for more than its app has.
+var extras = []string{"checks", "actions"}
 
-// wanted returns the permissions for an app that has some, or for a new one.
-func wanted(checks string) map[string]string {
+// wanted returns the permissions for a login, out of those that the app has.
+func wanted(has map[string]string) map[string]string {
 	all := maps.Clone(permissions)
-	if checks == "write" {
-		all[checksPermission] = checks
+	for _, name := range extras {
+		if has[name] == "write" {
+			all[name] = "write"
+		}
 	}
 	return all
 }
@@ -79,7 +82,7 @@ func (a app) connect(_ context.Context, q adapter.ConnectRequest) (answer adapte
 		"redirect_url":        q.Back,
 		"description":         "Lets trib check and land work",
 		"public":              false,
-		"default_permissions": wanted("write"),
+		"default_permissions": wanted(map[string]string{"checks": "write"}),
 	}
 	// Without an address that GitHub can reach, trib finds out what is new by itself.
 	if home.Scheme == "https" && !local(home.Hostname()) {
@@ -248,7 +251,7 @@ func (a app) access(ctx context.Context, q adapter.AccessRequest) (answer adapte
 		return answer, err
 	}
 	var to pass
-	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": wanted(place.Permissions[checksPermission])}, &to); err != nil {
+	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": wanted(place.Permissions)}, &to); err != nil {
 		return answer, err
 	}
 	answer = adapter.AccessAnswer{User: "x-access-token", Password: to.Token, Ends: to.Ends, PasswordFile: github.TokenFileVariable}

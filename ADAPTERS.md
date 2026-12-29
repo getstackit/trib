@@ -14,7 +14,7 @@ can say that one branch builds on another, but not that something should land.
 |---|---|---|---|
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
-| [Builds](#builds) | run this check on this commit | runs it on this machine | design |
+| [Builds](#builds) | run this check on this commit | runs it on this machine or a worker | works, with GitHub Actions |
 | [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
 | [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
 | [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | works, with Railway |
@@ -59,8 +59,8 @@ them, so use `-check-user` too.
   `says`, `state` or `kind`, as no answer at all.
 - Ignore fields you don't know. `version` changes if ignoring them would be wrong, so refuse
   another version, and any `ask` that you can't answer.
-- It has 30 seconds. Work waits to land while trib asks, so be quick. Builds
-  [will get longer](#builds).
+- It has 30 seconds. Work waits to land while trib asks, so be quick. Only
+  [builds](#builds) get longer.
 
 ### Trying one
 
@@ -278,24 +278,46 @@ looking by itself.
 
 ## Builds
 
-The question is what `Backend` in `backend.go` asks today: run this command on this commit,
-send the output as it arrives, and say whether it passed and how long it took. Not being
-able to tell isn't the same as failing.
+A check in `trib.yaml` can name an adapter: `builds: github` has `trib watch` run it with
+`trib-builds-github` instead of on a [worker](README.md#running-checks-on-other-machines). This is for
+a build system that a team already has.
+
+```json
+{"version": 1, "ask": "build", "remote": "origin", "target": "main", "check": "integration",
+ "commit": "5db743e8…", "ref": "refs/trib/builds/1798560000-k3v9x2ab", "command": "go test ./integration/...",
+ "began": "2026-12-29T17:00:00Z", "fresh": false, "limit": 1800, "within": 2700}
+```
+
+```json
+{"passed": true, "on": "linux/amd64", "queue": 7, "setup": 13, "seconds": 62}
+```
+
+Run `command` with `sh -c` at the top of a checkout of `commit`, with `began` in `TRIB_BEGAN`. The commit
+is on no branch. It has only the files that the check may see, and `ref` leads to it on the remote
+until you answer. If `fresh` is true, use nothing that earlier runs left.
 
 A build takes minutes, so the rules above need two additions:
 
-- The request says how long the adapter has. It keeps running until there is an answer,
-  and follows a Jenkins build by itself. What it prints to standard error
-  is the log.
-- If trib no longer wants the answer, it sends SIGTERM. The adapter then stops what it
-  started, and exits.
+- `within` says how many seconds the adapter has. It keeps running until there is an answer,
+  and follows the build by itself. What it prints to standard error is the check's output.
+- If trib no longer wants the answer, it sends SIGTERM. The adapter then has 15 seconds to stop what
+  it started, and exits.
 
-Machines that run `trib work` need no adapter, see [Running checks on other
-machines](README.md#running-checks-on-other-machines). This is for a build system that a team
-already has.
+`"passed": false` counts against the work, so only say that if the command itself failed. For anything
+else, exit with another status than 0. Workers then run the check, and trib doesn't ask again for 5
+minutes. Two more fields say why a check didn't pass:
 
-What trib keeps between runs, and running a failed check again from nothing, belong to the
-local backend. Another one brings its own.
+- `"late": true` if you stopped it because the command ran for `limit` seconds. Waiting for a machine
+  doesn't count.
+- `"untold": true` if it exited with status 75, which [says that it can't tell](README.md#checks-that-couldnt-tell).
+
+`on` is the [platform](README.md#where-a-check-passed) of the machine. Leave it out only if you don't know,
+because the pass then counts everywhere. The other numbers are seconds: until there was a machine,
+until the command started, and what the command took.
+
+**With GitHub Actions:** see [Running checks on GitHub Actions](README.md#running-checks-on-github-actions).
+Install it with `go install github.com/getstackit/trib/adapters/trib-builds-github@main`. It uses the login of
+the adapter for the [forge](#forge), which also needs write access to actions.
 
 ## Workers
 

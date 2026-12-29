@@ -630,6 +630,9 @@ What stops the check is the signal `QUIT` at first. Go and Java programs answer 
 each of their threads was doing, so the output usually shows where it hung. After 5 seconds
 the rest is killed.
 
+A check with [`builds`](#running-checks-on-github-actions) gets at least 30 minutes, since workers may
+have to step in, and those can take much longer.
+
 ## Checks that couldn't tell
 
 A check can fail for a reason that has nothing to do with the work: the database that it needs
@@ -2892,6 +2895,8 @@ do it in your organization's settings, with
 - read and write for checks too, if trib should [say on each pull request where it
   stands](#asking-for-a-persons-approval). If you add that later, GitHub asks you to accept it for
   each account where the app is installed
+- read and write for actions too, if a check should [run on GitHub
+  Actions](#running-checks-on-github-actions). That can be added later in the same way
 
 Set `TRIB_ADAPTER_LOGIN_GITHUB_APP_ID` to its App ID, which is a number, and
 `TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY` to a private key that you generate there. Only the adapter that logs
@@ -2995,6 +3000,77 @@ minimum. For example, a few short checks after each other can leave four workers
 another 5 minutes of light work can take it down to one. A check that has run for 5 minutes, or
 usually does, keeps all the workers, since the draining time might cut it off and it would start
 again from nothing. The local adapter waits for the whole pool to be idle.
+
+## Running checks on GitHub Actions
+
+Slow checks can run on GitHub's machines instead of your [workers](#running-checks-on-other-machines).
+This is off unless a check asks for it:
+
+```yaml
+checks:
+  integration:
+    run: go test ./integration/...
+    builds: github
+```
+
+trib still merges, keeps the queue and decides what lands. It pushes the merge under
+`refs/trib/builds/`, starts a workflow for each such check, and takes the answer from the step that
+runs it. That is quickest for checks that take minutes. Leave short ones on your workers, because
+a machine at GitHub takes about 10 seconds to come and then has to get your tools.
+
+**If GitHub can't tell, workers run the check.** That goes for GitHub being down, no machine within 5
+minutes, a step before the check that fails, and missing permissions. `trib watch` says why, and then
+leaves GitHub alone for 5 minutes. So keep workers that could run all of your checks.
+
+To set it up:
+
+1. Run `trib watch` [with workers](#running-checks-on-other-machines), and with `trib-builds-github`
+   on its `PATH`. The image has it. Without workers, `builds` is ignored and checks run there.
+2. Let its login write actions: `TRIB_ADAPTER_GITHUB_TOKEN`, or the app of [a watcher for all
+   projects](#several-projects). For an app, add the permission in its settings, and then
+   accept it for each account where it is installed.
+3. Add this as `.github/workflows/trib-check.yml`, and land it before you use `builds`. The names of
+   the file, the inputs and the step `Check` have to stay as they are, and so has the line that the
+   step prints first. What comes before that step is up to you.
+
+<!-- not tested: a workflow of GitHub, not a trib.yaml -->
+```yaml
+name: trib check
+run-name: trib checks ${{ inputs.check }}
+on:
+  workflow_dispatch:
+    inputs:
+      check: {required: true, description: Its name in trib.yaml}
+      commit: {required: true, description: What to check}
+      command: {required: true, description: What to run}
+      began: {description: When the check began}
+      fresh: {description: Whether to start without a cache, default: "false"}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: "${{ inputs.commit }}", persist-credentials: false}
+      # Set up your tools here.
+      - name: Check
+        env: {COMMAND: "${{ inputs.command }}", TRIB_BEGAN: "${{ inputs.began }}"}
+        run: |
+          echo "trib: the check starts here"
+          sh -c "$COMMAND"
+```
+
+- `fresh` is `true` when a check failed and runs again to rule out a fluke. Skip your cache then.
+- `trib commit` runs these checks on your own machine as usual, and landing reuses what passed there.
+- The checkout has only the [files](#checking-only-what-a-change-affects) that the check declares.
+- While a check runs, trib shows a link to its log. It gets the text only if the check failed.
+- A check can't have `builds` together with `tests`, `env` or `needs`.
+- On a public repository, anyone can read the command and its output at GitHub.
+- It makes about 12 requests a minute for each check that runs, out of the 5,000 an hour that GitHub allows.
+- An older trib doesn't know `builds`. With
+  [`optional: [checks.builds]`](#settings-that-an-older-trib-doesnt-know) it runs those checks as before.
 
 ## Finding what broke
 

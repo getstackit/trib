@@ -213,17 +213,34 @@ func (r Repo) Get(ctx context.Context, path string, into any) error {
 // Send makes a request that can change something. Both what it sends and where the answer
 // goes can be nil.
 func (r Repo) Send(ctx context.Context, method, path string, what, into any) error {
+	body, err := r.request(ctx, method, path, what)
+	if err != nil || into == nil || len(body) == 0 {
+		return err
+	}
+	if err := json.Unmarshal(body, into); err != nil {
+		return fmt.Errorf("reading what GitHub answered: %w", err)
+	}
+	return nil
+}
+
+// Text reads something that isn't JSON, such as a log.
+func (r Repo) Text(ctx context.Context, path string) (string, error) {
+	body, err := r.request(ctx, http.MethodGet, path, nil)
+	return string(body), err
+}
+
+func (r Repo) request(ctx context.Context, method, path string, what any) ([]byte, error) {
 	var data io.Reader
 	if what != nil {
 		body, err := json.Marshal(what)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		data = bytes.NewReader(body)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, r.API+path, data)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if what != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -234,12 +251,12 @@ func (r Repo) Send(ctx context.Context, method, path string, what, into any) err
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if res.StatusCode/100 != 2 {
 		var problem struct {
@@ -264,13 +281,7 @@ func (r Repo) Send(ctx context.Context, method, path string, what, into any) err
 		if res.StatusCode == http.StatusForbidden && res.Header.Get("Retry-After") == "" && res.Header.Get("X-RateLimit-Remaining") != "0" {
 			err = fmt.Errorf("%w: %w", ErrForbidden, err)
 		}
-		return err
+		return nil, err
 	}
-	if into == nil || len(body) == 0 {
-		return nil
-	}
-	if err := json.Unmarshal(body, into); err != nil {
-		return fmt.Errorf("reading what GitHub answered: %w", err)
-	}
-	return nil
+	return body, nil
 }

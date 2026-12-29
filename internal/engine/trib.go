@@ -346,6 +346,7 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	}
 	defer t.page.start(ctx)()
 	if p, ok := t.backend.(*Pool); ok {
+		p.builds.target = branch
 		defer p.startScaling(ctx)()
 	}
 	var seen *observer
