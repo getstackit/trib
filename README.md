@@ -2871,9 +2871,10 @@ trib work -for http://watcher.internal:7338 -take fast=2,soak=1
   itself, such as `git@example.com:you/one.git` with an SSH key.
 
 Checks of all projects run on the same machines, so put only projects together whose people trust each
-other. What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, goes to the first
-project alone. `-share TRIB_ADAPTER_GITHUB_` gives the variables that begin like that to all, and the
-image does so.
+other. What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, goes only to the
+project that `-deploys one` names. Without that no project gets it, and trib says so when it starts.
+`-share TRIB_ADAPTER_GITHUB_` gives the variables that begin like that to all. The image does so, and
+takes the name for `-deploys` from `TRIB_DEPLOYS`.
 
 In the image, set `TRIB_PROJECTS` for `trib-start watch` and `trib-start serve`, and they do this and
 `trib host -pages` instead of looking after one project.

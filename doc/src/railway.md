@@ -22,6 +22,9 @@ A Railway project token opens one environment. For production the watcher takes
 environment and set `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, and name its services in
 `TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`.
 
+If the watcher has several projects in `TRIB_PROJECTS`, set `TRIB_DEPLOYS` to the name of the one that
+these tokens are for. No project gets them otherwise.
+
 ## Railway can hold deploys after a landing
 
 Railway deploys a push by itself only if it knows who pushed. TRIB lands work as a GitHub

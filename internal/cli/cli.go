@@ -333,8 +333,9 @@ var commands = []command{
       -forge-status https://...          with -watch, as for trib watch, with that page's
                                          address in public; needs -land after the --
       -share TRIB_ADAPTER_...            with -watch, which TRIB_ADAPTER_ variables all
-                                         projects get, by how they begin; the first project
-                                         gets all of them
+                                         projects get, by how they begin
+      -deploys name                      with -watch, the project that gets the others too,
+                                         such as a token that deploys; without it none does
       -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
       -- -land ...                       with -watch, flags for each trib watch
 `, hostCommand},

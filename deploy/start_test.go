@@ -16,7 +16,7 @@ func TestWatchersGetTheirSettings(t *testing.T) {
 	settings := []string{"TRIB_ADAPTER_GITHUB_SUBMIT=approved", "TRIB_ADAPTER_GITHUB_BOT=me", "TRIB_ADAPTER_GITHUB_TOKEN=one", "TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=two", "TRIB_DIRECT_READS=off"}
 	for name, how := range map[string][]string{
 		"one project":      {"TRIB_REPO=a", "TRIB_DEPLOY_KEY=b"},
-		"several projects": {"TRIB_PROJECTS=a=b", "TRIB_WORKERS=:1", "TRIB_WORK_PASSWORD=c"},
+		"several projects": {"TRIB_PROJECTS=a=b", "TRIB_WORKERS=:1", "TRIB_WORK_PASSWORD=c", "TRIB_DEPLOYS=a"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin, home := t.TempDir(), t.TempDir()
@@ -44,6 +44,9 @@ func TestWatchersGetTheirSettings(t *testing.T) {
 			}
 			if !strings.Contains(string(out), " -forge-status https://trib.example.com") {
 				t.Error("it doesn't say on the forge how work is doing")
+			}
+			if slices.Contains(how, "TRIB_DEPLOYS=a") != strings.Contains(string(out), " -deploys a ") {
+				t.Error("it doesn't say which project gets what deploys")
 			}
 			if slices.Contains(got, "SECRET=x") {
 				t.Error("trib gets what isn't meant for it")

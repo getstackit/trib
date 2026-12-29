@@ -22,7 +22,7 @@ const projectsVariable = "TRIB_PROJECTS"
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var dir, addr, connect, people string
 	var pages, watch bool
-	var page, statusPage, share, scale, scaleWith string
+	var page, statusPage, share, deploys, scale, scaleWith string
 	var forWatch []string
 	if i := slices.Index(args, "--"); i >= 0 {
 		args, forWatch = args[:i], args[i+1:]
@@ -31,6 +31,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.StringVar(&page, "page", "", "")
 	flags.StringVar(&statusPage, "forge-status", "", "")
 	flags.StringVar(&share, "share", "", "")
+	flags.StringVar(&deploys, "deploys", "", "")
 	flags.StringVar(&scale, "scale", "", "")
 	flags.StringVar(&scaleWith, "scale-with", "", "")
 	flags.BoolVar(&pages, "pages", false, "")
@@ -47,8 +48,8 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
 	}
-	if !watch && (page != "" || statusPage != "" || share != "" || scale != "" || scaleWith != "" || forWatch != nil) {
-		return errors.New("-page, -forge-status, -share, -scale, -scale-with and what comes after -- only go with -watch")
+	if !watch && (page != "" || statusPage != "" || share != "" || deploys != "" || scale != "" || scaleWith != "" || forWatch != nil) {
+		return errors.New("-page, -forge-status, -share, -deploys, -scale, -scale-with and what comes after -- only go with -watch")
 	}
 	if watch && pages {
 		return errors.New("-watch doesn't go with -pages")
@@ -59,7 +60,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	var watching *host.Watching
 	if watch {
 		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable),
-			WorkPassword: os.Getenv(engine.WorkPasswordVariable), Shared: share, ScaleWith: scaleWith}
+			WorkPassword: os.Getenv(engine.WorkPasswordVariable), Shared: share, Deploys: deploys, ScaleWith: scaleWith}
 		if scale != "" {
 			limits, err := engine.ParseScale(scale)
 			if err != nil {
@@ -102,6 +103,14 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	if (pages || watch) && len(h.Projects()) == 0 {
 		return fmt.Errorf("-pages and -watch need the projects in %s", projectsVariable)
+	}
+	if watch {
+		if deploys != "" && !slices.ContainsFunc(h.Projects(), func(p host.Project) bool { return p.Name == deploys }) {
+			return fmt.Errorf("-deploys %s: %s has no project with that name", deploys, projectsVariable)
+		}
+		if names := watching.Withheld(); len(names) > 0 {
+			fmt.Printf("trib: no project gets %s; name the one that does with -deploys\n", strings.Join(names, ", "))
+		}
 	}
 	return h.Serve(ctx, addr)
 }

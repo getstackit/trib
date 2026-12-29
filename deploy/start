@@ -56,7 +56,7 @@ if [ "$1" = watches ]; then
 	: "${TRIB_WORKERS:?set it to where workers connect, such as :7338}"
 	: "${TRIB_WORK_PASSWORD:?set it to at least 20 random characters}"
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
-	set -- trib host -watch -dir "$HOME/watches" ${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:+-connect github} -share TRIB_ADAPTER_GITHUB_ -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
+	set -- trib host -watch -dir "$HOME/watches" ${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:+-connect github} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} -addr "$TRIB_WORKERS" ${TRIB_PAGE:+-page "$TRIB_PAGE"} \
 		${TRIB_FORGE_STATUS:+-forge-status "$TRIB_FORGE_STATUS"} \
 		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} -- -drain 20s -check-user checks "$@"
 	for name in $railway; do
