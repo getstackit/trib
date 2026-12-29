@@ -23,7 +23,7 @@ func builder(t *testing.T, name, script string) (asked string) {
 }
 
 func built(name, commit string) CheckJob {
-	return CheckJob{Check: "test", Command: "echo here", Commit: commit, Kind: "fast", Builds: name, Limit: time.Minute, Began: time.Unix(0, 0)}
+	return CheckJob{Check: "test", Command: "echo here", Commit: commit, Kind: "fast", Builds: name, Keep: true, Limit: time.Minute, Began: time.Unix(0, 0)}
 }
 
 func TestAnotherSystemRunsAMergeThatIsOnNoBranch(t *testing.T) {
@@ -142,6 +142,26 @@ if [ -e fluke ]; then echo '{"passed": true, "seconds": 1}'; else touch fluke; `
 	builder(t, "late", `echo '{"passed": false, "late": true, "seconds": 61}'`)
 	if res, err := p.Run(t.Context(), built("late", head).scheduled(), &bytes.Buffer{}); err != nil || res.Late != 61*time.Second || res.Passed() {
 		t.Errorf("%+v, %v", res, err)
+	}
+}
+
+// The hourly check from nothing is worth nothing if the other system answers from its cache.
+func TestAnotherSystemStartsFromNothingWhenAsked(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", "checks:\n  good: {run: 'false', files: [trib.yaml], builds: hourly}\nstages:\n  - name: fast\n    checks: [good]\n")
+	a.git("add", "trib.yaml")
+	a.git("commit", "-q", "--amend", "--no-edit")
+	shareFixture(t, a)
+	pooled(t, a)
+	asked := builder(t, "hourly", `echo '{"passed": true, "seconds": 2, "on": "linux/amd64"}'`)
+	a.schedule.interval = time.Millisecond
+	stop := a.watch()
+	eventually(t, "it passes from nothing", func() bool { c := a.see().Clean; return c != nil && c.Passed != "" })
+	stop()
+	said, _ := os.ReadFile(asked)
+	runs := strings.Split(strings.TrimSpace(string(said)), "\n")
+	if len(runs) < 2 || !strings.Contains(runs[0], `"check":"good"`) || strings.Contains(runs[0], `"fresh":true`) || !strings.Contains(runs[1], `"fresh":true`) {
+		t.Errorf("asked %q\n%s", runs, a.out)
 	}
 }
 
