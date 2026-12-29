@@ -145,8 +145,6 @@ stages:
   - name: production
     environment: https://trib.up.railway.app/version
     checks: [production-page, production-watcher]
-    # Production is the trib that lands work here, which its page can't vouch for.
-    lands: true
     # Whoever promotes hears of changes to how it is deployed.
     deploy: railway
     notice: [deploy]
@@ -162,6 +160,8 @@ stages:
   - name: release
     environment: github-release
     deploy: github-release
+    promotion:
+      required: [proven-landing]
     asks: [stable_version]
     notice: [.github/workflows/release.yml, .goreleaser.yaml, script/homebrew, RELEASES.md]
     checks: [release-downloads]
