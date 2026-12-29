@@ -70,3 +70,13 @@ func FuzzEventReplay(f *testing.F) {
 		}
 	})
 }
+
+func TestParseEventBatches(t *testing.T) {
+	events, err := parseEvents([]string{`[]`, `[{"n":1},{"n":2}]`, `[]`, `[{"n":3}]`})
+	if err != nil || !reflect.DeepEqual(events, []Event{{N: 1}, {N: 2}, {N: 3}}) {
+		t.Fatalf("batch order: %v, %v", events, err)
+	}
+	if partial, err := parseEvents([]string{`[{"n":1}]`, `[`, `[{"n":3}]`}); err == nil || partial != nil {
+		t.Fatalf("partial replay: %v, %v", partial, err)
+	}
+}

@@ -65,19 +65,23 @@ func (r Repo) reportBlobs(commits []string) ([]string, error) {
 	return r.commands().Blobs(context.Background(), ids)
 }
 
-func parseEvents(datas []string) (all []Event, err error) {
+// Decode each commit separately so a broken batch still fails the entire
+// read. Join the batches once, avoiding repeated copies of the full history.
+func parseEvents(datas []string) ([]Event, error) {
+	batches := make([][]Event, 0, len(datas))
 	for _, data := range datas {
 		var some []Event
 		if err := json.Unmarshal([]byte(data), &some); err != nil {
 			return nil, fmt.Errorf("reading events: %w", err)
 		}
-		if len(all) == 0 && len(some) > 0 {
-			all = some
-		} else {
-			all = append(all, some...)
+		if len(some) > 0 {
+			batches = append(batches, some)
 		}
 	}
-	return all, nil
+	if len(batches) == 1 {
+		return batches[0], nil
+	}
+	return slices.Concat(batches...), nil
 }
 
 func (r Repo) fetchEvents(ctx context.Context, ref string) error {
