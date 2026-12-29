@@ -534,6 +534,7 @@ async function draw() {
   for (const fill of later) {
     if (mine !== drawing) return;
     await fill();
+    if (checking) document.documentElement.dataset.reached = later.indexOf(fill) + 1; // for browser_test.go
   }
   document.documentElement.dataset.drawn = mine;
 }
