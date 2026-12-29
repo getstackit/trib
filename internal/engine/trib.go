@@ -386,7 +386,7 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	hooks := newHooks(t)
 	defer hooks.wg.Wait()
 	if remote && stageName == "" {
-		defer t.startPromoting(ctx, branch, every)()
+		defer t.startPromoting(ctx, branch, every, hooks)()
 		if land {
 			defer t.startHotfixing(ctx, branch, every)()
 		}
