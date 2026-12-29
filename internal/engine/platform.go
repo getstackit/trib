@@ -56,22 +56,33 @@ func (t *Trib) proofReason(c plannedCheck, found passes) (string, string) {
 	var why string
 	places := platformsOf(t.backend, c.kind)
 	for _, p := range found[c.key] {
-		if !t.muted(c.name, p.muted) {
-			if why == "" {
-				why = "the earlier pass depended on an expired mute"
-			}
-			continue
-		}
-		if c.acceptsPlatform(p.on, places) {
+		miss := c.passProblem(p.on, places, t.muted(c.name, p.muted))
+		if miss == "" {
 			return p.commit, ""
 		}
-		why = "the earlier pass was on another platform"
+		if why == "" || miss == otherPlatform {
+			why = miss
+		}
 	}
 	return "", why
 }
 
-func (c plannedCheck) acceptsPlatform(on Platform, places []Platform) bool {
-	return c.Anywhere || on == "" || len(places) == 0 || slices.Contains(places, on)
+const otherPlatform = "the earlier pass was on another platform"
+
+// Apply the same rules to a saved pass as to a commit. A replacement
+// watcher can have different workers and a different set of active mutes.
+func (t *Trib) passProblem(c plannedCheck, on Platform, muted []string) string {
+	return c.passProblem(on, platformsOf(t.backend, c.kind), t.muted(c.name, muted))
+}
+
+func (c plannedCheck) passProblem(on Platform, places []Platform, mutesValid bool) string {
+	if !mutesValid {
+		return "the earlier pass depended on an expired mute"
+	}
+	if !c.Anywhere && on != "" && len(places) != 0 && !slices.Contains(places, on) {
+		return otherPlatform
+	}
+	return ""
 }
 
 // platformsOf returns the platforms on which a backend runs a kind of check, if it is there to
@@ -102,7 +113,7 @@ func (p *Pool) platforms(kind StageName) []Platform {
 	defer p.mu.Unlock()
 	var all []Platform
 	for _, w := range p.workers {
-		if _, ok := w.lane(kind); ok && w.On != "" && !slices.Contains(all, w.On) {
+		if _, ok := w.lane(kind); ok && !w.releaseOnly() && w.On != "" && !slices.Contains(all, w.On) {
 			all = append(all, w.On)
 		}
 	}

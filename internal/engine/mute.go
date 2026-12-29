@@ -404,5 +404,5 @@ func mutedList(ids []string) (names []string) {
 // didPass says whether a check passed earlier in this process, in a way that still counts.
 func (t *Trib) didPass(c plannedCheck) bool {
 	p := t.history.passed[c.key]
-	return p.took > 0 && t.muted(c.name, p.muted)
+	return p.took > 0 && t.passProblem(c, p.on, p.muted) == ""
 }

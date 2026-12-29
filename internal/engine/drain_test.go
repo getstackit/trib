@@ -68,7 +68,7 @@ func TestInterruptedLanding(t *testing.T) {
 func TestInterruptedEvidenceScope(t *testing.T) {
 	a, _ := twoMachines(t)
 	checks := []plannedCheck{{name: "test", key: "expected"}}
-	for _, bad := range []string{"request", "tree", "command", "old", "clean"} {
+	for _, bad := range []string{"request", "tree", "command", "old", "clean", "platform"} {
 		l := lander{Trib: newTrib(a.repo, a.backend, a.out)}
 		saved := &interruptedBatch{At: time.Now(), Tree: "tree", Requests: []RequestID{"request"}, Passed: map[EvidenceKey]time.Duration{"expected": time.Second}}
 		switch bad {
@@ -80,6 +80,9 @@ func TestInterruptedEvidenceScope(t *testing.T) {
 			saved.Passed = map[EvidenceKey]time.Duration{"old": time.Second}
 		case "old":
 			saved.At = time.Now().Add(-time.Hour)
+		case "platform":
+			l.decide()
+			saved.On = map[EvidenceKey]Platform{"expected": elsewhere}
 		case "clean":
 			l.clean = true
 		}
