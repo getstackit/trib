@@ -13,7 +13,7 @@ RUN ln -s /opt/headless-shell/headless-shell /usr/local/bin/chromium-headless-sh
 
 # trib and the checks it runs leave orphans behind, which tini cleans up.
 # What comes after tini is for the browser.
-RUN apt-get update && apt-get install -y --no-install-recommends tini libnspr4 libnss3 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tini python3 libnspr4 libnss3 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 
 # https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
 RUN echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > /etc/ssh/ssh_known_hosts
