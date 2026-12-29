@@ -683,7 +683,25 @@ checks:
 Then it gets no others, except the usual ones, such as `PATH`, `HOME`, `TMPDIR`, the language,
 those for proxies and certificates, and those that say where Rust, .NET, Java and pyenv are. `env: []` means only those. A missing one normally
 shows the first time, on the machine of whoever declared it. trib.yaml has names and no
-values. Evidence doesn't cover the values, nor the versions of your tools.
+values. Evidence covers the names in `env`. It cannot tell whether their values or the tools
+installed on a worker have changed.
+
+When a tool version or a non-secret setting affects the result, make it a
+[parameter](#checks-with-parameters) that the command uses.
+
+```yaml
+checks:
+  calendar:
+    run: go test ./calendar
+    files: [calendar, go.mod, go.sum]
+    env: []
+    with: {GOTOOLCHAIN: go1.27.5, TZ: UTC}
+```
+
+Changing either parameter reruns the check even when the files in `calendar` stay the same.
+Keep credentials out of `with` because parameter values appear in the command. For tools
+installed by mise, pin the versions and use `mise` on the check so its settings and lock
+files count too.
 
 Some tools save results per environment. Go runs a test again if a variable that it read has
 changed, and tests that start programs read `PATH`. So if checks are slow every time, see

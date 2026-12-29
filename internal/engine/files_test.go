@@ -458,3 +458,34 @@ func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
 		})
 	}
 }
+
+func TestRuntimeParametersInvalidateFilteredEvidence(t *testing.T) {
+	f := newFixture(t)
+	// Only the parameter values change. The files in the checkout stay identical.
+	for _, step := range []struct{ tool, zone, want string }{
+		{"go1.27.4", "UTC", "go1.27.4/UTC"},
+		{"go1.27.4", "UTC", ""},
+		{"go1.27.5", "UTC", "go1.27.5/UTC"},
+		{"go1.27.5", "Europe/Paris", "go1.27.5/Europe/Paris"},
+	} {
+		settings := fmt.Sprintf(`checks:
+  calendar:
+    run: echo "$GOTOOLCHAIN/$TZ" >> %s
+    files: [calendar]
+    env: []
+    with: {GOTOOLCHAIN: %s, TZ: %s}
+stages:
+  - name: fast
+    checks: [calendar]
+`, f.log, step.tool, step.zone)
+		f.write("trib.yaml", settings)
+		f.write("calendar/test", "")
+		f.write("notes", step.want)
+		if err := f.Commit(t.Context(), CommitOptions{}, []string{"-m", "change settings"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.ran(); got != step.want {
+			t.Fatalf("with %s and %s ran %q, want %q", step.tool, step.zone, got, step.want)
+		}
+	}
+}
