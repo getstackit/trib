@@ -34,8 +34,10 @@ type JobSpec struct {
 	Muted []string `json:",omitempty"`
 	// Step says that the command changes something elsewhere, so it runs once and never again by
 	// itself. Secrets names what it gets from the worker.
-	Step    bool     `json:",omitempty"`
-	Secrets []string `json:",omitempty"`
+	Step bool `json:",omitempty"`
+	// StepStage is supplied by the watcher. Legacy and shared steps omit it.
+	StepStage string   `json:",omitempty"`
+	Secrets   []string `json:",omitempty"`
 	// Gives names the values that a step leaves for others.
 	Gives []string `json:",omitempty"`
 	// Began is when trib first asked what this job answers. It stays the same for every try and

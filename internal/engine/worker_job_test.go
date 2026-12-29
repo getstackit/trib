@@ -67,7 +67,7 @@ func TestWorkerJobCompatibility(t *testing.T) {
 func TestWorkerJobAlternatives(t *testing.T) {
 	check := CheckJob{Check: "tests", Command: "test", Commit: "abc", Kind: "fast", Keep: true, Once: true, Forget: true,
 		Tests: "junit.xml", Muted: []string{"flaky"}, Began: time.Unix(1, 0)}.scheduled()
-	step := StepJob{Check: "deploy", Command: "publish", Commit: "def", Kind: "release",
+	step := StepJob{Check: "deploy", Command: "publish", Commit: "def", Kind: "release", Stage: "production",
 		Secrets: []string{"TOKEN"}, Gives: []string{"version"}}.scheduled()
 	for _, original := range []Job{check, step} {
 		sent := SentJob{Job: original.wire()}

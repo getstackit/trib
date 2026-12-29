@@ -110,14 +110,21 @@ the checkout. Keep it out of reach of the account that runs checks. For example,
 ```yaml
 - name: STORE_KEY
   env: LIVE_STORE
+  stage: production
   steps: [publish]
   project: shop
 ```
 
-Here only the step called `publish` in `shop` can ask for `STORE_KEY`. It receives
+Here only `publish` for `production` in `shop` can ask for `STORE_KEY`. It receives
 the value of `TRIB_SECRET_LIVE_STORE`. Use the project name from `trib host`.
 Omit `project` for a standalone watcher and its workers. An omitted project
 never matches a named one.
+
+Omit `stage` to allow any stage, including steps shared between stages.
+With a stage restriction, requests without a stage are denied. This includes
+requests from older watchers. Update the watcher and workers before enabling
+the rule. Older workers that predate the policy file still offer every
+`TRIB_SECRET_*` variable.
 
 The list replaces automatic access to `TRIB_SECRET_*`. An empty list (`[]`)
 allows nothing. Restart workers after editing the file. Use the same rules on

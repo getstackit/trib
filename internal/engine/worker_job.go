@@ -23,7 +23,7 @@ func (j Job) wire() protocol.WorkerJob {
 	w := protocol.WorkerJob{Check: j.Check, Command: j.Command, Commit: j.Commit, Files: j.Files,
 		Env: j.Env, Kind: j.Kind, Began: j.Began, Rank: j.Rank, Aside: j.Aside, Limit: j.Limit}
 	if step, ok := j.step(); ok {
-		w.Step, w.Secrets, w.Gives = true, step.Secrets, step.Gives
+		w.Step, w.StepStage, w.Secrets, w.Gives = true, step.Stage, step.Secrets, step.Gives
 	} else if check, ok := j.check(); ok {
 		w.Keep, w.Once, w.Forget = check.Keep, check.Once, check.Forget
 		w.Tests, w.Muted = check.Tests, check.Muted
@@ -38,7 +38,7 @@ func (sent SentJob) execution() Job {
 	// Even a contradictory legacy message cannot give a step retry options
 	// or a check access to secrets.
 	if w.Step {
-		return StepJob{jobCommand: command, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
+		return StepJob{jobCommand: command, Stage: w.StepStage, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
 	return CheckJob{jobCommand: command, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
 }
