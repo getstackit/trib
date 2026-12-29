@@ -91,9 +91,13 @@ trib work -for http://trib.example.com:7338 -take release=1
 ```
 
 Only a worker that has all of a step's secrets gets the step, and nothing but the step gets them.
-With `-take release=1` a worker only runs steps, so code that agents are still working on never runs
-on the machine with your keys. TRIB takes the secrets out of what a step prints, but only as they
-are. It can't recognize one that was encoded or cut in two.
+With `-take release=1` a worker only runs steps. It refuses merge tools and ordinary checks,
+even in a project with a stage named `release`. Keep it on a separate machine and connect it
+only to projects whose release scripts you trust. Adding another stage or `other` to
+`-take` lets checks run on that machine too.
+
+TRIB takes the secrets out of what a step prints, but only as they are. It can't recognize
+one that was encoded or cut in two.
 
 Without workers, steps run where `trib watch` does, as checks do, and it needs the variables.
 
