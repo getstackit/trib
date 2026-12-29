@@ -132,6 +132,8 @@ whether things line up, touch or are cut off. The rest needs your eye.
   Draw it with `parts/line.js`.
   An event has an icon for its dot, which says what sort of thing happened. Work is always a dot,
   as in the river. Icons are in `parts/icon.js`, and the words beside one say the same as it.
+  “Rows of the river” in `/components/` shows a row that is picked, pointed at or reached with the
+  keyboard, next to others. To show another part like that, give its nodes the class `hovered` or `focused`.
 - **Alignment.** Dots, text and times are at the same places in every list.
 - **Positioning.** What belongs together is closer than what doesn't. The gaps have names, from
   `--near` to `--far`, at the top of `page.css`.

@@ -245,14 +245,19 @@ func findBrowser(t *testing.T) string {
 	if want != "find" {
 		return want
 	}
-	for _, name := range []string{"chromium-headless-shell", "chromium", "google-chrome", "chrome",
+	// Workers have the headless shell, and the budgets are for it. A full browser
+	// keeps nearly twice as much memory for the same page.
+	if path, err := exec.LookPath("chromium-headless-shell"); err == nil {
+		return path
+	}
+	if path := playwrightShell(); path != "" {
+		return path
+	}
+	for _, name := range []string{"chromium", "google-chrome", "chrome",
 		"/opt/pw-browsers/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"} {
 		if path, err := exec.LookPath(name); err == nil {
 			return path
 		}
-	}
-	if path := playwrightShell(); path != "" {
-		return path
 	}
 	t.Fatalf("found no Chromium or Chrome. Install one, run playwright install chromium, or name it in %s", browserVariable)
 	return ""

@@ -48,9 +48,12 @@ import { messages, answered, ago, busy, code, crew, events as happened, manifest
 const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
 // A sheet made here leaves out what page.css imports, so those are put before it.
 const { "page.css": css, ...parts } = files, imported = Object.values(parts);
+// Nothing here is pointed at, or reached with the keyboard. An example says so with a class instead,
+// which gets the rules that the page has for it.
+const acted = rules => rules.replaceAll(":hover", ":is(:hover, .hovered)").replaceAll(":focus-visible", ":is(:focus-visible, .focused)");
 const sheets = [...imported, css.replace(/^@import .*$/gm, "")].map(rules => {
   const made = new CSSStyleSheet();
-  made.replaceSync(rules);
+  made.replaceSync(acted(rules));
   return made;
 }), sheet = sheets.at(-1);
 const alone = new CSSStyleSheet();
@@ -144,6 +147,7 @@ const stream = (data, options = {}) => box => looking(options.view, () => {
   box.append(flow);
   const [dots, bands, log, tip] = [...flow.children].slice(1), pieces = piecesOf(d), upper = options.upper === false ? [] : upperOf(d, pieces, view.show);
   const plan = drawStream({ flow, dots, bands, log, heads: lanes.querySelector("#heads") }, d, upper, logOf(d, view.me), { chosen: view.show || null, lit: options.lit, lanes: options.by && lanesOf(groupsFor(d, pieces, options.by), options.by) });
+  for (const [state, where] of Object.entries(options.rows ?? {})) for (const n of flow.querySelectorAll(where)) n.classList.add(state);
   const under = plan.dots.find(o => o.name === options.tip);
   if (!under) return;
   under.node.classList.add("pointed");
@@ -337,6 +341,13 @@ const components = [
       ["What a search finds stands out", stream(states.busy, { lit: matcher("search") })], ["One person’s work stands out", stream(states.busy, { view: { me: "ann" } })],
       ["A lane for each session", stream(states.fewSessions, { by: "session" })], ["100 sessions, of which 4 have a lane", stream(states.manySessions, { by: "session" })], ["Lanes with failed, prioritized and hotfix work", stream(states.busy, { by: "session" })], ["A lane for each person", stream(states.batches, { by: "author" })], ["A lane for each folder", stream(states.urgent, { by: "folder" })],
       ["Pointing at a dot", stream(states.busy, { tip: "search/box" })], ["Landing is paused", stream(states.paused)]] },
+    { name: "Rows of the river", about: "What is behind a row that somebody picks, points at or gets to with the keyboard. It is paler than the river, which runs through it, and never touches the next one. What is picked has a thin edge all around, and the keyboard’s ring takes its place.", code: ".band .commit", narrow: true, examples: [
+      ["Picked, below one that is pointed at", stream(states.busy, { view: { show: "checking" }, rows: { hovered: "[data-show=line]" } })],
+      ["The keyboard is there, below one that is pointed at", stream(states.busy, { view: { show: "checking" }, rows: { hovered: "[data-show=line]", focused: "[data-show=checking]" } })],
+      ["The keyboard is above what is picked", stream(states.busy, { view: { show: "checking" }, rows: { focused: "[data-show=line]" } })],
+      ["All at once, with short rows", stream(states.recovery, { view: { show: "checking" }, rows: { hovered: ".band, .commit" } })],
+      ["A commit is picked, above one that is pointed at", stream(states.busy, { upper: false, view: { show: `commit ${quiet().commits[1].sha}` }, rows: { hovered: ".commit:nth-child(3)" } })],
+      ["The keyboard is at a commit", stream(states.busy, { upper: false, view: { show: `commit ${quiet().commits[1].sha}` }, rows: { focused: ".commit:nth-child(2) .title" } })]] },
     { name: "Branch and stages", about: "Like git log with its tags. A label shows what a stage has got to, and a dashed one where it is going.", code: "log.js logLine", narrow: true, examples: [
       ["Checking", stream(states.waiting, { upper: false })], ["Deploying", stream(states.deploying, { upper: false })], ["Two on their way to the same commit", stream(states.together, { upper: false })], ["Going back to an earlier commit", stream(states.goingBack, { upper: false })], ["Many stages", stream(states.manyStages, { upper: false })], ["All of them", stream(states.manyStages, { upper: false, view: { open: new Set(["labels"]) } })], ["Broken", stream(states.broken, { upper: false })], ["A stage failed", stream(states.stageFailed, { upper: false })], ["Triaging while a newer commit is checked", stream(states.triaging, { upper: false })], ["Triaging, without saying how far it is", stream(states.triagingAll, { upper: false })],
       ["In quarantine", stream(states.quarantine, { upper: false })], ["Production runs a hotfix", stream(states.hotfix, { upper: false })], ["The hotfix is in main", stream(states.hotfixLanded, { upper: false })],

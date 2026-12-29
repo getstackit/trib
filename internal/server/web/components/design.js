@@ -195,7 +195,39 @@ function cutOff(root) {
   return found;
 }
 
-export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root), ...touching(root), ...cutOff(root)];
+// groundOf returns what is drawn behind a row that is picked, pointed at or reached with the
+// keyboard: its color, its shadow, and how far it goes with the ring around the row.
+function groundOf(row) {
+  const own = getComputedStyle(row), before = getComputedStyle(row, "::before"), box = row.getBoundingClientRect();
+  const painted = s => paint(s.backgroundColor)[3] > 0 || s.boxShadow !== "none";
+  const inside = before.content !== "none" && painted(before), ring = own.outlineStyle === "none" ? 0 : Math.max(0, parseFloat(own.outlineWidth) + parseFloat(own.outlineOffset));
+  if (!inside && !painted(own) && !ring) return null;
+  const style = inside ? before : own, [top, bottom] = inside ? [parseFloat(before.top), parseFloat(before.bottom)] : [0, 0];
+  return { row, color: paint(style.backgroundColor), shadow: style.boxShadow, top: box.top + (ring ? Math.min(top, -ring) : top), bottom: box.bottom - (ring ? Math.min(bottom, -ring) : bottom) };
+}
+
+// The river runs through its rows, and what is behind one of them must not hide it or the next row.
+function rowsOf(root) {
+  const found = [], apart = 2, visible = 1.07, back = behind(root);
+  const probe = root.appendChild(el("i", ""));
+  probe.style.color = "var(--shoal)";
+  const water = over(paint(getComputedStyle(probe).color), back);
+  probe.remove();
+  for (const kind of [".band", ".commit"]) {
+    const grounds = [...root.querySelectorAll(kind)].filter(shown).map(groundOf).filter(Boolean);
+    for (const [i, g] of grounds.entries()) {
+      const next = grounds[i + 1], gap = next && next.top - g.bottom;
+      if (next && gap < apart - near) found.push(`Positioning: what is behind ${called(g.row)} is ${px(gap)} from what is behind ${called(next.row)}, and needs ${px(apart)}`);
+      const is = contrast(water, over(g.color, back));
+      if (kind === ".band" && g.color[3] && is < visible) found.push(`Contrast: the river has ${is.toFixed(2)}:1 with what is behind ${called(g.row)}, so it disappears there. It needs ${visible}:1`);
+      const [, x, y] = g.shadow.match(/(-?[\d.]+)px (-?[\d.]+)px .*inset/) ?? [];
+      if (Number(x) || Number(y)) found.push(`Repetition: ${called(g.row)} has a bar at one side, and what is picked has an edge all around`);
+    }
+  }
+  return found;
+}
+
+export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root), ...touching(root), ...cutOff(root), ...rowsOf(root)];
 
 // filled looks for buttons that look like a promotion. On this page only that is a filled button,
 // so that nobody takes something else for it. Projects of trib host have none.
