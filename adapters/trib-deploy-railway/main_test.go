@@ -24,6 +24,8 @@ type fake struct {
 	saved       map[string]string // the commit Railway has for a service, if any
 	staged      string            // what somebody else has staged
 	meanwhile   string            // what they stage after trib looked
+	merged      string            // override the patch returned by the staging mutation
+	after       string            // a later edit, visible only on the next read
 	next        map[string]string // what trib staged
 	refuses     bool              // to apply it
 	applied     int
@@ -80,7 +82,14 @@ func newFake(t *testing.T) *fake {
 				f.next[id] = s.Source.CommitSha
 				services = append(services, fmt.Sprintf(`%q: {"source": {"commitSha": %q}}`, id, s.Source.CommitSha))
 			}
-			fmt.Fprintf(w, `{"data": {"environmentStageChanges": {"patch": {"services": {%s}%s}}}}`, strings.Join(services, ","), f.meanwhile)
+			f.staged = fmt.Sprintf(`{"services": {%s}%s}`, strings.Join(services, ","), f.meanwhile)
+			if f.merged != "" {
+				f.staged = f.merged
+			}
+			fmt.Fprintf(w, `{"data": {"environmentStageChanges": {"patch": %s}}}`, f.staged)
+			if f.after != "" {
+				f.staged = f.after
+			}
 		case strings.Contains(q.Query, "environmentPatchCommitStaged"):
 			if !strings.Contains(q.Query, "skipDeploys: true") {
 				t.Error("this would deploy")
@@ -254,5 +263,59 @@ func TestEachStageHasItsOwnToken(t *testing.T) {
 	}
 	if _, _, err := settings("qa"); err == nil {
 		t.Error("it deploys the services of production with the token for qa")
+	}
+}
+
+func TestRailwayProtectsStagedChanges(t *testing.T) {
+	const wrong = `{"services":{"page":{"source":{"commitSha":"other"}}}}`
+	const extra = `{"services":{"page":{"source":{"commitSha":"new","repo":"someone/else"}}}}`
+	const removed = `{"services":{"page":{"source":null}}}`
+	const one = `{"services":{"page":{"source":{"commitSha":"new"}}}}`
+	for name, c := range map[string]struct {
+		before, merged, after string
+		two                   bool
+	}{
+		"unreadable staged patch": {before: "null"},
+		"another service":         {before: `{"services":{"other":{"source":{"commitSha":"old"}}}}`},
+		"existing repo change":    {before: extra},
+		"existing source removal": {before: removed},
+		"existing pin removal":    {before: `{"services":{"page":{"source":{"commitSha":null}}}}`},
+		"existing empty pin":      {before: `{"services":{"page":{"source":{"commitSha":""}}}}`},
+		"changed pin":             {merged: wrong},
+		"new repo":                {merged: extra},
+		"remove source":           {merged: removed},
+		"missing service":         {merged: one, two: true},
+		"missing patch":           {merged: "null"},
+		"empty patch":             {merged: "{}"},
+		"extra service":           {merged: `{"services":{"page":{"source":{"commitSha":"new"}},"other":{"source":{"commitSha":"new"}}}}`},
+		"changed after staging":   {after: wrong},
+		"removed after staging":   {after: "null"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			f.saved["page"], f.saved["worker"] = "old", "old"
+			if c.before != "" {
+				f.staged = c.before
+			}
+			f.merged, f.after = c.merged, c.after
+			services := []string{"page"}
+			if c.two {
+				services = append(services, "worker")
+			}
+			err := f.pin(t.Context(), "e", services, "new")
+			if err == nil || f.applied != 0 || c.before != "" && len(f.next) != 0 {
+				t.Errorf("staged %v, applied %d, error %v", f.next, f.applied, err)
+			}
+		})
+	}
+}
+
+func TestRailwayResumesAnEarlierPin(t *testing.T) {
+	f := newFake(t)
+	f.saved["page"], f.saved["worker"] = "old", "old"
+	f.staged = `{"services":{"page":{"source":{"commitSha":"earlier"}}}}`
+	f.meanwhile = `, "sharedVariables": {}`
+	if err := f.pin(t.Context(), "e", []string{"page", "worker"}, "new"); err != nil || f.applied != 1 || f.saved["page"] != "new" || f.saved["worker"] != "new" {
+		t.Fatalf("saved %v, applied %d, error %v", f.saved, f.applied, err)
 	}
 }
