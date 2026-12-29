@@ -7,19 +7,20 @@ import (
 )
 
 const (
-	Root     = "refs/trib/"
-	Branches = Root + "branches/" // private local copies of remote branches
-	Events   = Root + "events/"   // one log per target branch
-	Queue    = Root + "queue/"    // one queue report per target branch
-	Live     = Root + "live/"     // current checks per stage
-	Workers  = Root + "workers/"  // disposable heartbeats
-	Passes   = Root + "passes/"   // history of confidence tags per stage
-	Hotfixes = Root + "hotfixes/" // one report per stage
-	Tests    = Root + "tests/"    // what is known about single tests, per target branch
-	Promote  = Root + "promote/"
-	Asked    = Promote + "asked/" // latest promotion request per stage
-	Done     = Promote + "done/"  // promotion results per stage
-	Given    = Root + "given/"    // what steps that others need answered, per step
+	Root      = "refs/trib/"
+	Branches  = Root + "branches/"  // private local copies of remote branches
+	Events    = Root + "events/"    // one log per target branch
+	Queue     = Root + "queue/"     // one queue report per target branch
+	Live      = Root + "live/"      // current checks per stage
+	Disproved = Root + "disproved/" // outstanding evidence invalidations per stage
+	Workers   = Root + "workers/"   // disposable heartbeats
+	Passes    = Root + "passes/"    // history of confidence tags per stage
+	Hotfixes  = Root + "hotfixes/"  // one report per stage
+	Tests     = Root + "tests/"     // what is known about single tests, per target branch
+	Promote   = Root + "promote/"
+	Asked     = Promote + "asked/" // latest promotion request per stage
+	Done      = Promote + "done/"  // promotion results per stage
+	Given     = Root + "given/"    // what steps that others need answered, per step
 
 	Requests        = Root + "requests/"
 	RequestBranches = "trib/requests/" // for clients that can only push branches
@@ -35,7 +36,7 @@ const (
 // FetchRefspecs mirrors shared refs in place and keeps remote heads separate
 // from local work. Fetch only known namespaces so pruning spares local refs.
 func FetchRefspecs() []string {
-	return mirrors("", "refs/tags/confidence/", "refs/tags/env/", Passes, Live, Workers,
+	return mirrors("", "refs/tags/confidence/", "refs/tags/env/", Passes, Live, Disproved, Workers,
 		Requests, Announcements, Queue, Events, Promote, Hotfixes, Tests, Given)
 }
 
@@ -57,7 +58,7 @@ func AnswerRefspecs() []string {
 // PromotionRefspecs refreshes the deployment answer and the inputs to stage
 // verification. Only hotfix branches affect which deployments can pass.
 func PromotionRefspecs() []string {
-	return mirrors(HotfixBranches, "refs/tags/confidence/", "refs/tags/env/", Passes, Live, Done, Hotfixes)
+	return mirrors(HotfixBranches, "refs/tags/confidence/", "refs/tags/env/", Passes, Live, Disproved, Done, Hotfixes)
 }
 
 func mirrors(branchPrefix string, prefixes ...string) []string {

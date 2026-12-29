@@ -69,10 +69,14 @@ func (r *reporter) flaked(f Flake) {
 
 // disproving adds to what is disproved.
 func disproving(old, wrong []Disproof) []Disproof {
-	all := slices.Clone(wrong)
-	for _, d := range old {
-		if !slices.ContainsFunc(wrong, func(w Disproof) bool { return w.Key == d.Key }) {
-			all = append(all, d)
+	all := make([]Disproof, 0, len(old)+len(wrong))
+	seen := make(map[EvidenceKey]bool, len(wrong))
+	for _, group := range [][]Disproof{wrong, old} {
+		for _, d := range group {
+			if !seen[d.Key] {
+				all = append(all, d)
+				seen[d.Key] = true
+			}
 		}
 	}
 	// Old passes can still arrive on requests. Only a fresh pass retires a key.
@@ -91,7 +95,7 @@ func (t *Trib) disproved(stage string, key EvidenceKey) bool {
 		}
 		r.mu.Unlock()
 	}
-	rep, err := t.repo.report(stage)
+	rep, _, err := evidenceReport(t.repo, stage, nil)
 	return err != nil || disprovedBy(rep.Disproved, key)
 }
 
