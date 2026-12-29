@@ -101,8 +101,7 @@ depends = ["test:engine", "test:packages"]
 
 [tasks."test:page"]
 description = "Run the page's own tests in Chromium, and measure its contrast, sizes, edges and gaps"
-run = "go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' ./internal/server/design"
-env = {TRIB_BROWSER = "find"}
+run = "TRIB_BROWSER=\"${TRIB_BROWSER:-find}\" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' ./internal/server/design"
 
 [tasks."build:viewer"]
 description = "Make the library that draws code on the page, after a change in internal/server/viewer"
