@@ -61,14 +61,14 @@ export const wide = [
 
 let sent;
 export const versioned = [
-  ["Version fields", "#offers [data-promote]", () => Boolean($("list").querySelector("input[name=train]"))],
+  ["Version fields", "#offers [data-promote]", () => Boolean($("list").querySelector("input[name=release_train]"))],
   ["Missing answers", "#list form button", () => !$("list").querySelector("[data-do=yes]")],
   ["Enter answers", () => {
     $("list").querySelector("input[name=version]").value = "0.3.0";
-    $("list").querySelector("input[name=train]").value = "stable";
+    $("list").querySelector("input[name=release_train]").value = "stable";
     $("list").querySelector("form").requestSubmit();
   }, () => text(document.activeElement).includes("0.3.0") && text(document.activeElement).includes("stable")],
-  ["Edit answers", "#list [data-do=no]", () => $("list").querySelector("input[name=train]")?.value === "stable"],
+  ["Edit answers", "#list [data-do=no]", () => $("list").querySelector("input[name=release_train]")?.value === "stable"],
   ["Confirm answers", "#list form button", () => Boolean($("list").querySelector("[data-do=yes]"))],
   ["Send answers", () => {
     const before = globalThis.fetch;
@@ -79,5 +79,5 @@ export const versioned = [
       return new Response("ok");
     };
     $("list").querySelector("[data-do=yes]").click();
-  }, () => sent?.with?.version === "0.3.0" && sent.with.train === "stable" && sent.stage === "production"],
+  }, () => sent?.with?.version === "0.3.0" && sent.with.release_train === "stable" && sent.stage === "production"],
 ];
