@@ -12,7 +12,7 @@ import (
 )
 
 // Work is announced, and given up, by putting an empty commit with one of these
-// trailers beside its branch. Older clients put it on the branch itself.
+// trailers beside its branch. Clients up to v0.2.1 put it on the branch itself.
 // Both name the branch so stacked work never inherits the announcement.
 const (
 	startTrailer = "Trib-Start"

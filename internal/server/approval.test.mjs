@@ -23,7 +23,7 @@ test("missing parents and cycles never lose or repeat a review", () => {
 test("a consolidated review stays separate from individual stacked reviews", () => {
   const member = { branch: "pinned", pr: 3, sha: "abc" };
   const data = { stages: [], queue: {
-    requests: [{ branch: "combined", state: "held", why: "pull request #4 waits for approval",
+    requests: [{ branch: "combined", state: "held", why: "pull request #4 waits for approval", reason: "needs-approval", aboutPull: 4,
       pull: { number: 4, state: "review" }, stack: { approval: "pending", members: [member] } }],
     branches: [
       { name: "top", on: "base", pull: { number: 2, state: "review" } },
@@ -41,7 +41,7 @@ test("a stack knows all of its work and what holds it up, wherever that is", () 
   const data = { stages: [], queue: {
     requests: [
       { branch: "base", state: "waiting", title: "Base", pull: pull(1, "approved") },
-      { branch: "middle", on: "base", state: "held", why: "pull request #2 waits for approval", title: "Middle", pull: pull(2, "review") },
+      { branch: "middle", on: "base", state: "held", why: "pull request #2 waits for approval", reason: "needs-approval", aboutPull: 2, title: "Middle", pull: pull(2, "review") },
     ],
     branches: [{ name: "top", on: "middle", title: "Top" }, { name: "other", title: "Other" }],
   } };
@@ -113,11 +113,10 @@ test("a check that is often flaky asks for a person until a day after the last t
   assert.deepEqual(wanted.map(n => n.title), [undefined, "test is flaky"]);
 });
 
-test("what work waits for goes by the reason and not by the words, unless an older watcher gives none", () => {
+test("what work waits for goes by the reason and not by the words", () => {
   const state = request => piecesOf({ stages: [], queue: { requests: [{ branch: "a", state: "held", pull: { number: 4, state: "review", by: [] }, ...request }] } })[0].state;
   assert.equal(state({ why: "said in some other way", reason: "needs-approval", aboutPull: 4 }), "review");
   assert.equal(state({ why: "pull request #4 is named here, but this waits for another", reason: "needs-approval", aboutPull: 3 }), "held");
   assert.equal(state({ why: "it builds on b, which lands first", reason: "branch-lands-first" }), "held");
-  assert.equal(state({ why: "pull request #4 needs a person's approval" }), "review");
   assert.equal(state({ why: "it builds on b, which lands first" }), "held");
 });

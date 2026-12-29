@@ -86,7 +86,7 @@ func TestWorkerEvents(t *testing.T) {
 			t.Fatalf("%T via %s: %+v", event, data, got)
 		}
 	}
-	for _, line := range []jobNews{{Result: &Result{}, Error: "bad"}, {Full: true}, {More: true, Leaves: true}, {Untold: &Untold{}}, {Output: []byte("without result")}, {Doubt: []byte{}, Result: &Result{}}} {
+	for _, line := range []jobNews{{Result: &Result{}, Error: "bad"}, {Full: true}, {More: true, Leaves: true}, {Untold: &Untold{}}, {Took: time.Second}, {Output: []byte("without result")}, {Doubt: []byte{}, Result: &Result{}}} {
 		if got := line.event(); got != nil {
 			t.Fatalf("accepted %+v as %T", line, got)
 		}
@@ -101,13 +101,10 @@ func TestWorkerSilentRetry(t *testing.T) {
 		}
 		var news jobNews
 		if err := json.Unmarshal(data, &news); err != nil || news.Doubt == nil {
-			t.Fatalf("older watcher missed retry: %s, %v", data, err)
+			t.Fatalf("missed retry: %s, %v", data, err)
 		}
 		if r, ok := news.event().(jobRetry); !ok || r.took != took || len(r.output) != 0 {
 			t.Fatalf("retry: %+v", news)
 		}
-	}
-	if r, ok := (jobNews{Took: time.Second}).event().(jobRetry); !ok || r.took != time.Second {
-		t.Fatal("missed a silent retry from an older worker")
 	}
 }

@@ -18,11 +18,7 @@ export const asks = pull => ["review", "changed"].includes(pull?.state);
 // says so already.
 function aboutPull(r) {
   if (r.pull == null || r.pull.state === "approved") return false;
-  if (r.reason) return r.aboutPull === r.pull.number;
-  // An older trib watch gives no reason, only words.
-  const by = r.pull.by ?? [];
-  return [`pull request #${r.pull.number} `,
-    `${list(by)} asked for changes`, `${by.join(" and ")} asked for changes`].some(w => r.why?.startsWith(w));
+  return r.aboutPull === r.pull.number;
 }
 
 export function linkOf(p) {

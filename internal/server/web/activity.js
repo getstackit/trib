@@ -41,10 +41,9 @@ export function activity(events, problems = false) {
   // A page can cut through a batch. Only build a landing row for work
   // we can name. Otherwise the same run would appear once per missing row.
   const named = new Set(events.filter(namesLanding).map(e => e.landing));
-  const runs = new Map(), cleaned = new Set(), landed = new Set(), groups = new Map();
+  const runs = new Map(), cleaned = new Set(), groups = new Map();
   for (const e of events) {
     if (e.kind === "branches-deleted") for (const name of e.branches ?? []) cleaned.add(name + new Date(e.time).toDateString());
-    if (e.kind === "work-landed") landed.add(e.branch + " " + e.time);
     if (!e.run) continue;
     if (!runs.has(e.run)) runs.set(e.run, new Set());
     for (const id of e.landings ?? []) if (named.has(id)) runs.get(e.run).add(id);
@@ -59,8 +58,6 @@ export function activity(events, problems = false) {
   const checked = new Map();
   for (const e of events) for (const id of e.checked ?? []) checked.set(id, e.run);
   for (const e of events) {
-    // Older watchers saw the removal of an announcement as a drop after landing.
-    if (e.kind === "work-dropped" && !e.landing && landed.has(e.branch + " " + e.time)) continue;
     if (e.kind === "branches-deleted" || e.kind === "work-gone" && e.reason === "branch-deleted" && !e.landing && cleaned.has(e.branch + new Date(e.time).toDateString())) {
       add("cleanup " + new Date(e.time).toDateString(), e);
       continue;

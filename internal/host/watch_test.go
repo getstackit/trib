@@ -114,8 +114,7 @@ func TestWhatWorkersCanReach(t *testing.T) {
 		{"/work/projects", forWorkers, http.StatusOK},
 		{"/work/projects", h.WorkPassword("one"), http.StatusUnauthorized},
 		{"/work/projects", "", http.StatusUnauthorized},
-		{refs, forWorkers, http.StatusOK}, // the first project
-		{refs, h.WorkPassword("two"), http.StatusUnauthorized},
+		{refs, forWorkers, http.StatusNotFound}, // it has to say which project
 		{"/p/two" + refs, h.WorkPassword("two"), http.StatusOK},
 		{"/p/two" + refs, h.WorkPassword("one"), http.StatusUnauthorized},
 		{"/p/three" + refs, forWorkers, http.StatusUnauthorized},
