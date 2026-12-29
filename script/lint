@@ -5,6 +5,10 @@ cd "$(dirname "$0")/.."
 # The linter can hold both the engine and its tests on a cold cache.
 export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}"
 
+# The linter includes defaults derived from GOMAXPROCS in its cache key
+# before it reads --concurrency. Use the same value on builders and workers.
+export GOMAXPROCS=2
+
 version=2.16.0
 case ${1:-origin/main} in
     --all) set -- ;;
@@ -12,7 +16,7 @@ case ${1:-origin/main} in
        set -- "--new-from-rev=$base" ;;
 esac
 
-set -- run --config script/lint.yml --allow-parallel-runners --concurrency=2 --timeout=5m \
+set -- run --config script/lint.yml --allow-parallel-runners --concurrency="$GOMAXPROCS" --timeout=5m \
     --max-issues-per-linter=0 --max-same-issues=0 \
     "$@" ./...
 
