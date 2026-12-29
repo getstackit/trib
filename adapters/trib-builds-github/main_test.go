@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +21,7 @@ type actions struct {
 	refuses   int // the status for starting a run
 	jobs      []string
 	looked    int
+	stopped   string // the job once somebody cancelled the run
 	run       string // what it says about the run itself
 	log       string
 	inputs    map[string]string
@@ -57,6 +57,9 @@ func (a *actions) start(t *testing.T) (build, *bytes.Buffer) {
 	handle("GET /actions/runs/5/jobs", func(w http.ResponseWriter, _ *http.Request) {
 		answer := a.jobs[min(a.looked, len(a.jobs)-1)]
 		a.looked++
+		if a.cancelled && a.stopped != "" {
+			answer = a.stopped
+		}
 		if answer == "down" {
 			http.Error(w, "{}", http.StatusBadGateway)
 			return
@@ -73,7 +76,7 @@ func (a *actions) start(t *testing.T) (build, *bytes.Buffer) {
 	t.Cleanup(srv.Close)
 	var log bytes.Buffer
 	return build{API: srv.URL, log: &log, every: time.Millisecond, slower: time.Millisecond,
-		patience: 100 * time.Millisecond, trouble: 100 * time.Millisecond}, &log
+		patience: time.Minute, trouble: time.Minute}, &log
 }
 
 // one is a job with a step before the check, and how that ended.
@@ -151,6 +154,7 @@ func TestNoAnswer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			b, _ := c.github.start(t)
+			b.patience, b.trouble = 50*time.Millisecond, 50*time.Millisecond
 			got, err := b.run(t.Context(), question)
 			if err == nil || !strings.Contains(err.Error(), c.why) || c.github.cancelled != c.cancelled {
 				t.Errorf("%+v, %v, cancelled: %v", got, err, c.github.cancelled)
@@ -160,7 +164,7 @@ func TestNoAnswer(t *testing.T) {
 }
 
 func TestStopsWhatTakesTooLong(t *testing.T) {
-	a := actions{jobs: append(slices.Repeat([]string{one("in_progress", "success", "in_progress", "")}, 60), one("completed", "success", "completed", "cancelled")),
+	a := actions{jobs: []string{one("in_progress", "success", "in_progress", "")}, stopped: one("completed", "success", "completed", "cancelled"),
 		log: strings.Replace(failing, "Process completed with exit code %d.", "The operation was canceled.", 1)}
 	b, log := a.start(t)
 	q := question
