@@ -242,3 +242,29 @@ func TestOnDemandStepDoesNotRetryOrUseLocalSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestOnDemandWorkersAreSeparateFromConnectedCapacity(t *testing.T) {
+	_, p, _ := buildsOn(t)
+	builder(t, "cloud", `echo '{"passed":true}'`)
+	p.destinations(&Config{Checks: map[string]Check{"fetch": {RunsOn: "cloud"}, "other": {RunsOn: "missing"}, "local": {}}})
+	s := p.status()
+	if len(s.Workers) != 0 || len(s.OnDemand) != 2 || s.OnDemand[0].Name != "cloud" || !s.OnDemand[0].Installed || s.OnDemand[1].Installed {
+		t.Fatal(s)
+	}
+	one := p.dispatch(built("cloud", "c").scheduled())
+	two := p.dispatch(StepJob{Check: "ship", Stage: "live", Kind: "release", RunsOn: "cloud"}.scheduled())
+	active := p.status().OnDemand[0]
+	if len(active.Jobs) != 2 || active.Jobs[1].Kind != "live" {
+		t.Fatal(active)
+	}
+	two(false, errors.New("lost response"))
+	one(true, nil)
+	w := p.status().OnDemand[0]
+	if len(w.Jobs) != 0 || len(w.Done) != 2 || !w.Done[1].Unanswered || w.Done[0].State != CheckStatePassed || len(active.Jobs) != 2 {
+		t.Fatal(w)
+	}
+	p.destinations(&Config{})
+	if len(p.status().OnDemand) > 0 {
+		t.Fatal("kept retired workers")
+	}
+}
