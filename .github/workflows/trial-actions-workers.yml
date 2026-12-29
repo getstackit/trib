@@ -1,0 +1,103 @@
+name: Trial, slow checks on Actions
+
+# A trial that never lands: how long the slow checks of trib.yaml take on GitHub's own runners.
+# `cold` runs them on the commit before a change to the engine, with nothing kept. `warm` runs
+# them on that change, on another machine, with what `cold` left in the cache.
+on:
+  push:
+    branches: [claude/project-thread-ocu59g]
+
+permissions:
+  contents: read
+
+env:
+  BEFORE: 44632f2cdd2ba937567cac4c95947db6b73a9841
+  CHANGE: 54b2f2368e2f05a4b514d5271a1fa274fc0ebb1a
+  KEPT: |
+    ~/.cache/go-build
+    ~/.cache/golangci-lint
+    ~/go/pkg/mod
+    ~/.local/share/mise
+
+jobs:
+  cold:
+    name: cold ${{ matrix.check }} ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: &all
+      fail-fast: false
+      matrix:
+        check: [soak, races, test-1, static-analysis]
+        run: [1]
+    env: &commands
+      TRIB_BEGAN: "2026-12-28T12"
+      soak: nice=0 mise run soak
+      races: nice=0 mise run races
+      test-1: mise run test:engine:1
+      static-analysis: mise run vet && mise run lint
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with: {ref: '${{ env.BEFORE }}'}
+      - &tools
+        name: Tools
+        run: |
+          nproc; free -m; lscpu | grep 'Model name'
+          command -v mise || curl -fsSL https://mise.run | MISE_INSTALL_PATH="$HOME/.local/bin/mise" sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          mise trust && mise install
+      - &modules
+        name: Modules
+        run: mise exec -- go mod download
+      - &check
+        name: Check
+        run: |
+          printf '%s\n' "$COMMAND" > "$RUNNER_TEMP/check.sh"
+          git config --global user.name Trial; git config --global user.email trial@example.invalid
+          /usr/bin/time -v bash "$RUNNER_TEMP/check.sh"
+        env:
+          COMMAND: ${{ env[matrix.check] }}
+      - name: Save
+        if: matrix.run == 1
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.KEPT }}
+          key: trial-${{ matrix.check }}-${{ github.run_id }}
+
+  warm:
+    name: warm ${{ matrix.check }} ${{ matrix.run }}
+    needs: cold
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: *all
+    env: *commands
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with: {ref: '${{ env.CHANGE }}'}
+      - name: Restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ env.KEPT }}
+          key: trial-${{ matrix.check }}-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - *tools
+      - *modules
+      - *check
+
+  # The project's other workflows share its cache space, so leave none of this there.
+  clean:
+    needs: warm
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh cache list --key "trial-" --ref "$GITHUB_REF" --json id,key,sizeInBytes
+          gh cache list --key "trial-" --ref "$GITHUB_REF" --json id --jq '.[].id' | xargs -r -n1 gh cache delete
