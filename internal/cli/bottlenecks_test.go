@@ -13,9 +13,12 @@ func TestBottlenecks(t *testing.T) {
 	b := &engine.Bottlenecks{From: at, To: at.Add(time.Hour), Runs: 3, More: true, Ended: map[string]int{"landed": 2, engine.RunFailed: 1}, Reused: 1,
 		Landing:  &engine.LandingShare{Changes: 1, Mean: 100, Usual: 100, Slow: 100, Checks: 25, Line: 75},
 		Checking: &engine.CheckingRuns{Runs: 1, Mean: 200, Longest: 150},
-		Asked:    &engine.CheckingRuns{Runs: 1, Mean: 100, Longest: 75},
-		Shorter:  []engine.Shorter{{Kind: engine.ShorterCheck, Check: "test", Seconds: 50}},
-		Checks:   []engine.CheckCost{{Stage: "fast", Check: "test", Ran: 2, Failed: 1, Total: 300, Usual: 150, Slow: 150, Before: 100, Since: 150}, {Check: "never"}}}
+		HandBacks: &engine.HandBacks{Returned: 3, Landed: 1, Reasons: []engine.HandBack{
+			{Reason: "conflict", Count: 2, Files: []engine.Tally{{Name: "web/page.css", Count: 2}, {Name: "a.js", Count: 1}}},
+			{Reason: "check-failed", Count: 1, Checks: []engine.Tally{{Name: "test", Count: 1}}}}},
+		Asked:   &engine.CheckingRuns{Runs: 1, Mean: 100, Longest: 75},
+		Shorter: []engine.Shorter{{Kind: engine.ShorterCheck, Check: "test", Seconds: 50}},
+		Checks:  []engine.CheckCost{{Stage: "fast", Check: "test", Ran: 2, Failed: 1, Total: 300, Usual: 150, Slow: 150, Before: 100, Since: 150}, {Check: "never"}}}
 	var out strings.Builder
 	if err := writeBottlenecks(&out, b, "main"); err != nil {
 		t.Fatal(err)
@@ -25,6 +28,13 @@ func TestBottlenecks(t *testing.T) {
 1 change took 1m40s to land on average, usually 1m40s, and one in ten over 1m40s
   in line behind other work  1m15s  75%
   its own checks             25s    25%
+
+3 changes handed back, while 1 landed
+  conflict        2
+    web/page.css  2
+    a.js          1
+  check-failed    1
+    test          1
 
 1 run passed their checks in 3m20s on average, of which the longest check took 2m30s
   the others: 1 failed, 1 landed work without running a check

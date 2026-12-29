@@ -102,6 +102,9 @@ func writeBottlenecks(wr io.Writer, b *engine.Bottlenecks, branch string) error 
 	out := bufio.NewWriter(wr)
 	if b.Runs == 0 {
 		fmt.Fprintf(out, "no landing run on %s has ended in that time, as far as the events go back\n", branch)
+		if err := writeHandBacks(out, b.HandBacks); err != nil {
+			return err
+		}
 		return out.Flush()
 	}
 	fmt.Fprintf(out, "%s, %s from %s to %s%s\n", branch, count(b.Runs, "landing run"), b.From.Local().Format(timingLayout),
@@ -118,6 +121,9 @@ func writeBottlenecks(wr io.Writer, b *engine.Bottlenecks, branch string) error 
 		}
 	}
 	if err := writeLandingShare(out, b.Landing); err != nil {
+		return err
+	}
+	if err := writeHandBacks(out, b.HandBacks); err != nil {
 		return err
 	}
 	if err := writeShorter(out, b); err != nil {
@@ -167,6 +173,33 @@ func writeLandingShare(out io.Writer, l *engine.LandingShare) error {
 	for _, p := range parts {
 		if p.took >= .05 {
 			fmt.Fprintf(w, "  %s\t%s\t%s\n", p.name, about(p.took), percent(p.took, l.Mean))
+		}
+	}
+	return w.Flush()
+}
+
+// mostHandBacks is how many files or checks to name for each reason.
+const mostHandBacks = 10
+
+func writeHandBacks(out io.Writer, h *engine.HandBacks) error {
+	if h == nil {
+		return nil
+	}
+	fmt.Fprintf(out, "\n%s handed back, while %d landed\n", count(h.Returned, "change"), h.Landed)
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	for _, r := range h.Reasons {
+		fmt.Fprintf(w, "  %s\t%d\n", cmp.Or(string(r.Reason), "unknown"), r.Count)
+		for _, named := range []struct {
+			what string
+			in   []engine.Tally
+		}{{"file", r.Files}, {"check", r.Checks}} {
+			for i, t := range named.in {
+				if i == mostHandBacks {
+					fmt.Fprintf(w, "    and %s, see -json\n", count(len(named.in)-i, "more "+named.what))
+					break
+				}
+				fmt.Fprintf(w, "    %s\t%d\n", t.Name, t.Count)
+			}
 		}
 	}
 	return w.Flush()

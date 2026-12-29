@@ -515,14 +515,14 @@ func queueEvents(was, now *QueueReport, about func(kind EventKind, request Reque
 	for _, v := range now.Returned {
 		if was.returned(v.Request) == nil {
 			e := about(WorkReturned, v.Request)
-			e.Why, e.Reason, e.Checks, e.Run = v.Why, v.Reason, v.Checks, v.Run
+			e.Why, e.Reason, e.Checks, e.Files, e.Run = v.Why, v.Reason, v.Checks, v.Files, v.Run
 			events = append(events, e)
 		}
 	}
 	for _, v := range slices.Concat(now.Held, now.Probing, now.Behind, now.Aside) {
 		if o, _ := was.hold(v.Request); o == nil || o.Why != v.Why {
 			e := about(WorkHeld, v.Request)
-			if e.Why, e.Reason, e.Checks, e.Run = v.Why, v.Reason, v.Checks, v.Run; v.Refused {
+			if e.Why, e.Reason, e.Checks, e.Files, e.Run = v.Why, v.Reason, v.Checks, v.Files, v.Run; v.Refused {
 				e.Kind = WorkReturned
 			} else if verdict(now.Aside, v.Request) != nil {
 				e.State = asideState

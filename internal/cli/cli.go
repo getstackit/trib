@@ -284,8 +284,9 @@ var commands = []command{
       -check name                        mute or unmute it only in this check
 `, testsCommand},
 	{"bottlenecks", `  trib bottlenecks [-ref main]           show where the time goes that work takes to land,
-                                         and what would make it land sooner, by going
-                                         through the last landing runs again
+                                         what was handed back and why, and what would make
+                                         it land sooner, by going through the last landing
+                                         runs again
       -n 100                             how many runs to look at, so that it stays quick
                                          however busy the branch is
       -since 2h                          only runs that began in this time, such as after
