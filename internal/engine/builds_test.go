@@ -218,3 +218,27 @@ func TestLocalCommitDefersNamedChecks(t *testing.T) {
 		t.Fatal(trailers, err, out.String())
 	}
 }
+
+func TestOnDemandStepDoesNotRetryOrUseLocalSecrets(t *testing.T) {
+	a, p, _ := buildsOn(t)
+	for name, script := range map[string]string{
+		"passed":    `echo '{"passed":true}'`,
+		"failed":    `echo '{"passed":false}'`,
+		"ambiguous": `echo '{"passed":false,"untold":true}'`,
+		"lost":      `exit 1`,
+		"timeout":   `echo '{"passed":false,"late":true}'`,
+	} {
+		asked := builder(t, "deploy-"+name, script)
+		job := StepJob{Check: "ship", Stage: "live", Kind: "release", Command: "publish", Commit: a.git("rev-parse", "HEAD"), RunsOn: "deploy-" + name, Secrets: []string{"KEY"}}
+		res, err := p.Run(t.Context(), job.scheduled(), &bytes.Buffer{})
+		wantUnknown := name != "passed" && name != "failed"
+		if isUnknownStep(err) != wantUnknown || untold(err) != nil || res.Passed() != (name == "passed") {
+			t.Errorf("%s: %+v, %v", name, res, err)
+		}
+		data, _ := os.ReadFile(asked)
+		s := string(data)
+		if strings.Count(s, "\n") != 1 || !strings.Contains(s, `"kind":"step"`) || !strings.Contains(s, `"stage":"live"`) || !strings.Contains(s, `"secrets":["KEY"]`) || strings.Contains(s, testSecrets["KEY"]) {
+			t.Errorf("wrong dispatch for %s", name)
+		}
+	}
+}

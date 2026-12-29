@@ -329,6 +329,7 @@ on the server, because that can push and has every token.
 | `use` | Or an installed program, `trib-step-<name>` |
 | `on` | `worker` or `server`. Only `use` can have `server`, and has it if you don't say |
 | `with` | Parameters, which are variables for the step |
+| `runs_on` | Worker for a repository command. Use `default` for the pool or name an on-demand worker. A named worker supplies its own secrets and cannot return `gives`. |
 | `secrets` | Names of what only this step gets |
 | `gives` | Names of the values that it leaves for others |
 | `needs` | Steps that have to be done before it, once for all stages |

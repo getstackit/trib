@@ -17,6 +17,7 @@ import (
 // can't tell how it ended.
 type Step struct {
 	StepCommand
+	RunsOn  string   `yaml:"runs_on"`
 	Secrets []string // names of what only this step gets, from the machine that it runs on
 	Gives   []string // names of the values that it leaves for others
 	Needs   []string // steps that have to be done before it, once for all stages
@@ -71,6 +72,7 @@ const (
 func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 	var repo RepositoryStep
 	var use, on string
+	var selected bool
 	if node.Kind != yaml.MappingNode {
 		if err := node.Decode(&repo.run); err != nil {
 			return err
@@ -92,6 +94,9 @@ func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 		case "use":
 			commands++
 			err = value.Decode(&use)
+		case "runs_on":
+			selected = true
+			s.RunsOn, err = workerName(value)
 		case "on":
 			err = value.Decode(&on)
 		case "files":
@@ -121,6 +126,8 @@ func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 		return fmt.Errorf("line %d: specify only one of run, mise and use per step", node.Line)
 	}
 	switch {
+	case selected && (use != "" || on != ""):
+		return fmt.Errorf("line %d: runs_on selects a worker for run or mise, not an installed program", node.Line)
 	case on != "" && on != "worker" && on != "server":
 		return fmt.Errorf("line %d: can't run on %q: that has to be worker or server", node.Line, on)
 	case use == "" && on == "server":
@@ -142,6 +149,9 @@ func (s *Step) UnmarshalYAML(node *yaml.Node) error {
 func (s Step) validate() error {
 	if s.StepCommand == nil || s.Input().Run == "" {
 		return errors.New("needs a command to run, or the name of an installed program to use")
+	}
+	if s.RunsOn != "" && len(s.Gives) > 0 {
+		return errors.New("cannot use gives on an on-demand worker")
 	}
 	for i, name := range s.Secrets {
 		if !validVariable.MatchString(name) || slices.Contains(s.Secrets[:i], name) {

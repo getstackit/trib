@@ -24,11 +24,11 @@ import (
 
 const (
 	// workflow is the file in .github/workflows, on the branch that trib watches.
-	workflow = "trib-check.yml"
+	workflow = "trib-run.yml"
 	// step is the one that runs the command. Only that can fail a check.
-	step = "Check"
+	step = "Run"
 	// mark is what that step prints first, since GitHub's log doesn't say where a step begins.
-	mark = "trib: the check starts here"
+	mark = "trib: the job starts here"
 	// untold is how a check exits if it can't tell.
 	untold = 75
 	// mostLog is how much of the log goes to trib, from its end.
@@ -89,7 +89,10 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 		ID  int64  `json:"workflow_run_id"`
 		URL string `json:"html_url"`
 	}
-	inputs := map[string]string{"check": q.Check, "commit": q.Commit, "command": q.Command, "began": q.Began, "fresh": strconv.FormatBool(q.Fresh)}
+	if q.Kind != "check" && q.Kind != "step" {
+		return a, errors.New("expected a check or step")
+	}
+	inputs := map[string]string{"kind": q.Kind, "stage": q.Stage, "secret_names": strings.Join(q.Secrets, ","), "check": q.Check, "commit": q.Commit, "command": q.Command, "began": q.Began, "fresh": strconv.FormatBool(q.Fresh)}
 	// If trib stopped it right here, nobody would know which run to cancel.
 	err = b.Send(context.WithoutCancel(ctx), http.MethodPost, "/actions/workflows/"+workflow+"/dispatches",
 		map[string]any{"ref": q.Target, "inputs": inputs, "return_run_details": true}, &run)
@@ -141,8 +144,8 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 			over = true
 			a = adapter.ExecAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
 			a.Queue, a.Setup, a.Seconds = between(j.Created, j.Started), between(j.Started, check.Started), between(check.Started, check.Completed)
-			if !a.Passed {
-				a.Untold = b.copyLog(ctx, at, j) == untold
+			if !a.Passed && len(q.Secrets) == 0 {
+				a.Untold = b.copyLog(ctx, at, j) == untold && q.Kind == "check"
 			}
 			return a, nil
 		case j.Status == completed:
@@ -156,7 +159,9 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 				a = adapter.ExecAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
 					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}
 				stop()
-				b.copyLog(ctx, at, j)
+				if len(q.Secrets) == 0 {
+					b.copyLog(ctx, at, j)
+				}
 				return a, ctx.Err()
 			}
 		case j.Started.IsZero() || j.Status == "queued" || j.Status == "":

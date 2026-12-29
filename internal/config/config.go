@@ -506,8 +506,8 @@ func (c Check) validate() error {
 			return fmt.Errorf("invalid or repeated secret name %q", name)
 		}
 	}
-	if len(c.Secrets) > 0 && (c.RunsOn != "" || c.Tests != "") {
-		return errors.New("checks with secrets cannot use runs_on or test reports")
+	if len(c.Secrets) > 0 && c.Tests != "" {
+		return errors.New("checks with secrets cannot use test reports")
 	}
 	if err := validPatterns(c.Files); err != nil {
 		return fmt.Errorf("files %w", err)

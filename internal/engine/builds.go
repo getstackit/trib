@@ -41,13 +41,25 @@ type builds struct {
 	sweep sync.Once
 }
 
-func (p *Pool) build(ctx context.Context, job CheckJob, out io.Writer) (res Result, err error) {
+func (p *Pool) executeOnDemand(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
 	p.builds.sweep.Do(func() { p.sweepBuilds(ctx) })
 	if job.Turn != nil {
 		job.Turn(Turn{Running: true, Worker: job.RunsOn})
 	}
 	var output bytes.Buffer
-	err = p.buildTwice(ctx, job, &output, &res)
+	if check, ok := job.check(); ok {
+		err = p.buildTwice(ctx, check, &output, &res)
+	} else {
+		// The dispatch may have succeeded even if its response was lost.
+		// A step is never replayed by the check retry or exit-75 paths.
+		err = p.buildOnce(ctx, job, true, &output, &res)
+		if err != nil || res.Late > 0 {
+			if err == nil {
+				err = errors.New("time limit exceeded")
+			}
+			err = &unknownStep{fmt.Errorf("check the run on %s before retrying: %w", job.RunsOn, err)}
+		}
+	}
 	if ctx.Err() != nil {
 		return res, ctx.Err()
 	}
@@ -62,8 +74,8 @@ func (p *Pool) build(ctx context.Context, job CheckJob, out io.Writer) (res Resu
 
 // buildTwice also runs a check that failed again, if a fluke mustn't count, as Local does.
 func (p *Pool) buildTwice(ctx context.Context, job CheckJob, out *bytes.Buffer, res *Result) error {
-	fresh := !job.Keep || job.Forget
-	if err := p.buildOnce(ctx, job, fresh, out, res); err != nil || !job.Sure || res.outcome != jobFailed {
+	fresh := !job.Keep || job.Forget || len(job.Secrets) > 0
+	if err := p.buildOnce(ctx, job.scheduled(), fresh, out, res); err != nil || !job.Sure || res.outcome != jobFailed {
 		return err
 	}
 	first := bytes.Clone(out.Bytes())
@@ -76,7 +88,7 @@ func (p *Pool) buildTwice(ctx context.Context, job CheckJob, out *bytes.Buffer, 
 		job.Doubt(first, res.Run)
 	}
 	out.Reset()
-	if err := p.buildOnce(ctx, job, true, out, res); err != nil {
+	if err := p.buildOnce(ctx, job.scheduled(), true, out, res); err != nil {
 		return err
 	}
 	if res.Passed() {
@@ -89,7 +101,7 @@ func (p *Pool) buildTwice(ctx context.Context, job CheckJob, out *bytes.Buffer, 
 }
 
 // buildOnce asks an adapter to run a check, and adds to the times in res.
-func (p *Pool) buildOnce(ctx context.Context, job CheckJob, fresh bool, out io.Writer, res *Result) error {
+func (p *Pool) buildOnce(ctx context.Context, job Job, fresh bool, out io.Writer, res *Result) error {
 	// It may be a merge that is on no branch, so the other system can't have it yet.
 	ref := git.Ref(fmt.Sprintf("%s%d-%s", protocol.Builds, time.Now().Unix(), strings.ToLower(rand.Text()[:8])))
 	if err := p.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(ref, "", job.Commit)}); err != nil {
@@ -110,6 +122,10 @@ func (p *Pool) buildOnce(ctx context.Context, job CheckJob, fresh bool, out io.W
 		Version: adapter.Version, Ask: "exec", Remote: remoteName, Target: p.builds.target,
 		Check: string(job.Check), Commit: job.Commit, Ref: ref.String(), Command: job.Command, Fresh: fresh,
 		Limit: job.Limit.Seconds(), Within: within.Seconds(),
+	}
+	q.Kind, q.Stage, q.Secrets = "check", string(job.Kind), job.secretNames()
+	if step, ok := job.step(); ok {
+		q.Kind, q.Stage = "step", step.Stage
 	}
 	if !job.Began.IsZero() {
 		q.Began = job.Began.UTC().Format(time.RFC3339)
