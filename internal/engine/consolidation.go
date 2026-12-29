@@ -14,12 +14,12 @@ import (
 // checkCombined makes sure that a pull request with a whole stack in it is only that: a clean
 // merge of the top member into a commit of the target, where each member has the work of the
 // one below. What the request says about it is only a claim.
-func (r Repo) checkCombined(plan *adapter.StackPlan, target, head string) error {
-	c := plan.Combined
-	if c == nil {
+func (r Repo) checkCombined(stack *stackLanding, target, head string) error {
+	c := stack.Pull
+	if c.Commit == "" || !stack.separate() {
 		return errors.New("the request doesn't name the combined pull request")
 	}
-	if c.Into != target || plan.Members[0].Into != target {
+	if c.Into != target || stack.Members[0].Into != target {
 		return errors.New("the stack isn't for " + target)
 	}
 	parents, err := r.git("--no-replace-objects", "show", "-s", "--format=%P %T", c.Commit)
@@ -35,13 +35,13 @@ func (r Repo) checkCombined(plan *adapter.StackPlan, target, head string) error 
 	}
 	seen, numbers := map[string]bool{c.Branch: true, target: true}, map[int]bool{c.Number: true}
 	prev := base
-	for i, m := range plan.Members {
+	for i, m := range stack.Members {
 		if seen[m.Branch] || numbers[m.Number] || m.Commit == prev {
 			return fmt.Errorf("%s doesn't add anything to the stack, or is in it twice", m.Branch)
 		}
 		if i > 0 {
 			if _, err := r.git("--no-replace-objects", "merge-base", "--is-ancestor", prev, m.Commit); err != nil {
-				return fmt.Errorf("%s no longer contains %s", m.Branch, plan.Members[i-1].Branch)
+				return fmt.Errorf("%s no longer contains %s", m.Branch, stack.Members[i-1].Branch)
 			}
 		}
 		seen[m.Branch], numbers[m.Number], prev = true, true, m.Commit
@@ -54,7 +54,12 @@ func (r Repo) checkCombined(plan *adapter.StackPlan, target, head string) error 
 }
 
 // consolidated says whether this is one pull request with a whole stack.
-func (q Request) consolidated() bool { return q.Combines }
+func (q Request) consolidated() bool {
+	if q.landing != nil {
+		return q.landing.separate()
+	}
+	return q.Combines // a request read from a published report
+}
 
 // StackSummary is attached only when the pinned member PRs still match.
 type StackSummary struct {
@@ -87,11 +92,11 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 	if pulls == nil || pulls.Error != "" {
 		return hold(ReasonPullUnknown, 0, "waiting for current pull requests for the stack")
 	}
-	if err := r.checkCombined(q.plan, u.target, head); err != nil {
+	if err := r.checkCombined(q.landing, u.target, head); err != nil {
 		return hold(ReasonStackChanged, 0, err.Error())
 	}
-	utility := *q.plan.Combined
-	all := append(slices.Clone(q.plan.Members), utility)
+	landing := q.landing.Pull
+	all := append(slices.Clone(q.landing.Members), landing)
 	included := map[string]bool{}
 	var missing []string
 	var members []StackPull
@@ -117,7 +122,7 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 				approved = true
 			}
 		}
-		if m.Branch == q.Branch {
+		if m == landing {
 			combined = approved
 			continue
 		}
@@ -145,7 +150,7 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 		}
 	}
 	if !combined && len(missing) > 0 {
-		return hold(ReasonNeedsApproval, utility.Number, fmt.Sprintf("pull request #%d needs approval for the whole stack, or approve %s individually", utility.Number, strings.Join(missing, ", ")))
+		return hold(ReasonNeedsApproval, landing.Number, fmt.Sprintf("pull request #%d needs approval for the whole stack, or approve %s individually", landing.Number, strings.Join(missing, ", ")))
 	}
 	return nil, nil
 }
