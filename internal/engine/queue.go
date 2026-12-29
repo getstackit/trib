@@ -231,6 +231,7 @@ type Verdict struct {
 	Log       string      `json:"output,omitempty"`
 	Checks    []string    `json:"checks,omitempty"`
 	Tests     failedTests `json:"tests,omitempty"`
+	Files     []string    `json:"files,omitempty"`   // those that it conflicts in
 	Refused   bool        `json:"refused,omitempty"` // someone asked for changes to it
 	Run       string      `json:"run,omitempty"`     // the landing run that found this out, if one did
 }

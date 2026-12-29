@@ -24,8 +24,10 @@ type Bottlenecks struct {
 	// More says that there are older runs which were left out.
 	More bool `json:"more,omitempty"`
 
-	Assembly *Assembly     `json:"assembly,omitempty"`
-	Landing  *LandingShare `json:"landing,omitempty"` // missing if nothing landed
+	// HandBacks is about all that time, also after the last run. It is missing if nothing came back.
+	HandBacks *HandBacks    `json:"handBacks,omitempty"`
+	Assembly  *Assembly     `json:"assembly,omitempty"`
+	Landing   *LandingShare `json:"landing,omitempty"` // missing if nothing landed
 	// Checking is about the runs that had to run checks, and passed. Reused is how many landed
 	// work without running any, on evidence from before it was handed over.
 	Checking *CheckingRuns `json:"checking,omitempty"`
@@ -194,6 +196,11 @@ func (t *Reader) Bottlenecks(ctx context.Context, branch string, options Bottlen
 func bottlenecksOf(events []Event, stages []Stage, elsewhere []Timing, flaky []Flake, options BottleneckOptions) (*Bottlenecks, error) {
 	runs, more := landingRuns(events, options)
 	b := &Bottlenecks{Runs: len(runs), More: more, Ended: map[string]int{}, Shorter: []Shorter{}, Checks: []CheckCost{}}
+	from := options.From
+	if more {
+		from = runs[0].from
+	}
+	b.HandBacks = handBacks(events, from)
 	if len(runs) == 0 {
 		return b, nil
 	}

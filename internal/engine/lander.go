@@ -442,7 +442,7 @@ func (l *lander) refuseConflicts(head string, waiting, work []Request) error {
 		}
 		if err == nil {
 			l.fits[q.SHA] = true
-		} else if err := l.refuse(Verdict{Request: q.id(), Time: time.Now(), Why: err.Error() + l.restack(q), Reason: ReasonConflict}); err != nil {
+		} else if err := l.refuse(q.conflict(err, l.restack(q))); err != nil {
 			return err
 		}
 	}
@@ -681,7 +681,7 @@ func (m *merging) add(q Request) error {
 			_, err = m.repo.merge(m.head, q.SHA, m.branch)
 		}
 		if isMergeConflict(err) {
-			m.conflicts = append(m.conflicts, Verdict{Request: q.id(), Time: time.Now(), Why: err.Error() + m.restack(q), Reason: ReasonConflict})
+			m.conflicts = append(m.conflicts, q.conflict(err, m.restack(q)))
 			return nil
 		}
 		return err
