@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Check GoReleaser's output without installing or executing a release."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+
+TARGETS = ("linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64")
+
+
+def verify(directory, version):
+    # Work only with the expected names, never a path supplied by a checksum file.
+    names = {f"trib-{version}-{target}.tar.gz" for target in TARGETS}
+    sums = {}
+    for line in (directory / "checksums.txt").read_text().splitlines():
+        digest, name = line.split()
+        if name not in names or name in sums or not re.fullmatch("[a-f0-9]{64}", digest):
+            raise ValueError(f"unexpected checksum for {name}")
+        sums[name] = digest
+    if missing := names - sums.keys():
+        raise ValueError(f"missing checksums for {sorted(missing)}")
+
+    files = {"LICENSE", "trib"} | {p.name for p in Path("adapters").glob("trib-*") if p.is_dir()}
+    for name, digest in sums.items():
+        with (directory / name).open("rb") as archive:
+            if hashlib.file_digest(archive, "sha256").hexdigest() != digest:
+                raise ValueError(f"incorrect SHA256 for {name}")
+        with tarfile.open(directory / name, "r:gz") as archive:
+            if sorted(archive.getnames()) != sorted(files):
+                raise ValueError(f"unexpected files in {name}: {archive.getnames()}")
+            for item in archive:
+                if not item.isfile() or not item.size or (item.name != "LICENSE" and not item.mode & 0o111):
+                    raise ValueError(f"invalid file {item.name} in {name}")
+        print(f"Verified {name}")
+
+    # Rehearse formula generation with the same hashes under stable filenames.
+    stable = version.split("-SNAPSHOT-")[0]
+    lines = "".join(f"{digest}  {name.replace(version, stable)}\n" for name, digest in sums.items())
+    formula = subprocess.check_output(["script/homebrew", "v" + stable], text=True, input=lines)
+    for name, digest in sums.items():
+        if f'/{name.replace(version, stable)}"\n      sha256 "{digest}"' not in formula:
+            raise ValueError(f"formula does not match {name}")
+    print(f"Verified the Homebrew formula for all {len(sums)} targets")
+    return formula
+
+
+def local():
+    directory = Path("dist")
+    meta = json.loads((directory / "metadata.json").read_text())
+    if meta["commit"] != subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip():
+        raise ValueError("dist belongs to another commit")
+    if not re.fullmatch(r"\d+\.\d+\.\d+(-SNAPSHOT-[a-f0-9]+)?", meta["version"]):
+        raise ValueError("expected a stable version or snapshot")
+    verify(directory, meta["version"])
+
+
+if __name__ == "__main__":
+    local()
