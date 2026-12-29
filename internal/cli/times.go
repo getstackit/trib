@@ -17,6 +17,26 @@ const timingLayout = "2006-01-02 15:04"
 
 func seconds(s float64) string { return engine.DurationText(time.Duration(s * float64(time.Second))) }
 
+func writeTimesJSON(w io.Writer, s *engine.Snapshot) error {
+	type stage struct {
+		Name    string          `json:"name"`
+		Timings []engine.Timing `json:"timings,omitempty"`
+		Flaky   []engine.Flake  `json:"flaky,omitempty"`
+		Outages []engine.Outage `json:"outages,omitempty"`
+	}
+	report := struct {
+		Stages []stage          `json:"stages"`
+		Landed []engine.Landing `json:"landed"`
+	}{Stages: make([]stage, 0, len(s.Stages)), Landed: []engine.Landing{}}
+	for _, st := range s.Stages {
+		report.Stages = append(report.Stages, stage{st.Name, st.Timings, st.Flaky, st.Outages})
+	}
+	if s.Queue != nil && len(s.Queue.Landed) > 0 {
+		report.Landed = s.Queue.Landed
+	}
+	return writeJSON(w, report)
+}
+
 func writeTimes(wr io.Writer, s *engine.Snapshot) error {
 	out := bufio.NewWriter(wr)
 	for _, write := range []func(io.Writer, engine.StageSnapshot) error{writeCheckTimes, writeFlaky, writeOutages} {
