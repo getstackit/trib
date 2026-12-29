@@ -3032,9 +3032,15 @@ trib still merges, keeps the queue and decides what lands. It pushes the merge u
 runs it. That is quickest for checks that take minutes. Leave short ones on your workers, because
 a machine at GitHub takes about 10 seconds to come and then has to get your tools.
 
-Omit `runs_on` or use `runs_on: default` for the usual pool. A named worker is
-required. If it cannot answer, TRIB reports the problem and leaves the check
-unresolved. Changing the worker changes what counts as evidence.
+Omit `runs_on` or use `runs_on: default` for the usual pool. When you name
+a worker, only that worker can run the check. If it cannot answer, TRIB reports
+the problem and leaves the check unresolved. Changing the worker changes what
+counts as evidence.
+
+On the Workers page, **On demand** lists each named worker. Select one to see
+running jobs and recent results. **Adapter installed** means the watcher found
+the program. GitHub checks permissions when a job starts. Each job gets its own
+runner and uses no places in the connected pool.
 
 To set it up:
 

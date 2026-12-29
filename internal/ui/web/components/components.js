@@ -40,10 +40,10 @@ import { needs, piecesOf, upperOf } from "../work.js";
 import { kinds } from "../history.js";
 import { key, scatter, strip } from "../parts/chart.js";
 import { el, placeHeading } from "../words.js";
-import { places, view as workers } from "../workers.js";
+import { places, view as workers, viewOne as oneWorker } from "../workers.js";
 import { clashes, sheetsAt, undrawn } from "./clashes.js";
 import { faultsOf, filled, report, styleFaults } from "./design.js";
-import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, recentLandings, missed, pool, pooled, released, snapshot, states, tested, toReview } from "./samples.js";
+import { messages, answered, ago, busy, code, crew, events as happened, manifest, marks, landedBefore, recentLandings, missed, pool, pooled, onDemand, released, snapshot, states, tested, toReview } from "./samples.js";
 
 const [files, html] = await Promise.all([sheetsAt(new URL("../", import.meta.url)), (await fetch("../index.html")).text()]);
 // A sheet made here leaves out what page.css imports, so those are put before it.
@@ -380,6 +380,9 @@ const components = [
       ["Run outcomes", list(happened.outcomes)], ["Landing runs", list(happened.runs)], ["Each step of a run", list(happened.runs, { about: { run: "4" } })], ["There are older ones", list(happened.single.slice(0, 2), { more: true })],
       ["None yet", list([])], ["A search without matches", list([], { find: "x" })], ["More can’t be loaded", list(happened.single.slice(0, 2), { more: true, breaks: true })]] },
     { name: "Worker list", about: "What each worker runs, and what waits.", code: "workers.js view", examples: [
+      ["Connected and on demand", () => listed(workers(pooled(onDemand())))],
+      ["On demand only", () => listed(workers(pooled({ ...onDemand(), workers: [], wanted: undefined, next: [], waiting: {} })))],
+      ["One on-demand worker", () => listed(oneWorker(pooled(onDemand()), "on-demand/cloud"))],
       ["Busy", () => listed(workers(pooled()))], ["Sixteen workers", () => listed(workers(pooled(crew(16))))], ["More parts than workers", () => listed(workers(pooled({ crowded: 4, room: 2 })))], ["No worker takes a check", () => listed(workers(pooled({ waiting: { soak: 1 }, no_taker: ["soak"], next: [{ check: "soak", kind: "soak", commit: "", since: ago(131) }] })))],
       ["No workers", () => listed(workers(pooled({ wanted: undefined, workers: [] })))]] },
     { name: "Output of a check", about: "What a check prints while it runs. It is there once somebody picks the check’s name.", code: "output.js fill", examples: [
