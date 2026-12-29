@@ -53,3 +53,36 @@ class ReleaseTest(unittest.TestCase):
         sums.write_text(sums.read_text().splitlines()[0])
         with self.assertRaisesRegex(ValueError, "missing checksums"):
             release["verify"](self.dist, "1.2.3")
+
+    def test_published(self):
+        from unittest.mock import patch
+
+        self.build()
+        tag = "refs/tags/v1.2.3"
+        formula = release["verify"](self.dist, "1.2.3")
+
+        def download(url, path):
+            if path.name == "trib.rb":
+                path.write_text(formula)
+            else:
+                path.write_bytes((self.dist / path.name).read_bytes())
+
+        def git(args, **kwargs):
+            if args[1] == "ls-remote":
+                return f"object\t{tag}\ncommit\t{tag}^{{}}\n"
+            if args[1] == "rev-parse":
+                return head
+            return original(args, **kwargs)
+
+        published = release["published"]
+        original = release["subprocess"].check_output
+        with tempfile.TemporaryDirectory() as directory, patch.dict(published.__globals__, fetch=download), \
+                patch.object(release["subprocess"], "check_output", git):
+            head = "another"
+            with self.assertRaisesRegex(ValueError, "promoted commit"):
+                published(Path(directory))
+            head = "commit"
+            published(Path(directory))
+            formula = "out of date"
+            with self.assertRaisesRegex(ValueError, "Homebrew tap"):
+                published(Path(directory))
