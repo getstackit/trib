@@ -99,3 +99,34 @@ func TestRunning(t *testing.T) {
 		t.Errorf("without a release: %+v, %v", a, err)
 	}
 }
+
+func TestStableRelease(t *testing.T) {
+	for _, test := range []struct {
+		value, runs, state, why string
+		create                  bool
+	}{
+		{"1.4.1", "{}", adapter.Deploying, "waiting", true},
+		{"v1.4.1", "{}", adapter.Deploying, "waiting", true},
+		{"1.4.1-rc.1", "{}", adapter.Failed, "stable version", false},
+		{"v1.04.1", "{}", adapter.Failed, "stable version", false},
+		{"1.4.0", "{}", adapter.Failed, "newer", false},
+		{"1.3.0", "{}", adapter.Failed, "newer", false},
+		{"1.4.1", "forbidden", adapter.Failed, "read access", false},
+	} {
+		h, repo := start(t, map[string]string{"/releases/latest": out, "/actions/runs": test.runs})
+		got, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": test.value}})
+		if err != nil || got.State != test.state || !strings.Contains(got.Why, test.why) || test.create != (len(h.sent) == 2 && strings.Contains(h.sent[1], "refs/tags/v1.4.1")) || (!test.create && len(h.sent) > 0) {
+			t.Errorf("%s got %+v %v sent %v", test.value, got, err, h.sent)
+		}
+	}
+}
+
+func TestStableWaitsForDistribution(t *testing.T) {
+	for _, runs := range []string{"forbidden", "{}", `{"workflow_runs":[{"name":"Release","status":"in_progress"}]}`} {
+		_, repo := start(t, map[string]string{"/git/ref/tags/v1.4.0": ours, "/git/tags/tag1": peeled, "/releases/tags/v1.4.0": out, "/actions/runs": runs})
+		got, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": "1.4.0"}})
+		if err != nil || got.State != adapter.Deploying {
+			t.Errorf("%s: %+v, %v", runs, got, err)
+		}
+	}
+}
