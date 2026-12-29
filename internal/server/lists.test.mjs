@@ -13,7 +13,8 @@ class Node {
 globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag) };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { listStretch } = await import("./web/views/stretch.js");
-const { groupsOf, matcher, overview } = await import("./web/lists.js");
+const { view } = await import("./web/view.js");
+const { groupsOf, lines, matcher, overview } = await import("./web/lists.js");
 
 const first = { name: "codex", session: "thread-A" };
 const second = { name: "codex", session: "thread-B" };
@@ -79,6 +80,27 @@ test("closed pull requests stay reachable when there is no work in progress", ()
   assert.deepEqual(titles(nodes), ["cart/total"]);
 });
 
+test("collapsed rows wait until asked for, including by a direct link", () => {
+  const pieces = piecesOf(states.busy()).filter(p => !p.group);
+  const list = () => lines("found", pieces, 2);
+  const first = list();
+  assert.equal(titles(first).length, 2);
+  assert.equal(first.at(-1).firstElementChild.textContent, `Show ${pieces.length - 2} more`);
+  for (const key of ["rest found", `piece ${pieces.at(-1).name}`]) {
+    view.open.add(key);
+    assert.deepEqual(titles(list()), pieces.map(p => p.name));
+    view.open.delete(key);
+  }
+  assert.equal(titles(list()).length, 2);
+});
+
+test("a stack crossing the fold counts every visible step once", () => {
+  const pieces = piecesOf(spread);
+  const shown = lines("found", pieces, 1);
+  assert.deepEqual(titles(shown), ["a", "b", "c", "d", "e", "f"]);
+  assert.equal(shown.at(-1).firstElementChild.textContent, "Show 2 more");
+});
+
 test("a stack is whole where the first of it is, and elsewhere only what is there", () => {
   const steps = nodes => nodes.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key);
   const queued = { ...spread, queue: { ...spread.queue, together: 64, requests: spread.queue.requests.map(r => r.state === "checking" ? { ...r, state: "waiting" } : r) } };
@@ -93,7 +115,11 @@ test("a stack is whole where the first of it is, and elsewhere only what is ther
 
 test("all work at a glance has every piece once, a stack where all of it is", () => {
   for (const data of [spread, states.busy()]) {
-    const pieces = piecesOf(data), listed = overview(stretches(data, pieces), pieces, new Set()).filter(Boolean);
+    const pieces = piecesOf(data), show = () => overview(stretches(data, pieces), pieces, new Set()).filter(Boolean);
+    const folded = show().filter(n => n.dataset.key?.startsWith("rest "));
+    for (const d of folded) view.open.add(d.dataset.key);
+    const listed = show();
+    view.open.clear();
     const names = listed.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key.split(" ")[1]);
     assert.deepEqual(names.sort(), pieces.filter(p => p.state !== "closed").map(p => p.name).sort());
   }

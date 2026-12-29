@@ -200,18 +200,27 @@ export function packs(key, pieces, ends) {
 
 // lines lists exactly these pieces, and those of one stack together.
 export function lines(key, pieces, first = atFirst) {
-  const parts = [], seen = new Set();
-  let shown = 0, left = 0;
-  for (const p of pieces) {
-    if (seen.has(p)) continue;
-    const group = p.group ?? [p], here = group.filter(o => pieces.includes(o));
-    for (const o of here) seen.add(o);
-    parts.push([p.group || p.stack ? stack(key, group, here) : work(p), shown >= first]);
-    if (shown >= first) left += here.length;
-    shown += here.length;
+  const remaining = new Set(pieces);
+  function take(limit) {
+    const parts = [];
+    let shown = 0;
+    for (const p of remaining) {
+      if (shown >= limit) break;
+      const group = p.group ?? [p], here = group.filter(o => remaining.has(o));
+      for (const o of here) remaining.delete(o);
+      parts.push(p.group || p.stack ? stack(key, group, here) : work(p));
+      shown += here.length;
+    }
+    return parts;
   }
-  const rest = parts.filter(([, later]) => later).map(([part]) => part);
-  return [...parts.filter(([, later]) => !later).map(([part]) => part), rest.length ? more(`rest ${key}`, `Show ${left} more`, ...rest) : null];
+  const parts = take(first), left = remaining.size;
+  if (left) {
+    // A link or a river dot can pick a piece before its parent is open.
+    const rest = `rest ${key}`;
+    const needed = view.open.has(rest) || pieces.some(p => remaining.has(p) && view.open.has(`piece ${p.name}`));
+    parts.push(more(rest, `Show ${left} more`, ...needed ? take(left) : []));
+  }
+  return parts;
 }
 
 export const heading = (text, note) => el("h3", "part", text, note ? el("span", "detail", ` ${note}`) : null);
@@ -240,13 +249,23 @@ export function grouped(pieces, by) {
   });
 }
 
+// Pieces are replaced with each snapshot. Reuse their search text across
+// keystrokes and between the river and the list without retaining old work.
+const indexed = new WeakMap();
+function searchText(p) {
+  if (indexed.has(p)) return indexed.get(p);
+  const all = [p.title, p.name, p.author, p.person, p.on, p.blockedBy, p.next,
+    ...(p.agents ?? []).flatMap(a => [a.name, a.session]),
+    ...((p.stack?.members ?? []).flatMap(m => [m.branch, m.title, m.sha, `#${m.pr}`])), ...Object.values(p.evidence ?? {}), ...(p.passed ?? []), ...(p.unproven ?? []), p.pull ? `#${p.pull.number}` : "", ...(p.folders ?? []).map(folderName)].join(" ").toLowerCase();
+  indexed.set(p, all);
+  return all;
+}
+
 // matcher returns what tells whether work matches a search, or null without one.
 export function matcher(text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   return words.length ? p => {
-    const all = [p.title, p.name, p.author, p.person, p.on, p.blockedBy, p.next,
-      ...(p.agents ?? []).flatMap(a => [a.name, a.session]),
-      ...((p.stack?.members ?? []).flatMap(m => [m.branch, m.title, m.sha, `#${m.pr}`])), ...Object.values(p.evidence ?? {}), ...(p.passed ?? []), ...(p.unproven ?? []), p.pull ? `#${p.pull.number}` : "", ...(p.folders ?? []).map(folderName)].join(" ").toLowerCase();
+    const all = searchText(p);
     return words.every(w => all.includes(w));
   } : null;
 }
@@ -262,12 +281,10 @@ export function overview(upper, pieces, asked) {
 }
 
 export function listMatches(stretches, matches, by) {
-  const found = stretches.flatMap(s => s.pieces).filter(matches);
-  const title = el("h2", "", found.length === 1 ? "1 match" : `${found.length} matches`);
-  if (!found.length) return [title, none("Nothing that is on its way matches. Try part of a title, a name, an agent session or a folder.")];
-  if (by) return [title, ...grouped(found, by)];
-  return [title, ...stretches.flatMap(s => {
-    const here = s.pieces.filter(matches);
-    return here.length ? [heading(s.name), ...lines(`found ${s.key}`, here)] : [];
-  })];
+  const found = stretches.map(s => ({ ...s, pieces: s.pieces.filter(matches) })).filter(s => s.pieces.length);
+  const count = found.reduce((n, s) => n + s.pieces.length, 0);
+  const title = el("h2", "", count === 1 ? "1 match" : `${count} matches`);
+  if (!count) return [title, none("Nothing that is on its way matches. Try part of a title, a name, an agent session or a folder.")];
+  if (by) return [title, ...grouped(found.flatMap(s => s.pieces), by)];
+  return [title, ...found.flatMap(s => [heading(s.name), ...lines(`found ${s.key}`, s.pieces)])];
 }

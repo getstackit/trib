@@ -85,8 +85,7 @@ export function drawFlow(svg, plan, lit, track, me) {
   // With many stacks across the river, only the one that people look at is joined all the way.
   const many = ties.filter(t => t.far).length > mostFar;
   joints.replaceChildren(...ties.map(t => {
-    const on = lit != null && lit(t.a) && lit(t.b);
-    return t.node = svgNode("path", { class: `tie${t.far ? many ? " far many" : " far" : ""}${on ? " on" : lit ? " dim" : ""}`, d: t.d });
+    return t.node = svgNode("path", { class: `tie${t.far ? many ? " far many" : " far" : ""}`, d: t.d });
   }));
 
   const known = drawn.get(svg) ?? new Map(), first = !drawn.has(svg), gone = new Map(known);
@@ -107,14 +106,27 @@ export function drawFlow(svg, plan, lit, track, me) {
     drawMark(mark, look, color);
     mark.style.transform = `translate(${x}px, ${y}px)`;
     mark.style.setProperty("--pool", `var(${pool})`);
-    mark.classList.toggle("dim", piece.name !== track && lit != null && !lit(piece));
     mark.classList.toggle("tracked", name === track);
     mark.classList.toggle("mine", Boolean(me) && personOf(piece) === me);
   }
+  highlight(plan, lit, track);
   for (const [name, mark] of gone) {
     known.delete(name);
     mark.style.transform = `translate(${branchAt}px, ${head}px)`;
     setTimeout(() => mark.remove(), 900);
+  }
+}
+
+// Refining a search changes which dots and ties stand out, without
+// moving any of them or restarting their animations.
+export function highlight(plan, lit, track) {
+  for (const { a, b, node } of plan.ties) {
+    const on = lit != null && lit(a) && lit(b);
+    node.classList.toggle("on", on);
+    node.classList.toggle("dim", lit != null && !on);
+  }
+  for (const { piece, node } of plan.dots) {
+    node.classList.toggle("dim", piece.name !== track && lit != null && !lit(piece));
   }
 }
 
