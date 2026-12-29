@@ -1,0 +1,61 @@
+name: TRIB check
+run-name: TRIB checks ${{ inputs.check }}
+on:
+  workflow_dispatch:
+    inputs:
+      check: {required: true, description: Name of the release check}
+      commit: {required: true, description: Full commit SHA}
+      command: {required: true, description: Command from TRIB}
+      began: {description: When the check began}
+      fresh: {description: Whether to skip caches, default: "false"}
+
+# TRIB may retry checks or run them on another worker. Publishing belongs in release.yml.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Accept only release checks for a specific commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+          CHECK_NAME: ${{ inputs.check }}
+          COMMAND: ${{ inputs.command }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          case "$CHECK_NAME:$COMMAND" in
+            'release-rehearsal:script/check-release --snapshot'|'release-downloads:script/check-release --published') ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Confirm the requested commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: test "$(git rev-parse HEAD)" = "$COMMIT"
+      - uses: actions/setup-go@v7
+        if: inputs.check == 'release-rehearsal'
+        with:
+          go-version-file: go.mod
+          cache: ${{ inputs.fresh != 'true' }}
+      - uses: goreleaser/goreleaser-action@v7
+        if: inputs.check == 'release-rehearsal'
+        with:
+          version: v2.18.0
+          install-only: true
+      - name: Check
+        env:
+          TRIB_BEGAN: ${{ inputs.began }}
+          CHECK_NAME: ${{ inputs.check }}
+        run: |
+          echo "trib: the check starts here"
+          case "$CHECK_NAME" in
+            release-rehearsal) script/check-release --snapshot ;;
+            release-downloads) script/check-release --published ;;
+            *) exit 1 ;;
+          esac
