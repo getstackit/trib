@@ -244,7 +244,7 @@ func (t *Trib) stepOnWorker(ctx context.Context, job StepJob, step cfg.WorkerCom
 // stepHere runs an installed program on this machine. Unlike an adapter it gets only the
 // secrets that it names.
 func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram, vars []string, out io.Writer) (res Result, err error) {
-	secrets, err := secretEnv(job)
+	secrets, err := secretEnv(ctx, job)
 	if err != nil {
 		return res, err
 	}

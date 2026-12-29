@@ -127,6 +127,24 @@ receives the job. A denied step fails before it runs.
 Anyone who can change an allowed step can use its secrets. These rules control
 what TRIB passes to a process. Keep mutually untrusted code on separate machines.
 
+### Use a secret provider
+
+A rule can name an installed provider and the reference it should look up.
+For example, this rule calls `trib-secrets-store` for each attempt.
+
+<!-- not tested: machine policy for an external provider -->
+```yaml
+- name: STORE_KEY
+  provider: store
+  ref: shop/live/upload
+  steps: [publish]
+  project: shop
+```
+
+The repository still says `secrets: [STORE_KEY]`. A worker advertises the name
+if the provider is installed. It fetches the value only when the step runs.
+An unavailable provider fails the step. TRIB never saves the answer for later.
+
 Then promote:
 
 ```

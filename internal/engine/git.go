@@ -280,7 +280,7 @@ func cleanEnv() []string {
 			"GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 			PasswordVariable, WorkPasswordVariable, MetricsTokenVariable, NewsTokenVariable, secretFile, SecretProjectVariable:
 		default:
-			if strings.HasPrefix(name, adapter.PrivatePrefix) || strings.HasPrefix(name, secretPrefix) {
+			if strings.HasPrefix(name, adapter.PrivatePrefix) || strings.HasPrefix(name, adapter.ProviderPrefix) || strings.HasPrefix(name, secretPrefix) {
 				continue
 			}
 			env = append(env, kv)

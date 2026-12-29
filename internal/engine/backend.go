@@ -468,9 +468,9 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	var secrets resolvedSecrets
 	var err error
 	if l.policy != nil {
-		secrets, err = l.policy.resolve(l.project, step)
+		secrets, err = l.policy.resolve(limited, l.project, step)
 	} else {
-		secrets, err = secretEnv(step)
+		secrets, err = secretEnv(limited, step)
 	}
 	if err != nil {
 		return err

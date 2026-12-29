@@ -16,7 +16,7 @@ func TestSecretsAreResolvedOncePerAttempt(t *testing.T) {
 		t.Fatal("offered the wrong keys")
 	}
 	job := StepJob{Secrets: []string{"ROTATING"}, Gives: []string{"id"}}
-	values, err := secretEnv(job)
+	values, err := secretEnv(t.Context(), job)
 	if err != nil || !slices.Equal([]string{"ROTATING=a=b"}, values) {
 		t.Fatal("wrong environment")
 	}
@@ -66,16 +66,16 @@ func TestSecretPolicy(t *testing.T) {
 		t.Fatal("failed to supply and redact the requested value", err)
 	}
 	for _, project := range []string{"", "two", "unknown"} {
-		if _, err := p.resolve(project, job); err == nil {
+		if _, err := p.resolve(t.Context(), project, job); err == nil {
 			t.Fatalf("allowed another project %q", project)
 		}
 	}
 	t.Setenv(SecretProjectVariable, "one")
-	if _, err := secretEnv(job); err != nil {
+	if _, err := secretEnv(t.Context(), job); err != nil {
 		t.Fatal(err)
 	}
 	job.Check = "other"
-	if _, err := secretEnv(job); err == nil {
+	if _, err := secretEnv(t.Context(), job); err == nil {
 		t.Fatal("allowed another step")
 	}
 }
@@ -86,14 +86,86 @@ func TestSecretPolicyNeverFallsBack(t *testing.T) {
 	const rule = "- {name: TOKEN, env: TOKEN, steps: [publish]}\n"
 	for _, body := range []string{"[]", "invalid private", "- {name: TOKEN, env: TOKEN}", rule + rule, rule + "---\n[]", rule + "- {private: bad}"} {
 		useSecretFile(t, body)
-		if _, err := secretEnv(job); err == nil || strings.Contains(err.Error(), "private") {
+		if _, err := secretEnv(t.Context(), job); err == nil || strings.Contains(err.Error(), "private") {
 			t.Fatal("accepted or printed an invalid rule")
 		}
 	}
 	for _, path := range []string{"", "relative", filepath.Join(t.TempDir(), "missing")} {
 		t.Setenv(secretFile, path)
-		if _, err := secretEnv(job); err == nil {
+		if _, err := secretEnv(t.Context(), job); err == nil {
 			t.Fatal("bypassed missing rules")
+		}
+	}
+}
+
+func fakeProvider(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "trib-secrets-store"), []byte("#!/bin/sh\nset -eu\n"+script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+}
+
+func TestSecretProvider(t *testing.T) {
+	useSecretFile(t, "- {name: TOKEN, provider: store, ref: private/path, steps: [publish]}")
+	file := filepath.Join(t.TempDir(), "called")
+	t.Setenv("TRIB_PROVIDER_STORE_LOG", file)
+	t.Setenv("TRIB_PROVIDER_OTHER_KEY", "private")
+	t.Setenv("TRIB_SECRET_TOKEN", "private")
+	t.Setenv("TRIB_ADAPTER_LOGIN_KEY", "private")
+	fakeProvider(t, `
+test "$PWD" = /
+test -z "${TRIB_PROVIDER_OTHER_KEY-}${TRIB_SECRET_TOKEN-}${TRIB_ADAPTER_LOGIN_KEY-}${TRIB_SECRETS_FILE-}"
+test "$(cat)" = '{"version":1,"ask":"secret","ref":"private/path"}'
+echo x >> "$TRIB_PROVIDER_STORE_LOG"
+printf '{"value":"issued-%s"}' "$(wc -l < "$TRIB_PROVIDER_STORE_LOG" | tr -d ' ')"
+`)
+	p, err := loadSecretPolicy()
+	if err != nil || !slices.Equal(p.names(""), []string{"TOKEN"}) {
+		t.Fatal("missing provider offer", err)
+	}
+	job := StepJob{Check: "publish", Secrets: []string{"TOKEN", "DENIED"}}
+	if _, err := p.resolve(t.Context(), "", job); err == nil {
+		t.Fatal("allowed unknown key")
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal("provider ran before authorization")
+	}
+	job.Secrets = []string{"TOKEN"}
+	for _, expected := range []string{"issued-1", "issued-2"} {
+		job.Command = `test -z "$TRIB_PROVIDER_STORE_LOG$TRIB_PROVIDER_OTHER_KEY$TRIB_SECRET_TOKEN" && test "$TOKEN" = ` + expected + ` && echo "$TOKEN"`
+		var out bytes.Buffer
+		var res Result
+		if err := (&Local{policy: p}).check(t.Context(), job.scheduled(), t.TempDir(), t.TempDir(), &out, &res); err != nil || !res.Passed() || out.String() != "***\n" {
+			t.Fatal("failed to fetch or mask a fresh credential", err)
+		}
+	}
+}
+
+func TestSecretProviderFailureIsPrivate(t *testing.T) {
+	useSecretFile(t, "- {name: TOKEN, provider: store, ref: private, steps: [publish]}")
+	t.Setenv("TRIB_SECRET_TOKEN", "fallback")
+	job := StepJob{Check: "publish", Secrets: []string{"TOKEN"}}
+	for _, script := range []string{
+		"echo private >&2; echo private; exit 1",
+		"echo private",
+		`echo '{"value":""}'`,
+		`echo '{"value":"private\u0000"}'`,
+		`printf '{"value":"%070000d"}' 0`,
+	} {
+		fakeProvider(t, script)
+		if env, err := secretEnv(t.Context(), job); err == nil || env != nil || strings.Contains(err.Error(), "private") {
+			t.Fatal("returned a private failure or used a fallback")
+		}
+	}
+}
+
+func TestSecretSourceIsUnambiguous(t *testing.T) {
+	for _, source := range []string{"provider: ../tool, ref: private", "provider: store", "env: KEY, ref: private", "env: KEY, provider: store, ref: private"} {
+		useSecretFile(t, "- {name: TOKEN, steps: [publish], "+source+"}")
+		if _, err := loadSecretPolicy(); err == nil {
+			t.Fatalf("accepted %s", source)
 		}
 	}
 }
