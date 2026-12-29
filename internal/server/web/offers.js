@@ -35,8 +35,9 @@ export function lacking(data, s) {
 }
 
 // offers says what could be promoted to each destination, where it comes from,
-// and why the rest can't. A hotfix and the branch can both be ready, and people choose.
-export function offers(data, stages = data.stages.filter(s => s.environment?.deploys && !s.environment.automatic)) {
+// and why the rest can't. The default list puts the final destination first, like Environments.
+// With an explicit list of stages, return one choice per stage in the supplied order.
+export function offers(data, stages = data.stages.filter(s => s.environment?.deploys && !s.environment.automatic).reverse()) {
   const main = data.branch.replace(/^origin\//, ""), place = sha => data.commits.findIndex(c => c.sha === sha);
   return stages.map(s => {
     const e = s.environment, busy = underWay(data, s), fixes = waitingFixes(s), from = [], ready = place(e.ready);
@@ -45,8 +46,8 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
     const lacks = busy ? null : lacking(data, s);
     if (e.ready && !busy && !lacks) {
       const has = fixes.length && fixes.every(f => f.in && ready >= 0 && place(f.in) >= ready);
-      from.push({ name: main, commit: e.ready, newer: e.newer, passed: `passed ${e.after}`, title: data.commits[ready]?.title ?? short(e.ready),
-        note: [e.newer > 1 ? `and ${plural(e.newer - 1, "earlier commit")}` : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
+      from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready),
+        note: [e.newer ? plural(e.newer) : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
     }
     const news = going(data, s), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
     // It goes on top of what runs there, so that had better not change now.

@@ -109,7 +109,10 @@ export function content(page, section) {
   $("work").classList.toggle("picked", !looked.quiet);
   $("work").classList.toggle("finding", Boolean(matches));
   $("pane").hidden = Boolean(looked.quiet) && !content.length;
-  $("close").hidden = Boolean(looked.quiet);
+  const nested = looked.key === "promote" || looked.key === "releases";
+  $("parent").hidden = !nested;
+  $("sheet-title").hidden = nested;
+  $("close").hidden = Boolean(looked.quiet) || nested && !mobile;
   $("close").lastChild.textContent = mobile || matches ? "Close" : "Back to River";
   return content;
 }

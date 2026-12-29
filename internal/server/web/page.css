@@ -158,19 +158,18 @@ a { color: var(--link); }
 .offer + .offer { margin-top: var(--around); }
 .offer .top h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--near) var(--between); overflow-wrap: anywhere; }
 .offer .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--between); }
-.offer li { display: flex; align-items: center; justify-content: space-between; gap: var(--between); padding: .375rem 0; overflow-wrap: anywhere; }
+.environment .candidate-row { --sign: 0px; }
 .offer .fold { flex: none; }
 .acts { display: flex; flex: none; flex-wrap: wrap; gap: 0 var(--around); }
 .caution { margin-block: var(--near) var(--beside); color: var(--hotfix); font-size: var(--small); }
-.offer .from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--beside); }
-.offer .from .label { min-height: 0; padding: 0; cursor: default; font-size: var(--text); }
 .offer .title { font-size: var(--text); font-weight: 500; }
 .offer .go { min-width: 9.5rem; justify-content: center; white-space: nowrap; }
 @media (max-width: 480px) { .offer .go { min-width: 0; } }
 #offers { container-type: inline-size; }
 @container (max-width: 29rem) {
   .offer .top h2 .detail { flex-basis: 100%; }
-  .offer li { flex-wrap: wrap; }
+  .candidate-row { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--sign, var(--indent)) minmax(0, 1fr); }
+  .candidate-row > .go { grid-area: action; justify-self: start; margin: var(--beside) 0 0; }
 }
 
 h2 { font-size: var(--head); line-height: 1.35; }
@@ -320,7 +319,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 
 #pane { margin-top: var(--apart); scroll-margin-top: 0; }
 #tools { float: right; position: relative; z-index: 1; display: flex; gap: var(--around); margin: -.625rem 0 var(--near) var(--around); }
-#close { gap: var(--near); min-height: var(--touch); }
+#close, #parent { gap: var(--near); min-height: var(--touch); }
 @media (max-width: 480px) { .typed.typed { flex-basis: 100%; } }
 .typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
 /* The search is for all of the page, so it is in the header. */

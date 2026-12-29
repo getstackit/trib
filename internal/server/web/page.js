@@ -73,7 +73,8 @@ function drawWork(h, measured) {
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(spot));
-  besides = Boolean(view.find.trim() || Object.keys(about).length);
+  // Keep the review the same width as Environments. Its events are still available on request.
+  besides = looked.key !== "promote" && Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
   sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);
   put($("list"), content);
@@ -341,6 +342,7 @@ $("work").addEventListener("click", e => {
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
   if (panel.overlay()) panel.toggle(besides);
   if (!again) show(to.show, name);
+  if (to.show === "environments") $("close").focus({ preventScroll: true });
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();
 });

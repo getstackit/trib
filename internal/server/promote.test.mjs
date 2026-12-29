@@ -19,7 +19,7 @@ test("the branch and a hotfix can both be promoted, each by its own commit", () 
   assert.equal(rest.length, 0);
   assert.deepEqual(o.from.map(f => [f.name, f.commit]), [["hotfix", "f".repeat(40)], ["main", at(1)]]);
   assert.match(o.from[0].note, /skipped soak$/);
-  assert.match(o.from[1].note, /and 1 earlier commit · passed staging$/);
+  assert.match(o.from[1].note, /2 commits · passed staging$/);
   assert.match(o.rest, /1 commit waiting for staging/);
 });
 

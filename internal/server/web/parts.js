@@ -29,12 +29,22 @@ export function promotes(b, o, commit, key) {
 }
 
 // Open a review of this exact version. Only the review can request a promotion.
-const promotion = (o, f) => promotes(el("button", "go", f.hotfix ? "Review hotfix" : "Review release"), o, f.commit, f.name);
+function promotion(o, f) {
+  const label = f.hotfix ? "Review hotfix" : "Review release";
+  const b = promotes(el("button", "go", label), o, f.commit, f.name);
+  b.setAttribute("aria-label", `${label} ${short(f.commit)} to ${o.stage}`);
+  return b;
+}
 
-// A stage already at the tip needs only a status line. Its open version picker
-// has the same information and links.
+// The River and Environments offer the same versions with the same action.
+export function candidates(o, nested = false) {
+  return o.from.map(f => line("div", {
+    sign: nested ? null : dot(f.hotfix ? "hotfix" : "landed"), title: f.title, loud: true, end: promotion(o, f),
+    by: `${f.name} · ${short(f.commit)} · ${f.note}`,
+  }, "candidate-row"));
+}
+
 export function offered(o) {
-  if (o.current && view.show === "promote" && view.stage === o.stage && !view.find.trim()) return null;
   const other = promotes(el("button", "fold", "Other versions"), o, o.runs, "other");
   const waiting = !o.from.length && !o.news && !o.caution;
   const note = o.current ? `${short(o.runs)} · Up to date` : waiting ? o.rest : "";
@@ -43,15 +53,13 @@ export function offered(o) {
     el("div", "top", title, el("div", "acts", other)),
     o.caution ? el("p", "caution", o.caution) : null,
     o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
-    o.from.length ? el("ul", "", ...o.from.map(f => {
-      const go = promotion(o, f), label = el("span", `label${f.hotfix ? " hotfix" : ""}`, el("b", "", f.name));
-      return el("li", "", el("div", "", el("div", "from", label, el("span", "title", f.title)), el("p", "detail", f.note)), go);
-    })) : null,
+    ...candidates(o),
     o.rest && !waiting ? el("p", "detail", o.rest) : null);
 }
 
-// shortOf says how much would go out, since that takes less room than what the newest of it is.
-const shortOf = (f, stage) => f.newer ? { title: `${plural(f.newer, "commit")} to review`, by: `to ${stage} · ${f.passed}` } : { title: f.title, by: `to ${stage} · ${f.note}` };
+// Lead with the destination even when several releases are ready.
+const shortOf = (f, stage) => f.hotfix ? { title: f.title, by: `to ${stage} · ${short(f.commit)} · ${f.note}` }
+  : { title: stage, by: `${short(f.commit)} · ${f.note}` };
 
 // offeredShort is a line for each thing that can be promoted, with its button, or one that says
 // why nothing can and leads to the other versions.
