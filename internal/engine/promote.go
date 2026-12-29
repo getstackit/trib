@@ -105,13 +105,14 @@ type Promotion struct {
 	Plan   string           `json:"plan,omitempty"`   // commit supplying the deployment instructions
 	// State is deploying, done, failed or refused. Done means that it runs there, and
 	// not that it passed the stage's checks.
-	State    PromotionState `json:"state"`
-	Why      string         `json:"why,omitempty"`
-	URL      string         `json:"url,omitempty"`     // where to follow the deployment
-	Accepted time.Time      `json:"accepted"`          // when trib saw it
-	Started  bool           `json:"started,omitempty"` // whether the adapter has begun
-	Rollout  *Rollout       `json:"rollout,omitempty"` // how far that is, if it takes steps
-	Ended    *time.Time     `json:"ended,omitempty"`
+	Uncertain bool           `json:"uncertain,omitempty"` // failed with unknown effects, requires a person to resume
+	State     PromotionState `json:"state"`
+	Why       string         `json:"why,omitempty"`
+	URL       string         `json:"url,omitempty"`     // where to follow the deployment
+	Accepted  time.Time      `json:"accepted"`          // when trib saw it
+	Started   bool           `json:"started,omitempty"` // whether the adapter has begun
+	Rollout   *Rollout       `json:"rollout,omitempty"` // how far that is, if it takes steps
+	Ended     *time.Time     `json:"ended,omitempty"`
 }
 
 // PromotionReport is what the machine that deploys last said about a stage.
@@ -555,6 +556,9 @@ func (p *promoter) consider(ctx context.Context, config *Config, ref string, sta
 	if err != nil {
 		return err
 	}
+	if asked.Automatic && rep.needsReview() {
+		why = "check the previous deployment and promote by hand before automatic deployments resume"
+	}
 	if why == "" && stage.Promotion != nil {
 		review, err := p.repo.reviewPromotion(ref, *rep, asked.From, asked.Commit)
 		if err != nil {
@@ -616,7 +620,7 @@ func (p *promoter) advance(ctx context.Context, config *Config, ref string, stag
 	if unplanned {
 		// Also pin the plan of an older watcher's unfinished promotion.
 		if now.Started && now.Rollout == nil && plan.RollsOut(deploy) {
-			now.end(PromotionStateFailed, "an adapter already started this deployment; check it before starting the candidate's steps", time.Now().UTC())
+			now.unknown("an adapter already started this deployment; check it before starting the candidate's steps", time.Now().UTC())
 		}
 		if err := p.keep(ctx, stage, &rep, now); err != nil {
 			return err

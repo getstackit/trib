@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -91,6 +92,14 @@ func (p *promoter) deploymentPlan(config *Config, head string, stage Stage, now 
 	return plan, deploy, nil
 }
 
+// Losing a worker or timing out cannot tell us whether the step took effect.
+type unknownStep struct{ error }
+
+func isUnknownStep(err error) bool {
+	_, ok := errors.AsType[*unknownStep](err)
+	return ok
+}
+
 // rollOut takes a promotion on until it has to wait. Before a step starts, it writes that down
 // where the next trib watch finds it, since a step has an effect and can't just run again.
 func (p *promoter) rollOut(ctx context.Context, plan *Config, ref string, stage Stage, parts []string, rep PromotionReport, now Promotion) error {
@@ -126,6 +135,8 @@ func (p *promoter) rollOut(ctx context.Context, plan *Config, ref string, stage 
 		case err == nil:
 			r.take(last.name, last.given)
 			now.Why, now.URL = "", cmp.Or(last.given["url"], now.URL)
+		case isUnknownStep(err):
+			now.unknown(last.name+": "+err.Error(), at)
 		case late != nil:
 			r.Tries++
 			now.Why = last.name + " isn't done yet"
@@ -144,7 +155,7 @@ func (p *promoter) rollOut(ctx context.Context, plan *Config, ref string, stage 
 				break
 			}
 		}
-		now.end(PromotionStateFailed, fmt.Sprintf("trib watch was replaced while %s ran, so nobody can tell how that ended; look there before you promote again", r.Running), at)
+		now.unknown(fmt.Sprintf("trib watch was replaced while %s ran, so nobody can tell how that ended; look there before you promote again", r.Running), at)
 	}
 	for now.Ended == nil {
 		if r.Began == nil {
@@ -278,7 +289,7 @@ func (p *promoter) startStep(ctx context.Context, stage Stage, step cfg.Step, s 
 		defer cancel()
 		answer, err := p.runStep(limited, s.name, step, s.commit, vars, given, s.say)
 		if err != nil && limited.Err() != nil {
-			err = context.Cause(limited)
+			err = &unknownStep{context.Cause(limited)}
 		}
 		if err == nil && s.key != "" {
 			p.keepAnswer(ctx, s.name, stepAnswer{s.key, answer, s.commit, time.Now().UTC()})
@@ -303,7 +314,7 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 	case err != nil:
 		now.Why = name + ": " + err.Error()
 		if r.Tries == 0 && waited > silentLimit {
-			now.end(PromotionStateFailed, now.Why, at)
+			now.unknown(now.Why, at)
 		}
 	case answer.State == adapter.Failed:
 		now.end(PromotionStateFailed, name+": "+cmp.Or(answer.Why, "it failed"), at)
@@ -318,7 +329,7 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 		}
 	}
 	if now.Ended == nil && waited > deployLimit {
-		now.end(PromotionStateFailed, fmt.Sprintf("it took more than %s: %s", deployLimit, now.Why), at)
+		now.unknown(fmt.Sprintf("it took more than %s: %s", deployLimit, now.Why), at)
 	}
 	return false
 }
@@ -343,7 +354,7 @@ func (p *promoter) confirm(ctx context.Context, ref string, stage Stage, now *Pr
 		return nil
 	}
 	if at.Sub(*now.Rollout.Began) > deployLimit {
-		now.end(PromotionStateFailed, fmt.Sprintf("it took more than %s: %s", deployLimit, now.Why), at)
+		now.unknown(fmt.Sprintf("it took more than %s: %s", deployLimit, now.Why), at)
 	}
 	return nil
 }

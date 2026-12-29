@@ -203,7 +203,7 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 	name := t.worker.Name
 	if t.job.isStep() {
 		p.free(t)
-		t.ended <- outcome{err: fmt.Errorf("nobody can tell how it ended: worker %s had it, and %s", name, why)}
+		t.ended <- outcome{err: &unknownStep{fmt.Errorf("nobody can tell how it ended: worker %s had it, and %s", name, why)}}
 		return
 	}
 	fmt.Fprintf(p.out, "  lost  %-12s on %s, %s\n", t.job.Check, name, why)

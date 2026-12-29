@@ -35,6 +35,7 @@ func TestDeploymentObservation(t *testing.T) {
 			got := p.observed(tc.observation, at)
 			want := p
 			want.State, want.Why = tc.state, tc.why
+			want.Uncertain = tc.state == PromotionStateFailed && tc.observation.answer.State != adapter.Failed
 			if tc.observation.deployErr == nil {
 				want.Started, want.URL = true, tc.observation.answer.URL
 			}

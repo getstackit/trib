@@ -12,6 +12,13 @@ const automaticTries = 3
 // automaticWait is how long it leaves a failure alone. Tests set it.
 var automaticWait = 5 * time.Minute
 
+// Refused requests do not resolve an uncertain outcome. Older watchers
+// left the interrupted step in Running when they recorded a failed rollout.
+func (r PromotionReport) needsReview() bool {
+	p := r.lastDeployment()
+	return p != nil && p.State == PromotionStateFailed && (p.Uncertain || p.Rollout != nil && p.Rollout.Running != "")
+}
+
 // askItself promotes what passed the stage before, if the stage is automatic. That goes the way
 // of any other promotion, so it is refused for the same reasons and shows in the same places.
 func (p *promoter) askItself(ctx context.Context, config *Config, ref string, stage Stage) error {
@@ -19,7 +26,7 @@ func (p *promoter) askItself(ctx context.Context, config *Config, ref string, st
 		return nil
 	}
 	rep, err := p.repo.promotions(stage.Name)
-	if err != nil || rep.active() != nil {
+	if err != nil || rep.active() != nil || rep.needsReview() {
 		return err
 	}
 	// A request that nobody has answered, or a deployment under way, comes first. Otherwise a
