@@ -13,9 +13,6 @@ import { age, clock, day as dayTime, el, list, madeBy, plural } from "./words.js
 
 const answer = resource("Can’t get what was before: ");
 
-// dialOf returns which dial a view is about, or "".
-export const dialOf = show => show.startsWith("dial ") ? show.slice(5) : "";
-
 // follow gets the past if somebody looks at a dial, and again once something else landed or was checked.
 export function follow(dial, data, changed) {
   // The checks after landing end without anything else landing.

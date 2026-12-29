@@ -5,7 +5,7 @@ import * as events from "./events.js";
 import * as groups from "./groups.js";
 import { linkTo } from "./inbox.js";
 import * as message from "./message.js";
-import { offered, offeredShort, overviewOf, put, row } from "./parts.js";
+import { offered, offeredShort, put, row } from "./parts.js";
 import { drawRiver } from "./river.js";
 import { rows } from "./rows.js";
 import { below } from "./address.js";
@@ -69,15 +69,11 @@ export function spotOf({ data, view, log, pieces }, spotted) {
 }
 
 export function overview(page) {
-  const { data, upper, looked, measured, mobile } = page;
+  const { data, looked, mobile, releases } = page;
   put($("tracking"), tracking(page));
   drawNames(page);
-  // A selected view leads its column. Keep incidents and unusual measures in sight.
-  const focused = !mobile && !looked.quiet;
-  const { releases } = page;
-  put($("overview"), focused ? overviewOf(upper, releases) : []);
-  $("dials").hidden = focused && looked.key !== "dial" && !measured.some(d => d.off);
-  put($("offers"), focused || looked.key === "environments" ? [] : releases.map(mobile ? offeredShort : offered));
+  // Leave the River intact behind a phone sheet so Close can restore focus.
+  put($("offers"), mobile || looked.quiet ? releases.map(mobile ? offeredShort : offered) : []);
   $("find").placeholder = mobile ? "Find work and events" : "Find work and events  /";
   put($("away"), away.summary(data));
 }

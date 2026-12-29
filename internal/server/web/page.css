@@ -150,11 +150,6 @@ a { color: var(--link); }
 :focus-visible { outline: var(--ring) solid var(--link); outline-offset: var(--ring); }
 
 #dials { container-type: inline-size; padding-block: var(--beside); border-bottom: 1px solid var(--line); }
-#overview { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--apart); padding-block: var(--beside); border-bottom: 1px solid var(--line); }
-#overview:empty { display: none; }
-#overview .fold { font-size: var(--small); overflow-wrap: anywhere; }
-#overview .fold:not(:hover) { color: var(--quiet); }
-#overview .fold:hover { text-decoration: underline; }
 #dials:empty { display: none; }
 
 /* What can be promoted, and from where. */
@@ -669,7 +664,8 @@ body { font-variant-numeric: tabular-nums; }
     #sections { gap: var(--near); }
     #more-button { gap: 0; }
   }
-  #dials { border-top: 1px solid var(--line); }
+  main > #dials { border-top: 1px solid var(--line); }
+  .sheet #dials { padding-top: 0; margin-bottom: var(--between); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
   #state { padding-top: .5rem; }
   #state p { font-size: var(--text); }

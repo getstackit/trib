@@ -6,6 +6,7 @@ let opener, modal = null;
 export function sheet(next) {
   if (next === modal) return;
   const pane = $("pane"), events = $("events");
+  if (next) opener = next === events ? $("panel") : document.activeElement;
   if (modal) {
     modal.removeAttribute("role");
     modal.removeAttribute("aria-modal");
@@ -14,11 +15,12 @@ export function sheet(next) {
   if ((next === pane) !== pane.classList.contains("sheet")) {
     pane.classList.toggle("sheet", next === pane);
     (next === pane ? pane : $("work")).append(events);
+    (next === pane ? $("tools") : $("state")).after($("dials"));
+    $("dials").inert = false; // It may have been behind the Events overlay.
   }
   for (const n of document.querySelectorAll("body > [role=status], header, main > :not(#work), #work > *")) n.inert = Boolean(next && n !== next);
   modal = next;
   if (modal) {
-    opener = modal === events ? $("panel") : document.activeElement;
     if (modal === pane) pane.setAttribute("aria-labelledby", "sheet-title");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
