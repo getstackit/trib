@@ -229,14 +229,10 @@ func (r Repo) extentLog(head string, u *unlanded) (string, error) {
 	if len(missing) == 0 {
 		return out.String(), nil
 	}
-	stats, simple := r.emptyStats(missing)
-	if !simple {
-		args := []string{"log", "--no-walk=unsorted", "-z", "--numstat", extentFormat}
-		var err error
-		stats, err = r.run(append(args, missing...)...)
-		if err != nil {
-			return "", err
-		}
+	args := []string{"log", "--no-walk=unsorted", "-z", "--numstat", extentFormat}
+	stats, err := r.run(append(args, missing...)...)
+	if err != nil {
+		return "", err
 	}
 	// Only split a complete response, with one record per requested
 	// commit. A path or trailer may itself contain the separator.

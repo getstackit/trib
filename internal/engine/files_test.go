@@ -415,7 +415,7 @@ func TestOnlyJobsNeedFilteredCommits(t *testing.T) {
 }
 
 func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
-	for pattern, cost := range map[string]struct{ reads, writes int }{"web": {0, 1}, "web/**": {0, 1}, "web/*": {3, 2}} {
+	for pattern, cost := range map[string]struct{ reads, writes int }{"web": {0, 1}, "web/**": {3, 2}, "web/*": {3, 2}} {
 		reads := cost.reads
 		t.Run(pattern, func(t *testing.T) {
 			f := newFixture(t)

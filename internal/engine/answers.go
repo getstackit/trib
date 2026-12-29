@@ -156,11 +156,7 @@ func (r Repo) about(args []string) (about string, ok bool) {
 			return "", false
 		}
 		return asked, true
-	case "ls-tree":
-		if layoutListing(args) {
-			return asked, r.plainHistory()
-		}
-	case "log", "rev-list", "merge-base":
+	case "ls-tree", "log", "rev-list", "merge-base":
 	default:
 		return "", false
 	}
@@ -207,7 +203,7 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if !found {
 		return "", false
 	}
-	if command == "rev-parse" || command == "cat-file" || command == "log" && localLogFormat(args) {
+	if command == "rev-parse" || command == "cat-file" || command == "ls-tree" || command == "log" && localLogFormat(args) {
 		// Replacements can change the tree or its contents without
 		// moving the named commit. Leave these repositories to Git.
 		if command == "log" && args[0] == "--first-parent" && (args[1] == cleanupFormat || len(args) == 6) {
@@ -229,9 +225,6 @@ func (r Repo) read(args []string) (string, bool) {
 	}
 	if args[0] == "log" {
 		return r.localLog(args[1:])
-	}
-	if args[0] == "ls-tree" && layoutListing(args[1:]) {
-		return r.treeNames(args[4])
 	}
 	if args[0] != "rev-parse" && args[0] != "cat-file" {
 		return "", false

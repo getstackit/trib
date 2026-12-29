@@ -34,7 +34,6 @@ func TestLocalLogMatchesGit(t *testing.T) {
 	work(true, base, two)
 	work(true, one, one)
 	check(true, "log", "--topo-order", "-z", mendFormat, "^"+base, two)
-	check(true, "log", "-1", "--format=%B", two)
 	work(true, two, one)
 	for _, msg := range []string{"one\ntwo", "topic\n\nTrIb-StArT: topic", "work\n\nTrib-Agent: name\n session=1"} {
 		work(false, base, f.git("commit-tree", base+"^{tree}", "-p", base, "-m", msg))
@@ -49,25 +48,6 @@ func TestLocalLogMatchesGit(t *testing.T) {
 	history(true, "1", "1", two)
 	history(true, "0", "1", merge)
 	history(false, "0", "1", two)
-}
-
-func TestIncrementalPassHistory(t *testing.T) {
-	f := newFixture(t)
-	id := f.git("rev-parse", "HEAD")
-	tip := ""
-	for range shortWalk + 2 {
-		var err error
-		tip, err = f.repo.addPass(t.Context(), id, tip)
-		if err != nil {
-			t.Fatal(err)
-		}
-		args := []string{"log", "--first-parent", "--format=%s", tip}
-		want, err := f.repo.run(args...)
-		before := gitRuns(f.repo.Dir)
-		if got, e := f.repo.git(args...); err != nil || e != nil || got != want || gitRuns(f.repo.Dir) != before {
-			t.Fatal(got, want, err, e)
-		}
-	}
 }
 
 func TestSnapshotLandingsMatchGit(t *testing.T) {

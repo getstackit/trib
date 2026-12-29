@@ -59,7 +59,7 @@ func TestPartsThatWorkAdds(t *testing.T) {
 	}
 }
 
-func TestLayoutListingMatchesGit(t *testing.T) {
+func TestLayoutListingIsRemembered(t *testing.T) {
 	for _, format := range []string{"sha1", "sha256"} {
 		r, tree := selectionTree(t, format)
 		commit, err := r.run("commit-tree", tree, "-m", "base")
@@ -80,10 +80,12 @@ func TestLayoutListingMatchesGit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before := gitRuns(r.Dir)
-		got, err := r.git(args...)
-		if err != nil || got != want || gitRuns(r.Dir) != before {
-			t.Fatalf("%s: got %q, want %q (%v)", format, got, want, err)
+		for calls := 1; calls >= 0; calls-- { // the second time it is known
+			before := gitRuns(r.Dir)
+			got, err := r.git(args...)
+			if err != nil || got != want || gitRuns(r.Dir)-before != calls {
+				t.Fatalf("%s: got %q, want %q in %d calls (%v)", format, got, want, calls, err)
+			}
 		}
 		// A replacement on a subtree changes the listing without
 		// changing the root ID or the previously cached answer.
@@ -104,47 +106,6 @@ func TestLayoutListingMatchesGit(t *testing.T) {
 		}
 		if got, err := r.git(args...); err != nil || got != replaced {
 			t.Fatal(got, err)
-		}
-		deep := tree
-		for range shortWalk {
-			deep, err = r.commands().Input(t.Context(), "040000 tree "+deep+"\tchild\n", "mktree")
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		if out, ok := r.treeNames(deep); ok || out != "" {
-			t.Fatalf("partial listing %q", out)
-		}
-	}
-}
-
-func BenchmarkLayoutListing(b *testing.B) {
-	r, tree := selectionTree(b, "sha1")
-	for _, storage := range []string{"loose", "packed"} {
-		if storage == "packed" {
-			id, err := r.run("commit-tree", tree, "-m", "work")
-			if err != nil {
-				b.Fatal(err)
-			}
-			if _, err := r.run("update-ref", "refs/heads/work", id); err != nil {
-				b.Fatal(err)
-			}
-			if _, err := r.run("repack", "-ad"); err != nil {
-				b.Fatal(err)
-			}
-		}
-		for _, method := range []string{"git", "native"} {
-			b.Run(storage+"/"+method, func(b *testing.B) {
-				for b.Loop() {
-					if method == "git" {
-						if _, err := r.run("ls-tree", "-rz", "--name-only", "--full-tree", tree); err != nil {
-							b.Fatal(err)
-						}
-					} else if _, ok := r.treeNames(tree); !ok {
-						b.Fatal("unexpected fallback")
-					}
-				}
-			})
 		}
 	}
 }

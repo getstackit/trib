@@ -16,8 +16,7 @@ func localLogFormat(args []string) bool {
 	}
 	switch len(args) {
 	case 3:
-		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "-1" && args[1] == "--format=%B" ||
-			args[0] == "--first-parent" && (args[1] == "--format=%s" || args[1] == cleanupFormat)
+		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "--first-parent" && args[1] == cleanupFormat
 	case 6:
 		return args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
 			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat
@@ -39,18 +38,12 @@ func (r Repo) localLog(args []string) (string, bool) {
 		return "", false
 	}
 	switch args[0] {
-	case "-1":
-		c, ok := r.localCommit(id)
-		return strings.TrimRight(c.message, "\n"), ok
 	case "--first-parent":
 		if len(args) == 6 {
 			return r.shortHistory(id, args[1], args[2])
 		}
-		if args[1] == cleanupFormat {
-			// Cleanup needs the entire line. Never return a partial walk.
-			return r.firstParents(id, 0, shortWalk+1, true)
-		}
-		return r.passSubjects(id)
+		// Cleanup needs the entire line. Never return a partial walk.
+		return r.firstParents(id, 0, shortWalk+1, true)
 	case "--topo-order":
 		base := args[3][1:]
 		if strings.HasPrefix(base, "refs/") {
@@ -64,28 +57,6 @@ func (r Repo) localLog(args []string) (string, bool) {
 	default:
 		return r.recentObjects(id)
 	}
-}
-
-// Pass records contain just the displaced tag's commit ID. Extend the
-// last answer as a stage advances, without revisiting every older pass.
-func (r Repo) passSubjects(id string) (string, bool) {
-	var subjects []string
-	for range shortWalk {
-		c, ok := r.localCommit(id)
-		subject := strings.TrimSuffix(c.message, "\n")
-		if !ok || !isID(subject) || len(c.parents) > 1 {
-			return "", false
-		}
-		subjects = append(subjects, subject)
-		if len(c.parents) == 0 {
-			return strings.Join(subjects, "\n"), true
-		}
-		id = c.parents[0]
-		if tail, hit := r.recall([]string{"log", "--first-parent", "--format=%s", id}); hit {
-			return strings.Join(append(subjects, tail), "\n"), true
-		}
-	}
-	return "", false
 }
 
 // Read each commit at most once. When the target has moved, a branch
