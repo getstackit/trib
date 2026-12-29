@@ -3737,7 +3737,13 @@ tries. The log of the one that failed is kept.
 1. Keep upgrade instructions in `RELEASES.md` under a heading such as `## 0.3.0`.
    The watcher needs GitHub Contents write and Actions read access. Give this repository's
    Actions secret `HOMEBREW_TAP_GITHUB_TOKEN` Contents write access to `getstackit/homebrew-tap` alone.
-2. After production passes, open **Environments**, choose **Review release** for **release**,
+2. Production checks that the page is up and the watcher has recently reported the same
+   version with landing enabled. For a release the `proven-landing` promotion hook also waits
+   for that exact commit of TRIB to land work it had to check. It reads `trib=` and `checked=`
+   in the `Trib-Landed` trailers on main. A landing that reused every check or recovered all
+   its results from a previous watcher does not count. A quiet queue can leave a release
+   pending without holding up production. Use `trib promote release` to see the hook's answer.
+   Once it passes, open **Environments**, choose **Review release** for **release**,
    enter the stable version, check the commit and confirm. For the first release use a production
    commit that includes this workflow, the updated watcher and the dashboard.
 3. The tag starts the Release workflow. It publishes both images, then GoReleaser publishes the
