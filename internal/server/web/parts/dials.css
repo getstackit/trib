@@ -39,7 +39,7 @@
 .gauge .needle { position: absolute; top: 0; left: clamp(0px, var(--at) - 6px, 100% - 12px); width: 12px; height: 12px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--ground); transition: left .6s; }
 .gauge:is(.late, .bad) .needle { background: var(--level); }
 @media (prefers-reduced-motion: reduce) { .gauge .needle { transition: none; } }
-@container (max-width: 21rem) { .dials { column-gap: var(--near); } .dial > .value { font-size: var(--small); white-space: normal; } }
+@container (max-width: 21rem) { .dials { column-gap: var(--near); grid-auto-columns: minmax(min-content, 1fr); } .dials > li, .dial { grid-template-columns: minmax(min-content, 1fr); } .dial > .value { font-size: var(--small); white-space: normal; } }
 @container (min-width: 56rem) {
   .dials { column-gap: var(--far); margin-block: var(--near); }
   .dials li + li { position: relative; }
