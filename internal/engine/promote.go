@@ -184,8 +184,7 @@ type PromoteOptions struct {
 type PromotionPreview struct {
 	*Manifest
 	Shared      bool
-	DeployError error    // why there is no deploy adapter, if any
-	Asks        []string // what whoever promotes has to say
+	DeployError error // why there is no deploy adapter, if any
 }
 
 func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*PromotionPreview, error) {
@@ -197,8 +196,13 @@ func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*Prom
 	if err != nil {
 		return nil, err
 	}
-	stage, err := t.deploys(ref, opts.Stage)
-	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: err, Asks: stage.Asks}, nil
+	_, err = t.deploys(ref, opts.Stage)
+	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: err}, nil
+}
+
+// CheckAnswers checks the values supplied for this review before forwarding them to the watcher.
+func (m *Manifest) CheckAnswers(with map[string]string) string {
+	return Ask{With: with}.lacks(Stage{Name: m.Stage, Asks: m.Asks})
 }
 
 // LastPromotion returns the most recent attempt, or nil if there was none.
@@ -245,7 +249,7 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	who, _ := t.repo.git("var", "GIT_AUTHOR_IDENT")
 	who, _, _ = strings.Cut(who, " <")
 	asked := Ask{Commit: m.To.SHA, From: m.From, By: who, Time: time.Now(), With: opts.With}
-	if why := asked.lacks(Stage{Name: stage, Asks: m.Asks}); why != "" {
+	if why := m.CheckAnswers(asked.With); why != "" {
 		return errors.New(why)
 	}
 	rep, err := t.repo.promotions(stage)
@@ -421,14 +425,16 @@ type promoter struct {
 	told      bool      // the page says that somebody asked for something
 	collected time.Time // when it last said what
 
-	hooks   promotionHooks
-	steps   runningSteps
-	strayed map[string]time.Time // when it last looked for strays, by stage
+	notifications *hooks
+	after         func(string, Promotion)
+	hooks         promotionHooks
+	steps         runningSteps
+	strayed       map[string]time.Time // when it last looked for strays, by stage
 }
 
 // startPromoting does that until ctx is cancelled. The returned function waits for the end.
-func (t *Trib) startPromoting(ctx context.Context, branch string, every time.Duration) (wait func()) {
-	p := &promoter{Trib: t.watchTask(t.backend), branch: branch}
+func (t *Trib) startPromoting(ctx context.Context, branch string, every time.Duration, notifications *hooks) (wait func()) {
+	p := &promoter{Trib: t.watchTask(t.backend), branch: branch, notifications: notifications}
 	var asked bell // nobody rings it without a page
 	if p.page != nil {
 		asked = p.page.asked
@@ -471,6 +477,12 @@ func (p *promoter) round(ctx context.Context, every time.Duration) error {
 	config, err = p.repo.config(head)
 	if err != nil {
 		return err
+	}
+	p.after = nil
+	if name := config.Hooks["promoted"].Use; name != "" && p.notifications != nil {
+		p.after = func(stage string, done Promotion) {
+			p.notifications.promoted(ctx, config, name, head, p.branch, stage, done)
+		}
 	}
 	hooks := hookRound{results: p.hooks.collect()}
 	var errs []error
