@@ -29,6 +29,7 @@ function stepsFor() {
   if (asked.has("person")) return [...account.everywhere, ...search.everywhere];
   if (asked.has("away")) return away.everywhere;
   switch (asked.get("state")) {
+    case "versioned": return promote.versioned;
     case "environments": return environments.candidate;
     case "manyStages": return history.crowded;
     case "proven": return history.proven;

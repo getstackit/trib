@@ -152,7 +152,7 @@ trib promote -from d5f8ce69 -with version=v1.4.0 published 5db743e8
 - The steps in `deploy` get it as `$TRIB_ASKED_version`. A step that others need
   doesn't, since it runs once for all stages.
 - TRIB doesn't know what it means. The step decides whether a version is right, and fails if not.
-- Without all of them nothing is promoted. The dashboard shows the command instead of a button.
+- Without all of them nothing is promoted. Enter them on the dashboard and review them before confirming.
 - `trib releases published` lists them. Each is one line of at most 200 bytes, kept in the repository, so
   don't put a secret there. Release notes belong where the release is, such as on GitHub.
 - An older TRIB refuses a `trib.yaml` with `asks`, so update the one that runs `trib watch` first.

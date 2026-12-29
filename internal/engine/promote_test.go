@@ -267,7 +267,12 @@ func TestAFailedDeployment(t *testing.T) {
 }
 
 func CheckPromoteOnThePage(t *testing.T, handler func(context.Context, *Trib, string, string) http.Handler) {
-	a, b, _, production, first := withDeploys(t)
+	a, b, staging, production, _ := withDeploys(t)
+	a.write("trib.yaml", strings.TrimSpace(a.git("show", "HEAD:trib.yaml"))+"\n    asks: [version]\n")
+	a.commit("ask for a version")
+	a.git("push", "-q", "origin", "main")
+	first := a.git("rev-parse", "main")
+	staging.running.Store(first)
 	const password = "a long enough password"
 	page := httptest.NewServer(handler(context.Background(), a.Trib, "main", password))
 	defer page.Close()
@@ -319,10 +324,19 @@ func CheckPromoteOnThePage(t *testing.T, handler func(context.Context, *Trib, st
 	if code, why := ask("POST", "/promote", strings.Replace(order, `"from": "`, `"from": "0`, 1)); code != 409 || !strings.Contains(why, "look again") {
 		t.Errorf("%d %s", code, why)
 	}
+	for _, extra := range []string{`{}`, `{"version":"1","extra":"2"}`, `{"version":"a\nb"}`} {
+		if code, _ := ask("POST", "/promote", strings.TrimSuffix(order, "}")+`,"with":`+extra+"}"); code != 400 {
+			t.Errorf("accepted %s: %d", extra, code)
+		}
+	}
+	order = strings.TrimSuffix(order, "}") + `,"with":{"version":"v1.2.3"}}`
 	if code, why := ask("POST", "/promote", order); code != 202 {
 		t.Fatalf("%d %s", code, why)
 	}
-	eventually(t, "it is done", func() bool { p := a.promoted(); return p.State == "done" && p.By == "ann on the page" })
+	eventually(t, "it is done", func() bool {
+		p := a.promoted()
+		return p.State == "done" && p.By == "ann on the page" && p.With["version"] == "v1.2.3"
+	})
 	time.Sleep(100 * time.Millisecond)
 	if n := len(a.stage("production").Environment.Promotions); n != 1 {
 		t.Errorf("one press made %d promotions", n)
