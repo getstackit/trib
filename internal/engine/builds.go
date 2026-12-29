@@ -101,7 +101,9 @@ func (p *Pool) buildTwice(ctx context.Context, job CheckJob, out *bytes.Buffer, 
 }
 
 // buildOnce asks an adapter to run a check, and adds to the times in res.
-func (p *Pool) buildOnce(ctx context.Context, job Job, fresh bool, out io.Writer, res *Result) error {
+func (p *Pool) buildOnce(ctx context.Context, job Job, fresh bool, out io.Writer, res *Result) (err error) {
+	done := p.dispatch(job)
+	defer func() { done(res.Passed(), err) }()
 	// It may be a merge that is on no branch, so the other system can't have it yet.
 	ref := git.Ref(fmt.Sprintf("%s%d-%s", protocol.Builds, time.Now().Unix(), strings.ToLower(rand.Text()[:8])))
 	if err := p.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(ref, "", job.Commit)}); err != nil {
@@ -134,7 +136,7 @@ func (p *Pool) buildOnce(ctx context.Context, job Job, fresh bool, out io.Writer
 	var said lastWords
 	var a adapter.ExecAnswer
 	program := "trib-exec-" + job.RunsOn
-	err := adapterexec.Ask(program, q, &a, func(input []byte) ([]byte, error) {
+	err = adapterexec.Ask(program, q, &a, func(input []byte) ([]byte, error) {
 		return p.repo.runBuild(ctx, within, program, input, io.MultiWriter(out, job.Tape, &said))
 	})
 	if err != nil {

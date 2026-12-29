@@ -501,6 +501,9 @@ func (t *Trib) look(ctx context.Context, branch, ref, stageName string, shared b
 	if err != nil {
 		return nil, err
 	}
+	if p, ok := t.backend.(*Pool); ok && stage.Name == config.Stages[0].Name {
+		p.destinations(config)
+	}
 	if err := t.openStage(ctx, stage.Name, shared); err != nil {
 		return nil, err
 	}

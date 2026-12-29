@@ -50,6 +50,7 @@ type Pool struct {
 	batches   int                    // how many batches of work are tried at once
 
 	builds builds
+	demand map[string]*destination // guarded by mu
 }
 
 // An attemptID belongs to one assignment. Retrying a task gives it a new ID.

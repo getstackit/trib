@@ -19,10 +19,11 @@ func (p *Pool) tell() {
 
 // PoolStatus is what workers there are, and what waits for one.
 type PoolStatus struct {
-	Workers []WorkerStatus `json:"workers"`
-	Wanted  *int           `json:"wanted,omitempty"`   // how many there should be, if that changes
-	Waiting map[string]int `json:"waiting,omitempty"`  // jobs, by kind
-	NoTaker []string       `json:"no_taker,omitempty"` // kinds that wait and that no worker takes
+	OnDemand []OnDemandWorker `json:"on_demand,omitempty"`
+	Workers  []WorkerStatus   `json:"workers"`
+	Wanted   *int             `json:"wanted,omitempty"`   // how many there should be, if that changes
+	Waiting  map[string]int   `json:"waiting,omitempty"`  // jobs, by kind
+	NoTaker  []string         `json:"no_taker,omitempty"` // kinds that wait and that no worker takes
 	// Crowded is how many batches of work are tried at once, if that is more than there can be
 	// workers. They then slow each other down, and all of it lands later.
 	Crowded int       `json:"crowded,omitempty"`
@@ -64,6 +65,7 @@ type WorkerStatus struct {
 
 // PoolDone is a job that a worker finished.
 type PoolDone struct {
+	Unanswered bool `json:"unanswered,omitempty"`
 	PoolJob
 	State   CheckState `json:"state"` // passed or failed
 	Seconds float64    `json:"seconds"`
@@ -88,7 +90,7 @@ func (p *Pool) changes() <-chan struct{} { return p.news }
 func (p *Pool) status() *PoolStatus {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s := &PoolStatus{Workers: []WorkerStatus{}}
+	s := &PoolStatus{Workers: []WorkerStatus{}, OnDemand: p.onDemandStatus()}
 	if p.wanted != nil {
 		s.Wanted = new(*p.wanted)
 	}
@@ -127,7 +129,14 @@ func (p *Pool) status() *PoolStatus {
 
 func (s *PoolStatus) String() string {
 	var b strings.Builder
-	if len(s.Workers) == 0 {
+	for _, w := range s.OnDemand {
+		status := "installed"
+		if !w.Installed {
+			status = "missing adapter"
+		}
+		fmt.Fprintf(&b, "%s on demand, %s, %d running\n", w.Name, status, len(w.Jobs))
+	}
+	if len(s.Workers) == 0 && len(s.OnDemand) == 0 {
 		b.WriteString("no workers are connected\n")
 	}
 	for _, w := range s.Workers {
