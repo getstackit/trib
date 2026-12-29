@@ -160,12 +160,13 @@ func TestNoAnswer(t *testing.T) {
 }
 
 func TestStopsWhatTakesTooLong(t *testing.T) {
-	a := actions{jobs: append(slices.Repeat([]string{one("in_progress", "success", "in_progress", "")}, 60), one("completed", "success", "completed", "cancelled")), log: fmt.Sprintf(failing, 1)}
+	a := actions{jobs: append(slices.Repeat([]string{one("in_progress", "success", "in_progress", "")}, 60), one("completed", "success", "completed", "cancelled")),
+		log: strings.Replace(failing, "Process completed with exit code %d.", "The operation was canceled.", 1)}
 	b, log := a.start(t)
 	q := question
 	q.Limit = 0.02
 	got, err := b.run(t.Context(), q)
-	if err != nil || !got.Late || got.Passed || !a.cancelled || !strings.Contains(log.String(), "TestIt") {
+	if err != nil || !got.Late || got.Passed || !a.cancelled || !strings.HasSuffix(log.String(), "TestIt\n\nFAIL\n") {
 		t.Errorf("%+v, %v, cancelled: %v\n%s", got, err, a.cancelled, log)
 	}
 }
