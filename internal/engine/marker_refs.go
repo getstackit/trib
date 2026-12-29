@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/getstackit/trib/internal/git"
 )
 
 // readMarkers answers the marker listing for ordinary commits made by
@@ -34,11 +32,7 @@ func (r Repo) readMarkers(under ...string) (string, bool) {
 		when time.Time
 		text string
 	}
-	dirs, ok := r.gitDirs()
-	if !ok {
-		return "", false
-	}
-	reader := git.ObjectReader{Dirs: dirs}
+	reader := r.objects()
 	defer reader.Close()
 	var found []entry
 	for line := range strings.Lines(refs) {

@@ -24,6 +24,11 @@ func (r *ObjectReader) Close() {
 	}
 }
 
+// ReadLoose doesn't look into packs.
+func (r *ObjectReader) ReadLoose(id string) (kind string, data []byte, ok bool) {
+	return LooseObject(r.Dirs.Common, id)
+}
+
 func (r *ObjectReader) Read(id string) (kind string, data []byte, ok bool) {
 	if !IsID(id) || os.Getenv("GIT_OBJECT_DIRECTORY") != "" || os.Getenv("GIT_ALTERNATE_OBJECT_DIRECTORIES") != "" {
 		return "", nil, false
