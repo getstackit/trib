@@ -146,11 +146,15 @@ func TestPreparedStackKeepsItsLandingPull(t *testing.T) {
 		if original == "" || a.atRemote(notice) != original {
 			t.Fatal("the stack request consumed the adapter branch's announcement")
 		}
-		if q.SHA != c.Commit || q.Title != "Land #3 (2 pull requests)" || q.plan == nil || q.plan.Combined == nil || *q.plan.Combined != *c {
+		if q.SHA != c.Commit || q.Title != "Land #3 (2 pull requests)" || q.landing == nil || q.landing.Pull != *c {
 			t.Fatalf("wrong landing request: %+v", q)
 		}
-		if q.plan.Keep != "" || len(q.plan.Notes) != 0 || len(q.plan.Members) != len(plan.Members) {
-			t.Fatalf("stack on request: %+v", q.plan)
+		body := a.git("show", "-s", "--format=%B", string(q.marker))
+		if strings.Contains(body, plan.Keep) || strings.Contains(body, plan.Notes[0]) {
+			t.Fatalf("adapter data in the published request: %s", body)
+		}
+		if len(q.landing.Members) != len(plan.Members) {
+			t.Fatalf("stack on request: %+v", q.landing)
 		}
 	}
 	check(false)
@@ -266,7 +270,7 @@ func TestLandingAStackOfTheForge(t *testing.T) {
 	}
 	// Asking again doesn't put it at the end of the line, and it is still shown as a stack.
 	before := a.request("top")
-	if before.SHA != pulls[1].Head || before.Title != "Land top (2 pull requests)" || before.plan == nil || before.plan.Keep != "" || before.plan.Combined != nil {
+	if before.SHA != pulls[1].Head || before.Title != "Land top (2 pull requests)" || before.landing == nil || before.landing.separate() {
 		t.Fatalf("wrong landing request: %+v", before)
 	}
 	if err := a.landStack(StackSubmit); err != nil {

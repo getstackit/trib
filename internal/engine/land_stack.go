@@ -23,14 +23,6 @@ type localStack struct {
 	Prepared bool              `json:"prepared"` // or it may be in the middle of that
 }
 
-// lands is what goes to the queue: that pull request, or the top of the stack.
-func (s localStack) lands() adapter.StackMember {
-	if s.Plan.Combined != nil {
-		return *s.Plan.Combined
-	}
-	return s.Plan.Members[len(s.Plan.Members)-1]
-}
-
 // stackProgram is the adapter for stacks, or without one, the one for the forge's own stacks.
 func (t *Trib) stackProgram(ref, target string) (string, error) {
 	config, err := t.repo.config(ref)
@@ -91,7 +83,7 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 	if known && !preview {
 		landed := false
 		if s.Prepared {
-			if landed, err = t.repo.contains(ref, s.lands().Commit); err != nil {
+			if landed, err = t.repo.contains(ref, landingOf(s.Plan).Pull.Commit); err != nil {
 				return err
 			}
 		}
@@ -151,7 +143,7 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 		if err != nil {
 			return fmt.Errorf("%w\nnothing was handed over; run this again to go on, or trib land --stack --abort to put things back", err)
 		}
-		if !slices.Equal(done.Members, s.Plan.Members) || done.Combines != s.Plan.Combines || done.Combines != (done.Combined != nil) {
+		if !slices.Equal(done.Members, s.Plan.Members) || done.Combines != s.Plan.Combines || landingOf(done).Pull.Commit == "" {
 			return errors.New("what is ready differs from the preview, so nothing was handed over; put it back with trib land --stack --abort")
 		}
 		s.Plan, s.Prepared = done, true
@@ -163,11 +155,12 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 			return err
 		}
 	}
-	if err := t.handOverStack(ctx, ref, target, title, s); err != nil {
+	stack := landingOf(s.Plan)
+	if err := t.handOverStack(ctx, ref, target, title, stack); err != nil {
 		return err
 	}
 	if wait.NoWait {
-		t.sayResume(target, s)
+		t.sayResume(target, stack)
 		return nil
 	}
 	return t.awaitStack(ctx, target, local, s, wait)
@@ -191,9 +184,9 @@ func (t *Trib) sayNotes(notes []string) {
 	}
 }
 
-func (t *Trib) sayResume(target string, s localStack) {
-	if s.Plan.Combined != nil {
-		fmt.Fprintf(t.out, "resume from any clone with trib land --stack --resume %d -ref %s\n", s.Plan.Combined.Number, target)
+func (t *Trib) sayResume(target string, stack *stackLanding) {
+	if stack.separate() {
+		fmt.Fprintf(t.out, "resume from any clone with trib land --stack --resume %d -ref %s\n", stack.Pull.Number, target)
 		return
 	}
 	fmt.Fprintln(t.out, "run trib land --stack again here to go on, or with --abort to take the stack back")
@@ -279,14 +272,14 @@ func (t *Trib) stackMayLand(ref, target string, plan adapter.StackPlan) error {
 }
 
 // handOverStack queues the pull request that will land, unless it is in line already.
-func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s localStack) error {
+func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s *stackLanding) error {
 	state := t.repo.submissionState(target)
-	lands := s.lands()
+	lands := s.Pull
 	subject := lands.Branch
-	what := fmt.Sprintf("%d pull requests", len(s.Plan.Members))
-	if s.Plan.Combined != nil {
+	what := fmt.Sprintf("%d pull requests", len(s.Members))
+	if s.separate() {
 		fmt.Fprintf(t.out, "combined pull request #%d at %s: %s\n", lands.Number, short(lands.Commit), lands.URL)
-		if err := t.checkPreparedPull(ref, state, s.Plan); err != nil {
+		if err := t.checkPreparedPull(ref, state, s); err != nil {
 			return err
 		}
 		subject = fmt.Sprintf("#%d", lands.Number)
@@ -297,11 +290,11 @@ func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s l
 		return err
 	}
 	if title == "" {
-		title = fmt.Sprintf("Land %s (%d pull requests)", subject, len(s.Plan.Members))
+		title = fmt.Sprintf("Land %s (%d pull requests)", subject, len(s.Members))
 	}
 	if _, err := t.submit(ctx, state, submission{
 		Head: git.CommitID(lands.Commit), Base: git.Revision(ref),
-		Branch: git.BranchName(lands.Branch), Title: title, Stack: &s.Plan,
+		Branch: git.BranchName(lands.Branch), Title: title, Stack: s,
 	}); err != nil {
 		return err
 	}
@@ -311,9 +304,9 @@ func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s l
 
 // The adapter made a new pull request after we checked the members. Check that
 // it contains exactly their work and that its branch still points there.
-func (t *Trib) checkPreparedPull(ref string, state *submissionState, plan adapter.StackPlan) error {
-	c := plan.Combined
-	if err := t.repo.checkCombined(&plan, string(state.target), ref); err != nil {
+func (t *Trib) checkPreparedPull(ref string, state *submissionState, s *stackLanding) error {
+	c := s.Pull
+	if err := t.repo.checkCombined(s, string(state.target), ref); err != nil {
 		return err
 	}
 	if err := t.checkLanding(c.Commit, ref, state); err != nil {
@@ -327,23 +320,15 @@ func (t *Trib) checkPreparedPull(ref string, state *submissionState, plan adapte
 	return nil
 }
 
-// stackOnRequest is the trailer that names a stack in the request to land it. For one that the
-// forge had, this is the only thing that still says so, because it has been taken apart there.
-func stackOnRequest(plan adapter.StackPlan) (string, error) {
-	plan.Keep, plan.Notes = "", nil
-	data, err := json.Marshal(plan)
-	return stackTrailer + ": " + string(data) + "\n", err
-}
-
 // stackOf returns the stack that a request to land its top is about, as long as the pull
 // requests are still the same. It is only for showing it: each of them needs an approval
 // either way.
 func (r Repo) stackOf(u *unlanded, pulls *Pulls, q Request) (*StackSummary, error) {
-	if q.plan == nil || pulls == nil || pulls.Open[q.Branch].Number == 0 {
+	if q.landing == nil || pulls == nil || pulls.Open[q.Branch].Number == 0 {
 		return nil, nil
 	}
 	found := &StackSummary{Approval: "individual"}
-	for _, m := range q.plan.Members {
+	for _, m := range q.landing.Members {
 		pull, err := r.pull(pulls, m.Branch, m.Commit)
 		if err != nil {
 			return nil, err
@@ -363,14 +348,14 @@ func (r Repo) stackOf(u *unlanded, pulls *Pulls, q Request) (*StackSummary, erro
 func (t *Trib) awaitStack(ctx context.Context, target, local string, s localStack, wait WaitOptions) error {
 	waiting, cancel := wait.context(ctx)
 	defer cancel()
-	lands := s.lands()
-	err := t.await(waiting, target, lands.Branch, lands.Commit, wait.Interval, refreshQueue)
+	stack := landingOf(s.Plan)
+	err := t.await(waiting, target, stack.Pull.Branch, stack.Pull.Commit, wait.Interval, refreshQueue)
 	switch {
 	case err == nil:
 		return t.finishStack(ctx, target, local, s, true)
 	case errors.Is(err, ErrWaiting):
-		t.sayResume(target, s)
-	case errors.Is(err, ErrReturned) && !s.Plan.Combines:
+		t.sayResume(target, stack)
+	case errors.Is(err, ErrReturned) && !stack.separate():
 		// Mending it makes other commits, so people should see it as a stack again.
 		if undo := t.finishStack(ctx, target, local, s, false); undo != nil {
 			return errors.Join(err, undo)
@@ -381,8 +366,9 @@ func (t *Trib) awaitStack(ctx context.Context, target, local string, s localStac
 
 // finishStack has the adapter tidy up. Unless the stack has landed, that takes it back.
 func (t *Trib) finishStack(ctx context.Context, target, local string, s localStack, landed bool) error {
-	lands := s.lands()
+	stack := landingOf(s.Plan)
 	if !landed && s.Prepared {
+		lands := stack.Pull
 		markers, err := t.repo.markers(target)
 		if err != nil {
 			return err
@@ -392,14 +378,14 @@ func (t *Trib) finishStack(ctx context.Context, target, local string, s localSta
 				continue
 			}
 			if m.head != lands.Commit {
-				if s.Plan.Combines {
+				if stack.separate() {
 					return errors.New("the stack request has been replaced")
 				}
 				continue
 			}
 			tx := git.Transaction{git.Delete(git.Ref(m.ref), string(m.id))}
 			if err := t.repo.commands().Push(ctx, remoteName, tx); err != nil {
-				if s.Plan.Combines {
+				if stack.separate() {
 					return err
 				}
 				// Not every client may delete that. Once the stack is back, it is held anyway.
@@ -408,8 +394,8 @@ func (t *Trib) finishStack(ctx context.Context, target, local string, s localSta
 		}
 	}
 	what, how := fmt.Sprintf("stack of %d pull requests", len(s.Plan.Members)), "finalized"
-	if s.Plan.Combined != nil {
-		what = fmt.Sprintf("combined pull request #%d", s.Plan.Combined.Number)
+	if stack.separate() && stack.Pull.Number != 0 {
+		what = fmt.Sprintf("combined pull request #%d", stack.Pull.Number)
 	}
 	if !landed {
 		how = "put back"
@@ -454,11 +440,12 @@ func (t *Trib) ResumeStack(ctx context.Context, target string, number int, wait 
 		Remote: remoteName, Target: target, Number: number}, &s.Plan); err != nil {
 		return fmt.Errorf("%s: %w", program, err)
 	}
-	c := s.Plan.Combined
-	if c == nil || c.Number != number {
+	stack := landingOf(s.Plan)
+	c := stack.Pull
+	if !stack.separate() || c.Number != number {
 		return fmt.Errorf("%s didn't say what is in #%d", program, number)
 	}
-	if err := t.repo.checkCombined(&s.Plan, target, ref); err != nil {
+	if err := t.repo.checkCombined(stack, target, ref); err != nil {
 		return fmt.Errorf("cannot verify #%d: %w", number, err)
 	}
 	fmt.Fprintf(t.out, "resuming #%d at %s on %s\n", number, c.Commit, target)
@@ -475,7 +462,7 @@ func (t *Trib) ResumeStack(ctx context.Context, target string, number int, wait 
 	if !ok {
 		return fmt.Errorf("#%d is neither queued nor landed on %s", number, target)
 	}
-	if m.stack == nil || m.stack.Combined == nil || *m.stack.Combined != *c || !slices.Equal(m.stack.Members, s.Plan.Members) {
+	if m.stack == nil || m.stack.Pull != c || !slices.Equal(m.stack.Members, stack.Members) {
 		return fmt.Errorf("the request in the queue isn't for #%d as it is now", number)
 	}
 	return t.awaitStack(ctx, target, "", s, wait)

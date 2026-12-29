@@ -28,7 +28,7 @@ func TestCombinedSimulation(t *testing.T) {
 			if _, _, err := a.sync(ctx, "main"); err != nil {
 				t.Fatal(err)
 			}
-			if err := a.handOverStack(ctx, remoteBranchRef("main"), "main", "one release", localStack{Plan: p, Prepared: true}); err != nil {
+			if err := a.handOverStack(ctx, remoteBranchRef("main"), "main", "one release", landingOf(p)); err != nil {
 				t.Fatal(err)
 			}
 			b.stackReviews(pulls)

@@ -42,16 +42,16 @@ type marker struct {
 	ref         string        // where the remote has it
 	when        time.Time
 	by          Makers
-	as          string             // the name that git has for whoever handed it over
-	stack       *adapter.StackPlan // what it says about a stack, if it lands a whole one
-	pull        int                // forge submission bound to this pull request
-	first       *First             // what it says about its priority
+	as          string        // the name that git has for whoever handed it over
+	stack       *stackLanding // what it says about a stack, if it lands a whole one
+	pull        int           // forge submission bound to this pull request
+	first       *First        // what it says about its priority
 }
 
 // A branch made by the stack adapter is already on the forge. TRIB can
 // replace its request, but must leave its branch and any announcement alone.
 func (m marker) pushesBranch() bool {
-	return m.stack == nil || !m.stack.Combines
+	return !m.stack.separate()
 }
 
 // stackTrailer has the stack that a request lands at once, for whoever checks or shows it.
@@ -105,7 +105,7 @@ func (r Repo) markers(target string) ([]marker, error) {
 		}
 		var plan adapter.StackPlan
 		if stack := said(f[5], stackTrailer); len(stack) > 0 && adapter.Read([]byte(stack[0]), &plan) == nil {
-			m.stack = &plan
+			m.stack = landingOf(plan)
 		}
 		found = append(found, m)
 	}
@@ -184,7 +184,7 @@ type submission struct {
 	Base   git.Revision
 	Branch git.BranchName
 	Title  string
-	Stack  *adapter.StackPlan
+	Stack  *stackLanding
 	Warn   bool // about conflicts, before handing it over, and stop if it can't land with them
 	Anyway bool // even if it can't
 	Below  bool // with what it is built on, even if nobody handed that over
@@ -291,7 +291,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 // may be replaced, and its branch must never be pushed here.
 func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) error {
 	if m.stack != nil {
-		trailer, err := stackOnRequest(*m.stack)
+		trailer, err := m.stack.trailer()
 		if err != nil {
 			return err
 		}
@@ -415,7 +415,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
 			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
-			handedBy: m.by, handedAs: m.as, asksFirst: m.first, plan: m.stack, Combines: m.stack != nil && m.stack.Combines}
+			handedBy: m.by, handedAs: m.as, asksFirst: m.first, landing: m.stack, Combines: m.stack.separate()}
 		q.autoPull = m.pull
 		if !contains(found, q.SHA) {
 			found = append(found, q)
@@ -492,7 +492,7 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 			below[q.work()] = append(below[q.work()], q.SHA)
 		}
 		if q.consolidated() {
-			for _, m := range q.plan.Members {
+			for _, m := range q.landing.Members {
 				want[git.Branch(m.Branch)] = git.CommitID(m.Commit)
 			}
 		}

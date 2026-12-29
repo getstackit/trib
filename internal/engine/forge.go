@@ -319,6 +319,9 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 }
 
 func (l *lander) pullApproval(u *unlanded, config *Config, head string, q Request) (*Verdict, error) {
+	if !q.matchesLanding() {
+		return &Verdict{Reason: ReasonStackChanged, Why: "the queued branch or commit doesn't match the prepared stack"}, nil
+	}
 	if q.consolidated() {
 		return l.stackApproval(u, head, q)
 	}
