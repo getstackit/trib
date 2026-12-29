@@ -1,14 +1,11 @@
 package engine
 
 import (
-	"encoding/hex"
 	"maps"
 	"path"
 	"slices"
 	"strings"
 	"sync"
-
-	"github.com/getstackit/trib/internal/git"
 )
 
 // layout tells which part of a repository a file is in, whatever language that is written in.
@@ -79,70 +76,6 @@ func (l *layout) folder(file string) string {
 		return "."
 	}
 	return part
-}
-
-func layoutListing(args []string) bool {
-	return len(args) == 4 && args[0] == "-rz" && args[1] == "--name-only" && args[2] == "--full-tree" && isID(args[3])
-}
-
-// Match recursive ls-tree order without opening any blobs. Bound the
-// speculative walk, including repeated subtrees, and never return a
-// partial listing. The caller has checked for replacement objects.
-func (r Repo) treeNames(tree string) (string, bool) {
-	var out strings.Builder
-	ok := r.walkSmallTree(tree, func(mode, name string, _ []byte) bool {
-		if out.Len() > 256<<10 {
-			return false
-		}
-		if mode != "40000" {
-			out.WriteString(name)
-			out.WriteByte(0)
-		}
-		return true
-	})
-	if !ok {
-		return "", false
-	}
-	return out.String(), true
-}
-
-func (r Repo) walkSmallTree(tree string, visit func(mode, path string, id []byte) bool) bool {
-	dirs, ok := r.gitDirs()
-	if !ok {
-		return false
-	}
-	reader := git.ObjectReader{Dirs: dirs}
-	defer reader.Close()
-	remaining := shortWalk
-	var walk func(string, string) bool
-	walk = func(id, prefix string) bool {
-		if remaining == 0 {
-			return false
-		}
-		remaining--
-		kind, data, ok := reader.Read(id)
-		if !ok || kind != "tree" || len(data) > 128<<10 {
-			return false
-		}
-		for len(data) > 0 {
-			mode, name, raw, next, ok := git.NextTreeEntry(data, len(id))
-			if !ok || !visit(mode, prefix+name, raw) {
-				return false
-			}
-			switch mode {
-			case "40000":
-				if !walk(hex.EncodeToString(raw), prefix+name+"/") {
-					return false
-				}
-			case "100644", "100755", "120000", "160000":
-			default:
-				return false
-			}
-			data = next
-		}
-		return true
-	}
-	return walk(tree, "")
 }
 
 // lastLayout remembers the layout of the newest commit that was asked about. Every status asks,
