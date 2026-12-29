@@ -5,7 +5,7 @@ on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
     branches: [main]
-    paths: [deploy/images/**, deploy/start, .github/workflows/release.yml, .goreleaser.yaml, script/homebrew]
+    paths: [deploy/images/**, deploy/start, .github/workflows/release.yml, .goreleaser.yaml, script/homebrew, script/check-release, script/test_release.py]
 
 permissions:
   contents: read
@@ -87,6 +87,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: python3 -B -m unittest script/test_release.py
       - name: Check the tag still names the reviewed commit
         if: needs.commit.outputs.version
         run: test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse HEAD)"
@@ -102,15 +103,8 @@ jobs:
         env:
           GORELEASER_CURRENT_TAG: v${{ needs.commit.outputs.version || '0.0.0' }}
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Verify every archive has the CLI and all adapters
-        run: |
-          (cd dist && sha256sum -c checksums.txt)
-          for os in linux darwin; do
-            for arch in arm64 amd64; do
-              tar -tzf dist/trib-*-$os-$arch.tar.gz | sort > "$RUNNER_TEMP/files"
-              { echo LICENSE; echo trib; (cd adapters && printf '%s\n' trib-*); } | sort | diff - "$RUNNER_TEMP/files"
-            done
-          done
+      - name: Verify archives and Homebrew checksums
+        run: script/check-release
 
   test-formula:
     needs: [commit, programs]
