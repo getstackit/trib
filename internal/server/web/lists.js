@@ -19,8 +19,8 @@ export function more(key, label, ...content) {
 }
 
 // releasesButton opens what went to a stage's environment so far.
-export function releasesButton(stage, label = "Releases") {
-  const b = el("button", "fold", label);
+export function releasesButton(stage) {
+  const b = el("button", "fold", "Release history");
   b.type = "button";
   b.dataset.show = `releases ${stage}`;
   b.dataset.key = `releases of ${stage}`;

@@ -4,7 +4,7 @@ import { resource } from "./request.js";
 import { below } from "./address.js";
 import { dialsOf, memory, took } from "./dials.js";
 import { dayStart, hours, kinds, landings, laterName, laterRuns, reviews, runs, saved, ticks, unproven, without } from "./history.js";
-import { flakes, outages } from "./parts.js";
+import { flakes, offeredShort, outages } from "./parts.js";
 import { rangeOf } from "./parts/dials.js";
 import { causes } from "./parts/causes.js";
 import { chevron, dot, line } from "./parts/line.js";
@@ -164,6 +164,15 @@ function guidance(d) {
   return null;
 }
 
+// A version can be ready for one destination while a newer one is still being checked.
+function versions(data, releases) {
+  if (!data.stages.some(s => s.environment)) return null;
+  const all = el("button", "fold", "All environments");
+  all.type = "button";
+  all.dataset.show = "environments";
+  return part("Releases", "", ...releases.map(offeredShort), all);
+}
+
 // onTheWay has what a version goes through before people can promote it. How long that takes is
 // with all the other checks.
 function onTheWay(stages) {
@@ -181,13 +190,13 @@ function onTheWay(stages) {
 }
 
 // view draws all that is behind a dial.
-export function view(data, dial, now = Date.now()) {
+export function view(data, dial, releases, now = Date.now()) {
   const d = dialsOf(data).find(o => o.key === dial), past = answer.value, later = data.stages.slice(1);
   if (!d) return [el("p", "none", "trib doesn’t measure this here.")];
   const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
   const waits = past ? null : el("p", "none", answer.problem || "Loading");
   const all = { landing: () => [past && eachHour(past, now), past && withReview(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
-    first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
+    first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [versions(data, releases), onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
   return [top, guidance(d), dial === "ready" ? null : waits, ...all[dial](), about].filter(Boolean);
 }
 

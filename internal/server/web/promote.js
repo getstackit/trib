@@ -216,7 +216,7 @@ export function view(data) {
     m.verification === "verified" && m.after && !current ? el("p", "detail", `Passed ${m.after}`) : null,
     field,
     el("div", "version-info", deployed ? el("span", "detail", deployed) : null,
-      passed ? more(`proof ${m.stage} ${m.to.sha}`, `${plural(m.proof.length, "check")} passed`, proof) : null, releasesButton(m.stage, "All releases")),
+      passed ? more(`proof ${m.stage} ${m.to.sha}`, `${plural(m.proof.length, "check")} passed`, proof) : null, releasesButton(m.stage)),
     m.changes.length ? el("p", "detail", `${plural(m.changes.length, "change")} · `, stats(m), relies) : null,
     passed ? null : proof,
     ...(told.length ? [el("h3", "part", "About this hotfix"), ...told.map(f => answersOf(f, told.length > 1))] : []),

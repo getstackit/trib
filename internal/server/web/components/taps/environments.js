@@ -18,4 +18,9 @@ export const candidate = [
     && document.activeElement.nextElementSibling.dataset.do === "no" && text($("list").querySelector("[data-do=yes]")) === "Promote 00030003 to production"],
   ["Cancel", "#list [data-do=no]", () => document.activeElement.dataset.do === "sure"],
   ["Back to all four", () => history.back(), () => $("list").querySelectorAll(".environment").length === 4],
+  ["Newest version", ".dial[data-show='dial ready']", () => $("list").querySelector(".go")?.dataset.promote === "production" && $("list").querySelectorAll(".go").length === 2],
+  ["Review that same release", "#list .go[data-promote=production]", () => location.pathname === `/promote/production/${"0003".repeat(3)}` && $("dials").offsetHeight > 0 && !$("list").querySelector("[data-do=yes]") && Boolean($("list").querySelector("[data-do=sure]"))],
+  ["All environments from review", "#parent", () => $("list").querySelectorAll(".environment").length === 4],
+  ["Release history", "#list [data-show='releases production']", () => text($("list")).includes("Releases to production")],
+  ["All environments from history", "#parent", () => location.pathname === "/environments" && !$("parent").offsetHeight],
 ];

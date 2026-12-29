@@ -42,7 +42,8 @@ export const wide = [
   ["back", () => history.back(), () => !$("code").open && Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code again", "#list .piece[open] > [data-code]", drawn],
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
-  ["Close", "#close", () => !text($("list")).includes("Releases to production")],
+  ["Environments from release history", "#parent", () => Boolean($("list").querySelector(".environment"))],
+  ["Back to River", "#close", () => !$("list").querySelector(".environment")],
   ["Other versions", "#offers [data-promote]", () => text($("list")).includes("to production")],
   ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
@@ -54,7 +55,8 @@ export const wide = [
     globalThis.fetch = fetchBefore;
     finish(new Response("ok"));
   }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
-  ["Close", "#close", () => !text($("list")).includes("to production")],
+  ["Environments from review", "#parent", () => location.pathname === "/environments"],
+  ["Back to River", "#close", () => !$("list").querySelector(".environment")],
 ];
 
 let sent;

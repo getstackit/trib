@@ -3,12 +3,12 @@
 import { runsHotfix } from "./hotfixes.js";
 import { more, releasesButton } from "./lists.js";
 import { checksOf } from "./parts/checks.js";
-import { promotes } from "./parts.js";
+import { candidates, promotes } from "./parts.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { offers } from "./offers.js";
 import { troubled, why } from "./rows.js";
-import { el, plural, short } from "./words.js";
+import { el, short } from "./words.js";
 
 export function destinations(data) {
   const stages = data.stages.filter(s => s.environment);
@@ -51,7 +51,7 @@ function destination({ stage: s, requires, offer: o }) {
     el("p", "", el("b", "", s.target ? `Checks on ${short(s.target)}` : "Environment checks")),
     checksOf(s.checks) ?? el("p", "detail", "No results yet"),
     el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement)));
-  const other = e.running && e.deploys ? promotes(el("button", "fold", "Versions"), o, e.running, "other") : null;
+  const other = e.running && e.deploys ? promotes(el("button", "fold", "Other versions"), o, e.running, "other") : null;
   return el("section", "environment",
     line("div", { sign: dot(look), heading: true, title: s.name, loud: true, time: states[s.state], by: [live, tagged, !e.deploys && "Deployed externally"].filter(Boolean).join(" · ") }),
     el("div", "versions",
@@ -61,7 +61,7 @@ function destination({ stage: s, requires, offer: o }) {
       ...(e.held ?? []).map(waits),
       o.news ? el("p", "why", o.news) : null,
       o.caution ? el("p", "caution", o.caution) : null,
-      ...o.from.map(f => promotes(el("button", "fold", f.hotfix ? `Review hotfix ${short(f.commit)}` : `Review release ${short(f.commit)} · ${plural(f.newer)}`), o, f.commit, f.name)),
+      ...candidates(o, true),
       o.rest ? el("p", "detail", o.rest) : null,
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, other)));
 }
