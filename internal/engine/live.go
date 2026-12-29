@@ -99,12 +99,13 @@ type SearchStatus struct {
 // reporter publishes a report whenever it changes, without holding up the work
 // it describes. A nil reporter does nothing.
 type reporter struct {
-	mu     sync.Mutex
-	stage  string
-	shared bool
-	report Report
-	wake   chan struct{}
-	events *recorder
+	mu         sync.Mutex
+	stage      string
+	shared     bool
+	report     Report
+	unreadable bool // preserve a report whose disproofs we could not load
+	wake       chan struct{}
+	events     *recorder
 }
 
 func (r *reporter) update(change func(*Report)) {
@@ -117,7 +118,7 @@ func (r *reporter) update(change func(*Report)) {
 	change(&r.report)
 	r.report.Updated = time.Now()
 	events := stageEvents(r.stage, &was, &r.report)
-	if r.recorded() {
+	if !r.unreadable && r.recorded() {
 		if data, err := json.Marshal(r.report); err == nil {
 			events = changing(events, strings.TrimPrefix(protocol.Live, protocol.Root)+r.stage, data)
 		}
@@ -153,7 +154,8 @@ func (r *reporter) open(repo Repo, stage string, shared bool) {
 	if r.stage != "" {
 		return
 	}
-	last, _ := repo.report(stage) // losing old timings is no reason to stop
+	last, err := repo.report(stage)
+	r.unreadable = err != nil
 	r.stage, r.shared = stage, shared
 	r.report.Timings, r.report.Outages, r.report.Error = last.Timings, last.Outages, last.Error
 	r.report.Clean, r.report.Short, r.report.Skipped = last.Clean, last.Short, last.Skipped
@@ -289,10 +291,10 @@ func (t *Trib) startReporting(ctx context.Context) (stop func()) {
 	complained := false
 	send := func(ctx context.Context) {
 		r.mu.Lock()
-		stage, shared, recorded := r.stage, r.shared, r.recorded()
+		stage, shared, skip := r.stage, r.shared, r.unreadable || r.recorded()
 		data, err := json.Marshal(r.report)
 		r.mu.Unlock()
-		if stage == "" || recorded {
+		if stage == "" || skip {
 			return
 		}
 		if err == nil {
