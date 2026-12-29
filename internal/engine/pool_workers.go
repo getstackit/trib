@@ -43,6 +43,8 @@ type Offer struct {
 	// Steps says that it knows never to run a step twice, and Secrets names what it has for them.
 	Steps   bool     `json:"steps,omitempty"`
 	Secrets []string `json:"secrets,omitempty"`
+	// Legacy workers never offer credentials for ordinary checks.
+	CheckSecrets []string `json:"check_secrets,omitempty"`
 	// Elsewhere is how many jobs it runs for other projects now, by what they count as in Take.
 	Elsewhere map[string]int `json:"elsewhere,omitempty"`
 }

@@ -689,6 +689,36 @@ shows the first time, on the machine of whoever declared it. trib.yaml has names
 values. Evidence covers the names in `env`. It cannot tell whether their values or the tools
 installed on a worker have changed.
 
+A check can ask for credentials separately. Update the watcher and workers
+before using `checks.secrets`. Older workers cannot take checks that need them.
+
+```yaml
+checks:
+  fetch:
+    run: ops/test-download
+    env: []
+    secrets: [READ_TOKEN]
+```
+
+The operator must grant the check access in [TRIB_SECRETS_FILE](doc/src/release-script.md#limit-access-on-a-machine).
+For example, on a standalone worker with `TRIB_SECRET_DOWNLOAD` set, use
+
+<!-- not tested: operator policy, outside trib.yaml -->
+```yaml
+- {name: READ_TOKEN, env: DOWNLOAD, checks: [fetch], stage: soak}
+```
+
+Only `fetch` in `soak` gets the value as `READ_TOKEN`. A provider can supply it
+instead. Step grants never apply to checks. Anyone who can change code a check
+runs can use its credentials, including before landing for a first-stage check.
+Use read-only credentials and run only trusted code on that machine.
+
+TRIB starts each such check in a fresh checkout and masks the values it passes
+in the output. It cannot recognize encoded or transformed values. The names
+count toward evidence. Rotating a token alone does not rerun the check.
+These checks cannot use `builds` or `tests`, since external systems and test
+reports could disclose a value.
+
 When a tool version or a non-secret setting affects the result, make it a
 [parameter](#checks-with-parameters) that the command uses.
 
@@ -3066,7 +3096,7 @@ jobs:
 - `trib commit` runs these checks on your own machine as usual, and landing reuses what passed there.
 - The checkout has only the [files](#checking-only-what-a-change-affects) that the check declares.
 - While a check runs, trib shows a link to its log. It gets the text only if the check failed.
-- A check can't have `builds` together with `tests`, `env` or `needs`.
+- A check can't have `builds` together with `tests`, `env`, `secrets` or `needs`.
 - On a public repository, anyone can read the command and its output at GitHub.
 - It makes about 12 requests a minute for each check that runs, out of the 5,000 an hour that GitHub allows.
 - An older trib doesn't know `builds`. With

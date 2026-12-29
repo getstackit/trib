@@ -282,7 +282,7 @@ func TestSecretsAreHidden(t *testing.T) {
 	job := StepJob{Secrets: []string{"LINES", "LONGER"}}
 	for _, chunk := range []int{1, 3, 7, 1000, 1 << 20} {
 		var out bytes.Buffer
-		values, err := secretEnv(t.Context(), job)
+		values, err := secretEnv(t.Context(), job.scheduled())
 		if err != nil {
 			t.Fatal(err)
 		}

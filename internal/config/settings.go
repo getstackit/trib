@@ -22,6 +22,7 @@ var settings = map[string]bool{
 	"checks.run":           false,
 	"checks.files":         true, // it sees all of them
 	"checks.env":           false,
+	"checks.secrets":       false, // a check must get its requested credentials
 	"checks.needs":         false, // it would check something else
 	"checks.limit":         true,
 	"checks.with":          false, // the command would run without them

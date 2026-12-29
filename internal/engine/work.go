@@ -73,10 +73,10 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 	// A machine that starts again is another worker, so that trib watch knows that it was gone.
 	host, _ := os.Hostname()
 	w := &workshop{Trib: t, client: workClient, callFor: workCall, beat: workBeat, speak: workSpeak, password: password, base: strings.TrimSuffix(watcher, "/"),
-		offer: Offer{Name: fmt.Sprintf("%s-%s", host, strings.ToLower(rand.Text()[:6])), Take: take, Most: most, On: thisPlatform, Steps: true, Secrets: local.policy.names("")}}
+		offer: Offer{Name: fmt.Sprintf("%s-%s", host, strings.ToLower(rand.Text()[:6])), Take: take, Most: most, On: thisPlatform, Steps: true, Secrets: local.policy.names(""), CheckSecrets: local.policy.checkNames("")}}
 	if !w.offer.releaseOnly() {
 		w.offer.Merge = mergeTools()
-		if len(w.offer.Secrets) > 0 || len(local.policy) > 0 {
+		if len(w.offer.Secrets) > 0 || local.policy.hasStepSecrets() {
 			w.logger.Warn("Worker with release secrets also accepts checks", "event", "worker.mixed", linef("trib: this worker has release secrets and takes checks. Use -take release=1 to run only steps"))
 		}
 	}

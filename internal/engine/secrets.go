@@ -25,6 +25,7 @@ const secretFile = "TRIB_SECRETS_FILE"
 type secretPolicy map[string]map[string]secretRule // project, then requested name
 
 type secretRule struct {
+	Checks   []string `yaml:"checks"`
 	Stage    string   `yaml:"stage"`
 	Provider string   `yaml:"provider"`
 	Ref      string   `yaml:"ref"`
@@ -60,7 +61,8 @@ func loadSecretPolicy() (secretPolicy, error) {
 	for i, r := range rules {
 		if r.Project != "" && !cfg.ValidName(r.Project) || r.Stage != "" && !cfg.ValidName(r.Stage) ||
 			!secretKey.MatchString(r.Name) ||
-			!r.validSource() || len(r.Steps) == 0 ||
+			!r.validSource() || len(r.Steps)+len(r.Checks) == 0 ||
+			slices.ContainsFunc(r.Checks, func(check string) bool { return !cfg.ValidName(check) }) ||
 			slices.ContainsFunc(r.Steps, func(step string) bool { return !cfg.ValidName(step) }) {
 			return nil, fmt.Errorf("invalid rule %d in %s", i+1, secretFile)
 		}
@@ -80,7 +82,7 @@ func (p secretPolicy) names(project string) (names []string) {
 		return secretNames()
 	}
 	for name, rule := range p[project] {
-		if rule.available() {
+		if len(rule.Steps) > 0 && rule.available() {
 			names = append(names, name)
 		}
 	}
@@ -88,9 +90,46 @@ func (p secretPolicy) names(project string) (names []string) {
 	return names
 }
 
+func (p secretPolicy) checkNames(project string) (names []string) {
+	for name, rule := range p[project] {
+		if len(rule.Checks) > 0 && rule.available() {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func (p secretPolicy) hasStepSecrets() bool {
+	for _, rules := range p {
+		for _, r := range rules {
+			if len(r.Steps) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (j Job) secretNames() []string {
+	if s, ok := j.step(); ok {
+		return s.Secrets
+	}
+	c, _ := j.check()
+	return c.Secrets
+}
+
+func (r secretRule) allows(j Job) bool {
+	allowed, stage := r.Checks, string(j.Kind)
+	if step, ok := j.step(); ok {
+		allowed, stage = r.Steps, step.Stage
+	}
+	return (r.Stage == "" || r.Stage == stage) && slices.Contains(allowed, string(j.Check))
+}
+
 // A hosted watcher receives its project name from the host. A worker keeps its startup policy with the offer it made.
-func secretEnv(ctx context.Context, job StepJob) (resolvedSecrets, error) {
-	if len(job.Secrets) == 0 {
+func secretEnv(ctx context.Context, job Job) (resolvedSecrets, error) {
+	if len(job.secretNames()) == 0 {
 		return nil, nil
 	}
 	p, err := loadSecretPolicy()
@@ -100,18 +139,18 @@ func secretEnv(ctx context.Context, job StepJob) (resolvedSecrets, error) {
 	return p.resolve(ctx, os.Getenv(SecretProjectVariable), job)
 }
 
-func (p secretPolicy) resolve(ctx context.Context, project string, job StepJob) (resolvedSecrets, error) {
+func (p secretPolicy) resolve(ctx context.Context, project string, job Job) (resolvedSecrets, error) {
 	// Authorize the whole request before asking any provider to issue a credential.
-	if p != nil {
-		for _, name := range job.Secrets {
+	if p != nil || !job.isStep() {
+		for _, name := range job.secretNames() {
 			r, ok := p[project][name]
-			if !ok || r.Stage != "" && r.Stage != job.Stage || !slices.Contains(r.Steps, string(job.Check)) {
+			if !ok || !r.allows(job) {
 				return nil, fmt.Errorf("%s cannot use %s on this machine", job.Check, name)
 			}
 		}
 	}
 	var env resolvedSecrets
-	for _, name := range job.Secrets {
+	for _, name := range job.secretNames() {
 		r := secretRule{Env: name}
 		if p != nil {
 			r = p[project][name]

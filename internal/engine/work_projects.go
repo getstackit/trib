@@ -144,6 +144,7 @@ func (c *crew) shop(name string) (*workshop, error) {
 	own := *c.backend.(*Local)
 	own.project = name
 	w.offer.Secrets = own.policy.names(name)
+	w.offer.CheckSecrets = own.policy.checkNames(name)
 	own.repo, own.trees, own.first = repo, new(sync.Mutex), newDemand()
 	w.Trib = newTrib(repo, &own, c.out)
 	w.logger = w.logger.With(slog.String("project", name))

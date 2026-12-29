@@ -69,11 +69,12 @@ type CheckJob struct {
 }
 
 type checkPolicy struct {
-	Keep   bool // may start from a previous checkout
-	Once   bool // accept a failure in a reused checkout
-	Forget bool // invalidate previous checkouts before starting
-	Tests  string
-	Muted  []string
+	Secrets []string
+	Keep    bool // may start from a previous checkout
+	Once    bool // accept a failure in a reused checkout
+	Forget  bool // invalidate previous checkouts before starting
+	Tests   string
+	Muted   []string
 	// Sure has a job that failed run again from nothing, whatever it began with, so that a
 	// fluke doesn't count.
 	Sure bool
@@ -84,8 +85,7 @@ type checkPolicy struct {
 	attempts   *LocalRetries // private to this commit check
 }
 
-// StepJob has effects outside its checkout. Only steps receive secrets
-// or leave values for other jobs. They cannot opt into check retries.
+// StepJob has effects outside its checkout. Only steps leave values for other jobs. They cannot opt into check retries.
 type StepJob struct {
 	jobCommand
 	stepPolicy
@@ -366,7 +366,7 @@ func (j CheckJob) tolerates(res Result) bool {
 
 // runOnce runs a job where it left off, if it may, and otherwise from nothing.
 func (l *Local) runOnce(ctx context.Context, job CheckJob, out io.Writer, res *Result) error {
-	if job.Keep {
+	if job.Keep && len(job.Secrets) == 0 {
 		start := time.Now()
 		k, err := l.keep(ctx, job)
 		res.Setup = time.Since(start)
@@ -469,15 +469,15 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	var secrets resolvedSecrets
 	var err error
 	if l.policy != nil {
-		secrets, err = l.policy.resolve(limited, l.project, step)
+		secrets, err = l.policy.resolve(limited, l.project, job)
 	} else {
-		secrets, err = secretEnv(limited, step)
+		secrets, err = secretEnv(limited, job)
 	}
 	if err != nil {
 		return err
 	}
 	hide := secrets.mask(out)
-	if isStep {
+	if isStep || len(secrets) > 0 {
 		out = hide
 	}
 	cmd := l.command(limited, dir, out, shell[0], shell[1:]...)
@@ -510,10 +510,14 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		cmd.Env = append(cmd.Env, "TMPDIR="+dir, "GOTMPDIR="+dir, "GOMAXPROCS="+strconv.Itoa(cpus))
 	}
 	given := filepath.Join(temp, "gives")
+	cmd.Env = append(cmd.Env, secrets...)
 	if isStep {
-		cmd.Env = append(append(cmd.Env, secrets...), givesVariable+"="+given)
+		cmd.Env = append(cmd.Env, givesVariable+"="+given)
 	}
 	check, _ := job.check()
+	if len(check.Secrets) > 0 && check.Tests != "" {
+		return errors.New("cannot collect test reports from a check with secrets")
+	}
 	res.Tests = nil
 	if check.Tests != "" {
 		if err := clearReports(dir, check.Tests); err != nil {

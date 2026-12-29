@@ -34,11 +34,18 @@ func (o Offer) releaseOnly() bool {
 
 // trusted says whether a worker may have a job. An older one would run a step that failed again.
 func (o Offer) trusted(job Job) bool {
-	step, ok := job.step()
+	_, ok := job.step()
 	if o.releaseOnly() && (!ok || job.Kind != cfg.ReleaseKind) {
 		return false
 	}
-	return !ok || o.Steps && !slices.ContainsFunc(step.Secrets, func(name string) bool { return !slices.Contains(o.Secrets, name) })
+	allowed := o.CheckSecrets
+	if ok {
+		if !o.Steps {
+			return false
+		}
+		allowed = o.Secrets
+	}
+	return !slices.ContainsFunc(job.secretNames(), func(name string) bool { return !slices.Contains(allowed, name) })
 }
 
 // readGiven reads what a step left in its file, as lines of name=value.
@@ -88,11 +95,11 @@ func gaveAll(given map[string]string, names []string) error {
 }
 
 func wants(j Job) string {
-	job, _ := j.step()
-	if len(job.Secrets) == 0 {
+	names := j.secretNames()
+	if len(names) == 0 {
 		return ""
 	}
-	return " and has " + strings.Join(job.Secrets, ", ")
+	return " and has " + strings.Join(names, ", ")
 }
 
 // mask keeps secrets out of what a step prints. It passes on whole lines, so that a secret
@@ -252,7 +259,7 @@ func (t *Trib) stepOnWorker(ctx context.Context, job StepJob, step cfg.WorkerCom
 // stepHere runs an installed program on this machine. Unlike an adapter it gets only the
 // secrets that it names.
 func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram, vars []string, out io.Writer) (res Result, err error) {
-	secrets, err := secretEnv(ctx, job)
+	secrets, err := secretEnv(ctx, job.scheduled())
 	if err != nil {
 		return res, err
 	}
