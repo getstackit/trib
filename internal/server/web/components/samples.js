@@ -244,6 +244,7 @@ export const states = {
     production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
     production.environment.held = [{ service: "shop", commit: at(0), url: "https://example.com/deployments/1" }];
   }),
+  stable: () => snapshot((d, { production }) => { production.environment.asks = ["stable_version"]; }),
   versioned: () => snapshot((d, { production }) => { production.environment.asks = ["version", "train"]; }),
   healthy: () => snapshot(),
   // Most checks passed on the work itself, so only one had to run again.

@@ -48,7 +48,15 @@ with ordinary Git commits, mise tasks and GitHub pull requests.
 
 ### Install the CLI
 
-Use Go on Linux or macOS with Git 2.38 or newer.
+Use Linux or macOS with Git 2.38 or newer. Starting with v0.3.0, Homebrew installs the
+stable CLI and all its adapters together.
+
+```sh
+brew install getstackit/tap/trib
+trib --version
+```
+
+Use `brew upgrade trib` for later releases. To follow development with Go, run
 
 ```sh
 go install github.com/getstackit/trib@main
@@ -3598,6 +3606,27 @@ thing that happens. Checks take no real time, only git does. The same seed gives
 simulation, so a failure prints the command that repeats it. With workers or a production,
 several things happen in the same moment and their order can differ, so it may take a few
 tries. The log of the one that failed is kept.
+
+## Releasing trib
+
+1. Keep upgrade instructions in `RELEASES.md` under a heading such as `## 0.3.0`.
+   The watcher needs GitHub Contents write and Actions read access. Give this repository's
+   Actions secret `HOMEBREW_TAP_GITHUB_TOKEN` Contents write access to `getstackit/homebrew-tap` alone.
+2. After production passes, open **Environments**, choose **Review release** for **release**,
+   enter the stable version, check the commit and confirm. For the first release use a production
+   commit that includes this workflow, the updated watcher and the dashboard.
+3. The tag starts the Release workflow. It publishes both images, then GoReleaser publishes the
+   binaries, checksums and upgrade instructions on GitHub. After testing the formula on Linux
+   and macOS, the workflow updates the tap. Follow its progress from the promotion review.
+4. If a distribution job fails, rerun the failed jobs on GitHub. Once they pass, repeat the
+   promotion with the same version and commit if TRIB reported a failure. Never move the tag.
+
+After confirmation the `promoted` hook adds up to 20 recent changes and a comparison link to
+the GitHub release. If it fails, take the promotion id from `trib releases -json release`.
+With `trib` on PATH, a current clone of `getstackit/trib` and a GitHub login that can edit
+the release, retry only the notes with
+`GH_TOKEN="$(gh auth token)" go run ./adapters/internal/trib-hook-release-notes -retry ID`.
+An existing summary is left alone.
 
 ## Developing trib
 

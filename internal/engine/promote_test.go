@@ -516,6 +516,9 @@ func TestRefusalDuringDeployment(t *testing.T) {
 			if rep.answer(id).State != PromotionStateRefused || rep.answer(original.ID).State != PromotionStateDeploying {
 				t.Fatalf("after refusal: %+v", rep.Past)
 			}
+			if busy, err := p.deploying("production"); err != nil || !busy {
+				t.Errorf("hotfixes should still wait after the refusal, busy %t, error %v", busy, err)
+			}
 			want := PromotionStateDone
 			if replace {
 				a.asks(first, first)
@@ -528,6 +531,9 @@ func TestRefusalDuringDeployment(t *testing.T) {
 			}
 			if replace && (rep.Past[0].State != PromotionStateDone || !strings.Contains(rep.answer(original.ID).Why, "instead")) {
 				t.Errorf("replacement: %+v", rep.Past)
+			}
+			if busy, err := p.deploying("production"); err != nil || busy {
+				t.Errorf("hotfixes should be free to land now, busy %t, error %v", busy, err)
 			}
 			if !p.changedSince(Stage{Name: "production", Deploy: []string{"test"}}, original.Accepted) {
 				t.Error("the environment did not notice the deployment")

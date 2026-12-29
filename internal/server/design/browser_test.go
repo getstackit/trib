@@ -27,7 +27,7 @@ type browser struct {
 	limit *time.Timer
 }
 
-// patience is how long one page may take.
+// patience is how long one page may go without getting further.
 const patience = time.Minute
 
 // grace is how long it may still take once a script in it failed.
@@ -225,19 +225,29 @@ func (b *browser) faults(url string, width, height int) ([]string, error) {
 	if err := b.navigate(url); err != nil {
 		return nil, err
 	}
-	end, waiting := time.Now().Add(patience/2), false
+	end, waiting, reached := time.Now().Add(patience/2), false, ""
 	for ; time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		var said struct {
 			Result struct {
-				Value *[]string `json:"value"`
+				Value struct {
+					Faults  *[]string `json:"faults"`
+					Reached string    `json:"reached"`
+				} `json:"value"`
 			} `json:"result"`
 		}
 		if err := b.call(b.tab, "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `
-			document.documentElement?.dataset.faults == null ? null : [...document.querySelectorAll("#faults li")].map(li => li.textContent)`}, &said); err != nil {
+			({ reached: document.documentElement?.dataset.reached ?? "",
+				faults: document.documentElement?.dataset.faults == null ? null : [...document.querySelectorAll("#faults li")].map(li => li.textContent) })`}, &said); err != nil {
 			return nil, err
 		}
-		if said.Result.Value != nil {
-			return *said.Result.Value, nil
+		if said.Result.Value.Faults != nil {
+			return *said.Result.Value.Faults, nil
+		}
+		// The page with all parts takes over 30 s on a busy worker. It says how far it is, so
+		// only one that got stuck runs out of time.
+		if now := said.Result.Value.Reached; now != reached && !waiting {
+			reached, end = now, time.Now().Add(patience/2)
+			b.limit.Reset(patience)
 		}
 		// A page whose script can't load never says anything. One that is only broken in part
 		// still lists what it found, so it gets a moment for that.

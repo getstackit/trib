@@ -159,18 +159,19 @@ func (h *hotfixer) tend(ctx context.Context, config *Config, ref string, stage S
 	return busy, errors.Join(err, s.publish(ctx))
 }
 
-// deploying says whether a promotion of a stage is under way.
+// Hotfixes wait for the active deployment even when a newer request was
+// refused. A fresh request also gets a chance to be accepted first.
 func (t *Trib) deploying(stage string) (bool, error) {
 	id, asked, err := t.asked(stage)
-	if err != nil || id == "" {
+	if err != nil {
 		return false, err
 	}
 	rep, err := t.repo.promotions(stage)
 	if err != nil {
 		return false, err
 	}
-	now := rep.answer(id)
-	return now.Ended == nil && (now.ID != "" || time.Since(asked.Time) < AskFresh), nil
+	pending := id != "" && rep.answer(id).ID == "" && time.Since(asked.Time) < AskFresh
+	return rep.active() != nil || pending, nil
 }
 
 // advancesHotfix keeps the branch when deployment moves forward along

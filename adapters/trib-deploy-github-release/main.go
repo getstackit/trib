@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"strings"
 
+	"golang.org/x/mod/semver"
+
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/adapters/internal/github"
 )
@@ -58,6 +60,13 @@ func failed(format string, args ...any) (adapter.DeployAnswer, error) {
 // deploy is asked again and again until it is done, so it only does what is still missing.
 func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a adapter.DeployAnswer, err error) {
 	tag := strings.TrimSpace(req.With["version"])
+	value, stable := req.With["stable_version"]
+	if stable {
+		tag = "v" + strings.TrimPrefix(strings.TrimSpace(value), "v")
+		if !semver.IsValid(tag) || semver.Canonical(tag) != tag || semver.Prerelease(tag) != "" || strings.Count(tag, ".") != 2 {
+			return failed("enter a stable version such as 1.4.0 or v1.4.0")
+		}
+	}
 	switch {
 	case tag == "":
 		return failed("it needs a version: add asks: [version] to the stage in trib.yaml")
@@ -67,6 +76,23 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	commit, err := tagged(ctx, r, tag)
 	switch {
 	case errors.Is(err, github.ErrNotFound):
+		if stable {
+			var last release
+			if err := r.Get(ctx, "/releases/latest", &last); err != nil && !errors.Is(err, github.ErrNotFound) {
+				return a, err
+			}
+			if semver.Compare(tag, last.Tag) <= 0 {
+				return failed("%s must be newer than %s", tag, last.Tag)
+			}
+			// The release can be public while its distribution jobs are still running.
+			// Verify access before making an irreversible tag.
+			if err := r.Get(ctx, "/actions/runs?per_page=1", nil); err != nil {
+				if errors.Is(err, github.ErrForbidden) || errors.Is(err, github.ErrNotFound) {
+					return failed("stable releases need read access to GitHub Actions")
+				}
+				return a, err
+			}
+		}
 		if err := makeTag(ctx, r, tag, req.Commit); err != nil {
 			return a, fmt.Errorf("making the tag %s: %w", tag, err)
 		}
@@ -79,6 +105,10 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	busy, known, err := workflows(ctx, r, tag, &a)
 	if err != nil || a.State == adapter.Failed || busy {
 		return a, err
+	}
+	if stable && !known {
+		a.Why = "waiting for the workflow for " + tag + " (needs Actions read access)"
+		return a, nil
 	}
 	var made release
 	err = r.Get(ctx, "/releases/tags/"+url.PathEscape(tag), &made)
