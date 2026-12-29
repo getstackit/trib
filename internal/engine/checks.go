@@ -155,9 +155,10 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		mu.Lock()
 		last, seen := t.history.passed[c.key]
 		mu.Unlock()
-		if seen && !t.muted(c.name, last.muted) {
-			seen = false
-			c.miss = "the earlier pass depended on an expired mute"
+		if seen {
+			if miss := t.passProblem(c, last.on, last.muted); miss != "" {
+				seen, c.miss = false, miss
+			}
 		}
 		// Unless it turned out that this check can pass when it shouldn't.
 		distrusted := t.doubts(c)
@@ -230,7 +231,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				}
 				defer lock.Close()
 				history, err := t.repo.remembered()
-				if last, ok := history.passed[c.key]; err == nil && ok && t.muted(c.name, last.muted) {
+				if last, ok := history.passed[c.key]; err == nil && ok && t.passProblem(c, last.on, last.muted) == "" {
 					mu.Lock()
 					trailers[i] = history.trailer(c)
 					fmt.Fprintf(t.out, "  skip  %-12s passed in another local check, in %s\n", c.name, round(last.took))

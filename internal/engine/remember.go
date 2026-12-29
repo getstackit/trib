@@ -163,5 +163,5 @@ func (t *Trib) cachedTrailers(config *Config, stage Stage, history checkHistory,
 
 func (t *Trib) canCarry(history checkHistory, c plannedCheck) bool {
 	p, ok := history.passed[c.key]
-	return ok && p.on != "" && t.muted(c.name, p.muted) && !t.doubts(c)
+	return ok && p.on != "" && t.passProblem(c, p.on, p.muted) == "" && !t.doubts(c)
 }

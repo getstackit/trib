@@ -100,7 +100,33 @@ func TestWorkersSayWhatTheyAre(t *testing.T) {
 	p.register(Offer{Name: "one", Most: 1, On: elsewhere, Take: map[string]int{"fast": 1}}, make(chan attemptID, 1))
 	of("fast", elsewhere)
 	of("soak", thisPlatform)
+	p.register(Offer{Name: "steps", Most: 1, On: elsewhere, Take: map[string]int{"release": 1}, Steps: true}, make(chan attemptID, 1))
+	of("release", thisPlatform) // an ordinary check cannot run on the dedicated worker
 	if s := p.status().String(); !strings.Contains(s, "one on plan9/mips takes fast=1") || !strings.Contains(s, "old takes other=1") {
 		t.Error(s)
+	}
+}
+
+func TestWatcherRechecksPlatformOfRememberedPass(t *testing.T) {
+	f := newFixture(t)
+	f.decide()
+	head := f.git("rev-parse", "HEAD")
+	cfg, err := f.repo.config(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks, err := f.planChecks(cfg, cfg.Stages[0], head, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, anywhere := range []bool{true, false} {
+		checks[0].Anywhere = anywhere
+		f.history.recordPass(checks[0].key, pastPass{on: elsewhere, took: time.Second})
+		if _, err := f.runChecks(t.Context(), head, checks, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.ran(); (got == "") != anywhere {
+			t.Errorf("anywhere=%t, ran %q", anywhere, got)
+		}
 	}
 }

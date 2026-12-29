@@ -223,7 +223,7 @@ func (e *earlyCheck) pass(ctx context.Context, t *Trib, c plannedCheck) (Result,
 	case <-e.done:
 	}
 	res := e.result
-	if !res.Passed() || res.on == "" || time.Since(e.started) > 30*time.Minute || t.doubts(c) || !c.acceptsPlatform(res.on, platformsOf(t.backend, c.kind)) {
+	if !res.Passed() || res.on == "" || time.Since(e.started) > 30*time.Minute || t.doubts(c) || t.passProblem(c, res.on, res.Muted) != "" {
 		return Result{}, false
 	}
 	return res, true

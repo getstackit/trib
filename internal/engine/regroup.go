@@ -57,7 +57,7 @@ func (l *lander) reuseGroupPasses(checks []plannedCheck) {
 		if _, seen := l.history.passed[c.key]; seen || l.history.failed[c.key].count != 0 || l.doubts(c) {
 			continue
 		}
-		if !c.acceptsPlatform(p.pass.on, platformsOf(l.backend, c.kind)) {
+		if l.passProblem(c, p.pass.on, p.pass.muted) != "" {
 			continue
 		}
 		l.history.recordPass(c.key, p.pass)

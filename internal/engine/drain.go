@@ -103,6 +103,9 @@ func (l *lander) recoverChecks(a *attempt, checks []plannedCheck) *interruptedBa
 	for _, c := range checks {
 		if took, ok := saved.Passed[c.key]; ok && took >= 0 && !l.doubts(c) {
 			p := saved.pass(c.key)
+			if l.passProblem(c, p.on, p.muted) != "" {
+				continue
+			}
 			l.history.recordPass(c.key, p)
 			l.recovered[c.key] = true
 			accepted.keep(c.key, p)
