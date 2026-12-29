@@ -48,6 +48,12 @@ type marker struct {
 	first       *First             // what it says about its priority
 }
 
+// A branch made by the stack adapter is already on the forge. TRIB can
+// replace its request, but must leave its branch and any announcement alone.
+func (m marker) pushesBranch() bool {
+	return m.stack == nil || !m.stack.Combines
+}
+
 // stackTrailer has the stack that a request lands at once, for whoever checks or shows it.
 const stackTrailer = "Trib-Stack"
 
@@ -178,6 +184,7 @@ type submission struct {
 	Base   git.Revision
 	Branch git.BranchName
 	Title  string
+	Stack  *adapter.StackPlan
 	Warn   bool // about conflicts, before handing it over, and stop if it can't land with them
 	Anyway bool // even if it can't
 	Below  bool // with what it is built on, even if nobody handed that over
@@ -257,21 +264,25 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 			}
 		}
 	}
-	name := branch
-	if m.id != "" {
-		name = m.name
-	} else if slices.ContainsFunc(keep, func(m marker) bool { return m.name == branch }) {
-		name = earlierName(branch, head)
+	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id}
+	if request.pushesBranch() {
+		request.notice = notice
+		if m.id != "" {
+			request.name = m.name
+		} else if slices.ContainsFunc(keep, func(m marker) bool { return m.name == branch }) {
+			request.name = earlierName(branch, head)
+		}
+		if request.name != branch {
+			trailers = append(trailers, branchTrailer+": "+branch+"\n")
+		}
 	}
-	if name != branch {
-		trailers = append(trailers, branchTrailer+": "+branch+"\n")
-	}
-	request := marker{name: name, head: head, title: title, branch: branch, notice: notice}
 	if err := t.publishRequest(ctx, target, request, trailers...); err != nil {
 		return "", err
 	}
 	state.published = true
-	fmt.Fprintf(t.out, "handed over %s, to land on %s\n", branch, target)
+	if request.pushesBranch() {
+		fmt.Fprintf(t.out, "handed over %s, to land on %s\n", branch, target)
+	}
 	return head, nil
 }
 
@@ -279,6 +290,13 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 // pull request already exists on the forge. Only its exact prior marker
 // may be replaced, and its branch must never be pushed here.
 func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) error {
+	if m.stack != nil {
+		trailer, err := stackOnRequest(*m.stack)
+		if err != nil {
+			return err
+		}
+		trailers = append(trailers, trailer)
+	}
 	title := strings.Join(strings.Fields(m.title), " ")
 	for _, proof := range t.localProofs(m.head, target) {
 		trailers = append(trailers, proof+"\n")
@@ -317,12 +335,10 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 			return err
 		}
 		var tx git.Transaction
-		if m.stack != nil && m.stack.Combines {
-			if old != "" && RequestID(old) != m.id {
-				return errors.New("the stack request has been replaced")
-			}
-		} else {
+		if m.pushesBranch() {
 			tx = append(tx, git.Advance(git.Branch(m.branch), m.head))
+		} else if old != "" && RequestID(old) != m.id {
+			return errors.New("the stack request has been replaced")
 		}
 		tx = append(tx, git.Update(place.remote, old, id))
 		if a := m.notice; a != nil {
