@@ -109,6 +109,9 @@ func (t *Reader) stepKey(plan *Config, name, commit string, given map[string]str
 	step := plan.Steps[name]
 	command := step.Input()
 	script := command.Script()
+	if step.RunsOn != "" {
+		script += fmt.Sprintf("\n# runs_on %q secrets %q", step.RunsOn, step.Secrets)
+	}
 	in, err := t.input(plannedCheck{name: name, Run: script, Mise: command.Mise, Files: command.Files}, commit)
 	if err != nil {
 		return "", err

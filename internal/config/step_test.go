@@ -226,3 +226,17 @@ func TestWhatAStageAsksForNeedsAStepThatHearsIt(t *testing.T) {
 		}
 	}
 }
+
+func TestRunsOnForSteps(t *testing.T) {
+	for _, s := range []string{"run: ship, runs_on: ../x", "run: ship, runs_on: box, gives: [url]", "use: deploy, runs_on: box", "run: ship, runs_on: box, on: worker"} {
+		if _, err := Parse(withSteps("publish", "  publish: {"+s+"}\n")); err == nil {
+			t.Errorf("accepted %s", s)
+		}
+	}
+	for _, worker := range []string{"box", "default"} {
+		c, err := Parse(withSteps("publish", "  publish: {run: ship, runs_on: "+worker+", secrets: [KEY]}\n"))
+		if err != nil || (c.Steps["publish"].RunsOn == "") != (worker == "default") {
+			t.Fatal(worker, err)
+		}
+	}
+}

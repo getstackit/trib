@@ -38,7 +38,7 @@ func (a *actions) start(t *testing.T) (build, *bytes.Buffer) {
 			h(w, r)
 		})
 	}
-	handle("POST /actions/workflows/trib-check.yml/dispatches", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /actions/workflows/trib-run.yml/dispatches", func(w http.ResponseWriter, r *http.Request) {
 		if a.refuses != 0 {
 			http.Error(w, `{"message": "no"}`, a.refuses)
 			return
@@ -83,15 +83,15 @@ func (a *actions) start(t *testing.T) (build, *bytes.Buffer) {
 func one(status, setup, check, conclusion string) string {
 	return fmt.Sprintf(`{"id": 9, "status": %q, "created_at": "2026-12-29T10:00:00Z", "started_at": "2026-12-29T10:00:07Z",
 		"conclusion": "failure", "labels": ["ubuntu-latest"], "steps": [{"name": "Tools", "status": "completed", "conclusion": %q},
-		{"name": "Check", "status": %q, "conclusion": %q, "started_at": "2026-12-29T10:00:20Z", "completed_at": "2026-12-29T10:01:20Z"}]}`, status, setup, check, conclusion)
+		{"name": "Run", "status": %q, "conclusion": %q, "started_at": "2026-12-29T10:00:20Z", "completed_at": "2026-12-29T10:01:20Z"}]}`, status, setup, check, conclusion)
 }
 
 const (
 	waits   = `{"id": 9, "status": "queued", "created_at": "2026-12-29T10:00:00Z", "started_at": null}`
-	failing = "\ufeff2026-12-29T10:00:00.1234567Z ##[group]Run echo \"trib: the check starts here\"\n" +
-		"2026-12-29T10:00:00.1234567Z echo \"trib: the check starts here\"\n" +
+	failing = "\ufeff2026-12-29T10:00:00.1234567Z ##[group]Run echo \"trib: the job starts here\"\n" +
+		"2026-12-29T10:00:00.1234567Z echo \"trib: the job starts here\"\n" +
 		"2026-12-29T10:00:00.1234567Z ##[endgroup]\n" +
-		"2026-12-29T10:00:20.1234567Z trib: the check starts here\n" +
+		"2026-12-29T10:00:20.1234567Z trib: the job starts here\n" +
 		"2026-12-29T10:00:21.1234567Z --- FAIL: TestIt\n" +
 		"2026-12-29T10:00:21.1234567Z\n" +
 		"2026-12-29T10:00:22.1234567Z FAIL\n" +
@@ -99,7 +99,7 @@ const (
 		"2026-12-29T10:00:24.1234567Z Post job cleanup.\n"
 )
 
-var question = adapter.ExecRequest{Target: "main", Check: "test", Commit: "abc", Command: "go test ./...", Began: "2026-12-29T09:00:00Z"}
+var question = adapter.ExecRequest{Kind: "check", Target: "main", Check: "test", Commit: "abc", Command: "go test ./...", Began: "2026-12-29T09:00:00Z"}
 
 func TestChecksThatEnd(t *testing.T) {
 	running := one("in_progress", "success", "in_progress", "")
@@ -144,7 +144,7 @@ func TestNoAnswer(t *testing.T) {
 		why       string
 		cancelled bool
 	}{
-		"no workflow":       {&actions{refuses: 404}, "trib-check.yml", false},
+		"no workflow":       {&actions{refuses: 404}, "trib-run.yml", false},
 		"no permission":     {&actions{refuses: 403}, "write access to actions", false},
 		"setup fails":       {&actions{jobs: []string{one("completed", "failure", "completed", "skipped")}}, `"Tools" failed`, false},
 		"somebody stops it": {&actions{jobs: []string{one("completed", "success", "completed", "cancelled")}}, "before the check was done", false},
@@ -193,5 +193,19 @@ func TestPlatform(t *testing.T) {
 		if got := platform(strings.Fields(labels)); got != want {
 			t.Errorf("%s: %q, not %q", labels, got, want)
 		}
+	}
+}
+
+func TestStepUsesWorkflowCredentials(t *testing.T) {
+	a := &actions{jobs: []string{one("completed", "success", "completed", "failure")}, log: fmt.Sprintf(failing, 75)}
+	b, log := a.start(t)
+	q := question
+	q.Kind, q.Stage, q.Secrets = "step", "release", []string{"TOKEN", "TAP"}
+	got, err := b.run(t.Context(), q)
+	if err != nil || got.Passed || got.Untold || strings.Contains(log.String(), "FAIL") {
+		t.Fatalf("step returned %+v %v", got, err)
+	}
+	if in := a.inputs; in["kind"] != "step" || in["stage"] != "release" || in["secret_names"] != "TOKEN,TAP" {
+		t.Fatal(in)
 	}
 }

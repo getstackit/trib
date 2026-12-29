@@ -238,15 +238,18 @@ func Workers(answer func(context.Context, WorkersRequest) (WorkersAnswer, error)
 	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "workers", answer) })
 }
 
-// ExecRequest asks another system to run a check, and to wait for the answer. That can take as
+// ExecRequest asks an on-demand worker to run a check or step, and to wait for the answer. That can take as
 // long as Within, in place of the usual 30 seconds. What the adapter prints to standard error is the
 // check's output. On SIGTERM it has to stop what it started, because nobody wants the answer.
 type ExecRequest struct {
-	Version int    `json:"version"`
-	Ask     string `json:"ask"`    // "exec"
-	Remote  string `json:"remote"` // the git remote that has the commit
-	Target  string `json:"target"` // the branch that trib watches
-	Check   string `json:"check"`  // its name in trib.yaml
+	Version int      `json:"version"`
+	Ask     string   `json:"ask"`    // "exec"
+	Remote  string   `json:"remote"` // the git remote that has the commit
+	Target  string   `json:"target"` // the branch that trib watches
+	Check   string   `json:"check"`  // job name in trib.yaml
+	Kind    string   `json:"kind"`   // check or step
+	Stage   string   `json:"stage"`
+	Secrets []string `json:"secrets,omitempty"` // names only, resolved by the workflow
 	// Commit has only the files that the check may see. It is on no branch, and Ref leads to it
 	// until there is an answer.
 	Commit  string `json:"commit"`
@@ -263,7 +266,7 @@ type ExecRequest struct {
 }
 
 // ExecAnswer says how the command went. If something else went wrong there, that is an error
-// and not a check that failed. Workers then run it instead.
+// and leaves the outcome unknown.
 type ExecAnswer struct {
 	Passed bool `json:"passed"`
 	Late   bool `json:"late,omitempty"`   // it was stopped at its limit

@@ -333,7 +333,7 @@ A check in `trib.yaml` can name an adapter: `runs_on: github` has `trib watch` r
 a build system that a team already has.
 
 ```json
-{"version": 1, "ask": "exec", "remote": "origin", "target": "main", "check": "integration",
+{"version": 1, "ask": "exec", "remote": "origin", "target": "main", "kind": "check", "stage": "fast", "check": "integration",
  "commit": "5db743e8…", "ref": "refs/trib/builds/1798560000-k3v9x2ab", "command": "go test ./integration/...",
  "began": "2026-12-29T17:00:00Z", "fresh": false, "limit": 1800, "within": 2700}
 ```
@@ -346,7 +346,16 @@ Run `command` with `sh -c` at the top of a checkout of `commit`, with `began` in
 is on no branch. It has only the files that the check may see, and `ref` leads to it on the remote
 until you answer. If `fresh` is true, use nothing that earlier runs left.
 
-A build takes minutes, so the rules above need two additions:
+The same request runs a step with `kind: step`. The field `check` holds its
+name and `stage` is empty when it is shared. Dispatch exactly once and report
+uncertainty as an error. TRIB records an unknown outcome for a lost response,
+timeout or indeterminate answer. The operator checks the external job before retrying.
+
+`secrets` lists the credential names that the worker must provide. Never accept
+a credential value through the request. The workflow must authorize the job
+and requested names before it supplies credentials. Withhold private logs.
+
+A job takes minutes, so the rules above need two additions:
 
 - `within` says how many seconds the adapter has. It keeps running until there is an answer,
   and follows the build by itself. What it prints to standard error is the check's output.

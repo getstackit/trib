@@ -160,7 +160,7 @@ stages:
     promotion:
       required: [proven-landing]
     asks: [stable_version]
-    notice: [.github/workflows/release.yml, .github/workflows/trib-check.yml, .goreleaser.yaml, script/homebrew, script/check-release, RELEASES.md]
+    notice: [.github/workflows/release.yml, .github/workflows/trib-run.yml, .goreleaser.yaml, script/homebrew, script/check-release, RELEASES.md]
     checks: [release-downloads]
 
 hooks:

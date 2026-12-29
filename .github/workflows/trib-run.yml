@@ -1,15 +1,18 @@
-name: TRIB check
-run-name: TRIB checks ${{ inputs.check }}
+name: TRIB worker
+run-name: TRIB ${{ inputs.kind }} ${{ inputs.check }}
 on:
   workflow_dispatch:
     inputs:
+      kind: {required: true, description: Check or step}
+      stage: {description: Stage name}
+      secret_names: {description: Requested names}
       check: {required: true, description: Name of the release check}
       commit: {required: true, description: Full commit SHA}
       command: {required: true, description: Command from TRIB}
       began: {description: When the check began}
       fresh: {description: Whether to skip caches, default: "false"}
 
-# TRIB may retry checks or run them on another worker. Publishing belongs in release.yml.
+# Only read-only jobs are allowed here. Publishing belongs in release.yml.
 permissions:
   contents: read
 
@@ -21,13 +24,16 @@ jobs:
     steps:
       - name: Accept only release checks for a specific commit
         env:
+          KIND: ${{ inputs.kind }}
+          SECRET_NAMES: ${{ inputs.secret_names }}
           COMMIT: ${{ inputs.commit }}
           CHECK_NAME: ${{ inputs.check }}
           COMMAND: ${{ inputs.command }}
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          case "$CHECK_NAME:$COMMAND" in
-            'release-rehearsal:script/check-release --snapshot'|'release-downloads:script/check-release --published') ;;
+          test -z "$SECRET_NAMES"
+          case "$KIND:$CHECK_NAME:$COMMAND" in
+            'check:release-rehearsal:script/check-release --snapshot'|'step:release-rehearsal:script/check-release --snapshot'|'check:release-downloads:script/check-release --published') ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@v7
@@ -48,12 +54,12 @@ jobs:
         with:
           version: v2.18.0
           install-only: true
-      - name: Check
+      - name: Run
         env:
           TRIB_BEGAN: ${{ inputs.began }}
           CHECK_NAME: ${{ inputs.check }}
         run: |
-          echo "trib: the check starts here"
+          echo "trib: the job starts here"
           case "$CHECK_NAME" in
             release-rehearsal) script/check-release --snapshot ;;
             release-downloads) script/check-release --published ;;

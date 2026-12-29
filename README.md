@@ -715,7 +715,7 @@ Use read-only credentials and run only trusted code on that machine.
 TRIB starts each such check in a fresh checkout and masks the values it passes
 in the output. It cannot recognize encoded or transformed values. The names
 count toward evidence. Rotating a token alone does not rerun the check.
-These checks cannot use a named worker or `tests`, since external systems and test
+These checks cannot use `tests`, since external systems and test
 reports could disclose a value.
 
 When a tool version or a non-secret setting affects the result, make it a
@@ -3043,8 +3043,8 @@ To set it up:
 2. Let its login write actions: `TRIB_ADAPTER_GITHUB_TOKEN`, or the app of [a watcher for all
    projects](#several-projects). For an app, add the permission in its settings, and then
    accept it for each account where it is installed.
-3. Add this as `.github/workflows/trib-check.yml`, and land it before you use `runs_on`. The names of
-   the file, the inputs and the step `Check` have to stay as they are, and so has the line that the
+3. Add this as `.github/workflows/trib-run.yml`, and land it before you use `runs_on`. The names of
+   the file, the inputs and the step `Run` have to stay as they are, and so has the line that the
    step prints first. What comes before that step is up to you.
 
 <!-- not tested: a workflow of GitHub, not a trib.yaml -->
@@ -3054,6 +3054,9 @@ run-name: trib checks ${{ inputs.check }}
 on:
   workflow_dispatch:
     inputs:
+      kind: {required: true, description: Check or step}
+      stage: {description: Stage name}
+      secret_names: {description: Requested names}
       check: {required: true, description: Its name in trib.yaml}
       commit: {required: true, description: What to check}
       command: {required: true, description: What to run}
@@ -3069,10 +3072,15 @@ jobs:
       - uses: actions/checkout@v7
         with: {ref: "${{ inputs.commit }}", persist-credentials: false}
       # Set up your tools here.
-      - name: Check
-        env: {COMMAND: "${{ inputs.command }}", TRIB_BEGAN: "${{ inputs.began }}"}
+      - name: Run
+        env:
+          COMMAND: ${{ inputs.command }}
+          TRIB_BEGAN: ${{ inputs.began }}
+          KIND: ${{ inputs.kind }}
+          SECRET_NAMES: ${{ inputs.secret_names }}
         run: |
-          echo "trib: the check starts here"
+          echo "trib: the job starts here"
+          test "$KIND" = check && test -z "$SECRET_NAMES" || exit 1
           sh -c "$COMMAND"
 ```
 
@@ -3080,9 +3088,33 @@ jobs:
 - `trib commit` defers named checks to the watcher at landing.
 - The checkout has only the [files](#checking-only-what-a-change-affects) that the check declares.
 - While a check runs, trib shows a link to its log. It gets the text only if the check failed.
-- A check can't use a named worker together with `tests`, `env`, `secrets` or `needs`.
+- A check can't use a named worker together with `tests`, `env` or `needs`.
 - On a public repository, anyone can read the command and its output at GitHub.
 - It makes about 12 requests a minute for each check that runs, out of the 5,000 an hour that GitHub allows.
+
+### Running steps on the same worker
+
+Repository steps with `run` or `mise` select workers just like checks.
+
+```yaml
+steps:
+  publish:
+    runs_on: github
+    run: script/publish
+    secrets: [TAP_TOKEN]
+```
+
+The workflow example above only accepts checks without credentials. For a step,
+allow the expected `kind` (`step`), `check` (the step name), `stage`, and
+`secret_names` (comma-separated names in order). Keep the dispatch on your
+trusted branch, validate the commit, and bind only the requested names from
+the execution environment. Run a fixed, reviewed command when granting write
+access. Never pass a credential through a workflow input. TRIB does not send
+local credentials or import GitHub job logs for a run requesting secrets.
+
+A named step starts once. If TRIB loses the result, inspect the run before
+retrying the promotion. Named steps cannot return `gives`. Checks can still
+retry on the same worker type.
 
 ## Finding what broke
 
@@ -3744,8 +3776,8 @@ To rehearse packaging on GitHub without tagging, publishing or using the tap tok
 run the same read-only workflow on a commit that is already on main.
 
 ```sh
-gh workflow run trib-check.yml --repo getstackit/trib --ref main \
-  -f check=release-rehearsal -f commit="$(git rev-parse origin/main)" \
+gh workflow run trib-run.yml --repo getstackit/trib --ref main \
+  -f kind=check -f check=release-rehearsal -f commit="$(git rev-parse origin/main)" \
   -f command='script/check-release --snapshot' -f fresh=true
 ```
 

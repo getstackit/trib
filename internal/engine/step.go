@@ -190,7 +190,10 @@ type stepOutput struct {
 func (t *Trib) tryStep(ctx context.Context, name string, step cfg.Step, commit string, vars []string, given map[string]string, asks bool, say func(string)) (map[string]string, *stepOutput, error) {
 	output := &stepOutput{}
 	out := io.MultiWriter(&output.all, &output.said)
-	job := StepJob{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives}
+	job := StepJob{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives, RunsOn: step.RunsOn}
+	if job.RunsOn != "" {
+		job.Limit = step.Longest()
+	}
 	// Only the watcher supplies the destination. Read it before adding
 	// anything from previous steps or rendering the repository's command.
 	for _, kv := range vars {
