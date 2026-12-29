@@ -1,0 +1,76 @@
+version: 2
+project_name: trib
+
+builds:
+  - &common
+    id: trib
+    main: ./apps/trib
+    binary: trib
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+  - <<: *common
+    id: trib-connect-github
+    main: ./adapters/trib-connect-github
+    binary: trib-connect-github
+  - <<: *common
+    id: trib-deploy-github-release
+    main: ./adapters/trib-deploy-github-release
+    binary: trib-deploy-github-release
+  - <<: *common
+    id: trib-deploy-railway
+    main: ./adapters/trib-deploy-railway
+    binary: trib-deploy-railway
+  - <<: *common
+    id: trib-forge-github
+    main: ./adapters/trib-forge-github
+    binary: trib-forge-github
+  - <<: *common
+    id: trib-merge-mergiraf
+    main: ./adapters/trib-merge-mergiraf
+    binary: trib-merge-mergiraf
+  - <<: *common
+    id: trib-people-github
+    main: ./adapters/trib-people-github
+    binary: trib-people-github
+  - <<: *common
+    id: trib-stacks-github
+    main: ./adapters/trib-stacks-github
+    binary: trib-stacks-github
+  - <<: *common
+    id: trib-stacks-stackit
+    main: ./adapters/trib-stacks-stackit
+    binary: trib-stacks-stackit
+  - <<: *common
+    id: trib-traces-otlp
+    main: ./adapters/trib-traces-otlp
+    binary: trib-traces-otlp
+  - <<: *common
+    id: trib-workers-local
+    main: ./adapters/trib-workers-local
+    binary: trib-workers-local
+  - <<: *common
+    id: trib-workers-railway
+    main: ./adapters/trib-workers-railway
+    binary: trib-workers-railway
+
+archives:
+  - name_template: "trib-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    formats: [tar.gz]
+    files: [LICENSE]
+
+checksum:
+  name_template: checksums.txt
+
+# The promotion hook adds the changes after the release is confirmed.
+changelog:
+  disable: true
+release:
+  github:
+    owner: getstackit
+    name: trib
+  header: |
+    Install with `brew install getstackit/tap/trib` or download the archive for your platform.
+    Each archive contains the CLI and adapters.
