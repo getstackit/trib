@@ -482,10 +482,10 @@ RUN --mount=type=cache,target=/root/.cache/go-build go test ./...
 Whoever may use Docker on a machine is as good as root there, and so are the checks. A
 [worker](#running-checks-on-other-machines) that is a container itself usually can't start others,
 for example on Railway. It can use a BuildKit on another machine, for which it needs no rights at
-all. Put the client in the worker's image, and let checks see the address:
+all. Add the client to the [worker image](#for-your-own-project) and set the address for checks.
 
 ```dockerfile
-FROM ghcr.io/jonnii/trib-worker:latest
+FROM ghcr.io/getstackit/trib-worker:latest
 COPY --from=moby/buildkit:v0.35.2 /usr/bin/buildctl /usr/local/bin/
 ENV BUILDKIT_HOST=tcp://buildkit.example.org:1234 TRIB_ENV=BUILDKIT_HOST
 ```
@@ -2792,15 +2792,15 @@ another user can't.
 
 ### For your own project
 
-`deploy/Dockerfile` is made for trib's own repository. For another one, use the published
-images. They have no project's tools or caches in them:
+`deploy/Dockerfile` is made for trib's own repository. For your project, use the images
+published under `getstackit` starting with v0.3.0. They contain no project-specific tools or caches.
 
 | Image | What for |
 |---|---|
-| `ghcr.io/jonnii/trib` | `watch`, the default, or `serve` for the page |
-| `ghcr.io/jonnii/trib-worker` | running the checks, see [Running checks on other machines](#running-checks-on-other-machines) |
+| `ghcr.io/getstackit/trib` | `watch`, the default, or `serve` for the page |
+| `ghcr.io/getstackit/trib-worker` | running the checks, see [Running checks on other machines](#running-checks-on-other-machines) |
 
-`ghcr.io/jonnii/trib` can also look after [several projects](#several-projects) with `host`.
+`ghcr.io/getstackit/trib` can also look after [several projects](#several-projects) with `host`.
 Otherwise the images take the variables described here, and `TRIB_REPO`, the address of your repository. Run
 checks on a worker, since the first image has only git.
 
@@ -2811,7 +2811,7 @@ has a C compiler, Python and the usual tools for unpacking and downloading. If y
 need more, such as a database, build an image from it:
 
 ```dockerfile
-FROM ghcr.io/jonnii/trib-worker:latest
+FROM ghcr.io/getstackit/trib-worker:latest
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql
 ```
 
@@ -2847,11 +2847,12 @@ to the name of the worker's service.
 
 ## Several projects
 
-`trib host` looks after any number of repositories from one place, with one page for all of them:
+`trib host` looks after any number of repositories from one place, with one page for all of them.
+Run it with the [TRIB image](#for-your-own-project) for v0.3.0 or later.
 
 ```sh
 export TRIB_PASSWORD=...                      # at least 20 characters
-docker run -d --name trib -p 8080:8080 -v trib:/data -e TRIB_PASSWORD ghcr.io/jonnii/trib host
+docker run -d --name trib -p 8080:8080 -v trib:/data -e TRIB_PASSWORD ghcr.io/getstackit/trib host
 ```
 
 Open it and add a project by its address. The first page starts with what needs somebody in any
@@ -2867,10 +2868,10 @@ connect to the page's address, so they can be anywhere. A worker has the passwor
 and can't reach another one. It says how a check goes in many short calls, so a proxy on the way
 that cuts off long ones does no harm. `trib init` in a repository drafts its `trib.yaml`.
 
-**On Railway.** Make a service from the image `ghcr.io/jonnii/trib`, with `tini -- trib-start host` as
+**On Railway.** Make a service from the image `ghcr.io/getstackit/trib`, with `tini -- trib-start host` as
 its start command, a volume at `/data`, a public domain for port 8080, and the variables
 `PORT=8080` and `TRIB_PASSWORD`. Half a gigabyte of memory is plenty, since it runs no checks. A
-worker can be a second service from `ghcr.io/jonnii/trib-worker`, with the two variables from the
+worker can be a second service from `ghcr.io/getstackit/trib-worker`, with the two variables from the
 command that the page shows.
 
 Each project runs as its own `trib watch` and `trib serve`, so one that breaks leaves the others

@@ -220,7 +220,7 @@ when you also want to publish the stack for review.
 
 | | `stackit` | `github` |
 |---|---|---|
-| Install | `go install github.com/jonnii/trib/adapters/trib-stacks-stackit@latest` | the same, with `trib-stacks-github` |
+| Install | `go install github.com/getstackit/trib/adapters/trib-stacks-stackit@main` | the same, with `trib-stacks-github` |
 | Reads | what `stackit submit` pushed to `refs/stackit/metadata/` | the base of each open pull request |
 | Needs | only git | `TRIB_ADAPTER_GITHUB_TOKEN`, which can read pull requests |
 | Covers | stacks made with stackit, trees included | GitHub's stacks, and pull requests chained by hand |
@@ -402,7 +402,7 @@ checks finish when it shrinks the pool can include `"can_drain": true` in its an
 can also [ask for fewer while checks run](README.md#running-checks-on-other-machines).
 Send SIGTERM once so the departing workers stop taking new work and finish what they have.
 
-**On one machine:** `go install github.com/jonnii/trib/adapters/trib-workers-local@latest`, and
+**On one machine:** `go install github.com/getstackit/trib/adapters/trib-workers-local@main`, and
 set `TRIB_ADAPTER_LOCAL_WORKER` to the command for one worker. It runs each in the background in a
 repository of its own, under `trib-workers` in the `.git` directory of the watcher's clone, with
 its log next to that. They go on when `trib watch` stops, and wait for the next one.
@@ -461,7 +461,7 @@ has it, or none is connected within 30 seconds, the work is handed back. trib do
 your workers, or of the machine that runs `trib watch -land` if you have none. The `trib-worker` image
 has only the second. To get the other one, build
 [your own image](README.md#for-your-own-project) from it, or run `cargo install --locked mergiraf`. Then
-`trib adapter check merge mergiraf` says whether it works there. `go install github.com/jonnii/trib/adapters/trib-merge-mergiraf@latest`
+`trib adapter check merge mergiraf` says whether it works there. `go install github.com/getstackit/trib/adapters/trib-merge-mergiraf@main`
 gets the adapter if you don't use the image.
 
 ## Promotion hooks
@@ -583,7 +583,7 @@ stages:
 
 **With Railway:**
 
-- Install it with `go install github.com/jonnii/trib/adapters/trib-deploy-railway@latest`.
+- Install it with `go install github.com/getstackit/trib/adapters/trib-deploy-railway@main`.
 - It needs `TRIB_ADAPTER_RAILWAY_TOKEN`: a project token, which works for one environment. That
   has to have the name of the stage. The token can do more there than deploy, such as change
   variables, because Railway has none that can do less.
