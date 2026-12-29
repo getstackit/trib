@@ -184,8 +184,7 @@ type PromoteOptions struct {
 type PromotionPreview struct {
 	*Manifest
 	Shared      bool
-	DeployError error    // why there is no deploy adapter, if any
-	Asks        []string // what whoever promotes has to say
+	DeployError error // why there is no deploy adapter, if any
 }
 
 func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*PromotionPreview, error) {
@@ -197,8 +196,13 @@ func (t *Trib) PreviewPromotion(ctx context.Context, opts PromoteOptions) (*Prom
 	if err != nil {
 		return nil, err
 	}
-	stage, err := t.deploys(ref, opts.Stage)
-	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: err, Asks: stage.Asks}, nil
+	_, err = t.deploys(ref, opts.Stage)
+	return &PromotionPreview{Manifest: m, Shared: shared, DeployError: err}, nil
+}
+
+// CheckAnswers checks the values supplied for this review before forwarding them to the watcher.
+func (m *Manifest) CheckAnswers(with map[string]string) string {
+	return Ask{With: with}.lacks(Stage{Name: m.Stage, Asks: m.Asks})
 }
 
 // LastPromotion returns the most recent attempt, or nil if there was none.
@@ -245,7 +249,7 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	who, _ := t.repo.git("var", "GIT_AUTHOR_IDENT")
 	who, _, _ = strings.Cut(who, " <")
 	asked := Ask{Commit: m.To.SHA, From: m.From, By: who, Time: time.Now(), With: opts.With}
-	if why := asked.lacks(Stage{Name: stage, Asks: m.Asks}); why != "" {
+	if why := m.CheckAnswers(asked.With); why != "" {
 		return errors.New(why)
 	}
 	rep, err := t.repo.promotions(stage)

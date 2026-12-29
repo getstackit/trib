@@ -56,3 +56,26 @@ export const wide = [
   }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
   ["Close", "#close", () => !text($("list")).includes("to production")],
 ];
+
+let sent;
+export const versioned = [
+  ["Version fields", "#offers [data-promote]", () => Boolean($("list").querySelector("input[name=train]"))],
+  ["Missing answers", "#list form button", () => !$("list").querySelector("[data-do=yes]")],
+  ["Enter answers", () => {
+    $("list").querySelector("input[name=version]").value = "0.3.0";
+    $("list").querySelector("input[name=train]").value = "stable";
+    $("list").querySelector("form").requestSubmit();
+  }, () => text(document.activeElement).includes("0.3.0") && text(document.activeElement).includes("stable")],
+  ["Edit answers", "#list [data-do=no]", () => $("list").querySelector("input[name=train]")?.value === "stable"],
+  ["Confirm answers", "#list form button", () => Boolean($("list").querySelector("[data-do=yes]"))],
+  ["Send answers", () => {
+    const before = globalThis.fetch;
+    globalThis.fetch = async (path, options) => {
+      if (options?.method !== "POST") return before(path, options);
+      sent = JSON.parse(options.body);
+      globalThis.fetch = before;
+      return new Response("ok");
+    };
+    $("list").querySelector("[data-do=yes]").click();
+  }, () => sent?.with?.version === "0.3.0" && sent.with.train === "stable" && sent.stage === "production"],
+];

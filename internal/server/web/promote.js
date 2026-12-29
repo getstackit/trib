@@ -40,20 +40,21 @@ async function load() {
   if (review === looking) redraw();
 }
 
-export async function act(what) {
+export async function act(what, answers) {
   // A request belongs to the review that sent it, even if somebody opens
   // another version of the same stage before the reply arrives.
   const review = looking;
   const m = review.manifest;
+  if (what === "sure") review.answers = answers;
   if (what === "sure" || what === "no") review.sure = what === "sure";
   if (what === "again") return open(review.stage, review.commit, redraw);
-  if (what === "yes" && m && !m.refused && !review.sending) {
+  if (what === "yes" && review.sure && m && !m.refused && !review.sending) {
     review.sending = true;
     review.error = "";
     redraw();
     try {
       const reply = await fetch(below("promote"), { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: m.stage, commit: m.to.sha, from: m.from }) });
+        body: JSON.stringify({ stage: m.stage, commit: m.to.sha, from: m.from, with: review.answers }) });
       if (!reply.ok) throw new Error((await reply.text()).trim() || reply.status);
       review.sent = m.to.sha;
     } catch (err) {
@@ -103,13 +104,29 @@ function decide(data, m) {
   if (m.from === m.to.sha && last(e)?.state !== "failed" && !again) return null;
   if (!e.deploys) return el("p", "detail", `Deploy ${to} your usual way, and trib checks it there.`);
   if (document.documentElement.dataset.looks !== undefined) return el("p", "detail", "You can look at this. Only people who can push to the repository can promote it.");
-  if (e.asks?.length && !again) return el("div", "decide", el("p", "detail", `${m.stage} asks for ${list(e.asks)}, so run this from a clone.`),
-    el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"}${e.asks.map(name => ` -with ${name}=…`).join("")} ${m.stage} ${to}`));
+  const names = m.asks ?? e.asks ?? [];
   if (!data.promotes) return el("div", "decide", el("p", "detail", "To do it, run this from a clone. This page can’t, because no trib watch asks it what to promote."),
-    el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"} ${m.stage} ${to}`));
+    el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"}${names.map(name => ` -with ${name}=…`).join("")} ${m.stage} ${to}`));
   if (looking.sending) return el("p", "detail", "Sending");
+  if (!looking.sure && names.length) {
+    const form = el("form", "decide", el("p", "detail", "These answers go into the release history. Keep secrets out."));
+    form.dataset.do = "sure";
+    for (const name of names) {
+      const input = el("input", "typed");
+      Object.assign(input, { name, required: true, maxLength: 200, autocomplete: "off", pattern: ".*\\S.*" });
+      input.dataset.key = `answer ${m.stage} ${m.to.sha} ${name}`;
+      input.setAttribute("value", looking.answers?.[name] ?? "");
+      form.append(el("label", "question", name, input));
+    }
+    const submit = el("button", "go", "Continue to confirmation");
+    submit.dataset.key = "sure";
+    submit.type = "submit";
+    form.append(submit);
+    return form;
+  }
   if (!looking.sure) return el("div", "decide", press("Continue to confirmation", "sure"));
   const target = el("p", "", again ? `All of ${m.stage} will run ${to} again.` : `${m.stage} will run ${to}${m.from ? ` instead of ${short(m.from)}` : ""}.`);
+  for (const [name, answer] of Object.entries(looking.answers ?? {})) target.append(el("span", "answer", name, " ", el("strong", "", answer)));
   target.tabIndex = -1;
   target.dataset.key = "confirm";
   const action = again ? `Restore ${to} on ${m.stage}` : m.back ? `Roll back ${m.stage} to ${to}` : `Promote ${to} to ${m.stage}`;
