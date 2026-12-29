@@ -18,12 +18,12 @@ import (
 func builder(t *testing.T, name, script string) (asked string) {
 	t.Helper()
 	asked = filepath.Join(t.TempDir(), "asked")
-	install(t, "trib-builds-"+name, fmt.Sprintf("#!/bin/sh\ncat >> '%s'\necho >> '%[1]s'\n%s\n", asked, script))
+	install(t, "trib-exec-"+name, fmt.Sprintf("#!/bin/sh\ncat >> '%s'\necho >> '%[1]s'\n%s\n", asked, script))
 	return asked
 }
 
 func built(name, commit string) CheckJob {
-	return CheckJob{Check: "test", Command: "echo here", Commit: commit, Kind: "fast", Builds: name, Keep: true, Limit: time.Minute, Began: time.Unix(0, 0)}
+	return CheckJob{Check: "test", Command: "echo here", Commit: commit, Kind: "fast", RunsOn: name, Keep: true, Limit: time.Minute, Began: time.Unix(0, 0)}
 }
 
 func TestAnotherSystemRunsAMergeThatIsOnNoBranch(t *testing.T) {
@@ -63,7 +63,7 @@ echo '{"passed": true, "seconds": 2, "queue": 3, "setup": 4, "on": "linux/amd64"
 		t.Errorf("the remote still has %s", left)
 	}
 	said, _ := os.ReadFile(asked)
-	for _, want := range []string{`"ask":"build"`, `"target":"main"`, `"check":"test"`, commit, `"command":"echo here"`, `"began":"1970-01-01T00:00:00Z"`, `"limit":60`} {
+	for _, want := range []string{`"ask":"exec"`, `"target":"main"`, `"check":"test"`, commit, `"command":"echo here"`, `"began":"1970-01-01T00:00:00Z"`, `"limit":60`} {
 		if !strings.Contains(string(said), want) {
 			t.Errorf("it wasn't asked with %s: %s", want, said)
 		}
@@ -77,27 +77,20 @@ func buildsOn(t *testing.T) (*fixture, *Pool, string) {
 	return a, p, address
 }
 
-// What another system can't tell is up to the workers, and so are the next checks for a while.
-func TestWorkersStepIn(t *testing.T) {
+func TestNamedWorkerNeverFallsBack(t *testing.T) {
 	a, p, address := buildsOn(t)
 	worker(t, a, address, "fast=2", 2)
-	asked := builder(t, "down", `echo "partly" >&2; echo "GitHub is down" >&2; exit 1`)
-	for range 2 {
+	builder(t, "down", `echo "offline" >&2; exit 1`)
+	for _, name := range []string{"down", "missing"} {
 		var out bytes.Buffer
-		res, err := p.Run(t.Context(), built("down", a.git("rev-parse", "HEAD")).scheduled(), &out)
-		if err != nil || !res.Passed() || out.String() != "here\n" {
-			t.Errorf("%+v, %v, %q", res, err, &out)
+		job := built(name, a.git("rev-parse", "HEAD")).scheduled()
+		res, err := p.Run(t.Context(), job, &out)
+		if err == nil || !strings.Contains(err.Error(), name) || res.Passed() || strings.Contains(out.String(), "here") {
+			t.Errorf("%+v %v %q", res, err, &out)
 		}
-	}
-	if said, _ := os.ReadFile(asked); strings.Count(string(said), "\n") != 1 {
-		t.Errorf("it was asked again: %s", said)
-	}
-	if !strings.Contains(a.out.String(), "GitHub is down") {
-		t.Error(a.out)
-	}
-	// One that isn't installed is no reason to stop either.
-	if res, err := p.Run(t.Context(), built("missing", a.git("rev-parse", "HEAD")).scheduled(), &bytes.Buffer{}); err != nil || !res.Passed() {
-		t.Errorf("%+v, %v", res, err)
+		if _, err := newLocal(a.repo, 1).Run(t.Context(), job, &out); err == nil {
+			t.Error("ran locally")
+		}
 	}
 }
 
@@ -148,7 +141,7 @@ if [ -e fluke ]; then echo '{"passed": true, "seconds": 1}'; else touch fluke; `
 // The hourly check from nothing is worth nothing if the other system answers from its cache.
 func TestAnotherSystemStartsFromNothingWhenAsked(t *testing.T) {
 	a := newFixture(t)
-	a.write("trib.yaml", "checks:\n  good: {run: 'false', files: [trib.yaml], builds: hourly}\nstages:\n  - name: fast\n    checks: [good]\n")
+	a.write("trib.yaml", "checks:\n  good: {run: 'false', files: [trib.yaml], runs_on: hourly}\nstages:\n  - name: fast\n    checks: [good]\n")
 	a.git("add", "trib.yaml")
 	a.git("commit", "-q", "--amend", "--no-edit")
 	shareFixture(t, a)
@@ -194,7 +187,7 @@ while :; do sleep 0.05; done`, dir))
 
 func TestAStagePassesOnAnotherSystem(t *testing.T) {
 	a := newFixture(t)
-	a.write("trib.yaml", "checks:\n  good: {run: 'false', builds: whole}\nstages:\n  - name: fast\n    checks: [good]\n")
+	a.write("trib.yaml", "checks:\n  good: {run: 'false', runs_on: whole}\nstages:\n  - name: fast\n    checks: [good]\n")
 	a.git("add", "trib.yaml")
 	a.git("commit", "-q", "--amend", "--no-edit")
 	shareFixture(t, a)
@@ -205,5 +198,23 @@ func TestAStagePassesOnAnotherSystem(t *testing.T) {
 	}
 	if a.git("rev-parse", "confidence/fast^{commit}") != a.git("rev-parse", "main") {
 		t.Error(a.out)
+	}
+}
+
+func TestLocalCommitDefersNamedChecks(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", "checks: {verify: {run: 'false', runs_on: elsewhere}}\nstages: [{name: fast, checks: [verify]}]\n")
+	a.git("add", "trib.yaml")
+	if err := a.Check(t.Context(), CommitOptions{Only: []string{"verify"}}); err == nil {
+		t.Fatal("explicit check silently skipped")
+	}
+	s, err := a.staging(CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	trailers, err := a.checkStaged(t.Context(), s, &out, nil)
+	if err != nil || len(trailers) != 0 || !strings.Contains(out.String(), "defer verify") {
+		t.Fatal(trailers, err, out.String())
 	}
 }

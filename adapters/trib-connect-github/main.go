@@ -49,7 +49,7 @@ type kept struct {
 var permissions = map[string]string{"contents": "write", "workflows": "write", "pull_requests": "read", "issues": "read", "metadata": "read"}
 
 // extras are for what a project may do without. With checks, trib says on a pull request how it is
-// doing, and with actions, trib-builds-github starts workflows. Not every app has them, and GitHub
+// doing, and with actions, trib-exec-github starts workflows. Not every app has them, and GitHub
 // refuses a login that asks for more than its app has.
 var extras = []string{"checks", "actions"}
 

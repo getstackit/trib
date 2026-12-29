@@ -30,9 +30,6 @@ const (
 	buildAlways = time.Hour
 	// buildStop is how long an adapter has to stop what it started.
 	buildStop = 15 * time.Second
-	// buildRest is how long workers run everything after an adapter had no answer. Otherwise each
-	// check would find out again that the other system is down.
-	buildRest = 5 * time.Minute
 	// buildRefs is how long what an earlier trib watch pushed can stay.
 	buildRefs = 6 * time.Hour
 )
@@ -41,46 +38,26 @@ const (
 type builds struct {
 	target string // the branch that trib watches
 
-	mu    sync.Mutex
-	rest  map[string]time.Time // until when workers do it, by adapter
 	sweep sync.Once
 }
 
-// build has another system run a check, if trib.yaml says so. It isn't answered if that has no
-// answer. Then workers run the check, so what lands never depends on the other system.
-func (p *Pool) build(ctx context.Context, job CheckJob, out io.Writer) (res Result, answered bool, err error) {
-	p.builds.mu.Lock()
-	resting := time.Now().Before(p.builds.rest[job.Builds])
-	p.builds.mu.Unlock()
-	if resting {
-		return res, false, nil
-	}
+func (p *Pool) build(ctx context.Context, job CheckJob, out io.Writer) (res Result, err error) {
 	p.builds.sweep.Do(func() { p.sweepBuilds(ctx) })
 	if job.Turn != nil {
-		job.Turn(Turn{Running: true, Worker: job.Builds})
+		job.Turn(Turn{Running: true, Worker: job.RunsOn})
 	}
 	var output bytes.Buffer
 	err = p.buildTwice(ctx, job, &output, &res)
-	switch {
-	case ctx.Err() != nil:
-		return res, true, ctx.Err()
-	case err != nil && untold(err) == nil:
-		fmt.Fprintf(p.out, "workers run %s, because %s has no answer: %v\n", job.Check, job.Builds, err)
-		p.builds.mu.Lock()
-		if p.builds.rest == nil {
-			p.builds.rest = map[string]time.Time{}
-		}
-		p.builds.rest[job.Builds] = time.Now().Add(buildRest)
-		p.builds.mu.Unlock()
-		if job.Turn != nil {
-			job.Turn(Turn{Worker: job.Builds, Why: job.Builds + " had no answer, so workers run it"})
-		}
-		return Result{}, false, nil
+	if ctx.Err() != nil {
+		return res, ctx.Err()
 	}
 	if _, failed := output.WriteTo(out); failed != nil {
-		return res, true, failed
+		return res, failed
 	}
-	return res, true, err
+	if err != nil && untold(err) == nil {
+		return res, fmt.Errorf("worker %s could not run %s: %w", job.RunsOn, job.Check, err)
+	}
+	return res, err
 }
 
 // buildTwice also runs a check that failed again, if a fluke mustn't count, as Local does.
@@ -129,8 +106,8 @@ func (p *Pool) buildOnce(ctx context.Context, job CheckJob, fresh bool, out io.W
 	if job.Limit > 0 {
 		within = job.Limit + buildSlack
 	}
-	q := adapter.BuildRequest{
-		Version: adapter.Version, Ask: "build", Remote: remoteName, Target: p.builds.target,
+	q := adapter.ExecRequest{
+		Version: adapter.Version, Ask: "exec", Remote: remoteName, Target: p.builds.target,
 		Check: string(job.Check), Commit: job.Commit, Ref: ref.String(), Command: job.Command, Fresh: fresh,
 		Limit: job.Limit.Seconds(), Within: within.Seconds(),
 	}
@@ -139,8 +116,8 @@ func (p *Pool) buildOnce(ctx context.Context, job CheckJob, fresh bool, out io.W
 	}
 	job.Tape.begin()
 	var said lastWords
-	var a adapter.BuildAnswer
-	program := "trib-builds-" + job.Builds
+	var a adapter.ExecAnswer
+	program := "trib-exec-" + job.RunsOn
 	err := adapterexec.Ask(program, q, &a, func(input []byte) ([]byte, error) {
 		return p.repo.runBuild(ctx, within, program, input, io.MultiWriter(out, job.Tape, &said))
 	})
@@ -153,7 +130,7 @@ func (p *Pool) buildOnce(ctx context.Context, job CheckJob, fresh bool, out io.W
 	}
 	seconds := func(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 	took := seconds(a.Seconds)
-	res.worker, res.on = job.Builds, Platform(a.On)
+	res.worker, res.on = job.RunsOn, Platform(a.On)
 	res.Queue += seconds(a.Queue)
 	res.Setup += seconds(a.Setup)
 	res.Run += took

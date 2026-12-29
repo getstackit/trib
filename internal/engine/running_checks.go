@@ -22,7 +22,7 @@ type checkExecution struct {
 	check                                CheckName
 	kind                                 StageName
 	commit, command, files, env, secrets string
-	since                                string
+	since, runsOn                        string
 	keep, once, restrictedEnv            bool
 }
 
@@ -31,7 +31,7 @@ func executionOf(job CheckJob) checkExecution {
 		priority: job.Priority, check: job.Check, kind: job.Kind,
 		commit: job.Commit, command: job.Command, files: fmt.Sprintf("%q", job.Files),
 		secrets: fmt.Sprintf("%q", job.Secrets), env: fmt.Sprintf("%q", job.Env), restrictedEnv: job.Env != nil,
-		since: job.Since, keep: job.Keep, once: job.Once,
+		runsOn: job.RunsOn, since: job.Since, keep: job.Keep, once: job.Once,
 	}
 }
 

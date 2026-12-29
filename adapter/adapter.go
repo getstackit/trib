@@ -238,12 +238,12 @@ func Workers(answer func(context.Context, WorkersRequest) (WorkersAnswer, error)
 	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "workers", answer) })
 }
 
-// BuildRequest asks another system to run a check, and to wait for the answer. That can take as
+// ExecRequest asks another system to run a check, and to wait for the answer. That can take as
 // long as Within, in place of the usual 30 seconds. What the adapter prints to standard error is the
 // check's output. On SIGTERM it has to stop what it started, because nobody wants the answer.
-type BuildRequest struct {
+type ExecRequest struct {
 	Version int    `json:"version"`
-	Ask     string `json:"ask"`    // "build"
+	Ask     string `json:"ask"`    // "exec"
 	Remote  string `json:"remote"` // the git remote that has the commit
 	Target  string `json:"target"` // the branch that trib watches
 	Check   string `json:"check"`  // its name in trib.yaml
@@ -262,9 +262,9 @@ type BuildRequest struct {
 	Within float64 `json:"within"` // how many seconds the adapter has for everything
 }
 
-// BuildAnswer says how the command went. If something else went wrong there, that is an error
+// ExecAnswer says how the command went. If something else went wrong there, that is an error
 // and not a check that failed. Workers then run it instead.
-type BuildAnswer struct {
+type ExecAnswer struct {
 	Passed bool `json:"passed"`
 	Late   bool `json:"late,omitempty"`   // it was stopped at its limit
 	Untold bool `json:"untold,omitempty"` // it exited with status 75, so it says itself that it can't tell
@@ -276,9 +276,9 @@ type BuildAnswer struct {
 	Seconds float64 `json:"seconds"`
 }
 
-// Builds is the main function of an adapter that answers BuildRequests.
-func Builds(answer func(context.Context, BuildRequest) (BuildAnswer, error)) {
-	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "build", answer) })
+// Exec is the main function of an adapter that answers ExecRequests.
+func Exec(answer func(context.Context, ExecRequest) (ExecAnswer, error)) {
+	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "exec", answer) })
 }
 
 // RunningRequest asks what each service in a stage's environment runs. trib asks now and

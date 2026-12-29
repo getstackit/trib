@@ -43,7 +43,7 @@ func (q question) json(changes map[string]any) []byte {
 // CheckAdapter runs an adapter the way that trib does, and says which rules of the contract
 // it keeps to. stage is only for deploy, which otherwise takes the ones in trib.yaml.
 func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage string) error {
-	seams := []string{"stacks", "forge", "deploy", "workers", "merge", "builds"}
+	seams := []string{"stacks", "forge", "deploy", "workers", "merge", "exec"}
 	if !slices.Contains(seams, seam) {
 		return fmt.Errorf("there is no kind of adapter called %q, only %s", seam, strings.Join(seams, ", "))
 	}
@@ -88,8 +88,8 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 		c.say("not tried", `"prepare" and "finish", because those change pull requests`)
 	case "deploy":
 		c.say("not tried", `"deploy", because that would deploy something`)
-	case "builds":
-		c.say("not tried", `"build", because that would run something there`)
+	case "exec":
+		c.say("not tried", `"exec", because that would run something there`)
 	case "workers":
 		c.say("not tried", `"workers", because that would start or stop some`)
 	}

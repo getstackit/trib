@@ -6,7 +6,7 @@ func TestCheckSecretNames(t *testing.T) {
 	read := func(fields string) (*Config, error) {
 		return Parse([]byte("checks: {fetch: {run: get, " + fields + "}}\nstages: [{name: fast, checks: [fetch]}]"))
 	}
-	for _, fields := range []string{"secrets: [A, A]", "secrets: [A=value]", "secrets: [A], tests: report.xml", "secrets: [A], builds: elsewhere"} {
+	for _, fields := range []string{"secrets: [A, A]", "secrets: [A=value]", "secrets: [A], tests: report.xml", "secrets: [A], runs_on: elsewhere"} {
 		if _, err := read(fields); err == nil {
 			t.Errorf("accepted %s", fields)
 		}

@@ -99,14 +99,11 @@ func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued cha
 		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
 		p.mu.Unlock()
 	}
-	if isCheck && check.Builds != "" {
+	if isCheck && check.RunsOn != "" {
 		if queued != nil {
 			close(queued) // it waits for no worker, so whatever comes next needn't either
-			queued = nil
 		}
-		if res, answered, err := p.build(ctx, check, out); answered {
-			return res, err
-		}
+		return p.build(ctx, check, out)
 	}
 	t := &task{job: job, ctx: ctx, ended: make(chan outcome, 1), came: time.Now(), queued: time.Now()}
 	p.mu.Lock()

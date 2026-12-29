@@ -14,7 +14,7 @@ can say that one branch builds on another, but not that something should land.
 |---|---|---|---|
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
-| [Builds](#builds) | run this check on this commit | runs it on this machine or a worker | works, with GitHub Actions |
+| [On-demand workers](#on-demand-workers) | run this check on this commit | uses the default pool when no worker is named | works, with GitHub Actions |
 | [Secrets](#secrets) | fetch one credential for a check or step | reads a variable on the machine | works, with GitHub Apps and your own programs |
 | [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
 | [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
@@ -61,7 +61,7 @@ them, so use `-check-user` too.
 - Ignore fields you don't know. `version` changes if ignoring them would be wrong, so refuse
   another version, and any `ask` that you can't answer.
 - It has 30 seconds. Work waits to land while trib asks, so be quick. Only
-  [builds](#builds) get longer.
+  [on-demand workers](#on-demand-workers) get longer.
 
 ### Trying one
 
@@ -326,14 +326,14 @@ looking by itself.
   the rule. "Dismiss stale approvals" undoes an approval when the work is handed over after
   it, because that adds a commit. Leave it off, since trib checks that itself.
 
-## Builds
+## On-demand workers
 
-A check in `trib.yaml` can name an adapter: `builds: github` has `trib watch` run it with
-`trib-builds-github` instead of on a [worker](README.md#running-checks-on-other-machines). This is for
+A check in `trib.yaml` can name an adapter: `runs_on: github` has `trib watch` run it with
+`trib-exec-github` instead of on a [worker](README.md#running-checks-on-other-machines). This is for
 a build system that a team already has.
 
 ```json
-{"version": 1, "ask": "build", "remote": "origin", "target": "main", "check": "integration",
+{"version": 1, "ask": "exec", "remote": "origin", "target": "main", "check": "integration",
  "commit": "5db743e8…", "ref": "refs/trib/builds/1798560000-k3v9x2ab", "command": "go test ./integration/...",
  "began": "2026-12-29T17:00:00Z", "fresh": false, "limit": 1800, "within": 2700}
 ```
@@ -354,8 +354,7 @@ A build takes minutes, so the rules above need two additions:
   it started, and exits.
 
 `"passed": false` counts against the work, so only say that if the command itself failed. For anything
-else, exit with another status than 0. Workers then run the check, and trib doesn't ask again for 5
-minutes. Two more fields say why a check didn't pass:
+else, exit with another status than 0. TRIB reports the failure and keeps the job on its requested worker. Two more fields say why a check didn't pass:
 
 - `"late": true` if you stopped it because the command ran for `limit` seconds. Waiting for a machine
   doesn't count.
@@ -366,7 +365,7 @@ because the pass then counts everywhere. The other numbers are seconds: until th
 until the command started, and what the command took.
 
 **With GitHub Actions:** see [Running checks on GitHub Actions](README.md#running-checks-on-github-actions).
-Install it with `go install github.com/getstackit/trib/adapters/trib-builds-github@main`. It uses the login of
+Install it with `go install github.com/getstackit/trib/adapters/trib-exec-github@main`. It uses the login of
 the adapter for the [forge](#forge), which also needs write access to actions.
 
 ## Workers
