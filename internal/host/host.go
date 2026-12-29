@@ -318,7 +318,7 @@ func (h *Host) environment(p Project, l *login) []string {
 	if h.Watching != nil {
 		page = h.Watching.PagePassword
 	}
-	env = append(env, "TRIB_PASSWORD="+page, "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
+	env = append(env, engine.SecretProjectVariable+"="+p.Name, "TRIB_PASSWORD="+page, "GIT_ALLOW_PROTOCOL=https:ssh:file", "GIT_TERMINAL_PROMPT=0")
 	if h.OnlyPages {
 		return env
 	}

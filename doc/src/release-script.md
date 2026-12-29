@@ -101,6 +101,32 @@ one that was encoded or cut in two.
 
 Without workers, steps run where `trib watch` does, as checks do, and it needs the variables.
 
+### Limit access on a machine
+
+Set `TRIB_SECRETS_FILE` to the absolute path of a file the operator controls, outside
+the checkout. Keep it out of reach of the account that runs checks. For example,
+
+<!-- not tested: TRIB_SECRETS_FILE is machine configuration -->
+```yaml
+- name: STORE_KEY
+  env: LIVE_STORE
+  steps: [publish]
+  project: shop
+```
+
+Here only the step called `publish` in `shop` can ask for `STORE_KEY`. It receives
+the value of `TRIB_SECRET_LIVE_STORE`. Use the project name from `trib host`.
+Omit `project` for a standalone watcher and its workers. An omitted project
+never matches a named one.
+
+The list replaces automatic access to `TRIB_SECRET_*`. An empty list (`[]`)
+allows nothing. Restart workers after editing the file. Use the same rules on
+every worker offering a name to a project. The worker checks the step when it
+receives the job. A denied step fails before it runs.
+
+Anyone who can change an allowed step can use its secrets. These rules control
+what TRIB passes to a process. Keep mutually untrusted code on separate machines.
+
 Then promote:
 
 ```

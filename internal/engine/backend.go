@@ -187,11 +187,13 @@ type Backend interface {
 
 // Local runs each job on this machine, in a checkout that no other job is using.
 type Local struct {
-	budget *checkBudget
-	repo   Repo
-	slots  chan struct{}
-	trees  *sync.Mutex // git can't add a checkout while it removes the last one
-	as     *account    // who checks run as, or nil for the current user
+	project string
+	policy  secretPolicy
+	budget  *checkBudget
+	repo    Repo
+	slots   chan struct{}
+	trees   *sync.Mutex // git can't add a checkout while it removes the last one
+	as      *account    // who checks run as, or nil for the current user
 	// with is a command that gives checks this machine's tools, and gets their shell as its
 	// arguments. It is about the machine and not the check, so no evidence has it.
 	with []string
@@ -463,7 +465,13 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	var said lastWords
 	out = io.MultiWriter(out, &said)
 	step, isStep := job.step()
-	secrets, err := secretEnv(step)
+	var secrets resolvedSecrets
+	var err error
+	if l.policy != nil {
+		secrets, err = l.policy.resolve(l.project, step)
+	} else {
+		secrets, err = secretEnv(step)
+	}
 	if err != nil {
 		return err
 	}

@@ -145,6 +145,9 @@ func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 				t.Fatal(err)
 			}
 			env := h.Environment(name)
+			if !slices.Contains(env, "TRIB_SECRETS_PROJECT="+name) {
+				t.Error("missing project for secret policy")
+			}
 			if got := slices.Contains(env, "TRIB_ADAPTER_RAILWAY_TOKEN=deploys"); got != (name == deploys) {
 				t.Errorf("with -deploys %q, %s has the token that deploys: %v", deploys, name, got)
 			}
