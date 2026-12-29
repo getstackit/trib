@@ -2,9 +2,18 @@
 
 Already have a project? [Adopt TRIB with your existing checks and Git workflow](adopt.md).
 
-Try TRIB in a new local repository. You'll run one check, inspect its evidence and see the same check skipped when TRIB verifies `main`. You need Go, Git 2.38 or newer with a configured author, and Linux or macOS.
+Try TRIB in a new local repository. You'll run one check, inspect its evidence and see the same check skipped when TRIB verifies `main`. You need Git 2.38 or newer with a configured author, and Linux or macOS.
 
 ## Install the CLI
+
+Starting with v0.3.0, install the stable CLI and its adapters together with Homebrew.
+
+```sh
+brew install getstackit/tap/trib
+trib --version
+```
+
+To build the CLI from the main branch with Go, run
 
 ```sh
 go install github.com/getstackit/trib@main

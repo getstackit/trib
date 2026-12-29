@@ -3,7 +3,7 @@
 ignore: ["*.md", LICENSE, doc, .github]
 
 # Production's trib may not know this yet.
-optional: [announce]
+optional: [announce, hooks.promoted]
 
 # trib commit shows the work to others, under the title of its first commit.
 announce: true
@@ -103,6 +103,12 @@ checks:
     url=https://trib.up.railway.app
     curl -fsS --max-time 20 --retry 3 "$url/health" &&
     test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' "$url/status.json")" = 401
+  # The release adapter verifies the commit. Check that the downloads are public too.
+  release-downloads: |
+    sums=$(curl -fsSL --max-time 30 --retry 3 https://github.com/getstackit/trib/releases/latest/download/checksums.txt) || exit 1
+    for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+      printf '%s\n' "$sums" | grep -Eq "^[0-9a-f]{64}  trib-[0-9]+[.][0-9]+[.][0-9]+-$target[.]tar[.]gz$" || exit 1
+    done
 
 stages:
   - name: fast
@@ -130,6 +136,17 @@ stages:
         - What is broken in production?
         - How did you check that this fixes it?
         - What could it break, and how would we undo it?
+
+  # A release is a separate human decision after production passes.
+  - name: release
+    environment: github-release
+    deploy: github-release
+    asks: [stable_version]
+    notice: [.github/workflows/release.yml, .goreleaser.yaml, script/homebrew, RELEASES.md]
+    checks: [release-downloads]
+
+hooks:
+  promoted: release-notes
 
 # An open pull request asks for a person's approval. Without one, work just lands.
 adapters:

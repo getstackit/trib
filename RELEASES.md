@@ -2,6 +2,13 @@
 
 ## 0.3.0
 
+**Homebrew installs the CLI and adapters together.** Run `brew install getstackit/tap/trib` on
+macOS or Linux. If you installed with Go before, check which copy runs with `command -v trib`.
+
+**Release from the dashboard.** A promotion can ask for a version before you confirm.
+The GitHub release adapter can turn it into a stable tag, and a `promoted` hook can add
+the changes to your release notes.
+
 **trib moved to `github.com/getstackit/trib`.** Install it from there, such as with
 `go install github.com/getstackit/trib@latest`. The images are now `ghcr.io/getstackit/trib` and
 `ghcr.io/getstackit/trib-worker`. Those under `ghcr.io/jonnii` stay at 0.2.1, so change the
