@@ -42,7 +42,7 @@ func (l *lander) verified(head string) (string, error) {
 	if err != nil || tagged == "" {
 		return "", err
 	}
-	if on, err := l.repo.contains(head, tagged); err != nil || !on {
+	if on, err := l.repo.onMainline(head, tagged); err != nil || !on {
 		return "", err
 	}
 	return tagged, nil

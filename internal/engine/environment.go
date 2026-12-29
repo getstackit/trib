@@ -50,6 +50,18 @@ func runningAt(ctx context.Context, stage Stage) (string, error) {
 	return commit, nil
 }
 
+// onStageLine also admits a stage's hotfixes before they reach the branch.
+func (r Repo) onStageLine(head, stage, commit string) (bool, error) {
+	if on, err := r.onMainline(head, commit); err != nil || on {
+		return on, err
+	}
+	tip, err := r.ref(r.at(hotfixBranch(stage)))
+	if err != nil || tip == "" {
+		return false, err
+	}
+	return r.onMainline(tip, commit)
+}
+
 // observe moves an environment's tag to the commit that it says it runs. The tag
 // can move back, because an environment can.
 func (t *Trib) observe(ctx context.Context, ref string, stage Stage, shared bool) error {
@@ -57,13 +69,11 @@ func (t *Trib) observe(ctx context.Context, ref string, stage Stage, shared bool
 	if err != nil {
 		return err
 	}
-	known, err := t.repo.contains(ref, commit)
-	if err == nil && !known {
-		// A hotfix can get there before it gets to the branch.
-		if tip, _ := t.repo.ref(t.repo.at(hotfixBranch(stage.Name))); tip != "" {
-			known, err = t.repo.contains(tip, commit)
-		}
+	head, err := t.repo.commit(ref)
+	if err != nil {
+		return err
 	}
+	known, err := t.repo.onStageLine(head, stage.Name, commit)
 	if err != nil || !known {
 		return fmt.Errorf("%s is running %s, which isn't on %s", stage.Name, short(commit), strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/"), "refs/heads/"))
 	}
@@ -124,6 +134,9 @@ func (t *Trib) reached(config *Config, stage Stage, head string) (stageTarget, e
 		if passes.latest == "" {
 			return waitingStage("nothing has passed " + before.Name + " yet"), nil
 		}
+		if why, err := t.repo.confidenceConflict(head, before.Tag(), passes.latest); err != nil || why != "" {
+			return waitingStage(why), err
+		}
 		return readyCommit(passes.latest), nil
 	}
 	_, running, err := t.repo.tag(stage.EnvironmentTag())
@@ -138,6 +151,18 @@ func (t *Trib) reached(config *Config, stage Stage, head string) (stageTarget, e
 
 // eligible is shared by new checks and recorded early passes.
 func (t *Trib) eligible(config *Config, stage Stage, head string, passes stagePasses, ran string) (stageTarget, error) {
+	// Early passes and environment tags can outlive a branch rewrite too.
+	if on, err := t.repo.onStageLine(head, stage.Name, ran); err != nil || !on {
+		return waitingStage(fmt.Sprintf("%s is outside the watched branch and its hotfixes", short(ran))), err
+	}
+	// Never extend a pass through ignored files on another branch.
+	if passes.latest != "" && passes.latest != ran {
+		if ok, err := t.repo.onMainline(head, passes.latest); err != nil {
+			return nil, err
+		} else if !ok {
+			passes.latest = ""
+		}
+	}
 	target, err := t.passedBefore(config, passes, ran)
 	if err != nil {
 		return nil, err
