@@ -282,7 +282,11 @@ func TestSecretsAreHidden(t *testing.T) {
 	job := StepJob{Secrets: []string{"LINES", "LONGER"}}
 	for _, chunk := range []int{1, 3, 7, 1000, 1 << 20} {
 		var out bytes.Buffer
-		m := maskFor(job, &out)
+		values, err := secretEnv(job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := values.mask(&out)
 		text := "a first line, a second line too\nfirst line" + strings.Repeat("x", 100<<10) + "second line"
 		for rest := text; rest != ""; {
 			n := min(chunk, len(rest))

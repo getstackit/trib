@@ -29,7 +29,10 @@ const (
 func secretNames() (names []string) {
 	for _, kv := range os.Environ() {
 		if name, ok := strings.CutPrefix(kv, secretPrefix); ok {
-			name, _, _ = strings.Cut(name, "=")
+			name, value, _ := strings.Cut(name, "=")
+			if value == "" {
+				continue
+			}
 			names = append(names, name)
 		}
 	}
@@ -37,8 +40,11 @@ func secretNames() (names []string) {
 	return names
 }
 
-// secretEnv is what a step gets of this machine's secrets.
-func secretEnv(job StepJob) (env []string, err error) {
+// resolvedSecrets lives only on the executor for one attempt. Use the exact
+// same values for the process, output masking and checking what it gives back.
+type resolvedSecrets []string
+
+func secretEnv(job StepJob) (env resolvedSecrets, err error) {
 	for _, name := range job.Secrets {
 		value := os.Getenv(secretPrefix + name)
 		if value == "" {
@@ -65,7 +71,7 @@ func (o Offer) trusted(job Job) bool {
 }
 
 // readGiven reads what a step left in its file, as lines of name=value.
-func readGiven(path string, job StepJob) (map[string]string, error) {
+func (m *mask) readGiven(path string, job StepJob) (map[string]string, error) {
 	if len(job.Gives) == 0 {
 		return nil, nil
 	}
@@ -92,7 +98,7 @@ func readGiven(path string, job StepJob) (map[string]string, error) {
 		}
 	}
 	for name, value := range given {
-		for _, secret := range maskFor(job, nil).secrets {
+		for _, secret := range m.secrets {
 			if strings.Contains(value, string(secret)) {
 				return nil, fmt.Errorf("it gives a secret as %s, and everybody who can read the repository would see that", name)
 			}
@@ -126,12 +132,13 @@ type mask struct {
 	held    []byte
 }
 
-func maskFor(job StepJob, out io.Writer) *mask {
+func (env resolvedSecrets) mask(out io.Writer) *mask {
 	m := &mask{out: out}
-	for _, name := range job.Secrets {
+	for _, pair := range env {
+		_, value, _ := strings.Cut(pair, "=")
 		// A key can have several lines, and a program may print only one of them.
-		for line := range strings.Lines(os.Getenv(secretPrefix + name)) {
-			if line = strings.TrimSpace(line); len(line) > 3 {
+		for line := range strings.Lines(value) {
+			if line = strings.TrimSpace(line); line != "" {
 				m.secrets = append(m.secrets, []byte(line))
 			}
 		}
@@ -276,7 +283,7 @@ func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram
 	}
 	defer os.RemoveAll(dir)
 	gives := filepath.Join(dir, "gives")
-	hide := maskFor(job, out)
+	hide := secrets.mask(out)
 	cmd := (&Local{}).command(ctx, t.repo.Dir, hide, step.Program())
 	cmd.Env = append(cmd.Env, vars...)
 	for name, value := range step.Params() {
@@ -298,6 +305,6 @@ func (t *Trib) stepHere(ctx context.Context, job StepJob, step cfg.ServerProgram
 		return res, err
 	}
 	res.outcome = jobPassed
-	res.Given, err = readGiven(gives, job)
+	res.Given, err = hide.readGiven(gives, job)
 	return res, err
 }

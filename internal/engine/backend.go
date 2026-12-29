@@ -463,7 +463,11 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	var said lastWords
 	out = io.MultiWriter(out, &said)
 	step, isStep := job.step()
-	hide := maskFor(step, out)
+	secrets, err := secretEnv(step)
+	if err != nil {
+		return err
+	}
+	hide := secrets.mask(out)
 	if isStep {
 		out = hide
 	}
@@ -498,11 +502,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	}
 	given := filepath.Join(temp, "gives")
 	if isStep {
-		env, err := secretEnv(step)
-		if err != nil {
-			return err
-		}
-		cmd.Env = append(append(cmd.Env, env...), givesVariable+"="+given)
+		cmd.Env = append(append(cmd.Env, secrets...), givesVariable+"="+given)
 	}
 	check, _ := job.check()
 	res.Tests = nil
@@ -537,7 +537,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	}
 	res.outcome = outcomeOf(err == nil)
 	if isStep && res.Passed() {
-		res.Given, err = readGiven(given, step)
+		res.Given, err = hide.readGiven(given, step)
 		return err
 	}
 	return nil
