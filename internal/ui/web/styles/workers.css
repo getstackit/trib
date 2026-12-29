@@ -13,8 +13,11 @@
 .place.stuck { border-color: var(--bad); }
 .band .worker.chosen { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 .line.slow > .time { font-weight: 600; color: var(--ink); }
+.worker-type, .worker-name { display: inline-flex; align-items: center; gap: var(--near); }
+.worker-type .icon, .worker-name .icon { width: 1em; height: 1em; }
+.worker-type .icon { align-self: baseline; transform: translateY(.12em); }
 /* Many workers, a line for each. */
-.crew > li { display: grid; grid-template-columns: 4.5rem auto minmax(0, 1fr); column-gap: var(--beside); align-items: baseline; padding: var(--near) 0; font-size: var(--text); }
+.crew > li { display: grid; grid-template-columns: 5.75rem auto minmax(0, 1fr); column-gap: var(--beside); align-items: baseline; padding: var(--near) 0; font-size: var(--text); }
 .crew > li > .fold { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .idle { display: flex; flex-wrap: wrap; gap: var(--near) var(--between); font-size: var(--text); }
 .crew .worker { align-self: center; flex-wrap: nowrap; min-width: calc(4 * 14px + 9px); --gap: 3px; }

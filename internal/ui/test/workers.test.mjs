@@ -6,7 +6,7 @@ class Node {
   append(...some) { this.children.push(...some); }
   get textContent() { return this.children.map(c => c.textContent ?? c).join(""); }
 }
-globalThis.document ??= { createElement: () => new Node() };
+globalThis.document ??= { createElement: () => new Node(), createElementNS: () => new Node() };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { explain, isSlow, namesOf, usualOf, view, viewOne } = await import("../web/workers.js");
 
@@ -51,4 +51,14 @@ test("on-demand workers have no fixed places and keep their own results", () => 
   assert.match(text(view(d)), /On demand.*cloud.*Adapter installed.*deploy.*no result.*Adapter missing/);
   assert.equal(/places busy|No workers are connected/.test(text(view(d))), false);
   assert.match(text(viewOne(d, "on-demand/cloud")), /Worker cloud.*Ran before.*deploy.*no result/);
+});
+
+test("workers show their type in the list and details", () => {
+  const worker = { name: "node", on: "linux/amd64", take: { fast: 1 }, most: 1 };
+  const pool = { workers: [worker], on_demand: [{ name: "cloud", installed: true }] };
+  const d = { ...data, commits: [], queue: { worker: { pool } } };
+  const text = nodes => nodes.filter(Boolean).map(n => n.textContent).join(" ");
+  assert.match(text(view(d)), /Connected.*node.*On demand.*cloud/);
+  assert.match(text(viewOne(d, "node")), /Connected · linux\/amd64/);
+  assert.match(text(viewOne(d, "on-demand/cloud")), /On demand · Adapter installed/);
 });

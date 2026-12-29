@@ -9,6 +9,7 @@ export default {
   examples: [
     ["Connected and on demand", () => listed(workers(pooled(onDemand())))],
     ["On demand only", () => listed(workers(pooled({ ...onDemand(), workers: [], wanted: undefined, next: [], waiting: {} })))],
+    ["One connected worker", () => listed(oneWorker(pooled(), "worker-7f9c"))],
     ["One on-demand worker", () => listed(oneWorker(pooled(onDemand()), "on-demand/cloud"))],
     ["Busy", () => listed(workers(pooled()))],
     ["Sixteen workers", () => listed(workers(pooled(crew(16))))],
