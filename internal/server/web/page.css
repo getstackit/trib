@@ -228,11 +228,10 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .tie.dim { opacity: .16; }
 .tie.many.dim { opacity: 0; }
 .tie.on, .tie.pointed { stroke: var(--ink); opacity: 1; }
-.band { display: flex; flex-direction: column; align-items: flex-start; width: calc(100% + .5rem); margin-left: -.5rem; padding: .625rem 0 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.band { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; width: calc(100% + .5rem); margin-left: -.5rem; padding: .625rem 0 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .band.low { justify-content: center; padding-top: 0; }
 .band > * { flex: none; max-width: 7.875rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band b { font-size: var(--text); }
-.band.batches { position: relative; }
 .band.batches b { white-space: normal; text-wrap: balance; }
 .band.batches > .detail { position: absolute; transform: translateY(-50%); }
 .band.bad b { color: var(--bad); }
@@ -274,11 +273,16 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #log { position: relative; }
 .commit { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
 .commit.at { display: block; min-height: calc(2 * var(--stage-top) + var(--stage-height) * var(--rows)); padding-block: .6875rem .5rem; }
-.commit::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -.5rem; border-radius: var(--round); }
+/* What is behind a row leaves room above and below, so that one never touches the next. */
+:is(.band, .commit)::before { content: ""; position: absolute; z-index: -1; inset: 3px 0; border-radius: var(--round); }
+.commit::before { inset: 1px 0 1px -.5rem; }
 /* The river runs through what is picked, so that is paler than the water and has a thin edge. */
-.band:hover, .band[aria-pressed=true], .commit:is(:hover, .chosen)::before { background: var(--surface); }
-.band[aria-pressed=true], .commit.chosen::before { box-shadow: inset 0 0 0 1px var(--line); }
-@supports (corner-shape: squircle) { .band, .commit::before { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
+.band:is(:hover, [aria-pressed=true])::before, .commit:is(:hover, .chosen)::before { background: var(--surface); }
+.band[aria-pressed=true]::before, .commit.chosen::before { box-shadow: inset 0 0 0 1px var(--bed); }
+/* The ring takes the place of that edge, where the next row can't cover it. */
+.band:focus-visible { outline: 0; }
+.band:focus-visible::before { box-shadow: inset 0 0 0 var(--ring) var(--link); }
+@supports (corner-shape: squircle) { :is(.band, .commit)::before { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
 .commit.spotted { box-shadow: 0 0 0 2px var(--water); }
 .commit .title { flex: 1 1 3.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What a stage has got to is in words below the commit. */
