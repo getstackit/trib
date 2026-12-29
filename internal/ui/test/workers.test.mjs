@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 class Node {
   constructor() { Object.assign(this, { className: "", dataset: {}, children: [] }); }
+  setAttribute(name, value) { this[name] = value; }
   append(...some) { this.children.push(...some); }
   get textContent() { return this.children.map(c => c.textContent ?? c).join(""); }
 }
 globalThis.document ??= { createElement: () => new Node() };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { explain, isSlow, namesOf, usualOf } = await import("../web/workers.js");
+const { explain, isSlow, namesOf, usualOf, view, viewOne } = await import("../web/workers.js");
 
 const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
 const runs = (name, ...seconds) => ({ name, timings: seconds.map(s => ({ checks: [{ name: "test", state: "passed", seconds: s }, { name: "lint", state: "failed", seconds: 1 }] })) });
@@ -40,4 +41,14 @@ test("squares explain themselves, and not once their worker is gone", () => {
   assert.deepEqual(of("worker w-1").slice(0, 2), ["w-1 1 of 2 busy", "test 1m 5s, usually 1m 50s · work about to land"]);
   assert.deepEqual(of("waiting"), ["3 checks wait for a worker", "vet 5.0s · work about to land", "and 2 more"]);
   assert.equal(of("worker w-2"), undefined);
+});
+
+test("on-demand workers have no fixed places and keep their own results", () => {
+  const pool = { workers: [], on_demand: [{ name: "cloud", installed: true,
+    done: [{ ...job("deploy", "live", 25), state: "failed", unanswered: true, seconds: 15 }] }, { name: "another", installed: false }] };
+  const d = { ...data, commits: [], queue: { worker: { pool } } };
+  const text = nodes => nodes.filter(Boolean).map(n => n.textContent).join(" ");
+  assert.match(text(view(d)), /On demand.*cloud.*Adapter installed.*deploy.*no result.*Adapter missing/);
+  assert.equal(/places busy|No workers are connected/.test(text(view(d))), false);
+  assert.match(text(viewOne(d, "on-demand/cloud")), /Worker cloud.*Ran before.*deploy.*no result/);
 });

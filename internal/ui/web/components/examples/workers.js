@@ -1,6 +1,6 @@
 import { el } from "../../words.js";
 import { places } from "../../workers.js";
-import { crew, pool, pooled } from "../samples.js";
+import { crew, onDemand, pool, pooled } from "../samples.js";
 
 function worker(data) {
   return () => {
@@ -16,6 +16,8 @@ export default {
   code: "workers.js places",
   examples: [
     ["Busy", worker(pooled)],
+    ["One running on demand", worker(() => pooled({ on_demand: onDemand().on_demand.slice(0, 1) }))],
+    ["Missing adapter", worker(() => pooled(onDemand()))],
     ["Four workers, one is very slow", worker(() => pooled(crew(4)))],
     ["Sixteen", worker(() => pooled(crew(16)))],
     ["Sixty, a square for each", worker(() => pooled(crew(60)))],

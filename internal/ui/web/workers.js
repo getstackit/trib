@@ -105,11 +105,14 @@ export function places(data, chosen = "") {
   const more = Math.max(0, (pool.wanted ?? 0) - pool.workers.length); // on their way
   const slow = pool.workers.flatMap(w => w.jobs ?? []).filter(j => isSlow(data, j)).length;
   // Without any work, there may be none because none is needed.
-  const none = !more && !pool.workers.length && (pool.wanted == null || waiting), nobody = pool.workers.length && pool.no_taker?.length;
+  const none = !more && !pool.workers.length && (waiting || (pool.wanted == null && !pool.on_demand?.length)), nobody = pool.workers.length && pool.no_taker?.length;
   const drawn = squares(data, pool, { room, waiting, more, stuck: none || nobody }, chosen);
   drawn?.node.setAttribute("role", "img");
   drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
   const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(pool.no_taker)}`) : null].filter(Boolean);
+  const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + busyOf(w), 0);
+  if (demand.some(w => !w.installed)) words.push(el("span", "detail trouble", "adapter missing"));
+  else if (running || (!room && demand.length)) words.push(el("span", "detail", running ? `${running} running on demand` : `${demand.length} on demand`));
   return { nodes: [...drawn && (room || more || waiting) ? [drawn.node] : [], ...words], tall: (drawn?.tall ?? 0) + row * words.length };
 }
 
@@ -172,9 +175,25 @@ export function namesOf(workers) {
   return new Map(workers.map((w, i) => [w, new Set(last).size === last.length && workers.length > 1 && last[i] ? last[i] : w.name]));
 }
 
+// A named destination starts one runner per job. It has no fixed number
+// of places and never adds to the capacity of the connected pool.
+const demandKey = "on-demand/";
+const demandState = w => !w.installed ? "Adapter missing" : busyOf(w) ? `${busyOf(w)} running` : "Adapter installed";
+
+function onDemand(data, workers) {
+  if (!workers?.length) return [];
+  return [el("h3", "part", "On demand", el("span", "detail", ` ${workers.length}`)),
+    el("p", "detail", "Each job starts a new worker."),
+    ...workers.map(w => el("section", "",
+      el("h3", "part", opener({ name: demandKey + w.name }, w.name), el("span", w.installed ? "detail" : "detail trouble", " · " + demandState(w))),
+      busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) :
+        w.done?.length ? el("ul", "jobs", doneLine(data, w.done[0])) : null))];
+}
+
 export function view(data) {
   const pool = poolOf(data);
   if (!pool) return [el("h2", "", "Workers"), el("p", "none", "Checks run on the machine that trib watch is on, or it hasn’t reported for a while.")];
+  const demand = pool.on_demand ?? [];
   const waiting = waitingOf(pool), named = pool.next ?? [], names = namesOf(pool.workers);
   const same = new Set(pool.workers.map(takes)).size === 1, idle = pool.workers.filter(w => !busyOf(w));
   const busy = pool.workers.reduce((n, w) => n + busyOf(w), 0), room = pool.workers.reduce((n, w) => n + w.most, 0);
@@ -182,9 +201,9 @@ export function view(data) {
   const oldest = w => Math.max(...w.jobs.map(j => since(j.since)));
   const working = pool.workers.filter(busyOf).sort((a, b) => oldest(b) - oldest(a));
   const about = w => ` ${busyOf(w)} of ${w.most} busy${same ? "" : ` · takes ${takes(w)}`}`;
-  return [el("h2", "", "Workers", el("span", "number", ` ${pool.workers.length}`)),
+  return [el("h2", "", "Workers", el("span", "number", demand.length ? ` ${pool.workers.length} connected` : ` ${pool.workers.length}`)),
     pool.workers.length ? el("p", "detail", `${busy} of ${room} places busy${same ? `. ${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}` : ""}.`)
-      : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected, so no checks run until one is."),
+      : demand.length && !waiting ? null : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected to take jobs from the default pool."),
     waiting ? el("h3", "part", "Waiting for a worker", el("span", "detail", ` ${waiting}`)) : null,
     pool.no_taker?.length && pool.workers.length ? el("p", "why trouble", `No worker takes ${list(pool.no_taker)}, so ${pool.no_taker.length > 1 ? "those wait" : "that waits"} until one does.`) : null,
     pool.crowded ? el("p", "why trouble", `TRIB can run up to ${pool.crowded} parts of a failed batch at once on ${plural(pool.room, "worker")}. Lower -split-concurrency or allow more workers.`) : null,
@@ -194,20 +213,22 @@ export function view(data) {
     working.length && pool.workers.length > mostApart ? el("ul", "crew", ...working.map(w => crewLine(data, w, names.get(w), same ? "" : `takes ${takes(w)}`)))
       : working.length ? el("div", "", ...working.map(w => el("section", "", el("h3", "part", opener(w, names.get(w)), el("span", "detail", about(w))), el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true)))))) : null,
     idle.length ? el("h3", "part", "Nothing to do", el("span", "detail", ` ${idle.length}`)) : null,
-    idle.length ? el("p", "idle", ...idle.map(w => el("span", "", opener(w, names.get(w)), same ? null : el("span", "detail", ` takes ${takes(w)}`)))) : null];
+    idle.length ? el("p", "idle", ...idle.map(w => el("span", "", opener(w, names.get(w)), same ? null : el("span", "detail", ` takes ${takes(w)}`)))) : null,
+    ...onDemand(data, demand)];
 }
 
 // viewOne is one worker: what it runs, and what it ran before.
 export function viewOne(data, name) {
-  const pool = poolOf(data), w = pool?.workers.find(o => o.name === name);
+  const pool = poolOf(data), demand = name.startsWith(demandKey);
+  const w = demand ? pool?.on_demand?.find(o => demandKey + o.name === name) : pool?.workers.find(o => o.name === name);
   const all = el("button", "fold", "All workers");
   all.type = "button";
   all.dataset.show = "workers";
   all.dataset.key = "all workers";
-  const title = el("h2", "", "Worker ", w ? namesOf(pool.workers).get(w) : name.split("-").at(-1));
-  if (!w) return [title, el("p", "none", "It isn’t connected any more. Workers are replaced when their number changes, and after a promotion."), all];
+  const title = el("h2", "", "Worker ", demand ? name.slice(demandKey.length) : w ? namesOf(pool.workers).get(w) : name.split("-").at(-1));
+  if (!w) return [title, el("p", "none", demand ? "This worker is no longer configured." : "It isn’t connected any more. Workers are replaced when their number changes, and after a promotion."), all];
   const done = w.done ?? [];
-  return [title, el("p", "detail", `${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
+  return [title, el("p", "detail", demand ? `On demand · ${demandState(w)}. Each job starts a new worker.` : `${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
     el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
     busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) : el("p", "none", "Nothing to do"),
     done.length ? el("h3", "part", "Ran before") : null,
@@ -218,5 +239,5 @@ export function viewOne(data, name) {
 function doneLine(data, job) {
   const failed = job.state === "failed", ended = new Date(new Date(job.since).getTime() + job.seconds * 1000);
   return line("li", { sign: dot(failed ? "trouble" : "closed"), title: [printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
-    by: [failed ? "failed" : "passed", `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
+    by: [job.unanswered ? "no result" : failed ? "failed" : "passed", `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
 }

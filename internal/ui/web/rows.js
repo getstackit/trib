@@ -122,7 +122,7 @@ export function headline(data) {
     unasked ? `${plural(unasked, "piece")} of work ${unasked > 1 ? "need" : "needs"} a pull request before a person can approve ${unasked > 1 ? "them" : "it"}.` : "",
     q?.forge?.error ? `trib can’t ask ${q.forge.from} about pull requests, so new work waits.` : "",
     missing.length ? `Work is waiting for ${missing.length > 3 ? `${missing.length} branches` : list(missing)}, which ${missing.length > 1 ? "aren’t" : "isn’t"} handed over.` : ""];
-  const idle = q?.worker?.pool?.wanted == null && q?.worker?.pool?.workers.length === 0;
+  const idle = q?.worker?.pool?.wanted == null && q?.worker?.pool?.workers.length === 0 && !q.worker.pool.on_demand?.length;
   if (gate && !gate.tagged) return say("Nothing is verified yet", false, idle ? "No workers are connected, so no checks run until one is." : "", ...todo);
   const pending = gate?.behind && gate.state !== "passed" ? `${plural(gate.behind)} ${gate.behind > 1 ? "aren’t" : "isn’t"} checked yet.` : "";
   // Main is fine, so what matters is whether work goes through. Nobody has to look at main for that.
