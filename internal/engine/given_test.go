@@ -69,7 +69,7 @@ func TestAPackageIsMadeOnce(t *testing.T) {
 func TestWhatAStepGives(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "gives")
 	job := StepJob{Gives: []string{"version", "digest"}, Secrets: []string{"KEY"}}
-	values, err := secretEnv(job)
+	values, err := secretEnv(t.Context(), job)
 	if err != nil {
 		t.Fatal(err)
 	}

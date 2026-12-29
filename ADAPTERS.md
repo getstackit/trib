@@ -15,6 +15,7 @@ can say that one branch builds on another, but not that something should land.
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
 | [Builds](#builds) | run this check on this commit | runs it on this machine or a worker | works, with GitHub Actions |
+| [Secrets](#secrets) | fetch one credential for a step | reads a variable on the machine | works, with your own programs |
 | [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
 | [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
 | [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | works, with Railway |
@@ -50,9 +51,9 @@ them, so use `-check-user` too.
 ## The rules for all of them
 
 - One JSON object on standard input, one on standard output, then exit. The working
-  directory is a clone of the repository.
+  directory is a clone of the repository except for [secrets](#secrets).
 - If it can't answer, it prints why on standard error and exits with another status than
-  0. trib shows that, goes on with the last answer or without one, and asks again later.
+  0. Except for secret providers, trib shows that, goes on with the last answer or without one, and asks again later.
   Only [approvals](#forge) are different: newer work waits, since landing can't be undone.
 - Give the list even if it is empty: `{"pulls": []}` says that there are none, and `{}` doesn't
   say anything. trib takes an answer that lacks what it needs, or has a word it doesn't know in
@@ -73,6 +74,31 @@ these rules it keeps to. It works for an adapter in any language, and exits with
 broken, or 2 if the adapter can't answer here. Set its variables first. It only asks what changes nothing, so it doesn't try to
 deploy or to start workers. It can't tell whether an answer is true either, only whether trib can
 rely on its form.
+
+## Secrets
+
+The operator chooses the provider in [TRIB_SECRETS_FILE](doc/src/release-script.md#use-a-secret-provider).
+For `provider: store`, install `trib-secrets-store` on a trusted absolute `PATH`.
+Use a lowercase letter followed by lowercase letters or digits. The process
+runs from `/` with only `PATH` and the `TRIB_PROVIDER_STORE_*` variables.
+Give it access to the team's secret store there or through its machine identity.
+
+One request arrives on stdin. Its reference comes from the operator's file.
+
+```json
+{"version":1,"ask":"secret","ref":"shop/live/upload"}
+```
+
+Return a JSON object on stdout, up to 64 KiB, with one nonblank string.
+
+```json
+{"value":"example"}
+```
+
+The Go helper is `adapter.Secrets`. Exit with a nonzero status on failure.
+TRIB discards stderr and never quotes a failed reply in a job.
+Keep the provider and its credentials out of reach of the user running checks.
+A step that receives a credential can use or disclose it.
 
 ## Stacks
 

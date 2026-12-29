@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -24,10 +25,12 @@ const secretFile = "TRIB_SECRETS_FILE"
 type secretPolicy map[string]map[string]secretRule // project, then requested name
 
 type secretRule struct {
-	Project string   `yaml:"project"`
-	Name    string   `yaml:"name"`
-	Steps   []string `yaml:"steps"`
-	Env     string   `yaml:"env"`
+	Provider string   `yaml:"provider"`
+	Ref      string   `yaml:"ref"`
+	Project  string   `yaml:"project"`
+	Name     string   `yaml:"name"`
+	Steps    []string `yaml:"steps"`
+	Env      string   `yaml:"env"`
 }
 
 var secretKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -55,7 +58,7 @@ func loadSecretPolicy() (secretPolicy, error) {
 	policy := make(secretPolicy)
 	for i, r := range rules {
 		if r.Project != "" && !cfg.ValidName(r.Project) || !secretKey.MatchString(r.Name) ||
-			!secretKey.MatchString(r.Env) || len(r.Steps) == 0 ||
+			!r.validSource() || len(r.Steps) == 0 ||
 			slices.ContainsFunc(r.Steps, func(step string) bool { return !cfg.ValidName(step) }) {
 			return nil, fmt.Errorf("invalid rule %d in %s", i+1, secretFile)
 		}
@@ -75,7 +78,7 @@ func (p secretPolicy) names(project string) (names []string) {
 		return secretNames()
 	}
 	for name, rule := range p[project] {
-		if os.Getenv(secretPrefix+rule.Env) != "" {
+		if rule.available() {
 			names = append(names, name)
 		}
 	}
@@ -84,7 +87,7 @@ func (p secretPolicy) names(project string) (names []string) {
 }
 
 // A hosted watcher receives its project name from the host. A worker keeps its startup policy with the offer it made.
-func secretEnv(job StepJob) (resolvedSecrets, error) {
+func secretEnv(ctx context.Context, job StepJob) (resolvedSecrets, error) {
 	if len(job.Secrets) == 0 {
 		return nil, nil
 	}
@@ -92,21 +95,26 @@ func secretEnv(job StepJob) (resolvedSecrets, error) {
 	if err != nil {
 		return nil, err
 	}
-	return p.resolve(os.Getenv(SecretProjectVariable), job)
+	return p.resolve(ctx, os.Getenv(SecretProjectVariable), job)
 }
 
-func (p secretPolicy) resolve(project string, job StepJob) (resolvedSecrets, error) {
-	var env resolvedSecrets
-	for _, name := range job.Secrets {
-		key := name
-		if p != nil {
+func (p secretPolicy) resolve(ctx context.Context, project string, job StepJob) (resolvedSecrets, error) {
+	// Authorize the whole request before asking any provider to issue a credential.
+	if p != nil {
+		for _, name := range job.Secrets {
 			r, ok := p[project][name]
 			if !ok || !slices.Contains(r.Steps, string(job.Check)) {
 				return nil, fmt.Errorf("%s cannot use %s on this machine", job.Check, name)
 			}
-			key = r.Env
 		}
-		value := os.Getenv(secretPrefix + key)
+	}
+	var env resolvedSecrets
+	for _, name := range job.Secrets {
+		r := secretRule{Env: name}
+		if p != nil {
+			r = p[project][name]
+		}
+		value := r.value(ctx)
 		if value == "" {
 			if p == nil {
 				return nil, fmt.Errorf("%s needs %s, and this machine has no %s%s", job.Check, name, secretPrefix, name)
