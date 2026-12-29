@@ -223,7 +223,7 @@ func toPush(r Repo, args []string) (reports map[string]string, there Repo, ok bo
 }
 
 func isReport(ref string) bool {
-	return strings.HasPrefix(ref, protocol.Workers) || strings.HasPrefix(ref, protocol.Live) || strings.HasPrefix(ref, protocol.Queue) || strings.HasPrefix(ref, protocol.Events) || strings.HasPrefix(ref, protocol.Promote)
+	return strings.HasPrefix(ref, protocol.Workers) || strings.HasPrefix(ref, protocol.Live) || strings.HasPrefix(ref, protocol.Disproved) || strings.HasPrefix(ref, protocol.Queue) || strings.HasPrefix(ref, protocol.Events) || strings.HasPrefix(ref, protocol.Promote)
 }
 
 // Pass history and hotfix reports have the same single-file layout as

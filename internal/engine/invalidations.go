@@ -1,0 +1,81 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/getstackit/trib/internal/protocol"
+)
+
+// Keep the outstanding disproofs in their own ref. An ordinary run can
+// replace live progress, but only the watcher retires a disproof there.
+type invalidations struct {
+	Disproved []Disproof `json:"disproved"`
+}
+
+func invalidationName(stage string) string {
+	return strings.TrimPrefix(protocol.Disproved, protocol.Root) + stage
+}
+
+// Acquire the stage before reading its invalidations. A retiring watcher
+// cannot publish an older set after the new watcher has taken over.
+func (t *Trib) openStage(ctx context.Context, stage string, shared bool) error {
+	r := t.live
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	opened := r.stage != ""
+	r.mu.Unlock()
+	if opened {
+		return nil
+	}
+	if shared {
+		if err := r.events.claim(ctx, invalidationName(stage)); err != nil {
+			return err
+		}
+	}
+	r.open(t.repo, stage, shared)
+	return nil
+}
+
+// Include disproofs from watchers that only wrote live reports. The second
+// return says whether the next publication should carry them forward.
+func evidenceReport(repo Repo, stage string, events *recorder) (Report, bool, error) {
+	last, err := repo.report(stage)
+	if err != nil {
+		return last, false, err
+	}
+	var data json.RawMessage
+	if err := events.readClaimed(repo, protocol.Disproved+stage, &data); err != nil {
+		return last, false, err
+	}
+	if data == nil {
+		return last, len(last.Disproved) > 0, nil
+	}
+	var saved invalidations
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return last, false, err
+	}
+	if saved.Disproved == nil {
+		return last, false, fmt.Errorf("missing disproofs for %s", stage)
+	}
+	last.Disproved = disproving(saved.Disproved, last.Disproved)
+	return last, !slices.Equal(last.Disproved, saved.Disproved), nil
+}
+
+// Publish in the same Git transaction as the stage report and event log.
+func (r *reporter) invalidations(before []Disproof) []Event {
+	if r.events.log.writer == nil || !r.migrate && slices.Equal(before, r.report.Disproved) {
+		return nil
+	}
+	data, err := json.Marshal(invalidations{Disproved: append([]Disproof{}, r.report.Disproved...)})
+	if err != nil {
+		return nil
+	}
+	r.migrate = false
+	return changing(nil, invalidationName(r.stage), data)
+}

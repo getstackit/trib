@@ -103,6 +103,7 @@ type reporter struct {
 	stage      string
 	shared     bool
 	report     Report
+	migrate    bool // copy legacy disproofs on the first publication
 	unreadable bool // preserve a report whose disproofs we could not load
 	wake       chan struct{}
 	events     *recorder
@@ -121,6 +122,7 @@ func (r *reporter) update(change func(*Report)) {
 	if !r.unreadable && r.recorded() {
 		if data, err := json.Marshal(r.report); err == nil {
 			events = changing(events, strings.TrimPrefix(protocol.Live, protocol.Root)+r.stage, data)
+			events = append(events, r.invalidations(was.Disproved)...)
 		}
 	}
 	r.events.record(events...)
@@ -154,7 +156,8 @@ func (r *reporter) open(repo Repo, stage string, shared bool) {
 	if r.stage != "" {
 		return
 	}
-	last, err := repo.report(stage)
+	last, migrate, err := evidenceReport(repo, stage, r.events)
+	r.migrate = migrate
 	r.unreadable = err != nil
 	r.stage, r.shared = stage, shared
 	r.report.Timings, r.report.Outages, r.report.Error = last.Timings, last.Outages, last.Error

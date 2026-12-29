@@ -505,7 +505,9 @@ func (t *Trib) look(ctx context.Context, branch, ref, stageName string, shared b
 	if err != nil {
 		return nil, err
 	}
-	t.live.open(t.repo, stage.Name, shared)
+	if err := t.openStage(ctx, stage.Name, shared); err != nil {
+		return nil, err
+	}
 	if stage.Name == config.Stages[0].Name && t.live.skips(config.Skipped) && len(config.Skipped) > 0 {
 		fmt.Fprintln(t.out, saySkipped("this version of trib", config.Skipped))
 	}

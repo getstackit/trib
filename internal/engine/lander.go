@@ -108,7 +108,9 @@ func (l *lander) next(ctx context.Context, ref string) (busy bool, err error) {
 		// The stage's last report says which checks can't be trusted.
 		if config, err := l.repo.config(ref); err == nil {
 			if stage, err := config.Stage(l.stage); err == nil {
-				l.live.open(l.repo, stage.Name, true)
+				if err := l.openStage(ctx, stage.Name, true); err != nil {
+					return false, err
+				}
 			}
 		}
 		if err := l.restoreQueue(ctx); err != nil {
