@@ -6,7 +6,7 @@ on:
       kind: {required: true, description: Check or step}
       stage: {description: Stage name}
       secret_names: {description: Requested names}
-      check: {required: true, description: Name of the release check}
+      check: {required: true, description: Name of the check or step}
       commit: {required: true, description: Full commit SHA}
       command: {required: true, description: Command from TRIB}
       began: {description: When the check began}
@@ -32,6 +32,15 @@ jobs:
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
           test -z "$SECRET_NAMES"
+          # TRIB prepends promotion metadata to step commands. Validate and
+          # discard those lines. Run only the fixed scripts below.
+          if [[ "$KIND" == step ]]; then
+            metadata="^export TRIB_(COMMIT|FROM|PROMOTION|STAGE)='[a-zA-Z0-9_.-]*'$"
+            while [[ "$COMMAND" == *$'\n'* ]]; do
+              [[ "${COMMAND%%$'\n'*}" =~ $metadata ]]
+              COMMAND=${COMMAND#*$'\n'}
+            done
+          fi
           case "$KIND:$CHECK_NAME:$COMMAND" in
             'check:release-rehearsal:script/check-release --snapshot'|'step:release-rehearsal:script/check-release --snapshot'|'check:release-downloads:script/check-release --published') ;;
             *) exit 1 ;;
