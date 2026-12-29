@@ -493,7 +493,10 @@ stages:
   login of `trib-forge-github`, which has to be allowed to write `contents`.
 - `version` has to look like `v1.4.0` or `1.4.0`. A tag that is there already for another commit is
   refused, and one for the same commit is used, so you can promote again after a failure.
-- The notes are what your workflow writes, or what you write on GitHub afterwards. trib doesn't keep any.
+- For stable releases, use `asks: [stable_version]` in place of `asks: [version]`. Both `1.4.0` and
+  `v1.4.0` create `v1.4.0`. A new tag must be newer than the latest release. This mode requires
+  Actions read access and waits for the tag workflow to finish, including any distribution jobs.
+- The workflow can write the notes and a `promoted` hook can add to them on GitHub.
 - With read access to `actions` too, a workflow that fails ends the promotion right away. Otherwise that
   takes until the time is up.
 - The environment runs the commit of the release that GitHub calls the latest.
