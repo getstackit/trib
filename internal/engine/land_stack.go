@@ -151,7 +151,7 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 		if err != nil {
 			return fmt.Errorf("%w\nnothing was handed over; run this again to go on, or trib land --stack --abort to put things back", err)
 		}
-		if !slices.Equal(done.Members, s.Plan.Members) || s.Plan.Combines != (done.Combined != nil) {
+		if !slices.Equal(done.Members, s.Plan.Members) || done.Combines != s.Plan.Combines || done.Combines != (done.Combined != nil) {
 			return errors.New("what is ready differs from the preview, so nothing was handed over; put it back with trib land --stack --abort")
 		}
 		s.Plan, s.Prepared = done, true
@@ -163,12 +163,7 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 			return err
 		}
 	}
-	if s.Plan.Combines {
-		err = t.handOverCombined(ctx, ref, target, title, s.Plan)
-	} else {
-		err = t.handOverMembers(ctx, ref, target, title, s.Plan.Members)
-	}
-	if err != nil {
+	if err := t.handOverStack(ctx, ref, target, title, s); err != nil {
 		return err
 	}
 	if wait.NoWait {
@@ -283,28 +278,52 @@ func (t *Trib) stackMayLand(ref, target string, plan adapter.StackPlan) error {
 	return nil
 }
 
-// handOverMembers hands over the top of a stack, unless it is in line already.
-func (t *Trib) handOverMembers(ctx context.Context, ref, target, title string, members []adapter.StackMember) error {
+// handOverStack queues the pull request that will land, unless it is in line already.
+func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s localStack) error {
 	state := t.repo.submissionState(target)
-	top := members[len(members)-1]
-	m, returned, err := state.requestStatus(top.Branch, top.Commit)
+	lands := s.lands()
+	subject := lands.Branch
+	what := fmt.Sprintf("%d pull requests", len(s.Plan.Members))
+	if s.Plan.Combined != nil {
+		fmt.Fprintf(t.out, "combined pull request #%d at %s: %s\n", lands.Number, short(lands.Commit), lands.URL)
+		if err := t.checkPreparedPull(ref, state, s.Plan); err != nil {
+			return err
+		}
+		subject = fmt.Sprintf("#%d", lands.Number)
+		what = subject
+	}
+	m, returned, err := state.requestStatus(lands.Branch, lands.Commit)
 	if err != nil || m.id != "" && !returned {
 		return err
 	}
 	if title == "" {
-		title = fmt.Sprintf("Land %s (%d pull requests)", top.Branch, len(members))
-	}
-	trailer, err := stackOnRequest(adapter.StackPlan{Members: members})
-	if err != nil {
-		return err
+		title = fmt.Sprintf("Land %s (%d pull requests)", subject, len(s.Plan.Members))
 	}
 	if _, err := t.submit(ctx, state, submission{
-		Head: git.CommitID(top.Commit), Base: git.Revision(ref),
-		Branch: git.BranchName(top.Branch), Title: title,
-	}, trailer); err != nil {
+		Head: git.CommitID(lands.Commit), Base: git.Revision(ref),
+		Branch: git.BranchName(lands.Branch), Title: title, Stack: &s.Plan,
+	}); err != nil {
 		return err
 	}
-	fmt.Fprintf(t.out, "handed over %d pull requests to land on %s\n", len(members), target)
+	fmt.Fprintf(t.out, "handed over %s to land on %s\n", what, target)
+	return nil
+}
+
+// The adapter made a new pull request after we checked the members. Check that
+// it contains exactly their work and that its branch still points there.
+func (t *Trib) checkPreparedPull(ref string, state *submissionState, plan adapter.StackPlan) error {
+	c := plan.Combined
+	if err := t.repo.checkCombined(&plan, string(state.target), ref); err != nil {
+		return err
+	}
+	if err := t.checkLanding(c.Commit, ref, state); err != nil {
+		return err
+	}
+	if remote, err := t.repo.ref(protocol.Branches + c.Branch); err != nil {
+		return err
+	} else if remote != c.Commit {
+		return errors.New("the branch of the combined pull request has changed or disappeared")
+	}
 	return nil
 }
 
@@ -339,45 +358,6 @@ func (r Repo) stackOf(u *unlanded, pulls *Pulls, q Request) (*StackSummary, erro
 		found.Members = append(found.Members, StackPull{m.Branch, m.Commit, m.Number, m.Into, pull.Title, pull.URL, approved})
 	}
 	return found, nil
-}
-
-// handOverCombined hands over the pull request that a tool made of a stack, after checking
-// that it is nothing else. It only pushes a request, and never changes that pull request.
-func (t *Trib) handOverCombined(ctx context.Context, ref, target, title string, plan adapter.StackPlan) error {
-	state := t.repo.submissionState(target)
-	c := plan.Combined
-	fmt.Fprintf(t.out, "combined pull request #%d at %s: %s\n", c.Number, short(c.Commit), c.URL)
-	if err := t.repo.checkCombined(&plan, target, ref); err != nil {
-		return err
-	}
-	if err := t.checkLanding(c.Commit, ref, state); err != nil {
-		return err
-	}
-	if remote, err := t.repo.ref(protocol.Branches + c.Branch); err != nil {
-		return err
-	} else if remote != c.Commit {
-		return errors.New("the branch of the combined pull request has changed or disappeared")
-	}
-	m, returned, err := state.requestStatus(c.Branch, c.Commit)
-	if err != nil || m.id != "" && !returned {
-		return err
-	}
-	if err := t.takesNew(target); err != nil {
-		return err
-	}
-	if title == "" {
-		title = fmt.Sprintf("Land #%d (%d pull requests)", c.Number, len(plan.Members))
-	}
-	trailer, err := stackOnRequest(plan)
-	if err != nil {
-		return err
-	}
-	request := marker{name: c.Branch, branch: c.Branch, head: c.Commit, title: title, stack: &plan, id: m.id}
-	if err := t.publishRequest(ctx, target, request, trailer); err != nil {
-		return err
-	}
-	fmt.Fprintf(t.out, "handed over #%d to land on %s\n", c.Number, target)
-	return nil
 }
 
 func (t *Trib) awaitStack(ctx context.Context, target, local string, s localStack, wait WaitOptions) error {
