@@ -286,7 +286,7 @@ on the server, because that can push and has every token.
 |---|---|
 | `release: it failed: …` | It ended with those lines. The end of its output is in the log of `trib watch` |
 | `release waits, because no worker takes release and has OCTOPUS_KEY` | Start a worker that has it, or look for a typo in the name |
-| `nobody can tell how it ended` or `trib watch was replaced while release ran` | It was cut off, and could have done its work. See what your deployment tool says before you promote again |
+| `nobody can tell how it ended` or `trib watch was replaced while release ran` | It was cut off, and could have done its work. Check what your deployment tool did. Automatic deployments to this stage pause until you promote by hand |
 | `package-works: it needs package: it failed: …` | The step failed, so the check couldn't run. TRIB tries it again |
 | `it ended well, but left no digest in $TRIB_GIVES` | It didn't write all that `gives` lists |
 | `waits for package, which runs for staging` | Both need the same package, so it is made only once |

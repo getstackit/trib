@@ -70,3 +70,61 @@ func TestWhenTribDoesntAskAgain(t *testing.T) {
 		t.Error("it gives up because something else ran there for a moment")
 	}
 }
+
+func TestAutomaticDeploymentWaitsForReview(t *testing.T) {
+	a, b, prod, candidate := rolling(t, "release\n    automatic: true", "  release: echo release >>LOG\n")
+	old := a.git("rev-parse", candidate+"^")
+	prod.running.Store(old)
+	b.earlyRun("fast", "staging", "production")
+	b.events = newRecorder(b.repo, "main")
+	p := promoter{Trib: b.Trib, branch: "main"}
+	round := func() PromotionReport {
+		t.Helper()
+		if err := p.round(t.Context(), 0); err != nil {
+			t.Fatal(err)
+		}
+		p.steps.wg.Wait()
+		rep, err := b.repo.promotions("production")
+		if err != nil || len(rep.Past) == 0 {
+			t.Fatalf("missing promotion: %v, output %s", err, b.out)
+		}
+		return rep
+	}
+	rep := round()
+	if a.stepped() != "release\n" || !rep.Past[0].Automatic {
+		t.Fatalf("original: %q %+v", a.stepped(), rep.Past)
+	}
+	// Replace the watcher between the external effect and recording the result.
+	p = promoter{Trib: b.Trib, branch: "main"}
+	rep = round()
+	if rep.Past[0].State != PromotionStateFailed {
+		t.Fatalf("restart: %+v", rep.Past)
+	}
+	if !rep.needsReview() {
+		t.Fatal("interrupted release would be retried")
+	}
+	// Advance past the automatic retry delay.
+	past := time.Now().Add(-automaticWait - time.Second)
+	rep.Past[0].Ended = &past
+	if err := p.report(t.Context(), Stage{Name: "production"}, &rep); err != nil {
+		t.Fatal(err)
+	}
+	rep = round()
+
+	if len(rep.Past) != 1 || a.stepped() != "release\n" {
+		t.Error("repeated a step whose outcome was unknown")
+	}
+
+	// A refused request leaves the hold in place. A deliberate promotion
+	// after inspection is allowed to make a new attempt.
+	if _, err := a.ask(t.Context(), "production", Ask{From: old, Commit: candidate, Automatic: true, Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if rep = round(); !rep.needsReview() || rep.Past[0].State != PromotionStateRefused {
+		t.Fatalf("unexpected retry: %+v", rep.Past)
+	}
+	a.asks(old, candidate)
+	if rep = round(); rep.needsReview() || rep.Past[0].Automatic || a.stepped() != "release\nrelease\n" {
+		t.Fatalf("manual promotion: %+v", rep.Past)
+	}
+}

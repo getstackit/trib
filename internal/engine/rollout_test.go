@@ -213,7 +213,7 @@ func TestAStepThatWasCutOff(t *testing.T) {
 func cutOff(t *testing.T, a *fixture, why string) {
 	t.Helper()
 	eventually(t, "it is over", func() bool { return a.promoted().Ended != nil })
-	if p := a.promoted(); p.State != PromotionStateFailed || !strings.Contains(p.Why, why) {
+	if p := a.promoted(); p.State != PromotionStateFailed || !p.Uncertain || !strings.Contains(p.Why, why) {
 		t.Errorf("%+v", p)
 	}
 	time.Sleep(200 * time.Millisecond)

@@ -24,7 +24,7 @@ func (p Promotion) observed(o deploymentObservation, at time.Time) Promotion {
 	if o.deployErr != nil {
 		p.Why = o.deployErr.Error()
 		if !p.Started && o.waited > silentLimit {
-			p.end(PromotionStateFailed, p.Why, at)
+			p.unknown(p.Why, at)
 		}
 	} else {
 		p.Started, p.URL, p.Why = true, o.answer.URL, o.answer.Why
@@ -40,9 +40,19 @@ func (p Promotion) observed(o deploymentObservation, at time.Time) Promotion {
 		}
 	}
 	if p.Ended == nil && o.waited > deployLimit {
-		p.end(PromotionStateFailed, strings.TrimSuffix(fmt.Sprintf("it took more than %s: %s", deployLimit, p.Why), ": "), at)
+		p.unknown(strings.TrimSuffix(fmt.Sprintf("it took more than %s: %s", deployLimit, p.Why), ": "), at)
 	}
 	return p
+}
+
+// unknown keeps the failed state for existing readers. A fresh promotion
+// can repeat an external effect, so only a person may start one now.
+func (p *Promotion) unknown(why string, at time.Time) {
+	p.Uncertain = true
+	if p.Automatic {
+		why += ". Check the deployment and promote by hand to resume automatic deployments"
+	}
+	p.end(PromotionStateFailed, why, at)
 }
 
 func (p *Promotion) end(state PromotionState, why string, at time.Time) {
