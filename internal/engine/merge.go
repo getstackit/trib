@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,13 +15,22 @@ import (
 
 // A mergeConflict is a reason to hand work back. Other errors mean Git
 // couldn't tell us whether it merges.
-type mergeConflict string
+type mergeConflict struct {
+	why   string
+	files []string // empty if the histories have nothing in common
+}
 
-func (c mergeConflict) Error() string { return string(c) }
+func (c mergeConflict) Error() string { return c.why }
 
 func isMergeConflict(err error) bool {
 	_, ok := errors.AsType[mergeConflict](err)
 	return ok
+}
+
+// conflict is why work comes back that merge had this conflict with.
+func (q Request) conflict(err error, restack string) Verdict {
+	c, _ := errors.AsType[mergeConflict](err)
+	return Verdict{Request: q.id(), Time: time.Now(), Why: c.why + restack, Reason: ReasonConflict, Files: c.files}
 }
 
 // merge computes a tree without touching any checkout.
@@ -43,11 +53,11 @@ func (r Repo) merge(head, work, branch string) (git.TreeID, error) {
 		if settled != "" {
 			return git.TreeID(settled), nil
 		}
-		return "", mergeConflict(fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head), files, trouble))
+		return "", mergeConflict{fmt.Sprintf("conflicts with %s at %s in %s%s", branch, short(head), files, trouble), files.paths()}
 	}
 	if err != nil {
 		if _, none := r.git("merge-base", head, work); exitCode(none) == 1 {
-			return "", mergeConflict("it shares no history with " + branch)
+			return "", mergeConflict{why: "it shares no history with " + branch}
 		}
 	}
 	return tree, err
@@ -57,6 +67,17 @@ func (r Repo) merge(head, work, branch string) (git.TreeID, error) {
 type conflictingFiles []string
 
 func (files conflictingFiles) Error() string { return strings.Join(files, ", ") }
+
+// paths takes off the quotes that Git puts around unusual names.
+func (files conflictingFiles) paths() []string {
+	paths := slices.Clone([]string(files))
+	for i, file := range paths {
+		if raw, err := strconv.Unquote(file); err == nil && strings.HasPrefix(file, `"`) {
+			paths[i] = raw
+		}
+	}
+	return paths
+}
 
 // readMergeTree reads a single --name-only --no-messages result. Missing
 // objects can also give exit 1. Only a real merge produces a tree, and

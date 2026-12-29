@@ -53,13 +53,15 @@ export function clashes(sheets, { only, allowed = shared } = {}) {
 export function undrawn(sheets, drawn) {
   return Object.entries(sheets).filter(([file]) => file.startsWith("parts/")).flatMap(([file, css]) => {
     const names = new Set([...selectorsOf(css)].flatMap(s => [...s.replace(/"[^"]*"/g, "").matchAll(/\.([a-z_-][\w-]*)/gi)].map(([, name]) => name)));
-    return [...names].filter(name => !drawn.has(name)).map(name => `Examples: no part on this page shows “.${name}” of ${file}. Add one to components.js, or take it out of the styles`);
+    return [...names].filter(name => !drawn.has(name)).map(name => `Examples: no part on this page shows “.${name}” of ${file}. Add one in examples/, or take it out of the styles`);
   });
 }
 
-// sheetsAt gets the page's style files, with those that page.css imports.
+// sheetsAt gets the page's style files, in the order that page.css imports them. Those in styles/
+// are one file here, because they make up the page together and share what they are about.
 export async function sheetsAt(base) {
-  const text = async path => (await fetch(new URL(path, base))).text(), main = await text("page.css");
-  const parts = [...main.matchAll(/^@import "(.+)";$/gm)].map(([, path]) => path);
-  return { "page.css": main, ...Object.fromEntries(await Promise.all(parts.map(async path => [path, await text(path)]))) };
+  const text = async path => (await fetch(new URL(path, base))).text();
+  const paths = [...(await text("page.css")).matchAll(/^@import "(.+)";$/gm)].map(([, path]) => path);
+  const files = await Promise.all(paths.map(async path => [path, await text(path)])), own = ([path]) => path.startsWith("styles/");
+  return { "page.css": files.filter(own).map(([, css]) => css).join("\n"), ...Object.fromEntries(files.filter(f => !own(f))) };
 }

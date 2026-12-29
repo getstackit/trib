@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/git"
 )
 
@@ -72,7 +71,7 @@ type Request struct {
 	asksFirst     *First     // what the request says about its priority
 	marker        RequestID  // request ref object, separate from the work at SHA
 	markerRef     string
-	plan          *adapter.StackPlan // the stack that it was handed over with
+	landing       *stackLanding // the stack that it was handed over with
 	email         string
 	reverts       string // the commit that this takes out again, if trib made it to do that
 	// restores are the commits that this puts back, if trib made it to do that.
@@ -231,6 +230,7 @@ type Verdict struct {
 	Log       string      `json:"output,omitempty"`
 	Checks    []string    `json:"checks,omitempty"`
 	Tests     failedTests `json:"tests,omitempty"`
+	Files     []string    `json:"files,omitempty"`   // those that it conflicts in
 	Refused   bool        `json:"refused,omitempty"` // someone asked for changes to it
 	Run       string      `json:"run,omitempty"`     // the landing run that found this out, if one did
 }

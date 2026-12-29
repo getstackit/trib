@@ -464,16 +464,9 @@ func (t *Trib) Prioritize(ctx context.Context, target, branch string, p Priority
 	if m.head == head && !m.when.IsZero() {
 		trailers = append(trailers, placeTrailer+": "+m.when.Format(time.RFC3339)+"\n")
 	}
-	if m.stack != nil {
-		trailer, err := stackOnRequest(*m.stack)
-		if err != nil {
-			return err
-		}
-		trailers = append(trailers, trailer)
-	}
 	if _, err := t.submit(ctx, state, submission{
 		Head: git.CommitID(head), Base: git.Revision(ref),
-		Branch: git.BranchName(branch), Title: m.title,
+		Branch: git.BranchName(branch), Title: m.title, Stack: m.stack,
 	}, trailers...); err != nil {
 		return err
 	}

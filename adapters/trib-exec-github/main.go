@@ -1,4 +1,4 @@
-// Command trib-exec-github runs checks of a project on GitHub Actions, for trib watch. It starts
+// Command trib-exec-github runs checks and steps on GitHub Actions, for trib watch. It starts
 // a workflow of the repository, waits for the step that runs the check, and says how that went.
 //
 // It uses the login of trib-forge-github, which needs to write actions.
@@ -145,7 +145,9 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 			a = adapter.ExecAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
 			a.Queue, a.Setup, a.Seconds = between(j.Created, j.Started), between(j.Started, check.Started), between(check.Started, check.Completed)
 			if !a.Passed && len(q.Secrets) == 0 {
-				a.Untold = b.copyLog(ctx, at, j) == untold && q.Kind == "check"
+				// The watcher handles uncertainty differently for a step:
+				// only a check can run again automatically.
+				a.Untold = b.copyLog(ctx, at, j) == untold
 			}
 			return a, nil
 		case j.Status == completed:

@@ -1,0 +1,26 @@
+#dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
+.pip { transition: transform .9s cubic-bezier(.4, 0, .2, 1), opacity .3s; }
+.pip .core { stroke-width: 1.5; }
+.pip.both .core { stroke: var(--first); stroke-width: 2.5; }
+.pip .track { fill: var(--pool); stroke: var(--rim); }
+.pip .ring { fill: none; stroke: var(--turn, currentColor); transform: rotate(-90deg); transition: stroke-dasharray .6s; }
+.pip .cross { stroke: var(--ground); stroke-width: 1.75; stroke-linecap: round; }
+.pip.dim { opacity: .16; }
+.tie { fill: none; stroke: var(--hollow); stroke-width: 2; transition: opacity .2s; }
+/* A keystroke can change hundreds of highlights. Keep moving dots, but show matches immediately. */
+.finding #dots .pip { transition-property: transform; }
+.finding #dots .tie { transition: none; }
+.tie.far { opacity: .6; }
+.tie.many { opacity: 0; }
+.tie.dim { opacity: .16; }
+.tie.many.dim { opacity: 0; }
+.tie.on, .tie.pointed { stroke: var(--ink); opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .pip, .pip .ring { transition: none; }
+}
+#dots .mine .core { stroke: var(--ink); stroke-width: 2; }
+#dots .tracked .core { stroke: var(--ink); stroke-width: 2.5; }
+#dots:has(.pip.pointed) .pip:not(.pointed, .dim) { opacity: .35; }
+#dots .pip.pointed { opacity: 1; }
+[data-work].pointed { background: var(--picked); }
+#dots .pointed .core { stroke: var(--ink); stroke-width: 2; }

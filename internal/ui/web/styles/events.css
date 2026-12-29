@@ -1,0 +1,70 @@
+/* What happened. On a narrow screen it stays at the bottom, below the river. */
+#events { position: fixed; z-index: 3; inset: auto 0 0; display: flex; flex-direction: column; height: 8.5rem; padding: 0 1rem env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--ground); box-shadow: 0 -4px 16px rgb(0 0 0 / .08); }
+#events .top { flex: none; display: flex; justify-content: space-between; align-items: center; }
+#events .pick { flex: none; margin-left: auto; }
+#events h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#raise { flex: none; min-height: var(--touch); margin-left: var(--around); }
+#happened { flex: 1; overflow: hidden; }
+.raised #events { height: 50dvh; }
+.raised #happened { overflow: auto; overscroll-behavior: contain; }
+html:not(.raised) #happened .part { display: none; }
+#happened .part { padding-top: .5rem; }
+/* A dot for each on one line, like the commits of the branch. */
+.events { position: relative; }
+.event { position: relative; font-size: var(--text); overflow-wrap: anywhere; }
+.events > .event::before { content: ""; position: absolute; left: 8.5px; top: 0; bottom: 0; width: 2px; background: var(--bed); }
+.events > .event:first-child::before { top: calc(var(--pad) + .68rem); }
+.events > .event:last-child::before { bottom: auto; height: calc(var(--pad) + .68rem); }
+.events > .event:only-child::before { display: none; }
+.event .dot { --c: var(--quiet); background: var(--ground); }
+.event.bad .dot { --c: var(--bad); }
+.event .line:is(:hover, [aria-pressed=true]) > .dot { background: var(--picked); }
+.event button[aria-pressed=true] { background: var(--picked); box-shadow: var(--bleed); }
+.event > p { padding: 0 0 var(--pad) var(--indent); }
+.event:is(.routine, .good) .line > .title { color: var(--quiet); }
+.event .line:is(:hover, :focus-visible, [aria-pressed=true]) > .title, .event [open] > .line > .title { color: var(--ink); }
+#happened > .fold { margin-left: var(--indent); }
+.event details > p { padding-left: var(--indent); }
+.event .links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--near) var(--between); padding-left: var(--indent); font-size: var(--small); }
+.event ol .time { width: 4.25rem; text-align: right; line-height: inherit; }
+.event .text { flex: 1; }
+.event ol { margin: 0 0 var(--beside); padding: 0; list-style: none; }
+.event ol .event > div { display: flex; align-items: baseline; gap: var(--between); padding: .1875rem 0 .1875rem var(--indent); font-size: var(--small); }
+/* What was in a landing run. */
+.event .names { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; padding-bottom: 0; border-bottom: .4375rem solid transparent; }
+@media (max-width: 899px) { html:not(.raised) .event .line > .by { display: none; }
+  html:not(.raised) .event .line > .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (min-width: 900px) {
+  /* The events are at the right edge below the header, with what is on the page beside them. */
+  #events { inset: 3.5rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
+  #events .top { min-height: 2.5rem; }
+  #events h2 { font-size: var(--body); }
+  #events:not([aria-modal]) #raise { display: none; }
+  #events[aria-modal] { box-shadow: 0 0 0 100vmax var(--shade); z-index: 5; }
+  html:has(#events[aria-modal]) { overflow: hidden; }
+  html:not(.raised) #happened .part { display: block; }
+  #events > #happened { overflow: auto; overscroll-behavior: contain; margin: 0 -1.25rem; padding: 0 1.25rem var(--apart); }
+}
+/* With room for it, everything else makes way for the events. */
+@media (min-width: 80rem) {
+  #events { box-shadow: none; }
+  .paneled main { padding-right: calc(var(--panel) + .5rem); }
+}
+@media (prefers-reduced-motion: reduce) { #events { animation: none; } }
+@media (pointer: coarse) {
+  .event ol a.time { display: inline-flex; align-items: center; justify-content: flex-end; min-height: var(--touch); }
+  .event ol .event > div:has(a.time) { align-items: center; padding-block: 0; }
+}
+@media (max-width: 899px) {
+  #pane.sheet #events { position: static; height: auto; padding: .75rem 0; box-shadow: none; margin-top: var(--around); }
+  .sheet #raise { display: none; }
+  html:not(.raised) .sheet #happened .part { display: block; }
+  html:not(.raised) .sheet .event .line > .title { white-space: normal; }
+  html:not(.raised) #work > #events { flex-direction: row; align-items: center; height: calc(3.5rem + env(safe-area-inset-bottom)); }
+  html:not(.raised) #work > #events .top { order: 1; }
+  html:not(.raised) #work > #events .pick, html:not(.raised) #work > #events h2, html:not(.raised) #work > #events .event::before, html:not(.raised) #work > #events .fold[data-events] { display: none; }
+  html:not(.raised) #work > #events #happened > :not(:first-of-type), html:not(.raised) #work > #events .events > li ~ li { display: none; }
+  html:not(.raised) #work > #events .event > :not(.line, details),
+  html:not(.raised) #work > #events details > :not(summary) { display: none; }
+  html:not(.raised) #happened .none { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

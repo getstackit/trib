@@ -1,0 +1,23 @@
+/* The search is for all of the page, so it is in the header. */
+#browse { position: relative; flex: none; display: flex; align-items: center; }
+#find:not(:focus) { background-color: var(--surface); }
+#find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
+#browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
+#begin-search, #end-search { display: none; }
+#result-count { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+/* Compact search takes the place of the other controls in its row. Nothing is behind it. */
+@media (max-width: 1399px) {
+  #browse { gap: var(--between); }
+  #begin-search { flex: none; display: block; width: var(--press-height); height: var(--press-height); border: 0; border-radius: var(--round); background: none; cursor: pointer; }
+  #begin-search:hover { background: var(--picked); }
+  #browse:not(.editing):has(:placeholder-shown) > #find { display: none; }
+  #browse:not(.editing):has(:placeholder-shown) > .icon { left: 50%; transform: translateX(-50%); }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) { flex: 1; grid-column: 1 / -1; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #begin-search { display: none; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #end-search { display: inline-flex; flex: none; min-height: var(--press-height); }
+  header:has(#browse.editing, #find:not(:placeholder-shown)) > .side { display: none; }
+}
+#find::placeholder { color: var(--quiet); opacity: 1; }
+@media (pointer: coarse) {
+  #find { font-size: var(--body); }
+}

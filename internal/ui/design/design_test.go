@@ -30,12 +30,23 @@ func TestPageDesign(t *testing.T) {
 	files := http.FileServer(http.Dir("../web"))
 	mux := http.NewServeMux()
 	mux.Handle("/", files)
-	for at, file := range map[string]string{"/page.css": "../web/page.css", "/host/page/page.css": "../web/page.css", "/host/host.css": "../host/host.css"} {
-		styles := ownFont(t, file)
+	serve := func(at string, styles []byte) {
 		mux.HandleFunc(at, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/css; charset=utf-8")
 			w.Write(styles)
 		})
+	}
+	serve("/host/host.css", ownFont(t, "../host/host.css"))
+	for _, dir := range []string{"", "styles/", "parts/"} {
+		sheets, err := filepath.Glob("../web/" + dir + "*.css")
+		if err != nil || len(sheets) == 0 {
+			t.Fatalf("found no styles in %q: %v", dir, err)
+		}
+		for _, file := range sheets {
+			styles := ownFont(t, file)
+			serve("/"+dir+filepath.Base(file), styles)
+			serve("/host/page/"+dir+filepath.Base(file), styles)
+		}
 	}
 	mux.Handle("/fonts/", http.FileServer(http.Dir("testdata")))
 	// The page of trib host has the same styles, so it can break by a change to them.
@@ -227,8 +238,11 @@ func ownFont(t *testing.T, file string) []byte {
 	}
 	own := bytes.ReplaceAll(styles, []byte(" system-ui, sans-serif"), []byte(" check"))
 	own = bytes.ReplaceAll(own, []byte(" ui-monospace, monospace"), []byte(" check-code"))
-	if bytes.Equal(own, styles) || bytes.Contains(own, []byte("system-ui")) || bytes.Contains(own, []byte("monospace")) {
+	if bytes.Contains(own, []byte("system-ui")) || bytes.Contains(own, []byte("monospace")) {
 		t.Fatalf("%s names its fonts in another way than this test knows, so it can't put its own there", file)
+	}
+	if bytes.Equal(own, styles) {
+		return styles
 	}
 	return append(own, `
 @font-face { font-family: check; font-weight: 100 500; src: url(/fonts/DejaVuSans.woff2); }

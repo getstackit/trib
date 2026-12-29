@@ -140,9 +140,9 @@ The commit is the newest one on the work's branch.
 | `work-pushed` | A branch has a new commit that isn't handed over. | `branch`, `commit`, `title`, `by` |
 | `work-handed-over` | Somebody asked to land it. This begins a landing. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `id`, `landing` |
 | `work-checking` | A run with this work began, once for each piece of work in it. | `branch`, `commit`, `title`, `by`, `landing`, `among`, `run`, `from`, `base` |
-| `work-held` | It has to wait, for example for an approval or for a second try. Another reason is another event. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run`, `state` |
+| `work-held` | It has to wait, for example for an approval or for a second try. Another reason is another event. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `files`, `run`, `state` |
 | `work-released` | It no longer has to wait, and is back in line. | `branch`, `commit`, `title`, `by`, `landing`, `automatic` |
-| `work-returned` | It was handed back, so somebody has to change it. This ends its landing, unless it came back for a review and somebody approves it after all. Then `work-released` goes on with it. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `run` |
+| `work-returned` | It was handed back, so somebody has to change it. This ends its landing, unless it came back for a review and somebody approves it after all. Then `work-released` goes on with it. | `branch`, `commit`, `title`, `by`, `landing`, `why`, `reason`, `checks`, `files`, `run` |
 | `work-prioritized` | Somebody put it before all other work, with `trib prioritize`. | `branch`, `title`, `by`, `actor`, `why`, `landing` |
 | `work-withdrawn` | Its landing ended without an answer, because the work was handed over again or its branch changed. `why` says which. | `branch`, `commit`, `landing`, `why`, `reason` |
 | `work-dropped` | Somebody gave it up, with `trib drop`. This ends its landing, if it was on one. | `branch`, `commit`, `title`, `by`, `actor`, `agent`, `landing` |
@@ -246,6 +246,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `stage` | text | The stage in `trib.yaml`. For a check of a landing run, the stage that work has to pass to land. |
 | `check` | text | The check's name in `trib.yaml`. |
 | `checks` | list of text | Several of those. Mostly the ones that failed. |
+| `files` | list of text | The files that work conflicts in, for the reason `conflict`. Events of older versions of trib only have them in `why`. |
 | `tests` | list of text | The tests that failed in a check, if it [reports them](README.md#naming-the-tests-that-failed). |
 | `muted` | list of text | The tests that failed in a check that passed, because they are [muted](README.md#muting-a-test-that-fails-at-random). |
 | `evidence` | text | The commit that proves a skipped check. Without it, the check passed on the same files, but no commit says so yet. |

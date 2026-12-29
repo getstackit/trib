@@ -37,15 +37,106 @@ func (f *fixture) stackReviews(pulls []adapter.Pull) {
 	f.answers("pulls", string(data))
 }
 
+func TestStackRequestMustMatchTheLandingPull(t *testing.T) {
+	for _, change := range []string{"branch", "commit", "missing pull", "member tip"} {
+		t.Run(change, func(t *testing.T) {
+			a, b, plan, pulls := preparedStack(t)
+			base := a.remoteMain()
+			branch, head := plan.Combined.Branch, plan.Combined.Commit
+			switch change {
+			case "branch":
+				branch = "other"
+				a.git("push", "-q", "origin", head+":refs/heads/"+branch)
+			case "commit":
+				plan.Combined.Commit = base
+			case "missing pull":
+				plan.Combined = nil
+			case "member tip":
+				plan.Combines, plan.Combined = false, nil
+			}
+			// Use the original wire format, as an older client would.
+			message := "stack\n\nTrib-Stack: " + asJSON(t, plan) + "\n"
+			id, err := a.repo.emptyCommit(t.Context(), head, message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.git("push", "-q", "origin", id+":"+protocol.RequestPrefix("main")+branch)
+			for i := range pulls {
+				pulls[i].Reviews = approved(pulls[i].Head)
+			}
+			b.stackReviews(pulls)
+			b.mustTick()
+			a.wantState("held", "doesn't match the prepared stack")
+			if a.remoteMain() != base || a.request(branch).Stack != nil {
+				t.Fatal("landed or displayed a stack for a different request")
+			}
+		})
+	}
+}
+
+func TestStackSummaryFollowsThePreparedPulls(t *testing.T) {
+	a, _, plan, pulls := preparedStack(t)
+	head := a.remoteMain()
+	u := &unlanded{target: "main", tips: map[string]string{}}
+	for _, pull := range pulls {
+		u.tips[pull.Branch] = pull.Head
+	}
+	for _, method := range []string{"top", "separate"} {
+		t.Run(method, func(t *testing.T) {
+			p := plan
+			bottom, top, landing := pulls[0], pulls[1], pulls[2]
+			if method == "top" {
+				p.Combines, p.Combined = false, nil
+				top.Into = "main" // the forge has taken the stack apart
+			}
+			stack := landingOf(p)
+			q := Request{Branch: stack.Pull.Branch, SHA: stack.Pull.Commit, landing: stack}
+			check := func(want string) {
+				t.Helper()
+				current := &Pulls{Open: map[string]adapter.Pull{bottom.Branch: bottom, top.Branch: top}}
+				if method == "separate" {
+					current.Open[landing.Branch] = landing
+				}
+				got, err := a.repo.stackOf(u, head, q, current)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want == "" {
+					if got != nil {
+						t.Fatalf("grouped a changed stack: %+v", got)
+					}
+				} else if got == nil || got.Approval != want || len(got.Members) != 2 || got.Members[1].Base != bottom.Branch {
+					t.Fatalf("want %s for the original two members, got %+v", want, got)
+				}
+			}
+			bottom.Reviews = approved(bottom.Head)
+			check("pending")
+			top.Reviews = approved(top.Head)
+			check("individual")
+			if method == "separate" {
+				top.Reviews = nil
+				landing.Reviews = approved(landing.Head)
+				check("consolidated")
+				top.Into = "main"
+				check("")
+				top.Into = bottom.Branch
+			}
+			bottom.Number++
+			check("")
+			bottom.Number--
+			u.tips[bottom.Branch] = head
+			check("")
+			u.tips[bottom.Branch] = bottom.Head
+		})
+	}
+}
+
 func TestCombinedApproval(t *testing.T) {
 	for _, mode := range []string{"individual", "combined", "revoked", "moved"} {
 		t.Run(mode, func(t *testing.T) {
 			a, b, p, pulls := preparedStack(t)
 			sha, base := pulls[2].Head, a.remoteMain()
-			trailer, err := stackOnRequest(p)
-			if err != nil {
-				t.Fatal(err)
-			}
+			trailer := "Trib-Stack: " + asJSON(t, p) + "\n"
 			id, err := a.repo.emptyCommit(context.Background(), sha, "stack\n\n"+trailer)
 			if err != nil {
 				t.Fatal(err)
@@ -104,7 +195,7 @@ func TestCombinedApproval(t *testing.T) {
 func TestCombinedIsOnlyTheStack(t *testing.T) {
 	a, _, good, _ := preparedStack(t)
 	base := a.git("rev-parse", "main")
-	if err := a.repo.checkCombined(&good, "main", base); err != nil {
+	if err := a.repo.checkCombined(landingOf(good), "main", base); err != nil {
 		t.Fatal(err)
 	}
 	commit := func(tree string, parents ...string) func(p *adapter.StackPlan) {
@@ -121,6 +212,7 @@ func TestCombinedIsOnlyTheStack(t *testing.T) {
 		"one parent":              commit("top^{tree}", "main"),
 		"not based on the target": commit("top^{tree}", "bottom", "top"),
 		"another target":          func(p *adapter.StackPlan) { p.Combined.Into = "release" },
+		"top as separate PR":      func(p *adapter.StackPlan) { p.Combined = &p.Members[1] },
 		"no combined one":         func(p *adapter.StackPlan) { p.Combined = nil },
 		"a number twice":          func(p *adapter.StackPlan) { p.Members[1].Number = 1 },
 		"its own number":          func(p *adapter.StackPlan) { p.Members[1].Number = 3 },
@@ -132,7 +224,7 @@ func TestCombinedIsOnlyTheStack(t *testing.T) {
 		all := *good.Combined
 		bad := adapter.StackPlan{Combines: true, Combined: &all, Members: slices.Clone(good.Members)}
 		change(&bad)
-		if err := a.repo.checkCombined(&bad, "main", base); err == nil {
+		if err := a.repo.checkCombined(landingOf(bad), "main", base); err == nil {
 			t.Errorf("accepted %s", name)
 		}
 	}

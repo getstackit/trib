@@ -2415,6 +2415,27 @@ what would make those runs shorter, each by itself, and by how much at least
   lint in half the time                                                    4.9s   2%
 ```
 
+If work was handed back in that time, the output also says why, most often first, with the files
+that conflicted or the checks that failed:
+
+```
+10 changes handed back, while 184 landed
+  conflict                                         6
+    internal/server/web/page.css                   3
+    internal/server/web/components/components.js   2
+    internal/server/web/components/performance.js  1
+    internal/server/web/components/whole.js        1
+    internal/server/web/stream.js                  1
+  check-failed                                     4
+    test                                           2
+    events-doc                                     1
+    page                                           1
+```
+
+Work that came back twice counts twice, and one hand-back counts for each of its files. A file
+that is often in that list may be worth splitting. [EVENTS.md](EVENTS.md#reasons) explains the reasons, and
+`trib events -kind work-returned` has each hand-back.
+
 - It plays each of these runs again from when its checks began and ended, in the same order and
   places. So a check that takes long but holds nothing up is far down in that list.
 - The other checks take as long as they did. If the checks share a machine, they get faster too

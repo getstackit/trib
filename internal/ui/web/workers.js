@@ -10,7 +10,7 @@ export const poolOf = data => data.queue?.worker?.pool ?? null;
 // How places are drawn below the name of the stretch: as squares of this many pixels, smaller if
 // there are many. Above the most of the last, each worker is one square, and then only a number.
 const sizes = [{ most: 16, side: 14, gap: 3 }, { most: 60, side: 9, gap: 2 }], mostWorkers = 90;
-// The room for them, and what is between two workers. page.css has the same.
+// The room for them, and what is between two workers. styles/workers.css has the same.
 const wide = 126, between = 8, row = 17;
 
 // Up to this many workers have a heading each in the list, and more a line.
@@ -111,7 +111,7 @@ export function places(data, chosen = "") {
   drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
   const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(pool.no_taker)}`) : null].filter(Boolean);
   const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + busyOf(w), 0);
-  if (demand.some(w => !w.installed)) words.push(el("span", "detail trouble", "worker adapter missing"));
+  if (demand.some(w => !w.installed)) words.push(el("span", "detail trouble", "adapter missing"));
   else if (running || (!room && demand.length)) words.push(el("span", "detail", running ? `${running} running on demand` : `${demand.length} on demand`));
   return { nodes: [...drawn && (room || more || waiting) ? [drawn.node] : [], ...words], tall: (drawn?.tall ?? 0) + row * words.length };
 }

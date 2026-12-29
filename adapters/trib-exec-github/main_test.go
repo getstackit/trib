@@ -209,3 +209,14 @@ func TestStepUsesWorkflowCredentials(t *testing.T) {
 		t.Fatal(in)
 	}
 }
+
+func TestStepWithIndeterminateExit(t *testing.T) {
+	a := &actions{jobs: []string{one("completed", "success", "completed", "failure")}, log: fmt.Sprintf(failing, 75)}
+	b, _ := a.start(t)
+	q := question
+	q.Kind = "step"
+	got, err := b.run(t.Context(), q)
+	if err != nil || got.Passed || !got.Untold {
+		t.Fatalf("step returned %+v %v", got, err)
+	}
+}

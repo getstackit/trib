@@ -121,6 +121,66 @@ func TestLandingACombinedStack(t *testing.T) {
 	}
 }
 
+func TestPreparedStackKeepsItsLandingPull(t *testing.T) {
+	a, b, plan, _ := preparedStack(t)
+	if err := b.repo.publish(t.Context(), protocol.Workers+"main", asJSON(t, Worker{Updated: time.Now()}), true); err != nil {
+		t.Fatal(err)
+	}
+	c := plan.Combined
+	b.git("fetch", "-q", "origin")
+	b.git("switch", "-q", "-c", c.Branch, "origin/"+c.Branch)
+	b.start("Work on the adapter's branch")
+	notice := protocol.Announcements + c.Branch
+	original := a.atRemote(notice)
+	plan.Keep, plan.Notes = "private", []string{"for the submitter"}
+	a.plans(adapter.StackPlan{Combines: true, Members: plan.Members}, plan)
+	if err := a.landStack(StackSubmit); err != nil {
+		t.Fatal(err)
+	}
+	check := func(first bool) {
+		t.Helper()
+		q := a.request(c.Branch)
+		if (q.First != nil) != first {
+			t.Fatalf("priority = %+v, want first = %v", q.First, first)
+		}
+		if original == "" || a.atRemote(notice) != original {
+			t.Fatal("the stack request consumed the adapter branch's announcement")
+		}
+		if q.SHA != c.Commit || q.Title != "Land #3 (2 pull requests)" || q.landing == nil || q.landing.Pull != *c {
+			t.Fatalf("wrong landing request: %+v", q)
+		}
+		body := a.git("show", "-s", "--format=%B", string(q.marker))
+		if strings.Contains(body, plan.Keep) || strings.Contains(body, plan.Notes[0]) {
+			t.Fatalf("adapter data in the published request: %s", body)
+		}
+		if len(q.landing.Members) != len(plan.Members) {
+			t.Fatalf("stack on request: %+v", q.landing)
+		}
+	}
+	check(false)
+	a.prioritize(c.Branch, Priority{By: "Ann"})
+	check(true)
+	a.prioritize(c.Branch, Priority{Undo: true})
+	check(false)
+}
+
+func TestPreparedStackRejectsChangedLandingPull(t *testing.T) {
+	a, b, plan, _ := preparedStack(t)
+	if err := b.repo.publish(t.Context(), protocol.Workers+"main", asJSON(t, Worker{Updated: time.Now()}), true); err != nil {
+		t.Fatal(err)
+	}
+	a.plans(adapter.StackPlan{Combines: true, Members: plan.Members}, plan)
+	c := plan.Combined
+	branch := "refs/heads/" + c.Branch
+	a.git("push", "-q", "-f", "origin", "top:"+branch)
+	if err := a.landStack(StackSubmit); err == nil || !strings.Contains(err.Error(), "changed or disappeared") {
+		t.Fatalf("changed pull: %v", err)
+	}
+	if a.atRemote(branch) != plan.Members[1].Commit || len(a.queued().Requests) != 0 {
+		t.Fatal("changed or queued the branch of a stale pull request")
+	}
+}
+
 func TestCombinedStackWhereOnlyBranchesCanBePushed(t *testing.T) {
 	a, b, plan, pulls := preparedStack(t)
 	c := plan.Combined
@@ -209,7 +269,10 @@ func TestLandingAStackOfTheForge(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Asking again doesn't put it at the end of the line, and it is still shown as a stack.
-	before := a.queued().Requests[0]
+	before := a.request("top")
+	if before.SHA != pulls[1].Head || before.Title != "Land top (2 pull requests)" || before.landing == nil || before.landing.separate() {
+		t.Fatalf("wrong landing request: %+v", before)
+	}
 	if err := a.landStack(StackSubmit); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +295,28 @@ func TestLandingAStackOfTheForge(t *testing.T) {
 	}
 	if got := a.calls(); got != "plan plan plan ready landed" {
 		t.Errorf("asked %q", got)
+	}
+}
+
+func TestPreparedStackMustMatchPreview(t *testing.T) {
+	a, b, pulls := chained(t, "two")
+	for i := range pulls {
+		pulls[i].Reviews = approved(pulls[i].Head)
+	}
+	b.stackReviews(pulls)
+	b.mustTick()
+	var plan adapter.StackPlan
+	for _, m := range pulls {
+		plan.Members = append(plan.Members, adapter.StackMember{Branch: m.Branch, Commit: m.Head, Into: m.Into, Number: m.Number, URL: m.URL})
+	}
+	ready := plan
+	ready.Combines = true
+	a.plans(plan, ready)
+	if err := a.landStack(StackSubmit); err == nil || !strings.Contains(err.Error(), "differs from the preview") {
+		t.Fatalf("changed preparation: %v", err)
+	}
+	if len(a.queued().Requests) != 0 {
+		t.Fatal("queued a stack that changed after preview")
 	}
 }
 

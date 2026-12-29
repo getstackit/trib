@@ -346,6 +346,14 @@ func TestConflictIsHandedBackUntilFixed(t *testing.T) {
 			t.Fatalf("queue = %+v", q)
 		}
 
+		events, err := a.Events("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i := slices.IndexFunc(events, func(e Event) bool { return e.Kind == WorkReturned }); i < 0 || !slices.Equal(events[i].Files, []string{"same"}) {
+			t.Errorf("no event names the file: %+v", events)
+		}
+
 		a.repo.git("merge", "-q", "origin/main") // conflicts
 		a.write("same", "2\n")                   // keep ours, which leaves the files as they were
 		if err := a.Commit(context.Background(), CommitOptions{}, []string{"-m", "merge main"}); err != nil {

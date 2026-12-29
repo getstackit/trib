@@ -1,0 +1,17 @@
+import * as environments from "../../environments.js";
+import { states } from "../samples.js";
+import { listed, opened } from "./tools.js";
+
+export default {
+  name: "Environments",
+  about: "Where each version runs, what comes next and which checks it needs.",
+  code: "environments.js",
+  examples: [
+    ["Four environments", () => listed(environments.view(states.environments()))],
+    ["Requirements", () => listed(opened("details", environments.view(states.environments())))],
+    ["Deployment in progress", () => listed(environments.view(states.deploying()))],
+    ["A service differs and staging stopped answering", () => listed(environments.view(states.drift()))],
+    ["A hotfix and main are ready", () => listed(environments.view(states.hotfixReady()))],
+    ["The candidate lacks a live hotfix", () => listed(environments.view(states.lacks()))],
+  ],
+};

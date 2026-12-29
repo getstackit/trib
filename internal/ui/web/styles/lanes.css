@@ -1,0 +1,28 @@
+/* What the river is grouped by, and the names of its lanes. */
+#lanes { position: relative; display: flex; align-items: center; gap: var(--between); min-height: var(--press-height); margin-bottom: var(--near); }
+#lanes .pick { margin-left: auto; }
+/* Grouped lanes start to the right of the title and key. The picker sits below them. */
+#lanes.grouped { display: grid; grid-template-columns: auto 1fr; grid-template-rows: repeat(2, var(--press-height)); row-gap: 0; min-height: 5.25rem; }
+#lanes.grouped #key { justify-self: start; }
+#lanes.grouped .pick { grid-area: 2 / 1 / 3 / -1; justify-self: start; margin-left: -.5rem; }
+#symbols { padding: var(--around); }
+#symbols h3 { font-weight: 600; }
+#symbols > * + * { margin-top: var(--beside); }
+#symbols ul { padding-block: var(--beside); border-block: 1px solid var(--line); }
+#symbols li { display: grid; grid-template-columns: 1.25rem 1fr; align-items: center; column-gap: var(--beside); }
+#symbols li + li { margin-top: var(--near); }
+#symbols svg { width: 100%; }
+#symbols .place { justify-self: center; }
+#key { font-size: var(--small); }
+#heads:empty { display: none; }
+#lanes .pick > * { color: var(--link); }
+#by { max-width: 8.375rem; }
+.lane { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--near); min-height: var(--press-height); padding: var(--near); border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; cursor: pointer; }
+.lane .step { flex: none; padding-left: 0; }
+.lane .detail { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.2; hyphens: auto; }
+.lane[aria-pressed=true] { background: var(--picked); }
+.step.on, .lane .step.on { justify-self: start; width: 1.25rem; padding: 0; border-radius: var(--round); color: var(--ground); font-weight: 600; text-align: center; }
+.lane-1 { background: var(--lane-1); }
+.lane-2 { background: var(--lane-2); }
+.lane-3 { background: var(--lane-3); }
+.lane-4 { background: var(--lane-4); }
