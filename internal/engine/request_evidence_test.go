@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/internal/protocol"
 )
 
-func TestRequestEvidenceSurvivesLanding(t *testing.T) {
-	a, b := twoMachines(t)
+func submitWithProof(t *testing.T, a *fixture) (string, plannedCheck, string) {
+	t.Helper()
 	a.work("topic", "file", "ok")
 	head := a.git("rev-parse", "HEAD")
 	config, err := a.repo.config(head)
@@ -22,6 +24,12 @@ func TestRequestEvidenceSurvivesLanding(t *testing.T) {
 	if err := a.publishRequest(t.Context(), "main", marker{head: head, name: "topic", branch: "topic", title: "plain"}, proof+"\n"); err != nil {
 		t.Fatal(err)
 	}
+	return head, checks[0], proof
+}
+
+func TestRequestEvidenceSurvivesLanding(t *testing.T) {
+	a, b := twoMachines(t)
+	_, _, proof := submitWithProof(t, a)
 	if q := b.queued().Requests[0]; len(q.FromRequest) != 1 || len(q.Unproven) != 0 {
 		t.Fatalf("missing queued evidence: %+v", q)
 	}
@@ -35,6 +43,37 @@ func TestRequestEvidenceSurvivesLanding(t *testing.T) {
 	p, err := b.Prove(t.Context(), "main", b.remoteMain())
 	if err != nil || !p.Checks[0].FromRequest {
 		t.Fatal(p, err)
+	}
+}
+
+// The request already carries a matching pass when a clean run disproves it.
+// A replacement watcher must learn that from Git before trusting the request.
+func TestDisprovedRequestEvidenceAfterRestart(t *testing.T) {
+	a, b := twoMachines(t)
+	b.useGitTransport()
+	head, c, _ := submitWithProof(t, a)
+	if q := b.queued().Requests[0]; len(q.FromRequest) != 1 {
+		t.Fatalf("request did not initially supply evidence: %+v", q)
+	}
+	wrong := Disproof{Check: c.name, Key: c.key, Commit: head, Time: time.Now().UTC()}
+	report := Report{Disproved: []Disproof{wrong}}
+	if err := a.repo.publish(t.Context(), protocol.Live+c.kind, asJSON(t, report), true); err != nil {
+		t.Fatal(err)
+	}
+	// Check the queue from the publisher, leaving b with the old refs.
+	if q := a.queued().Requests[0]; len(q.FromRequest) != 0 || len(q.Unproven) != 1 {
+		t.Fatalf("queue still trusts the disproved pass: %+v", q)
+	}
+	b.mustTick()
+	if a.runs() != 1 {
+		t.Fatalf("ran the check %d times, want one fresh run", a.runs())
+	}
+	merged := a.remoteMain()
+	if got := b.git("rev-parse", merged+"^2"); got != head {
+		t.Fatalf("merged %s, want %s", got, head)
+	}
+	if msg := b.git("log", "-1", "--format=%B", merged); strings.Contains(msg, "via=request") {
+		t.Errorf("merge carried disproved evidence: %s", msg)
 	}
 }
 
@@ -98,7 +137,8 @@ func TestChangedCommitDoesNotCarryLocalPass(t *testing.T) {
 	a.write("file", "different")
 	a.git("commit", "-qm", "plain")
 	a.handOver()
-	if q := b.queued().Requests[0]; len(q.FromRequest) != 0 || len(q.Unproven) != 1 {
+	// Check the queue from the publisher, leaving b with the old refs.
+	if q := a.queued().Requests[0]; len(q.FromRequest) != 0 || len(q.Unproven) != 1 {
 		t.Fatal(q)
 	}
 	b.mustTick()
