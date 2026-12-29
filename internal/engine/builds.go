@@ -85,7 +85,8 @@ func (p *Pool) build(ctx context.Context, job CheckJob, out io.Writer) (res Resu
 
 // buildTwice also runs a check that failed again, if a fluke mustn't count, as Local does.
 func (p *Pool) buildTwice(ctx context.Context, job CheckJob, out *bytes.Buffer, res *Result) error {
-	if err := p.buildOnce(ctx, job, job.Forget, out, res); err != nil || !job.Sure || res.outcome != jobFailed {
+	fresh := !job.Keep || job.Forget
+	if err := p.buildOnce(ctx, job, fresh, out, res); err != nil || !job.Sure || res.outcome != jobFailed {
 		return err
 	}
 	first := bytes.Clone(out.Bytes())
