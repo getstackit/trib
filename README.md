@@ -3735,7 +3735,9 @@ tries. The log of the one that failed is kept.
 ## Releasing trib
 
 1. Keep upgrade instructions in `RELEASES.md` under a heading such as `## 0.3.0`.
-   The watcher needs GitHub Contents write and Actions read access. Give this repository's
+   The watcher needs GitHub Contents write access to tag the commit and Actions read access
+   to follow the release. Give it Actions write access to dispatch the download check.
+   Give this repository's
    Actions secret `HOMEBREW_TAP_GITHUB_TOKEN` Contents write access to `getstackit/homebrew-tap` alone.
 2. Production checks that the page is up and the watcher has recently reported the same
    version with landing enabled. For a release the `proven-landing` promotion hook also waits
@@ -3749,8 +3751,26 @@ tries. The log of the one that failed is kept.
 3. The tag starts the Release workflow. It publishes both images, then GoReleaser publishes the
    binaries, checksums and upgrade instructions on GitHub. After testing the formula on Linux
    and macOS, the workflow updates the tap. Follow its progress from the promotion review.
-4. If a distribution job fails, rerun the failed jobs on GitHub. Once they pass, repeat the
+4. TRIB sends `release-downloads` to [GitHub Actions](#running-checks-on-github-actions).
+   It checks that the latest stable tag points to the promoted commit, downloads all four
+   archives, verifies their hashes and contents, and compares the generated formula with
+   the public tap. If Actions cannot answer, an ordinary worker runs the same read-only check.
+5. If a distribution job fails, rerun the failed jobs on GitHub. Once they pass, repeat the
    promotion with the same version and commit if TRIB reported a failure. Never move the tag.
+
+To rehearse packaging on GitHub without tagging, publishing or using the tap token,
+run the same read-only workflow on a commit that is already on main.
+
+```sh
+gh workflow run trib-check.yml --repo getstackit/trib --ref main \
+  -f check=release-rehearsal -f commit="$(git rev-parse origin/main)" \
+  -f command='script/check-release --snapshot' -f fresh=true
+```
+
+With GoReleaser 2.18.0 and an empty `dist`, `script/check-release --snapshot` runs
+the rehearsal locally. It builds all four archives and tests formula generation.
+The checks have no publishing credentials. Keep tag creation and tap updates out
+of these commands because TRIB can retry them.
 
 After confirmation the `promoted` hook adds up to 20 recent changes and a comparison link to
 the GitHub release. If it fails, take the promotion id from `trib releases -json release`.
