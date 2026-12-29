@@ -24,8 +24,8 @@ Add it to `TRIB_PROJECTS` for the watcher and for the page, in the same order.
 TRIB_PROJECTS="one=https://github.com/you/one.git two=https://github.com/you/two.git"
 ```
 
-Keep the first project first. Links without a project's name lead to it, and it is
-the only one that adapters can deploy.
+Keep the first project first, since links without a project's name lead to it. Adapters
+can only deploy the project that `TRIB_DEPLOYS` on the watcher names, such as `one`.
 
 Nothing happens to the new repository yet. The watcher says that there is no
 `trib.yaml` on its main branch and waits for one.

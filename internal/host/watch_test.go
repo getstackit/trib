@@ -127,25 +127,36 @@ func TestWhatWorkersCanReach(t *testing.T) {
 	}
 }
 
-// What deploys the first project doesn't reach the others.
-func TestOnlyTheFirstProjectCanDeploy(t *testing.T) {
+// What deploys one project doesn't reach the others, wherever it is in the list.
+func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN", "deploys")
+	t.Setenv("TRIB_ADAPTER_RAILWAY_SERVICES", "") // the image passes on what isn't set too
 	t.Setenv("TRIB_ADAPTER_GITHUB_TOKEN", "reads")
+	t.Setenv("TRIB_ADAPTER_LOGIN_KEY", "logs in")
 	t.Setenv("TRIB_WORK_PASSWORD", forWorkers)
-	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: &host.Watching{WorkPassword: forWorkers, Shared: "TRIB_ADAPTER_GITHUB_"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"one", "two"} {
-		if err := h.Put(host.Project{Name: name, URL: "https://example.invalid/" + name}); err != nil {
+	for _, deploys := range []string{"one", "two", ""} {
+		w := &host.Watching{WorkPassword: forWorkers, Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys}
+		h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: w})
+		if err != nil {
 			t.Fatal(err)
 		}
-		env := h.Environment(name)
-		if got := slices.Contains(env, "TRIB_ADAPTER_RAILWAY_TOKEN=deploys"); got != (name == "one") {
-			t.Errorf("%s has the token that deploys: %v", name, got)
+		for _, name := range []string{"one", "two"} {
+			if err := h.Put(host.Project{Name: name, URL: "https://example.invalid/" + name}); err != nil {
+				t.Fatal(err)
+			}
+			env := h.Environment(name)
+			if got := slices.Contains(env, "TRIB_ADAPTER_RAILWAY_TOKEN=deploys"); got != (name == deploys) {
+				t.Errorf("with -deploys %q, %s has the token that deploys: %v", deploys, name, got)
+			}
+			if !slices.Contains(env, "TRIB_ADAPTER_GITHUB_TOKEN=reads") || slices.Contains(env, "TRIB_WORK_PASSWORD="+forWorkers) {
+				t.Errorf("%s has the wrong secrets", name)
+			}
 		}
-		if !slices.Contains(env, "TRIB_ADAPTER_GITHUB_TOKEN=reads") || slices.Contains(env, "TRIB_WORK_PASSWORD="+forWorkers) {
-			t.Errorf("%s has the wrong secrets", name)
+		withheld := slices.DeleteFunc(w.Withheld(), func(name string) bool {
+			return name != "TRIB_ADAPTER_RAILWAY_TOKEN" && !strings.Contains(name, "LOGIN") && name != "TRIB_ADAPTER_RAILWAY_SERVICES"
+		})
+		if got := strings.Join(withheld, " "); deploys == "" && got != "TRIB_ADAPTER_RAILWAY_TOKEN" || deploys != "" && got != "" {
+			t.Errorf("with -deploys %q, it says that nobody gets %q", deploys, got)
 		}
 	}
 }

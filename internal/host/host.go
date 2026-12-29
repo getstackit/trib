@@ -98,8 +98,10 @@ type Watching struct {
 	// WorkPassword is for the workers, which take work from all projects.
 	WorkPassword string
 	// Shared is how the names of the adapters' variables begin that all projects get, such as
-	// those of the forge that has them all. The rest are only for the first project.
-	Shared string
+	// those of the forge that has them all. The rest, such as a token that can deploy, are only
+	// for the project that Deploys names, and for none if it is empty.
+	Shared  string
+	Deploys string
 	// Scale is how many workers there may be for all projects together, and ScaleWith the
 	// adapter that starts and stops them, or empty.
 	Scale     engine.Scale
@@ -306,8 +308,8 @@ func (h *Host) Run(ctx context.Context) {
 // environment is what the programs get: what this one has, but not its own passwords.
 func (h *Host) environment(p Project, l *login) []string {
 	env := slices.DeleteFunc(withoutPasswords(), func(kv string) bool { return strings.HasPrefix(kv, adapter.LoginPrefix) })
-	if h.Watching != nil && !h.isFirst(p.Name) {
-		env = slices.DeleteFunc(env, h.Watching.onlyForFirst)
+	if h.Watching != nil && p.Name != h.Watching.Deploys {
+		env = slices.DeleteFunc(env, h.Watching.toDeploy)
 	}
 	if l != nil {
 		env = append(env, l.env...)
@@ -323,16 +325,30 @@ func (h *Host) environment(p Project, l *login) []string {
 	return append(env, "TRIB_WORK_PASSWORD="+h.WorkPassword(p.Name))
 }
 
-// isFirst says whether a project is the one that the host was set up for in the first place.
+// isFirst says whether a project is the one that addresses without a name lead to.
 func (h *Host) isFirst(name string) bool {
 	all := h.Projects()
 	return len(all) > 0 && all[0].Name == name
 }
 
-// onlyForFirst is for what adapters are told, such as a token that can deploy: what one project
+// toDeploy is for what adapters are told, such as a token that can deploy: what one project
 // deploys is no business of the others.
-func (w *Watching) onlyForFirst(kv string) bool {
+func (w *Watching) toDeploy(kv string) bool {
 	return strings.HasPrefix(kv, adapter.PrivatePrefix) && (w.Shared == "" || !strings.HasPrefix(kv, w.Shared))
+}
+
+// Withheld names the variables that no project gets, because Deploys names none.
+func (w *Watching) Withheld() (names []string) {
+	if w.Deploys != "" {
+		return nil
+	}
+	for _, kv := range os.Environ() {
+		if name, value, _ := strings.Cut(kv, "="); value != "" && w.toDeploy(kv) && !strings.HasPrefix(name, adapter.LoginPrefix) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // get clones a project, if that hasn't been done.
