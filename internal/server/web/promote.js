@@ -92,7 +92,8 @@ const press = (label, what, className = "go") => {
   return b;
 };
 
-const question = name => name === "stable_version" ? "Stable version" : name;
+// question writes the name of an answer as words. What it may be is up to the project's own deployment.
+const question = name => (name[0].toUpperCase() + name.slice(1)).replace(/[_-]+/g, " ");
 
 function decide(data, m) {
   const e = now(data), stage = data.stages.find(s => s.name === m.stage), to = short(m.to.sha);
@@ -116,11 +117,6 @@ function decide(data, m) {
     for (const name of names) {
       const input = el("input", "typed");
       Object.assign(input, { name, required: true, maxLength: 200, autocomplete: "off", pattern: ".*\\S.*" });
-      if (name === "stable_version") {
-        input.placeholder = "1.2.3 or v1.2.3";
-        input.pattern = "v?(0|[1-9][0-9]*)([.](0|[1-9][0-9]*)){2}";
-        input.title = "Enter a stable version such as 1.2.3 or v1.2.3";
-      }
       input.dataset.key = `answer ${m.stage} ${m.to.sha} ${name}`;
       input.setAttribute("value", looking.answers?.[name] ?? "");
       form.append(el("label", "question", question(name), input));
@@ -136,8 +132,7 @@ function decide(data, m) {
   for (const [name, answer] of Object.entries(looking.answers ?? {})) target.append(el("span", "answer", question(name), " ", el("strong", "", answer)));
   target.tabIndex = -1;
   target.dataset.key = "confirm";
-  const version = looking.answers?.stable_version;
-  const action = version ? `Release v${version.replace(/^v/, "")}` : again ? `Restore ${to} on ${m.stage}` : m.back ? `Roll back ${m.stage} to ${to}` : `Promote ${to} to ${m.stage}`;
+  const action = again ? `Restore ${to} on ${m.stage}` : m.back ? `Roll back ${m.stage} to ${to}` : `Promote ${to} to ${m.stage}`;
   return el("div", "decide", target, press("Not now", "no", "fold"), press(action, "yes"));
 }
 

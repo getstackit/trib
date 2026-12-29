@@ -2684,8 +2684,8 @@ with read-only access to pull requests. Checks can't read that either. Then add 
 github` to `trib.yaml`, after everything that reads it runs a version that knows the setting.
 
 To let it promote on Railway, set `TRIB_ADAPTER_RAILWAY_TOKEN` to a project token for the
-production environment. `TRIB_ADAPTER_RAILWAY_SERVICES` has the services to deploy, and is
-`page,watcher` if you leave it out. For another environment, such as a stage called `staging`, set
+production environment, and `TRIB_ADAPTER_RAILWAY_SERVICES` to the services to deploy, such as
+`page,watcher`. For another environment, such as a stage called `staging`, set
 the same two with its name at the end: `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING` and
 `TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. For promoting from the page, set `TRIB_PAGE` to its address
 and `TRIB_PASSWORD` to its password.

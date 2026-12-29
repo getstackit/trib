@@ -181,9 +181,6 @@ func retryReport(since time.Time, local []LocalRetries, past []*pastCommit, even
 		if len(g.Checks) < 2 {
 			continue
 		}
-		if g.Hint == "" && (slices.Contains(g.Checks, "format") || slices.Contains(g.Checks, "static-analysis")) {
-			g.Hint = "check shared setup, tools and machine availability"
-		}
 		r.Groups = append(r.Groups, *g)
 	}
 	newestFirst := func(a, b FailureGroup) int {
