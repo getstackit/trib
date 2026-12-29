@@ -79,12 +79,7 @@ func (r Repo) nativeSubset(tree string, patterns []string, cache subsetCache) (s
 	if refs, ok := (Repo{Dir: r.Dir}).refList("refs/replace/"); !ok || refs != "" {
 		return "", false, nil
 	}
-	dirs, ok := r.gitDirs()
-	if !ok {
-		return "", false, nil
-	}
-	s := treeSelection{batch: objectBatch{repo: r}, paths: map[string]bool{}, dirs: map[string]bool{}}
-	s.reader.Dirs = dirs
+	s := treeSelection{reader: r.objects(), batch: objectBatch{repo: r}, paths: map[string]bool{}, dirs: map[string]bool{}}
 	defer s.reader.Close()
 	for _, p := range patterns {
 		if !fs.ValidPath(p) || p == "." {
@@ -112,7 +107,7 @@ func (r Repo) nativeSubset(tree string, patterns []string, cache subsetCache) (s
 }
 
 type treeSelection struct {
-	reader           git.ObjectReader
+	reader           objects
 	batch            objectBatch
 	paths            map[string]bool // requested paths and whether each matched
 	dirs             map[string]bool // directories leading to them

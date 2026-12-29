@@ -73,9 +73,8 @@ func (t *Trib) suspects(batch batchInputs, failed []plannedCheck) ([]Request, er
 // trees we couldn't read. A missing file has the empty ID as before.
 func (r Repo) settingsIDs(trees []string) map[string]string {
 	ids := make(map[string]string, len(trees))
-	dirs, ok := r.gitDirs()
-	local := ok && r.plainHistory()
-	reader := git.ObjectReader{Dirs: dirs}
+	local := r.plainHistory()
+	reader := r.objects()
 	defer reader.Close()
 	var missing []string
 	for _, tree := range trees {

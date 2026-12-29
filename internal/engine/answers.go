@@ -21,6 +21,7 @@ type answers struct {
 	known       map[string]answer // by arguments and what those refer to
 	size        int
 	plainPacked os.FileInfo // last packed-refs verified to have no replacements
+	direct      bool        // read objects without git, see objects
 }
 
 type answer struct {
@@ -45,7 +46,7 @@ func (r Repo) answers() *answers {
 	if a, ok := repositories.Load(r.Dir); ok {
 		return a.(*answers)
 	}
-	a, _ := repositories.LoadOrStore(r.Dir, &answers{known: map[string]answer{}})
+	a, _ := repositories.LoadOrStore(r.Dir, &answers{known: map[string]answer{}, direct: readsDirectly()})
 	return a.(*answers)
 }
 
@@ -238,11 +239,7 @@ func (r Repo) read(args []string) (string, bool) {
 	if !isID(name) {
 		_, name = r.resolve(name)
 	}
-	dirs, ok := r.gitDirs()
-	if !ok {
-		return "", false
-	}
-	reader := git.ObjectReader{Dirs: dirs}
+	reader := r.objects()
 	defer reader.Close()
 	kind, content, ok := reader.Read(name)
 	if args[0] == "rev-parse" && strings.HasPrefix(rest, "^1^") && kind == "commit" {
@@ -289,14 +286,6 @@ func (r Repo) read(args []string) (string, bool) {
 	}
 	kind, content, ok = reader.Read(id)
 	return strings.TrimRight(string(content), "\n"), ok && kind == "blob"
-}
-
-func (r Repo) object(id string) (kind string, content []byte, ok bool) {
-	dirs, ok := r.gitDirs()
-	if !ok {
-		return "", nil, false
-	}
-	return git.LooseObject(dirs.Common, id)
 }
 
 func (r Repo) shared(name string) (string, bool) {

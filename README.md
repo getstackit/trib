@@ -3718,6 +3718,22 @@ Work on trib goes through its own queue. Commit with `script/trib commit`, then 
 `script/trib land` on your branch. Run `git fetch origin tag confidence/fast --force`
 first if your clone doesn't have the newest version.
 
+### Reading Git's objects directly
+
+Starting Git takes a few milliseconds, and TRIB asks it a lot. So for short histories
+and recent commits TRIB reads Git's own files instead, and asks Git about everything
+else. That mostly helps the engine tests, which start many thousands of programs.
+
+Set `TRIB_DIRECT_READS=off` to have Git read every commit, tree and file. Results are
+the same, only slower, so use it to see if a problem comes from those reads:
+
+```sh
+TRIB_DIRECT_READS=off trib status
+```
+
+A new shortcut has to read through `objects` in `internal/engine/objects.go`, or that
+setting misses it. Add one only if it makes the tests measurably faster.
+
 ### The Git protocol
 
 Run `trib status` to refresh a clone, then inspect the local copies with Git.
