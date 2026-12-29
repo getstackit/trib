@@ -77,7 +77,11 @@ func (s *runningStep) state() (why string, ended *time.Time, err error) {
 // branch's settings at acceptance. Keep that choice across restarts too.
 func (p *promoter) deploymentPlan(config *Config, head string, stage Stage, now *Promotion) (*Config, Stage, error) {
 	revision := cmp.Or(now.Plan, now.Commit)
-	plan, err := p.repo.config(revision)
+	data, err := p.repo.git("cat-file", "blob", revision+":"+cfg.File)
+	if err != nil {
+		return nil, Stage{}, err
+	}
+	plan, err := cfg.ParseDeployment([]byte(data))
 	if err != nil {
 		return nil, Stage{}, err
 	}

@@ -36,7 +36,6 @@ var settings = map[string]bool{
 	"stages.automatic":     true,  // people promote, as without it
 	"stages.asks":          false, // it would release without what somebody has to say
 	"stages.notice":        true,
-	"stages.lands":         false, // it would pass before that
 	"stages.hotfix":        false, // nobody would have to answer its questions
 	"stages.hotfix.checks": false,
 	"stages.hotfix.attest": false,
@@ -90,7 +89,7 @@ var sections = []string{"checks", "stages", "stages.hotfix", "stages.promotion",
 // skipUnknown takes the settings that this version doesn't know out of a trib.yaml, and
 // returns their names. Each has to be in the file's list of optional ones: this version
 // can't tell a typo from something newer, or what going without it would allow.
-func skipUnknown(file *yaml.Node) (skipped []string, err error) {
+func skipUnknown(file *yaml.Node, deployment bool) (skipped []string, err error) {
 	root := resolve(file)
 	if root == nil || root.Kind != yaml.MappingNode {
 		return nil, nil // decoding it says what is wrong
@@ -114,6 +113,9 @@ func skipUnknown(file *yaml.Node) (skipped []string, err error) {
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			key := node.Content[i]
 			name := section + key.Value
+			if deployment && name == "stages.lands" {
+				continue // retired stage requirement, never part of how to deploy
+			}
 			if _, known := settings[name]; !known && key.Tag != mergeTag {
 				if !slices.Contains(optional, name) {
 					return fmt.Errorf("line %d: this version of trib doesn't know the setting %q. If it isn't a typo, update trib, "+

@@ -157,7 +157,7 @@ func TestStageTargetTracksPreviousPass(t *testing.T) {
 		passes stagePasses
 		want   stageTarget
 	}{
-		{stagePasses{stage: "fast"}, earlyCommit{ran, "passed fast"}},
+		{stagePasses{stage: "fast"}, earlyCommit{ran, "fast"}},
 		{stagePasses{stage: "fast", latest: ran}, readyCommit(ran)},
 		{stagePasses{stage: "fast", latest: later}, waitingStage("it is running " + short(ran) + ", which has no recorded pass for fast")},
 		{stagePasses{stage: "fast", latest: later, past: map[string]bool{ran: true}}, readyCommit(ran)},

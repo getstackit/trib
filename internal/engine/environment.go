@@ -104,10 +104,8 @@ type readyCommit string
 type waitingStage string
 type earlyCommit struct {
 	running string
-	lacks   prerequisite
+	before  string
 }
-
-type prerequisite string
 
 func (c readyCommit) planFor(t *Trib, config *Config, stage Stage) (*plan, error) {
 	return t.planCommit(string(c), config, stage)
@@ -167,42 +165,23 @@ func (t *Trib) eligible(config *Config, stage Stage, head string, passes stagePa
 	if err != nil {
 		return nil, err
 	}
-	commit, ok := target.(readyCommit)
-	if !ok {
+	if _, ready := target.(readyCommit); !ready {
 		// Hotfixes may reach this environment ahead of the previous stage.
 		fix, err := t.runsHotfix(head, stage.Name, ran)
 		if err != nil {
 			return nil, err
 		}
-		if !fix {
-			return target, nil
+		if fix {
+			return readyCommit(ran), nil
 		}
-		commit = readyCommit(ran)
 	}
-	if !stage.Lands {
-		return commit, nil
-	}
-	p, err := t.place(string(commit), stage)
-	if err != nil {
-		return nil, err
-	}
-	if p.pending == 0 {
-		return commit, nil
-	}
-	landed, err := t.repo.landedWork(ran, head)
-	if err != nil {
-		return nil, err
-	}
-	if landed {
-		return commit, nil
-	}
-	return earlyCommit{ran, lacksLanding}, nil
+	return target, nil
 }
 
 // A stage may catch up with a running commit, but it won't go back to
 // verify one it already skipped.
 func (t *Trib) passedBefore(config *Config, passes stagePasses, ran string) (stageTarget, error) {
-	early := earlyCommit{ran, prerequisite("passed " + passes.stage)}
+	early := earlyCommit{ran, passes.stage}
 	if passes.latest == "" {
 		return early, nil
 	}
