@@ -12,9 +12,15 @@ export function keyboard({ mobile, show, river, togglePanel }) {
       return;
     }
     if (e.key === "Escape") {
+      if (view.find || $("end-search").offsetWidth) {
+        e.preventDefault();
+        if ($("end-search").offsetWidth) $("end-search").click();
+        else { show("events"); $("find").focus(); }
+        return;
+      }
       if (e.target === $("find")) e.target.blur();
       if (river.hasCursor()) river.tip();
-      else if (view.find || view.show !== "events") show("events");
+      else if (view.show !== "events") show("events");
       else if ($("list").querySelector(".piece[open]")) {
         for (const d of $("list").querySelectorAll(".piece[open]")) d.open = false;
       } else if (mobile.matches && view.open.has("events")) $("raise").click();
@@ -24,6 +30,7 @@ export function keyboard({ mobile, show, river, togglePanel }) {
     } else if (e.key === "/" && !e.target.matches("input")) {
       e.preventDefault();
       if ($("pane").classList.contains("sheet")) show("events");
+      if ($("begin-search").offsetWidth) $("begin-search").click();
       $("find").focus();
       $("find").select();
     } else if (["ArrowUp", "ArrowDown"].includes(e.key) && e.target.matches(".piece > summary, .band")) {

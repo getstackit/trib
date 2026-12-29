@@ -1,6 +1,6 @@
 // Draws the river as a whole: the dots of all work on its water, the names of the stretches
 // beside them, and the branch below with its stages.
-import { drawFlow } from "./flow.js";
+import { dot, drawFlow } from "./flow.js";
 import { inOrder, layout, reach } from "./geometry.js";
 import { checksText } from "./parts/checks.js";
 import { sign } from "./groups.js";
@@ -14,6 +14,25 @@ import { places } from "./workers.js";
 import { age, el, plural, since } from "./words.js";
 
 const title = b => el("b", "", b.name, el("span", "number", ` ${b.pieces.length}${b.elapsed ? ` · ${b.elapsed}` : ""}`));
+
+// Use the same marks as the river so the key follows changes to their appearance.
+export function riverKey(box) {
+  const example = (piece, text) => {
+    const mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    mark.setAttribute("viewBox", "-9 -9 18 18");
+    mark.setAttribute("aria-hidden", "true");
+    mark.append(dot({ lines: 900, ...piece }));
+    return el("li", "", mark, text);
+  };
+  box.querySelector("ul").replaceChildren(
+    example({ state: "draft" }, "Work in progress"),
+    example({ state: "ready" }, "Queued"),
+    example({ state: "checking", ring: { passed: 2, of: 3 } }, "The ring fills as checks pass"),
+    example({ state: "back", trouble: true }, "Failed check or conflict"),
+    example({ state: "ready", first: true }, "Put first"),
+    example({ state: "ready", mends: true }, "Hotfix"),
+    el("li", "", el("i", "place busy"), "Worker slot running a check"));
+}
 
 // head says whose lane is below it. Its number and color are those in the list.
 const named = c => c.width > 48;
@@ -43,6 +62,8 @@ function band(b) {
   node.dataset.key = node.dataset.show = b.key;
   if (b.pieces.length) node.setAttribute("aria-label", `${[...node.children].map(n => n.textContent).join(". ")}. Use left and right arrows to choose a branch.`);
   node.style.height = `${b.height}px`;
+  // Beside a single row of dots, the words are level with it.
+  if (b.height <= 56 && !b.batches) node.classList.add("low");
   node.setAttribute("aria-pressed", String(b.key === view.show && !matcher(view.find)));
   return node;
 }
@@ -72,7 +93,7 @@ function emptyQueue(upper, queue) {
 function withWorkers(data, upper) {
   const machines = places(data, view.show);
   return upper.map(b => b.workers && machines ? { ...b, places: machines.nodes,
-    least: 42 + machines.tall + (b.note ? 17 : 0) } : { ...b });
+    least: 38 + machines.tall + (b.note ? 17 : 0) } : { ...b });
 }
 
 // A clock tick changes the durations and worker squares, but the dots
@@ -104,18 +125,21 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
   }
   const empty = upper.length > 0 && upper.every(b => !b.pieces.length);
   // A selected grouping also shows landed commits. Leave a way to turn it off.
-  if (heads) heads.parentNode.hidden = !view.by && (empty || !upper.length);
-  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
   if (heads) {
-    put(heads, plan.columns.map(head));
-    heads.parentNode.classList.toggle("named", plan.columns.some(named));
+    const header = heads.parentNode;
+    header.querySelector(".pick").hidden = !view.by && (empty || !upper.length);
+    // Reserve the second row before measuring the top of the water.
+    header.classList.toggle("grouped", Boolean(lanes?.length));
   }
+  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
+  if (heads) put(heads, plan.columns.map(head));
   bands.style.paddingBottom = `${plan.tail}px`;
   bands.classList.toggle("empty", empty);
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));
   plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === l.key))));
   // Labels get about a third of the width, so that the titles keep the rest.
-  const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines);
+  plan.stageHeight = parseFloat(getComputedStyle(lines).getPropertyValue("--stage-height"));
+  const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines, plan.stageHeight);
   log = log.map(line => line.labels ? { ...line, folded: view.open.has("labels") ? [] : foldLabels(line.labels, wide, room, chosen), all: view.open.has("labels") && foldLabels(line.labels, wide, room).length > 0 } : line);
   // What is at a commit already is above what is on its way there.
   for (const lane of plan.lanes) lane.down += rowsOf(log.find(line => line.labels?.some(o => o.key === lane.key)));
@@ -132,11 +156,11 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
 
 // measureIn returns how wide a label with some words is in a place, without drawing it there.
 let pen;
-function measureIn(place) {
+function measureIn(place, height) {
   const style = getComputedStyle(place), size = parseFloat(style.getPropertyValue("--label")) * parseFloat(getComputedStyle(document.documentElement).fontSize);
   pen ??= document.createElement("canvas").getContext("2d");
   pen.font = `700 ${size}px ${style.fontFamily}`;
-  return words => Math.min(128, pen.measureText(words).width + 8);
+  return words => Math.max(height, Math.min(128, pen.measureText(words).width + 8));
 }
 
 // tipOf says what a dot is.

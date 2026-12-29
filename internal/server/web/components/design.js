@@ -57,12 +57,15 @@ function contrasts(root) {
     const needs = node.closest("[aria-hidden=true]") ? seen : readable; // a sign, beside words that say the same
     if (is < needs) found.push(`Contrast: ${called(node)} has ${times(is)} with what is behind it, and needs ${times(needs)}`);
   }
-  for (const node of root.querySelectorAll(".plot .spot")) {
+  for (const node of root.querySelectorAll(".plot .spot, .gauges .length i, .gauge .range, .gauge .needle, .share, .key i")) {
     if (!shown(node)) continue;
     const style = getComputedStyle(node), back = behind(above(node)), color = paint(style.backgroundColor).slice();
     color[3] *= Number(style.opacity);
-    const is = contrast(over(color, back), back);
-    if (is < seen) { found.push(`Contrast: a chart point has ${times(is)} against the plot and needs ${times(seen)}`); break; }
+    let is = contrast(over(color, back), back);
+    // Open points and striped bars have a contrasting edge in place of a solid fill.
+    if (parseFloat(style.borderTopWidth)) is = Math.max(is, contrast(over(paint(style.borderTopColor), back), back));
+    if (parseFloat(style.outlineWidth)) is = Math.max(is, contrast(over(paint(style.outlineColor), back), back));
+    if (is < seen) { found.push(`Contrast: a chart mark (${node.className}) has ${times(is)} against the plot and needs ${times(seen)}`); break; }
   }
   for (const node of controls(root)) {
     if (getComputedStyle(node).borderTopStyle === "none") continue; // it looks like a link
@@ -77,7 +80,7 @@ const controls = root => [...root.querySelectorAll(".go, input, select")].filter
 
 function repetition(root) {
   const style = getComputedStyle(root), of = name => parseFloat(style.getPropertyValue(name)) * (style.getPropertyValue(name).trim().endsWith("rem") ? 16 : 1);
-  const sizes = ["--title", "--view", "--head", "--body", "--text", "--small", "--label"].map(of), odd = new Map();
+  const sizes = ["--title", "--view", "--head", "--body", "--text", "--decision", "--small", "--label"].map(of), odd = new Map();
   for (const node of texts(root)) {
     const size = parseFloat(getComputedStyle(node).fontSize);
     if (!sizes.some(s => Math.abs(s - size) < .1)) odd.set(size, node);
@@ -120,6 +123,11 @@ function alignment(root) {
       if (gap < space - near) found.push(`Alignment: ${called(button)} is ${px(gap)} from the row highlight and needs ${px(space)}`);
     }
   }
+  const stages = [...root.querySelectorAll(".tags .label")].filter(shown);
+  for (const stage of stages) {
+    const height = parseFloat(getComputedStyle(stage).getPropertyValue("--stage-height"));
+    if (stage.offsetHeight !== height) found.push(`Alignment: ${called(stage)} has to be ${px(height)} tall to line up with its path`);
+  }
   // Numbers in a chart can't be read below its dots.
   for (const plot of [...root.querySelectorAll(".plot")].filter(shown)) {
     const words = [...plot.querySelectorAll(".rule")].map(n => { const r = document.createRange(); r.selectNodeContents(n); return [n, r.getBoundingClientRect()]; });
@@ -135,7 +143,7 @@ function positioning(root) {
   const found = [], box = node => node.getBoundingClientRect(), beside = (node, step) => {
     for (let n = node[step]; n; n = n[step]) if (shown(n) && box(n).height > 0) return n;
   };
-  for (const node of [...root.querySelectorAll("#list > :is(h2, h3), #happened > h3, #asks > h2")].filter(shown)) {
+  for (const node of [...root.querySelectorAll("#list > :is(h2, h3), #happened > h3")].filter(shown)) {
     const before = beside(node, "previousElementSibling"), after = beside(node, "nextElementSibling");
     if (!before || !after || before.matches("h2, h3")) continue;
     const range = document.createRange();
@@ -146,7 +154,59 @@ function positioning(root) {
   return found;
 }
 
-export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root)];
+// Two links without room between them read as one word, and a finger hits the wrong one.
+function touching(root) {
+  const found = [], apart = 4, pressed = [...root.querySelectorAll("a, button, summary")].filter(n => shown(n) && !n.closest("svg") && !n.querySelector("a, button, input, select"));
+  const boxOf = node => { // of the words, since what is around them in a button is room
+    const own = node.getBoundingClientRect(), walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), found = [];
+    while (walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      if (walk.currentNode.data.trim()) found.push(...[...range.getClientRects()].map(r => ({ top: r.top, bottom: r.bottom, height: r.height, left: Math.max(r.left, own.left), right: Math.min(r.right, own.right) })).filter(r => r.right > r.left));
+    }
+    return found;
+  };
+  const nearby = (a, b) => a.parentElement === b.parentElement || a.parentElement.parentElement === b.parentElement.parentElement;
+  const boxes = pressed.flatMap(node => boxOf(node).map(box => [node, box])).sort((a, b) => a[1].left - b[1].left);
+  for (const [i, [node, a]] of boxes.entries()) for (const [other, b] of boxes.slice(i + 1)) {
+    if (b.left - a.right >= apart) break;
+    if (other === node || !nearby(node, other) || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < Math.min(a.height, b.height) / 2) continue;
+    if (b.left - a.right > -apart) found.push(`Positioning: ${called(node)} and ${called(other)} are ${px(b.left - a.right)} apart, and people press either`);
+  }
+  return found;
+}
+
+// Text that doesn't fit ends in “…”, or people take what is left of it for all of it.
+function cutOff(root) {
+  const found = [];
+  for (const node of new Set(texts(root))) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const is = range.getBoundingClientRect();
+    for (let box = node; box && box !== document.body; box = above(box)) {
+      const style = getComputedStyle(box);
+      if (style.overflowX !== "hidden" && style.overflowX !== "clip") { if (style.overflowX === "auto" || style.overflowX === "scroll") break; continue; }
+      if (style.textOverflow === "ellipsis" || style.webkitLineClamp !== "none") break;
+      const at = box.getBoundingClientRect(), lost = Math.max(is.right - at.right, at.left - is.left, is.bottom - at.bottom, at.top - is.top);
+      if (lost > 2 && at.width > 1) found.push(`Alignment: ${called(node)} is cut off by ${px(lost)}, without a sign that there is more`);
+      break;
+    }
+  }
+  return found;
+}
+
+export const faultsOf = root => [...contrasts(root), ...repetition(root), ...alignment(root), ...positioning(root), ...touching(root), ...cutOff(root)];
+
+// filled looks for buttons that look like a promotion. On this page only that is a filled button,
+// so that nobody takes something else for it. Projects of trib host have none.
+export function filled(root) {
+  const probe = root.appendChild(el("i", ""));
+  probe.style.color = "var(--press)";
+  const press = String(paint(getComputedStyle(probe).color));
+  probe.remove();
+  return [...root.querySelectorAll("button, a, .go")].filter(n => shown(n) && !n.matches("[data-do=yes]") && String(paint(getComputedStyle(n).backgroundColor)) === press)
+    .map(n => `Repetition: ${called(n)} is a filled button, and only a promotion is one`);
+}
 
 // calmFaults is for a page on which nothing is broken, so nothing there may say so in red.
 export function calmFaults(root) {
@@ -162,7 +222,7 @@ export function pageFaults() {
   const $ = id => document.getElementById(id), found = [], style = getComputedStyle(document.documentElement);
   const gap = name => parseFloat(style.getPropertyValue(name)) * 16, box = node => node.getBoundingClientRect();
   const wide = matchMedia("(min-width: 900px)").matches;
-  const sections = (wide ? ["asks", "offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
+  const sections = (wide ? ["offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
   sections.slice(1).forEach((node, i) => {
     const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--apart");
     if (Math.abs(is - should) > near) found.push(`Positioning: #${node.id} is ${px(is)} below #${sections[i].id}, and that is ${px(should)}`);
@@ -176,8 +236,9 @@ export function pageFaults() {
     const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
     if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
   }
-  const first = $("lanes").hidden ? $("bands").firstElementChild : $("by"), beside = sections[0]?.querySelector("h2");
-  if (wide && first && beside) {
+  const first = $("key"), beside = sections[0]?.querySelector("h2");
+  if (shown(river) && !shown(first)) found.push("The River key is missing");
+  if (wide && shown(first) && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };
     const middleOf = b => (b.top + b.bottom) / 2, middle = node => middleOf(node === first ? box(node) : firstLine(node)), heads = [first, beside].map(middle);
     const off = Math.max(...heads) - Math.min(...heads);

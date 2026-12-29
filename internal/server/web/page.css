@@ -60,11 +60,12 @@
   --on-press: light-dark(#fff, #10202f);
   /* What people use. A long history of it would be the brightest thing in the dark. */
   --used: light-dark(#191919, #a3a7ab);
-  /* Headline, view, group, body, row, supporting detail and stage label. */
+  /* Headline, view, group, body, row, decision, supporting detail and stage label. */
   --view: 1.375rem;
   --title: 1.625rem;
   --body: 1rem;
   --text: .9375rem;
+  --decision: .875rem;
   --small: .8125rem;
   --label: .6875rem;
   --head: 1.125rem;
@@ -83,6 +84,11 @@
   /* What is picked is gray behind it, a little wider than its text so that nothing touches the edge. */
   --bleed: -.5rem 0 var(--picked), .5rem 0 var(--picked);
   --press-height: 40px;
+  --touch: 44px;
+  --stage-height: 28px;
+  --stage-top: calc(22px - var(--stage-height) / 2);
+  --ring: 2px;
+  --inside: calc(-1 * var(--ring));
   /* How wide the events are at the right edge. */
   --panel: clamp(20rem, 26vw, 30rem);
 }
@@ -100,26 +106,35 @@ header { --press-height: 32px; position: relative; display: flex; flex-wrap: wra
 /* On a phone what is at the two ends of the header shares its rows with the search. */
 .side { display: contents; }
 header img { align-self: center; margin-right: .125rem; }
+#repo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
 #sections a, #more-button, #more-sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
 #sections a:hover, #more-button:hover { color: var(--ink); }
 #more-button { padding: 0; font: inherit; border-inline: none; background: none; cursor: pointer; }
-#more-sections a { padding-inline: var(--between); border-radius: var(--round); min-height: 44px; color: var(--ink); }
-#more-sections a:is(:hover, :focus-visible) { background: var(--raised-picked); outline-offset: -2px; }
+#more-sections a { padding-inline: var(--between); border-radius: var(--round); min-height: var(--touch); color: var(--ink); }
+#more-sections a:is(:hover, :focus-visible) { background: var(--raised-picked); outline-offset: var(--inside); }
 #sheet-title { display: none; }
 #sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
-#hosted #project { max-width: 12rem; color: var(--ink); font-weight: 600; }
+#hosted #project { max-width: min(100%, 12rem); color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
+/* What needs people, with how much that is. */
+#inbox { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); text-decoration: none; }
+#inbox:hover { color: var(--ink); }
+#inbox[aria-current=page] { background: var(--picked); color: var(--ink); }
+.count { min-width: 1.25rem; padding: 0 .375rem; border-radius: var(--soft); background: var(--tag); color: var(--ink); font-size: var(--label); font-weight: 600; line-height: 1.25rem; text-align: center; }
+.count.new { background: var(--ink); color: var(--ground); }
+.unseen { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 /* It shows and hides the events, in a window with room for them beside the river. */
 #panel { --high: var(--press-height); gap: .3125rem; min-height: var(--high); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); }
 #panel:hover { color: var(--ink); }
 #panel[aria-expanded=true] { background: var(--picked); color: var(--ink); }
 @media (max-width: 899px) { #panel { display: none; } }
-@media (max-width: 1099px) { #panel span { position: absolute; clip-path: inset(50%); } }
+@media (min-width: 900px) and (max-width: 1099px) { #panel span, #inbox .name { position: absolute; right: 0; clip-path: inset(50%); } }
 #fresh:empty { display: none; }
+.decision { font-size: var(--decision); color: var(--ink); font-weight: 600; }
 #fresh, .detail { color: var(--quiet); font-size: var(--small); font-weight: 400; }
 #outdated, #signed-out { display: flex; align-items: center; justify-content: space-between; gap: var(--between); margin-bottom: var(--around); padding: .5rem .5rem .5rem 1rem; border-radius: var(--round); background: var(--shoal); }
 #problem, #state.bad { background: var(--bad-ground); border-radius: var(--round); padding: 1rem; margin-top: var(--around); }
@@ -132,14 +147,13 @@ h1:has(+ #hosted:not([hidden])) { display: none; }
 #state.bad h2 { color: var(--bad); }
 #state code { white-space: nowrap; }
 a { color: var(--link); }
-:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+:focus-visible { outline: var(--ring) solid var(--link); outline-offset: var(--ring); }
 
 #dials { container-type: inline-size; padding-block: var(--beside); border-bottom: 1px solid var(--line); }
 #overview { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--apart); padding-block: var(--beside); border-bottom: 1px solid var(--line); }
 #overview:empty { display: none; }
 #overview .fold { font-size: var(--small); overflow-wrap: anywhere; }
-#overview [data-show=events] { margin-left: auto; font-weight: 600; }
-#overview .fold:not(:hover, [data-show=events]) { color: var(--quiet); }
+#overview .fold:not(:hover) { color: var(--quiet); }
 #overview .fold:hover { text-decoration: underline; }
 #dials:empty { display: none; }
 
@@ -166,42 +180,37 @@ a { color: var(--link); }
 
 h2 { font-size: var(--head); line-height: 1.35; }
 @media (min-width: 900px) {
-  #lanes h2, #asks h2, #asks:empty + #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
-  #asks h2 .number { font-size: var(--body); }
+  #lanes h2, #offers h2, #list > h2:first-child, #list > .behind:first-child h2, #river h2 { font-size: var(--view); letter-spacing: -.02em; }
+  #list > h2 .number { font-size: var(--body); }
   #list > .part { font-size: var(--head); }
   #list > .part:first-child { padding-top: 0; }
   #list > .piece > summary { min-height: var(--press-height); }
   #list > .piece + .piece { border-top: 1px solid var(--line); }
   #list section > .part:has([data-show^="worker "]) { border-top: 1px solid var(--line); margin-top: var(--between); padding-top: var(--between); }
 }
-.number { color: var(--quiet); font-weight: 400; }
+.number { color: var(--quiet); font-weight: 500; }
 .bad > b .number { color: inherit; }
-.go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--round); background: var(--press); color: var(--on-press); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
+.go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: var(--link); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
 
-/* Only a promotion is a filled button, so that it stands out. */
-#asks .go, .attention .go, .offer .go, #outdated .go { border-color: var(--edge); background: var(--ground); color: var(--link); }
-#asks .go:hover, .attention .go:hover, .offer .go:hover, #outdated .go:hover { background: var(--picked); }
+.go:hover { background: var(--picked); }
+/* Only the action that sends a promotion is filled. */
+.go[data-do=yes] { line-height: 1.25; overflow-wrap: anywhere; border-color: var(--press); background: var(--press); color: var(--on-press); }
+.go[data-do=yes]:hover { text-decoration: underline; }
 /* The same action column for every item that needs a person. */
-#asks { container-type: inline-size; }
-.attention-top { display: flex; align-items: center; justify-content: space-between; }
-.attention-top .fold { font-size: var(--small); }
 .attention { margin-top: var(--between); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
 .attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
 .attention .line { padding-block: var(--between); }
-.attention .line .title { font-weight: 600; font-size: var(--body); }
-.attention .go { min-width: 8rem; justify-content: center; }
+/* What somebody opened already is quieter, as in a mailbox. */
+.attention .line .title { font-size: var(--body); }
+.attention .line.new .title { font-weight: 600; }
+.attention .go { min-width: 9.5rem; justify-content: center; }
 /* The dot corresponds to the river. Only the action gets a focus ring. */
 .attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
-.attention.compact { margin: 0; }
-.attention.compact .line { min-height: 44px; padding-block: var(--near); }
-.attention.compact .line .title { font-size: var(--text); }
-.attention.compact .line .by { white-space: nowrap; }
-.attention.compact .chevron { color: var(--link); }
 @container (max-width: 27rem) {
   .attention .line:has(.go) { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--indent) minmax(0, 1fr); }
   .attention .line > .go { grid-area: action; margin: var(--beside) 0 0; }
 }
-#asks > .fold { margin-left: var(--indent); }
+.attention + .fold { margin: var(--beside) 0 0 var(--indent); }
 
 /* All work: a dot for each piece, over buttons for each stretch of the river. */
 #flow { position: relative; margin-top: var(--apart); }
@@ -219,8 +228,11 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .tie.dim { opacity: .16; }
 .tie.many.dim { opacity: 0; }
 .tie.on, .tie.pointed { stroke: var(--ink); opacity: 1; }
+/* A keystroke can change hundreds of highlights. Keep moving dots, but show matches immediately. */
+.finding #dots .pip { transition-property: transform; }
+.finding #dots .tie { transition: none; }
 .band { display: flex; flex-direction: column; align-items: flex-start; width: calc(100% + .5rem); margin-left: -.5rem; padding: .625rem 0 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.band[aria-pressed=true] { background: var(--picked); }
+.band.low { justify-content: center; padding-top: 0; }
 .band > * { flex: none; max-width: 7.875rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band b { font-size: var(--text); }
 .band.batches { position: relative; }
@@ -231,22 +243,26 @@ h2 { font-size: var(--head); line-height: 1.35; }
 /* What the river is grouped by, and the names of its lanes. */
 #lanes { position: relative; display: flex; align-items: center; gap: var(--between); min-height: var(--press-height); margin-bottom: var(--near); }
 #lanes .pick { margin-left: auto; }
-#lanes:has(.lane) { align-items: flex-start; }
-#lanes:has(.lane) :is(h2, #key) { display: none; }
-#lanes:has(.lane) .pick { margin-left: -.5rem; }
+/* Grouped lanes start to the right of the title and key. The picker sits below them. */
+#lanes.grouped { display: grid; grid-template-columns: auto 1fr; grid-template-rows: repeat(2, var(--press-height)); row-gap: 0; min-height: 5.25rem; }
+#lanes.grouped #key { justify-self: start; }
+#lanes.grouped .pick { grid-area: 2 / 1 / 3 / -1; justify-self: start; margin-left: -.5rem; }
 #symbols { padding: var(--around); }
-#symbols p + p { margin-top: var(--beside); }
+#symbols h3 { font-weight: 600; }
+#symbols > * + * { margin-top: var(--beside); }
+#symbols ul { padding-block: var(--beside); border-block: 1px solid var(--line); }
+#symbols li { display: grid; grid-template-columns: 1.25rem 1fr; align-items: center; column-gap: var(--beside); }
+#symbols li + li { margin-top: var(--near); }
+#symbols svg { width: 100%; }
+#symbols .place { justify-self: center; }
 #key { font-size: var(--small); }
 #heads:empty { display: none; }
 #lanes .pick > * { color: var(--link); }
 #by { max-width: 8.375rem; }
-.band[aria-pressed=true], .commit.chosen { box-shadow: inset 3px 0 var(--link); }
-.lane { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--near); min-height: var(--press-height); padding: var(--near) 0; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; cursor: pointer; }
+.lane { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--near); min-height: var(--press-height); padding: var(--near); border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; cursor: pointer; }
 .lane .step { flex: none; padding-left: 0; }
 .lane .detail { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.2; hyphens: auto; }
 .lane[aria-pressed=true] { background: var(--picked); }
-/* Room for names of three lines. */
-#lanes.named { min-height: 5.25rem; }
 .step.on, .lane .step.on { justify-self: start; width: 1.25rem; padding: 0; border-radius: var(--round); color: var(--ground); font-weight: 600; text-align: center; }
 .lane-1 { background: var(--lane-1); }
 .lane-2 { background: var(--lane-2); }
@@ -259,9 +275,13 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #bands.empty .band { width: auto; margin: 0; padding: 0; justify-content: center; min-height: var(--press-height); }
 #bands.empty + #log { margin-top: var(--beside); }
 #log { position: relative; }
-.commit { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
-.commit.at { display: block; min-height: calc(16px + 28px * var(--rows)); padding-block: .6875rem .5rem; }
-.commit.chosen { background: var(--picked); }
+.commit { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--beside); min-height: 34px; padding: 0 .5rem 0 calc(3rem + 14px * var(--more, 0) + var(--gutter, 0px)); border-radius: var(--round); font-size: var(--text); cursor: pointer; }
+.commit.at { display: block; min-height: calc(2 * var(--stage-top) + var(--stage-height) * var(--rows)); padding-block: .6875rem .5rem; }
+.commit::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -.5rem; border-radius: var(--round); }
+/* The river runs through what is picked, so that is paler than the water and has a thin edge. */
+.band:hover, .band[aria-pressed=true], .commit:is(:hover, .chosen)::before { background: var(--surface); }
+.band[aria-pressed=true], .commit.chosen::before { box-shadow: inset 0 0 0 1px var(--line); }
+@supports (corner-shape: squircle) { .band, .commit::before { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
 .commit.spotted { box-shadow: 0 0 0 2px var(--water); }
 .commit .title { flex: 1 1 3.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What a stage has got to is in words below the commit. */
@@ -276,17 +296,17 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .commit > .detail.trying { color: var(--link); font-weight: 600; }
 .commit .note.bad { color: var(--bad); }
 .labels { display: flex; flex-wrap: wrap; max-width: 100%; }
-.label { min-height: 44px; padding: 0 .25rem 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.label { min-height: var(--touch); padding: 0 .25rem 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .label b { display: block; padding: .0625rem var(--near); font-size: var(--label); border-radius: var(--round); color: var(--ink); background: var(--tag); overflow-wrap: anywhere; }
 .label.live b { color: var(--ground); background: var(--ink); }
 /* The labels are left of the branch: what is at a commit in one row, and below it each stage
    that is on its way there. */
 .tags { display: contents; }
-.here { position: absolute; z-index: 2; top: 8px; left: calc(var(--gutter, 0px) + 6px); display: flex; gap: var(--near); transform: translateX(-100%); white-space: nowrap; }
-.here .label { min-height: 28px; max-width: 8rem; padding: 0; }
+.here { position: absolute; z-index: 2; top: var(--stage-top); left: calc(var(--gutter, 0px) + 6px); display: flex; gap: var(--near); transform: translateX(-100%); white-space: nowrap; }
+.here .label { min-width: var(--stage-height); min-height: var(--stage-height); max-width: 8rem; padding: 0; }
 .here.all { flex-direction: column; align-items: flex-end; gap: 0; }
 .here .rest b { color: var(--press); background: none; }
-.tags .next { display: grid; position: absolute; z-index: 2; top: calc(8px + 28px * var(--down)); left: calc(var(--gutter, 0px) + 6px + 14px * var(--out)); min-height: 28px; max-width: 8rem; margin: 0; padding: 0; transform: translateX(-100%); white-space: nowrap; }
+.tags .next { display: grid; position: absolute; z-index: 2; top: calc(var(--stage-top) + var(--stage-height) * var(--down)); left: calc(var(--gutter, 0px) + 6px + 14px * var(--out)); min-height: var(--stage-height); max-width: 8rem; margin: 0; padding: 0; transform: translateX(-100%); white-space: nowrap; }
 .tags .label b { overflow: hidden; text-overflow: ellipsis; }
 /* A stage that isn't there yet is only an outline. */
 .label.next { align-items: center; }
@@ -301,7 +321,7 @@ h2 { font-size: var(--head); line-height: 1.35; }
 
 #pane { margin-top: var(--apart); scroll-margin-top: 0; }
 #tools { float: right; position: relative; z-index: 1; display: flex; gap: var(--around); margin: -.625rem 0 var(--near) var(--around); }
-#close { gap: var(--near); min-height: 44px; }
+#close { gap: var(--near); min-height: var(--touch); }
 @media (max-width: 480px) { .typed.typed { flex-basis: 100%; } }
 .typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
 /* The search is for all of the page, so it is in the header. */
@@ -309,16 +329,19 @@ h2 { font-size: var(--head); line-height: 1.35; }
 #find:not(:focus) { background-color: var(--surface); }
 #find { width: 100%; height: var(--press-height); padding: 0 .5rem 0 2rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; font-size: var(--small); }
 #browse > .icon { position: absolute; left: .625rem; color: var(--quiet); pointer-events: none; }
-/* With less room it is a sign, until somebody types in it. Then it is the whole row. */
-@media (max-width: 1199px) {
-  #browse { position: static; flex: none; }
-  #browse:not(:focus-within):has(:placeholder-shown) { position: relative; width: var(--press-height); justify-content: center; }
-  #browse:not(:focus-within):has(:placeholder-shown) > .icon { left: auto; }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find { padding: 0; border: 0; background: none; cursor: pointer; }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find:hover { background: var(--picked); }
-  #browse:not(:focus-within):has(:placeholder-shown) > #find::placeholder { color: transparent; }
-  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > .icon { z-index: 1; }
-  #browse:is(:focus-within, :has(#find:not(:placeholder-shown))) > #find { position: absolute; inset: calc((var(--high, var(--press-height)) - var(--press-height)) / 2) 0 auto; }
+#begin-search, #end-search { display: none; }
+#result-count { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+/* Compact search takes the place of the other controls in its row. Nothing is behind it. */
+@media (max-width: 1399px) {
+  #browse { gap: var(--between); }
+  #begin-search { flex: none; display: block; width: var(--press-height); height: var(--press-height); border: 0; border-radius: var(--round); background: none; cursor: pointer; }
+  #begin-search:hover { background: var(--picked); }
+  #browse:not(.editing):has(:placeholder-shown) > #find { display: none; }
+  #browse:not(.editing):has(:placeholder-shown) > .icon { left: 50%; transform: translateX(-50%); }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) { flex: 1; grid-column: 1 / -1; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #begin-search { display: none; }
+  #browse:is(.editing, :has(#find:not(:placeholder-shown))) > #end-search { display: inline-flex; flex: none; min-height: var(--press-height); }
+  header:has(#browse.editing, #find:not(:placeholder-shown)) > .side { display: none; }
 }
 #find::placeholder, .typed::placeholder { color: var(--quiet); opacity: 1; }
 .part { padding: var(--apart) 0 var(--near); font-size: var(--text); font-weight: 600; }
@@ -356,7 +379,7 @@ body { padding-bottom: 6rem; }
 #events .top { flex: none; display: flex; justify-content: space-between; align-items: center; }
 #events .pick { flex: none; margin-left: auto; }
 #events h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#raise { flex: none; min-height: 44px; margin-left: var(--around); }
+#raise { flex: none; min-height: var(--touch); margin-left: var(--around); }
 #happened { flex: 1; overflow: hidden; }
 .raised { scroll-padding-bottom: calc(50dvh + 1rem); }
 .raised body { padding-bottom: calc(50dvh + 3rem); }
@@ -393,7 +416,9 @@ html:not(.raised) #happened .part { display: none; }
 #pane, #happened { container-type: inline-size; }
 
 @media (min-width: 900px) {
-  h1:has(~ #sections) { flex: none; }
+  #repo { flex: 0 1 auto; max-width: 12rem; }
+  #hosted { max-width: clamp(6rem, 100vw - 51rem, 12rem); }
+  header img { flex: none; }
   /* The sections stay in reach of who reads what one of them opened. */
   /* One line from edge to edge, and the section that people are in is marked on its end. */
   header:has(#sections) { --high: 3.5rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
@@ -404,21 +429,19 @@ html:not(.raised) #happened .part { display: none; }
   .side:last-child { justify-content: flex-end; }
   #sections { flex: none; }
   html, .raised { scroll-padding: 4rem 0 1rem; }
-  body:has(#work), .raised body { max-width: 100rem; padding: 0 2rem 4rem; }
+  body:has(#work), .raised body { max-width: none; padding: 0 2rem 4rem; }
   #flow { margin-top: 0; }
-  #work { display: grid; grid-template: "flow asks" auto "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
+  #work { display: grid; grid-template: "flow offers" auto "flow pane" 1fr / clamp(27rem, 25vw, 34rem) minmax(0, 1fr); gap: 0 var(--far); margin-top: var(--apart); }
   #flow { grid-area: flow; align-self: start; position: sticky; }
-  #flow::after { content: ""; position: absolute; inset: 0 calc(-.5 * var(--far)) 0 auto; border-right: 1px solid var(--line); }
+  #work > #flow::after { content: ""; position: absolute; inset: 0 calc(-.5 * var(--far)) 0 auto; border-right: 1px solid var(--line); }
   @media (min-width: 84rem) {
     #work { column-gap: calc(var(--far) + var(--apart)); }
-    #flow::after { right: calc(-.5 * (var(--far) + var(--apart))); }
+    #work > #flow::after { right: calc(-.5 * (var(--far) + var(--apart))); }
   }
   #list .part [data-show^="worker "] { font-weight: 600; }
-  #asks { grid-area: asks; margin-top: var(--near); }
-  #offers { grid-area: offers; margin-top: var(--around); padding-block: var(--beside); border-block: 1px solid var(--line); }
-  #asks:empty + #offers { margin-top: 0; border-top: 0; padding-top: var(--near); }
+  #offers { grid-area: offers; margin-top: 0; padding-block: var(--near) var(--beside); border-bottom: 1px solid var(--line); }
   #pane { grid-area: pane; margin-top: var(--apart); }
-  #work:not(.picked) > #asks:empty + #offers:empty + #pane { margin-top: var(--beside); }
+  #work:not(.picked) > #offers:empty + #pane { margin-top: var(--beside); }
   .picked #pane { margin: 0 -.5rem; padding-inline: .5rem; padding-top: var(--near); }
   /* The events are at the right edge below the header, with what is on the page beside them. */
   #events { inset: 3.5rem 0 0 auto; width: var(--panel); height: auto; padding: var(--beside) 1.25rem 0; border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); box-shadow: 0 0 24px var(--shade); animation: slide .16s ease-out; }
@@ -432,12 +455,16 @@ html:not(.raised) #happened .part { display: none; }
   .band > * { max-width: 9rem; }
 }
 @media (min-width: 900px) { #sections { gap: var(--around); } }
-@media (min-width: 1200px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
+@media (min-width: 900px) and (max-width: 1199px) {
+  header:has(#sections) { column-gap: var(--beside); }
+  #sections { gap: var(--beside); }
+  #repo { max-width: clamp(6rem, 100vw - 51rem, 12rem); }
+}
+@media (min-width: 1400px) { header:has(#sections) { grid-template-columns: minmax(max-content, 1fr) clamp(12rem, 40vw - 20rem, 16rem) minmax(max-content, 1fr); } }
 /* The names of the sections are enough where their icons would push the search out of the middle. */
 @media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
 /* With room for it, everything else makes way for the events. */
 @media (min-width: 80rem) {
-  .paneled body:has(#work) { max-width: none; }
   #events { box-shadow: none; }
   .paneled main { padding-right: calc(var(--panel) + .5rem); }
 }
@@ -451,14 +478,23 @@ html:not(.raised) #happened .part { display: none; }
 .group { padding: 0 0 .375rem; overflow-wrap: anywhere; }
 .row { padding: 0 0 0 var(--side); border-radius: var(--round); font-size: var(--text); overflow-wrap: anywhere; }
 .row.picked { padding-bottom: var(--beside); background: var(--picked); box-shadow: var(--bleed); }
-.head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--beside); }
-.row .title { flex: 1 1 0; padding: .3125rem 0; border: 0; background: none; color: inherit; font: inherit; line-height: 22px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Time owns the last track. Stages and author share a second line until all fit. */
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--beside); }
+.head > .title { grid-column: 1; grid-row: 1; }
+.head > .time { grid-column: -2; grid-row: 1; text-align: right; }
+.head > .by { grid-column: 1 / -1; grid-row: 2; }
+.head:has(.labels) > .by { grid-column: -2; justify-self: end; }
+.row .title { padding: .3125rem 0; border: 0; background: none; color: inherit; font: inherit; line-height: 22px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row button.title { cursor: pointer; }
 .row button.title:hover { color: var(--link); }
 .row.several > .head .title { color: var(--link); }
 .row.picked .title { white-space: normal; }
+.row > .head > .title[aria-expanded=true] { font-weight: 600; }
+@media (forced-colors: active) {
+  .row > .head > .title[aria-expanded=true], .label:is([aria-expanded=true], [aria-pressed=true]) b { text-decoration: underline; }
+}
 .row .by { display: none; }
-.row .labels { order: 1; flex: 1 0 100%; gap: var(--near); padding-bottom: .375rem; }
+.row .labels { grid-row: 2; grid-column: 1; gap: var(--near); padding-bottom: .375rem; }
 .row .label { min-height: 28px; padding: 0; }
 .row .label[aria-expanded=true] b { box-shadow: 0 0 0 2px var(--picked), 0 0 0 3.5px var(--ink); }
 .row > .why { color: var(--quiet); font-size: var(--small); }
@@ -473,23 +509,32 @@ h3 { font-size: var(--text); font-weight: 500; }
 .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--beside); align-items: baseline; }
 .items .told { grid-column: 1 / -1; margin-bottom: var(--near); }
 .items .title[aria-expanded=true] { font-weight: 600; }
-.checks { display: flex; flex-wrap: wrap; gap: 0 var(--around); margin: .125rem 0; }
-.checks .mark { margin-right: var(--near); }
-.checks .detail { margin-left: var(--near); }
+ul.checks { display: flex; flex-wrap: wrap; gap: 0 var(--around); margin: .125rem 0; }
+ul.checks .mark { margin-right: var(--near); }
+ul.checks .detail { margin-left: var(--near); }
 .passed .mark { color: var(--quiet); }
 .failed .mark { color: var(--bad); }
 .running .mark { color: var(--water); }
 .waiting .mark { color: var(--quiet); }
 @container (min-width: 34rem) {
-  .row .by { display: block; flex: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head:not(:has(.labels)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .head:not(:has(.labels)) > .by { grid-area: 1 / 2; }
+  .row .by { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row.picked:not(.several) > .head .by { display: none; }
   .row .time { min-width: 4rem; text-align: right; }
-  .row .labels { order: 0; flex: none; padding: 0; }
-  .row .title { flex-basis: 12rem; }
+}
+@container (min-width: 44rem) {
+  .head:has(.labels) { grid-template-columns: fit-content(35%) minmax(0, 1fr) auto auto; }
+  .head:has(.labels) > .title { grid-column: 2; }
+  .head:has(.labels) > .by { grid-area: 1 / 3; }
+  .row .labels { grid-row: 1; padding: 0; }
 }
 @media (pointer: coarse) {
   .row .title { padding-block: .6875rem; }
-  .row .label { min-height: 44px; }
+  :root { --stage-height: var(--touch); }
+  .tags .label, .row .label, #key { min-width: var(--touch); min-height: var(--touch); }
+  .event ol a.time { display: inline-flex; align-items: center; justify-content: flex-end; min-height: var(--touch); }
+  .event ol .event > div:has(a.time) { align-items: center; padding-block: 0; }
 }
 pre { margin: var(--near) 0; font: var(--small)/1.5 ui-monospace, monospace; white-space: pre-wrap; max-height: 20rem; overflow: auto; }
 #output pre { max-height: 40dvh; margin-top: var(--beside); padding: var(--beside); border-radius: var(--round); background: var(--picked); overflow-wrap: anywhere; }
@@ -508,15 +553,20 @@ summary::-webkit-details-marker { display: none; }
 .answers dd { margin: 0; font-size: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .look li { padding: .1875rem 0 .1875rem .75rem; border-left: 3px solid var(--done); margin-top: var(--near); font-size: var(--text); overflow-wrap: anywhere; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--beside) var(--around); margin-top: var(--around); }
+.decide .question { display: grid; gap: var(--near); flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.decide .typed { box-sizing: border-box; width: 100%; }
+.decide .answer { display: block; margin-top: var(--near); overflow-wrap: anywhere; white-space: pre-wrap; }
 .decide + .detail { margin-top: var(--between); }
-.decide .fold { min-height: 44px; }
+.decide .fold { min-height: var(--touch); }
+.decide .go { flex-shrink: 1; height: auto; overflow-wrap: anywhere; }
+.decide > p, #list > h2[tabindex] { scroll-margin-top: var(--between); }
 .decide > p, .decide > pre { flex-basis: 100%; }
 .change { --sign: 0px; }
 .change > :not(summary) { margin-left: 0; }
 .files li { font: var(--small)/1.5 ui-monospace, monospace; }
 
 #more { margin-top: var(--apart); }
-#more > summary { min-height: 44px; font-size: var(--body); }
+#more > summary { min-height: var(--touch); font-size: var(--body); }
 .behind + .behind, .timings { margin-top: var(--apart); }
 .behind > h2 + .detail { max-width: 60ch; margin-top: var(--near); }
 .timings ul { margin-top: var(--beside); }
@@ -531,8 +581,6 @@ summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .moving { animation: none; } .pip, .pip .ring { transition: none; } }
 
 body { font-variant-numeric: tabular-nums; }
-#asks:empty { display: none; }
-.commit:hover, .band:hover { background: var(--picked); }
 .release { margin-top: var(--between); font-weight: 600; }
 .candidate { overflow-wrap: anywhere; font-weight: 600; }
 .review-notes { margin-block: var(--beside); padding: var(--between) var(--around); background: var(--surface); border-radius: var(--round); font-size: var(--text); }
@@ -606,10 +654,14 @@ body { font-variant-numeric: tabular-nums; }
 @media (max-width: 899px) {
   :root { --far: 1.75rem; --title: 1.375rem; }
   body { padding-top: var(--beside); }
-  #sections { order: 1; flex: 1 0 100%; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
-  #sections a, #more-button { min-height: 44px; justify-content: center; font-size: var(--small); }
+  /* The inbox is at the end of the row with the sections. */
+  header:has(#sections)::after { content: ""; order: 1; flex-basis: 100%; }
+  #inbox { order: 2; min-height: var(--touch); padding-right: 0; }
+  #inbox[aria-current=page] { background: none; color: var(--link); font-weight: 600; }
+  #sections { order: 2; flex: 1 1 0; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
+  #sections a, #more-button { min-height: var(--touch); justify-content: center; font-size: var(--small); }
   @media (max-width: 440px) {
-    #sections a .icon { display: none; }
+    #sections a .icon, #inbox .icon { display: none; }
     #sections { gap: var(--near); }
     #more-button { gap: 0; }
   }
@@ -617,11 +669,15 @@ body { font-variant-numeric: tabular-nums; }
   #away { margin-top: var(--beside); padding-top: var(--near); }
   #state { padding-top: .5rem; }
   #state p { font-size: var(--text); }
-  #state.bad { margin-top: var(--beside); }
+  #state.bad { margin-top: var(--beside); padding: var(--between); }
+  #state .facts { margin-top: var(--beside); gap: var(--near) var(--beside); }
+  @media (max-width: 359px) {
+    #state.bad { padding: var(--beside); }
+    #state .facts { font-size: var(--decision); }
+  }
   #state.bad ~ #work .offer > .newer { display: none; } /* What newer commits wait for is in the headline then. */
   #state p.detail { display: none; } /* The dial has it, and the river has to be on the first screen. */
-  #work > :is(#asks, #offers) { margin-top: 0; }
-  #work > #asks:not(:empty) + #offers { margin-top: var(--between); }
+  #work > #offers { margin-top: 0; }
   .offer > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
   .offer > .line > .title { font-weight: 600; }
   .offer + .offer { margin-top: 0; }
@@ -629,7 +685,7 @@ body { font-variant-numeric: tabular-nums; }
   #work.finding { display: flex; flex-direction: column; }
   .finding #pane { order: -1; margin-top: var(--beside); }
 }
-@media (pointer: coarse) { .commit:not(.at) .title { min-height: 44px; } :root, header { --press-height: 44px; } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: 44px; } }
+@media (pointer: coarse) { .commit:not(.at) .title { min-height: var(--touch); } :root, header { --press-height: var(--touch); } #find { font-size: var(--body); } #list summary, .fold, .event > * > .line, .event > .line { min-height: var(--touch); } }
 #sign-in { display: grid; justify-items: center; gap: var(--apart); max-width: 24rem; margin: 0 auto; padding-top: 14vh; text-align: center; }
 header .enter:last-child { margin-left: auto; }
 #sign-in h1 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; }

@@ -129,6 +129,9 @@ func (t *Trib) lately(ctx context.Context, ref string, stage Stage, after time.T
 }
 
 func (t *Trib) runningByStep(ctx context.Context, config *Config, head string, stage Stage) (string, error) {
+	if !config.IsStep(stage.Environment) {
+		return t.runningByAdapter(ctx, stage)
+	}
 	given, _, err := t.askStep(ctx, stage.Environment, config.Steps[stage.Environment], head, []string{"TRIB_STAGE=" + stage.Name})
 	if err != nil {
 		return "", err
@@ -141,6 +144,27 @@ func (t *Trib) runningByStep(ctx context.Context, config *Config, head string, s
 		return "", fmt.Errorf("it gives %q as the commit, which isn't a full hash", oneLine(commit, 80))
 	}
 	return commit, nil
+}
+
+// runningByAdapter asks what deploys to a stage. All that it deploys has to run the same commit.
+func (t *Trib) runningByAdapter(ctx context.Context, stage Stage) (string, error) {
+	var answer adapter.RunningAnswer
+	if err := t.repo.askAdapter(ctx, "trib-deploy-"+stage.Environment, adapter.RunningRequest{Version: adapter.Version, Ask: "running", Stage: stage.Name}, &answer); err != nil {
+		return "", err
+	}
+	if len(answer.Services) == 0 {
+		return "", errors.New("nothing is there yet")
+	}
+	first := answer.Services[0]
+	for _, s := range answer.Services {
+		if s.Commit != first.Commit {
+			return "", fmt.Errorf("%s runs %s and %s runs %s", first.Name, short(first.Commit), s.Name, short(s.Commit))
+		}
+	}
+	if !commitID.MatchString(first.Commit) {
+		return "", fmt.Errorf("it gives %q as the commit, which isn't a full hash", oneLine(first.Commit, 80))
+	}
+	return first.Commit, nil
 }
 
 // commitWith finds the commit that went to a stage with a package that runs there. Several can

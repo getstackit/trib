@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"time"
 
@@ -175,6 +176,11 @@ func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services
 
 type object = map[string]any
 
+type stagedChanges struct {
+	Status string
+	Patch  object
+}
+
 // pin updates the commit that Railway has saved for services, without deploying anything.
 // Deploying a commit doesn't do that, and Railway goes back to the saved one when somebody
 // changes a setting. Services without one follow their branch, and are left alone.
@@ -187,10 +193,7 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 				Services map[string]struct{ Source struct{ CommitSha string } }
 			}
 		}
-		EnvironmentStagedChanges struct {
-			Status string
-			Patch  object
-		}
+		EnvironmentStagedChanges *stagedChanges
 	}
 	if err := r.Ask(ctx, `query ($environment: String!) { environment(id: $environment) { config }
 		environmentStagedChanges(environmentId: $environment) { status patch } }`, object{"environment": environment}, &now); err != nil {
@@ -206,7 +209,7 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 		return nil
 	}
 	// Railway only applies everything that is staged, and that can be somebody's unfinished work.
-	if staged := now.EnvironmentStagedChanges; staged.Status != "COMMITTED" && !only(staged.Patch, change) {
+	if staged := now.EnvironmentStagedChanges; staged != nil && staged.Status != "COMMITTED" && !canStage(staged.Patch, change) {
 		return errors.New("other changes are staged there")
 	}
 	var stage struct{ EnvironmentStageChanges struct{ Patch object } }
@@ -216,7 +219,17 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 		return err
 	}
 	if !only(stage.EnvironmentStageChanges.Patch, change) {
-		return errors.New("somebody else staged changes at the same time")
+		return errors.New("the patch returned by Railway differs from the requested commits, possibly because somebody staged changes at the same time")
+	}
+	// A second writer may have edited the environment since the merge.
+	// The commit below applies the whole environment without a version check.
+	var latest struct{ EnvironmentStagedChanges stagedChanges }
+	if err := r.Ask(ctx, `query ($environment: String!) {
+		environmentStagedChanges(environmentId: $environment) { status patch } }`, object{"environment": environment}, &latest); err != nil {
+		return err
+	}
+	if staged := latest.EnvironmentStagedChanges; staged.Status == "" || staged.Status == "COMMITTED" || !only(staged.Patch, change) {
+		return errors.New("staged changes no longer match the requested commits")
 	}
 	var applied struct{ EnvironmentPatchCommitStaged string }
 	return r.Ask(ctx, `mutation ($environment: String!, $message: String) {
@@ -224,29 +237,65 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 		object{"environment": environment, "message": fmt.Sprintf("trib promoted %.8s", commit)}, &applied)
 }
 
-// only says whether a patch has nothing but the sources of the services in change.
-func only(patch, change object) bool {
-	for key, value := range patch {
-		services, _ := value.(object)
-		if key != "services" || services == nil {
-			if !empty(value) {
-				return false
-			}
-			continue
-		}
-		for id, value := range services {
-			service, _ := value.(object)
-			for key, value := range service {
-				if (key != "source" || change[id] == nil) && !empty(value) {
-					return false
-				}
-			}
-			if service == nil {
-				return false // null takes the service away
-			}
+// canStage allows a previous attempt to have left a pin on some of the
+// services we are about to update. Its commit may differ from this one.
+func canStage(patch, change object) bool {
+	pins, ok := stagedPins(patch)
+	if !ok {
+		return false
+	}
+	for id := range pins {
+		if change[id] == nil {
+			return false
 		}
 	}
 	return true
+}
+
+// only requires every requested pin with its exact value before committing.
+func only(patch, change object) bool {
+	pins, ok := stagedPins(patch)
+	return ok && reflect.DeepEqual(pins, change)
+}
+
+// stagedPins ignores empty sections of the patch. A source must contain
+// exactly one commit pin. Nulls, even deep in the patch, remove settings.
+func stagedPins(patch object) (object, bool) {
+	if patch == nil {
+		return nil, false
+	}
+	pins := object{}
+	for key, value := range patch {
+		if key != "services" && !empty(value) {
+			return nil, false
+		}
+	}
+	services, ok := patch["services"].(object)
+	if !ok {
+		_, present := patch["services"]
+		return pins, !present
+	}
+	for id, value := range services {
+		service, ok := value.(object)
+		if !ok {
+			return nil, false
+		}
+		for key, value := range service {
+			if key != "source" {
+				if !empty(value) {
+					return nil, false
+				}
+				continue
+			}
+			source, _ := value.(object)
+			sha, _ := source["commitSha"].(string)
+			if len(source) != 1 || strings.TrimSpace(sha) == "" {
+				return nil, false
+			}
+			pins[id] = object{"source": source}
+		}
+	}
+	return pins, true
 }
 
 // empty says whether part of a patch changes nothing. Null does, because it takes things away.

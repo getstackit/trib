@@ -21,10 +21,14 @@
   </div>
   <div id="browse">
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0 -9zM10.3 10.3l3.4 3.4"/></svg>
+    <button type="button" id="begin-search" aria-label="Find work and events" aria-keyshortcuts="/"></button>
     <input id="find" type="search" placeholder="Find work and events" aria-keyshortcuts="/" aria-label="Find work, events, a name, an agent session or a folder" autocomplete="off">
+    <button type="button" class="fold" id="end-search">Close</button>
+    <span id="result-count" role="status"></span>
   </div>
   <div class="side">
-    <span id="whose" class="pick plain"><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
+    <a id="inbox" data-show="needs"></a>
+    <span id="whose" class="pick plain"><svg class="icon filter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m3 0h6M2 12h6m3 0h3"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
     <button id="panel" class="fold" type="button" aria-controls="events" aria-expanded="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-9a1 1 0 0 1 1 -1zM9.8 2.5v11"/></svg><span>Events</span></button>
     <p id="fresh" role="status">Loading</p>
     <button id="enter" class="enter" type="button" hidden>Sign in</button>
@@ -46,7 +50,6 @@
   <section id="away" aria-label="While you were away"></section>
   <div id="tracking" aria-live="polite"></div>
   <div id="work" hidden>
-    <section id="asks"></section>
     <div id="offers" aria-label="What can be promoted" role="group"></div>
     <section id="pane" aria-label="Details" hidden>
       <div id="tools">
@@ -67,12 +70,13 @@
     <div id="flow">
       <div id="lanes">
         <h2>River</h2>
-        <button class="fold" type="button" id="key" popovertarget="symbols">Key</button>
-        <div class="pop" id="symbols" popover>
+        <button class="fold" type="button" id="key" aria-label="River key" popovertarget="symbols">Key</button>
+        <div class="pop" id="symbols" popover aria-labelledby="key-title">
+          <h3 id="key-title">River key</h3>
           <p>Each dot is one change. Larger dots change more lines. Lines join changes that build on each other.</p>
-          <p>A hollow dot is work in progress. The ring fills as checks pass. A red cross marks a failure or conflict.</p>
-          <p>Squares are worker slots. Stripes show a running check.</p>
-          <p>Choose a row to see its work. With a keyboard, use ← and → to pick a change.</p>
+          <ul></ul>
+          <p>Lane colors match the groups in the list.</p>
+          <p>Choose a row to see its work. Use ← and → to pick a change.</p>
         </div>
         <span class="pick plain"><select id="by" aria-label="Group work by" autocomplete="off">
           <option value="" data-name="Nothing">Group by</option>

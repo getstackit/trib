@@ -3,11 +3,17 @@ import { $, sheet, text } from "./tools.js";
 
 const drawn = () => $("code").open && Boolean($("code").querySelector(".file[open] diffs-container"));
 
+const fileFocus = ["focus stays inside the file", () => $("code").querySelector(".file > summary").focus(), () => {
+  const file = document.activeElement;
+  return file.matches(".file > summary") && parseFloat(getComputedStyle(file).outlineOffset) <= -parseFloat(getComputedStyle(file).getPropertyValue("--ring"));
+}];
+
 export const phone = [
   ["the line about promoting", "#offers .line", () => sheet() && text($("list")).includes("to production")],
   ["All releases", "#list [data-show^=releases]", () => sheet() && text($("list")).includes("Releases to production")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
+  fileFocus,
   ["Close", "#code .above .fold:last-child", () => !$("code").open && sheet()],
   ["Close", "#close", () => !sheet()],
 ];
@@ -31,6 +37,7 @@ export const wide = [
   ["Releases", "#list .environment [data-show='releases production']", () => text($("list")).includes("Releases to production")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
+  fileFocus,
   ["one column or two", "#code .sides", () => text($("code").querySelector(".sides")) === "One column" && drawn()],
   ["back", () => history.back(), () => !$("code").open && Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code again", "#list .piece[open] > [data-code]", drawn],
@@ -48,4 +55,27 @@ export const wide = [
     finish(new Response("ok"));
   }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
   ["Close", "#close", () => !text($("list")).includes("to production")],
+];
+
+let sent;
+export const versioned = [
+  ["Version fields", "#offers [data-promote]", () => Boolean($("list").querySelector("input[name=train]"))],
+  ["Missing answers", "#list form button", () => !$("list").querySelector("[data-do=yes]")],
+  ["Enter answers", () => {
+    $("list").querySelector("input[name=version]").value = "0.3.0";
+    $("list").querySelector("input[name=train]").value = "stable";
+    $("list").querySelector("form").requestSubmit();
+  }, () => text(document.activeElement).includes("0.3.0") && text(document.activeElement).includes("stable")],
+  ["Edit answers", "#list [data-do=no]", () => $("list").querySelector("input[name=train]")?.value === "stable"],
+  ["Confirm answers", "#list form button", () => Boolean($("list").querySelector("[data-do=yes]"))],
+  ["Send answers", () => {
+    const before = globalThis.fetch;
+    globalThis.fetch = async (path, options) => {
+      if (options?.method !== "POST") return before(path, options);
+      sent = JSON.parse(options.body);
+      globalThis.fetch = before;
+      return new Response("ok");
+    };
+    $("list").querySelector("[data-do=yes]").click();
+  }, () => sent?.with?.version === "0.3.0" && sent.with.train === "stable" && sent.stage === "production"],
 ];

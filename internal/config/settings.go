@@ -32,7 +32,8 @@ var settings = map[string]bool{
 	"stages.checks":        false,
 	"stages.environment":   false,
 	"stages.deploy":        true,
-	"stages.automatic":     true, // people promote, as without it
+	"stages.automatic":     true,  // people promote, as without it
+	"stages.asks":          false, // it would release without what somebody has to say
 	"stages.notice":        true,
 	"stages.lands":         false, // it would pass before that
 	"stages.hotfix":        false, // nobody would have to answer its questions
@@ -64,6 +65,22 @@ func init() {
 	for _, event := range append(HookEvents, RiskHook) {
 		settings["hooks."+event] = true
 	}
+}
+
+// commandsOnly has the settings that only trib's commands use, so that trib watch misses
+// nothing if it doesn't know them. trib status doesn't warn about these. Add a new one here if
+// trib watch never reads it.
+var commandsOnly = []string{"announce"}
+
+// MissedByWatch returns the settings that matter to trib watch, out of those that it doesn't
+// know. One that is new here too may matter.
+func MissedByWatch(unknown []string) (missed []string) {
+	for _, name := range unknown {
+		if !slices.Contains(commandsOnly, name) {
+			missed = append(missed, name)
+		}
+	}
+	return missed
 }
 
 // sections are the settings that hold others.

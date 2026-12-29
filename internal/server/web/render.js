@@ -3,10 +3,12 @@
 import * as away from "./away.js";
 import * as events from "./events.js";
 import * as groups from "./groups.js";
+import { linkTo } from "./inbox.js";
 import * as message from "./message.js";
-import { askedShort, asks, offered, offeredShort, overviewOf, put, row } from "./parts.js";
+import { offered, offeredShort, overviewOf, put, row } from "./parts.js";
 import { drawRiver } from "./river.js";
 import { rows } from "./rows.js";
+import { below } from "./address.js";
 import { sectionsFor } from "./sections.js";
 import { drawStream } from "./stream.js";
 import { view } from "./view.js";
@@ -48,6 +50,7 @@ function drawNames({ pieces, data, view }) {
       return option;
     }));
   select.value = view.me;
+  select.title = select.selectedOptions[0]?.text ?? select.getAttribute("aria-label");
 }
 
 export const stackOf = piece => p => p === piece || piece.group != null && p.group === piece.group;
@@ -71,12 +74,11 @@ export function overview(page) {
   drawNames(page);
   // A selected view leads its column. Keep incidents and unusual measures in sight.
   const focused = !mobile && !looked.quiet;
-  const { wanted, releases } = page;
-  put($("overview"), focused ? overviewOf(upper, wanted, releases) : []);
+  const { releases } = page;
+  put($("overview"), focused ? overviewOf(upper, releases) : []);
   $("dials").hidden = focused && looked.key !== "dial" && !measured.some(d => d.off);
   put($("offers"), focused || looked.key === "environments" ? [] : releases.map(mobile ? offeredShort : offered));
   $("find").placeholder = mobile ? "Find work and events" : "Find work and events  /";
-  put($("asks"), focused ? [] : mobile ? askedShort(wanted) : asks(wanted));
   put($("away"), away.summary(data));
 }
 
@@ -87,11 +89,14 @@ export function stream(page, spot) {
     lit: spot?.piece ? p => p === spot.piece : selected ? stackOf(selected) : group ? p => group.pieces.includes(p) : matches, lanes: groups.lanesOf(by, view.by) });
 }
 
-export function sections(page) {
-  const sections = sectionsFor(page, page.view.show);
+export function sections(page, narrow) {
+  const sections = sectionsFor(page, page.view.show, narrow ? 3 : 4);
   put($("sections"), sections.primary);
   if (!sections.more.length) $("more-sections").hidePopover();
   put($("more-sections"), sections.more);
+  put($("inbox"), linkTo(page.wanted));
+  $("inbox").href = below("needs");
+  $("inbox").setAttribute("aria-current", sections.name === "Inbox" ? "page" : "false");
   return sections.name;
 }
 
@@ -100,6 +105,8 @@ export function content(page, section) {
   const content = looked.draw(page, looked.name);
   // Keep the section heading in view, including its count. More specific titles belong below it.
   const first = content[0];
+  const count = matches ? first.textContent : "";
+  if ($("result-count").textContent !== count) $("result-count").textContent = count;
   const heading = mobile && !looked.quiet && !matches && first?.matches("h2") && first.firstChild?.textContent === section;
   $("sheet-title").textContent = heading ? first.textContent : section;
   if (heading) first.hidden = true;

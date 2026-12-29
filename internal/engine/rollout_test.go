@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -298,4 +299,209 @@ func TestSecretsAreHidden(t *testing.T) {
 			t.Errorf("a check gets %s", kv)
 		}
 	}
+}
+
+func TestStepsHearWhatWasAsked(t *testing.T) {
+	a, b, _, first := rolling(t, "tag\n    asks: [version, train]", `
+  tag: {run: 'echo "$TRIB_ASKED_version: $TRIB_ASKED_train" >>LOG'}
+`)
+	b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "it is refused", func() bool { return a.promoted().Ended != nil })
+	if p := a.promoted(); p.State != PromotionStateRefused || !strings.Contains(p.Why, "asks for version and train") {
+		t.Fatalf("%+v", p)
+	}
+	opts := PromoteOptions{Branch: "main", Stage: "production", Commit: first, From: first, With: map[string]string{"version": "v1.2.0"}, Wait: WaitOptions{NoWait: true}}
+	if err := a.Promote(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "-with train=") {
+		t.Fatalf("without the train: %v", err)
+	}
+	for _, long := range []string{"two\nlines", strings.Repeat("long", 100)} {
+		opts.With["train"] = long
+		if err := a.Promote(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "train has to be one line") {
+			t.Fatalf("with a long text: %v", err)
+		}
+	}
+	opts.With["train"] = "winter"
+	if err := a.Promote(t.Context(), opts); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it is done", func() bool { return a.promoted().State == PromotionStateDone })
+	if got := a.stepped(); got != "v1.2.0: winter\n" {
+		t.Errorf("the step heard:\n%s", got)
+	}
+	if said := strings.Join(a.promoted().Said(), ", "); said != "train winter, version v1.2.0" {
+		t.Errorf("kept %q", said)
+	}
+}
+
+func TestAnAdapterSaysWhatTheEnvironmentRuns(t *testing.T) {
+	a, b, staging, _, _ := withDeploys(t)
+	file := a.git("show", "HEAD:trib.yaml")
+	i := strings.LastIndex(file, "environment: ")
+	file = file[:i] + "environment: test\n    asks: [version]" + file[i+strings.Index(file[i:], "\n"):]
+	a.write("trib.yaml", file)
+	a.commit("let the adapter say it")
+	a.git("push", "-q", "origin", "main")
+	first := a.git("rev-parse", "main")
+	staging.running.Store(first)
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}]}`)
+	b.watch()
+	eventually(t, "it is known", func() bool { return a.shared("env/production") == first })
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}, {"name": "two", "commit": "`+a.git("rev-parse", "main~1")+`"}]}`)
+	config, err := b.repo.config("origin/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := config.Stage("production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.runningByAdapter(t.Context(), stage); err == nil || !strings.Contains(err.Error(), "and two runs") {
+		t.Errorf("with two versions there: %v", err)
+	}
+	b.answers("deploy", `{"state": "deployed", "services": [{"name": "one", "commit": "`+first+`"}]}`)
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "it is refused without a version", func() bool {
+		return a.promoted().State == PromotionStateRefused && strings.Contains(a.promoted().Why, "asks for version")
+	})
+	if _, err := a.ask(t.Context(), "production", Ask{Commit: first, From: first, Time: time.Now(), With: map[string]string{"version": "v2.0.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it is done", func() bool { return a.promoted().State == PromotionStateDone })
+	heard, err := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "heard-deploy"))
+	if err != nil || !strings.Contains(string(heard), `"with":{"version":"v2.0.0"}`) {
+		t.Errorf("the adapter didn't hear the version, %v", err)
+	}
+}
+
+// Both watchers have seen the same acceptance. Whichever one records the start first
+// gets to run the step, even when its replacement is the one with stale information.
+func TestOnlyOneWatcherStartsAStep(t *testing.T) {
+	for _, winner := range []string{"older", "newer"} {
+		t.Run(winner, func(t *testing.T) {
+			a, b, _, first := rolling(t, "release", "  release: echo release >>LOG\n")
+			ctx := t.Context()
+			a.asks(first, first)
+			if err := b.repo.fetch(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			config, err := b.repo.config(first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stage, err := config.Stage("production")
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.events = asWatch(b, time.Hour)
+			older := &promoter{Trib: b.Trib, branch: "main"}
+			id, ask, err := older.asked(stage.Name)
+			if err != nil || id == "" {
+				t.Fatalf("request %q: %v", id, err)
+			}
+			now := Promotion{Ask: ask, ID: id, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
+			if err := older.report(ctx, stage, &PromotionReport{Past: []Promotion{now}}); err != nil {
+				t.Fatal(err)
+			}
+			c := b.again()
+			c.events = asWatch(c, 0)
+			newer := &promoter{Trib: c.Trib, branch: "main"}
+			one, two := older, newer
+			if winner == "newer" {
+				one, two = two, one
+			}
+			if err := one.advance(ctx, config, first, stage); err != nil {
+				t.Fatal(err)
+			}
+			one.steps.wg.Wait()
+			err = two.advance(ctx, config, first, stage)
+			two.steps.wg.Wait()
+			if got := a.stepped(); got != "release\n" {
+				t.Fatalf("steps: %q, second watcher: %v", got, err)
+			}
+			if err == nil || two.steps.by[stage.Name] != nil {
+				t.Error("second watcher claimed the step")
+			}
+		})
+	}
+}
+
+// Changing main from a rollout to one adapter must not skip the candidate's
+// migration, even if another watcher has to finish the rollout.
+func TestDeploymentUsesCandidateSteps(t *testing.T) {
+	a, b, _, first := rolling(t, "[migrate, test]", "  migrate: echo migrate >>LOG\n")
+	stop := b.watch()
+	a.passed(first)
+	stop()
+	file := a.git("show", "HEAD:trib.yaml")
+	a.write("trib.yaml", strings.Replace(file, "deploy: [migrate, test]", "deploy: test", 1)+"\n")
+	a.recordStaged("simplify deployment")
+	a.git("push", "-q", "origin", "main")
+	b.deploying("deploying")
+	stop = b.watch()
+	a.asks(first, first)
+	eventually(t, "the adapter starts", func() bool {
+		_, err := os.Stat(filepath.Join(b.repo.Dir, ".git", "asked-deploy"))
+		return err == nil
+	})
+	stop()
+	if got := a.stepped(); got != "migrate\n" {
+		t.Fatalf("before the adapter ran: %q", got)
+	}
+	b.deploying("deployed")
+	b.watch()
+	eventually(t, "the rollout finishes", func() bool { return a.promoted().State == PromotionStateDone })
+	if got := a.stepped(); got != "migrate\n" {
+		t.Errorf("after restart: %q", got)
+	}
+}
+
+func TestDeploymentKeepsSingleAdapter(t *testing.T) {
+	a, b, _, _, first := withDeploys(t)
+	b.deploying("deploying")
+	stop := b.watch()
+	a.passed(first)
+	a.asks(first, first)
+	eventually(t, "the adapter starts", func() bool { return a.promoted().Started })
+	stop()
+	file := a.git("show", "HEAD:trib.yaml")
+	a.write("trib.yaml", strings.Replace(file, "deploy: test", "deploy: release", 1)+"\nsteps:\n  release: echo unexpected >>"+a.log+".steps\n")
+	a.recordStaged("replace the adapter")
+	a.git("push", "-q", "origin", "main")
+	b.deploying("deployed")
+	b.watch()
+	eventually(t, "the adapter finishes", func() bool { return a.promoted().Ended != nil })
+	if got, p := a.stepped(), a.promoted(); got != "" || p.Rollout != nil || p.State != PromotionStateDone {
+		t.Errorf("steps %q, promotion %+v", got, p)
+	}
+}
+
+// A release that predates deployment settings borrows them from the branch
+// only once. A restart after a later edit must still use that revision.
+func TestDeploymentPinsFallback(t *testing.T) {
+	a, _, _, _, first := withDeploys(t)
+	candidate := a.git("rev-parse", first+"^")
+	now := Promotion{Commit: candidate}
+	p := promoter{Trib: a.Trib}
+	check := func(head string) {
+		t.Helper()
+		config, err := a.repo.config(head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stage, err := config.Stage("production")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, deploy, err := p.deploymentPlan(config, head, stage, &now)
+		if err != nil || now.Plan != first || len(deploy.Deploy) != 1 || deploy.Deploy[0] != "test" {
+			t.Fatalf("plan %s deploy %v: %v", now.Plan, deploy.Deploy, err)
+		}
+	}
+	check(first)
+	a.write("trib.yaml", strings.Replace(a.git("show", "HEAD:trib.yaml"), "deploy: test", "deploy: another", 1)+"\n")
+	a.recordStaged("change adapter")
+	check(a.git("rev-parse", "HEAD"))
 }

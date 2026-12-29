@@ -24,10 +24,11 @@ import { logOf, refreshLog } from "./log.js";
 import { model } from "./model.js";
 import { pickedRow } from "./render.js";
 import * as render from "./render.js";
-import { refreshBands } from "./stream.js";
+import { refreshBands, riverKey } from "./stream.js";
 import { workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, troubled } from "./rows.js";
+import { read } from "./inbox.js";
 import * as navigation from "./view.js";
 import * as views from "./views.js";
 import { age, short, since } from "./words.js";
@@ -39,6 +40,8 @@ let spotted = 0; // the number of the event that someone picked
 
 let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
+const narrow = matchMedia("(max-width: 374px)");
+narrow.addEventListener("change", () => draw());
 const river = riverControls(() => plan, mobile, show);
 const explained = tooltips(() => data);
 keyboard({ mobile, show, river, togglePanel });
@@ -66,7 +69,7 @@ function drawWork(bad, measured) {
   describe(about, pieces);
   const spot = render.spotOf(page, spotted);
   plan = render.stream(page, spot);
-  section = render.sections(page);
+  section = render.sections(page, narrow.matches);
   views.follow(looked, data, draw);
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
@@ -222,6 +225,7 @@ new ResizeObserver(() => {
 // fill puts the view in the fields.
 function fill() {
   $("find").value = view.find;
+  if (!view.find) $("browse").classList.remove("editing");
   $("by").value = view.by;
   if ($("by").selectedIndex < 0) $("by").value = view.by = "";
   $("more").open = view.open.has("times");
@@ -262,7 +266,7 @@ closeOnMove($("more-sections"));
 $("more-sections").addEventListener("toggle", () => {
   if ($("more-sections").matches(":popover-open")) placeMenu($("more-sections"), $("more-button"));
 });
-for (const nav of [$("sections"), $("more-sections")]) nav.addEventListener("click", e => {
+for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -333,7 +337,11 @@ $("work").addEventListener("click", e => {
     navigation.toggle("labels");
     return draw();
   }
-  if (promote) return show("promote", null, { stage: promote, commit });
+  if (promote) {
+    show("promote", null, { stage: promote, commit });
+    $("list").querySelector('[data-key="release-title"]')?.focus();
+    return;
+  }
   const to = e.target.closest("[data-show]")?.dataset;
   if (!to) return;
   // A square is too small for a finger, which gets the list of all workers instead.
@@ -354,6 +362,27 @@ mobile.addEventListener("change", () => {
   pin();
   draw();
 });
+$("find").addEventListener("focus", () => $("browse").classList.add("editing"));
+$("find").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing || !view.find.trim()) return;
+  const heading = $("list").querySelector("h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+});
+$("begin-search").addEventListener("click", () => {
+  $("browse").classList.add("editing");
+  $("find").focus();
+});
+$("end-search").addEventListener("click", () => {
+  if (view.find) show("events");
+  $("browse").classList.remove("editing");
+  $("begin-search").focus();
+});
+$("browse").addEventListener("focusout", e => {
+  if (!$("browse").contains(e.relatedTarget)) $("browse").classList.remove("editing");
+});
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);
   if (!current || current.data !== data) draw();
@@ -369,7 +398,7 @@ $("find").addEventListener("input", () => {
     restore();
   } else drawWork(false, current.measured);
   const { top } = $("pane").getBoundingClientRect();
-  if (view.find && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
+  if (view.find && !(mobile.matches && document.activeElement === $("find")) && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
 });
 $("me").addEventListener("change", () => {
   navigation.highlight($("me").value);
@@ -397,6 +426,7 @@ $("enter").addEventListener("click", () => location.reload()); // which asks the
 const { person } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
 dropdowns();
+riverKey($("symbols"));
 closeOnMove($("symbols"));
 $("symbols").addEventListener("toggle", () => {
   if ($("symbols").matches(":popover-open")) placeMenu($("symbols"), $("key"));
@@ -410,10 +440,16 @@ $("sign-out").addEventListener("click", async () => {
     console.warn("trib: not signed out:", err);
   }
 });
-$("close").addEventListener("click", () => show("events"));
-$("asks").addEventListener("click", e => {
-  if (!e.target.closest("[data-fold]")) return;
-  navigation.toggle("asks");
+$("close").addEventListener("click", () => {
+  const searching = Boolean(view.find);
+  show("events");
+  if (searching) ($("begin-search").offsetWidth ? $("begin-search") : $("find")).focus();
+});
+// Going to what something in the inbox is about is reading it, also in another tab.
+for (const type of ["click", "auxclick"]) $("list").addEventListener(type, e => {
+  const id = e.target.closest("[data-read]")?.dataset.read;
+  if (!id || e.button > 1) return;
+  read(current.wanted, id);
   draw();
 });
 $("feed").addEventListener("change", () => {

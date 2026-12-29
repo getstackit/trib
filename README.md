@@ -696,10 +696,10 @@ ignore: ["*.md"]
 
 - A setting of a check, a stage, an adapter or a hook has that in front, without the name of
   the check or stage: `checks.files`, `stages.notice`, `adapters.stacks`, `hooks.broken`.
-- `trib status`, the page and `trib events` say what `trib watch` goes without. That ends by
-  itself once it runs a version that knows the setting. `trib commit` says the same about the
-  version that you run. `trib status` also says which of these settings `trib watch` knows by now,
-  so that you can take them out of `optional`.
+- `trib status` says what `trib watch` goes without, if it would use that. That ends by itself
+  once it runs a version that knows the setting. `trib events` has when it began and ended.
+  `trib commit` says the same about the version that you run. `trib status` also says which of
+  these settings `trib watch` knows by now, so that you can take them out of `optional`.
 - Some settings can't be optional, such as `approval` and `adapters.forge`: work could land that
   should have waited. A version that knows them refuses a file that says otherwise. One that
   doesn't know them can't, so change `trib.yaml` with the version that the setting came with.
@@ -779,7 +779,7 @@ it needed something that the machine didn't have at first.
 
 - `trib times` lists which checks do it most, out of the last 50 times. The page has the same
   behind "Runs that landed".
-- A check that did it 3 times in a week is under "Needs attention" on the page, until it hasn't
+- A check that did it 3 times in a week is in the inbox on the page, until it hasn't
   for a day. What it printed is there too.
 - The [hook](#hooks) `flaky` runs a program of yours when it happens.
 - It counts tries of `trib commit`, landing, later stages, and checks from nothing. It
@@ -2509,6 +2509,8 @@ separate random secret of at least 20 characters. This lets a scraper read only
 `GET /metrics`. Put the same token in the scraper's credentials file. Use HTTPS
 when scraping across a network.
 
+<!-- not tested: settings of Prometheus -->
+
 ```yaml
 scrape_configs:
   - job_name: trib
@@ -3057,11 +3059,19 @@ runs `trib watch`. Several events can have the same one.
 | `started` | that is over |
 | `handed-back` | work can't land as it is |
 | `flaky` | a check failed and then passed on the same files ([more](#checks-that-failed-first)) |
+| `promoted` | a promotion succeeded and the environment confirmed the commit |
 | `disproved` | a check passed on a commit, but fails there from nothing ([more](#evidence-that-was-wrong)) |
 
 ### What a hook gets
 
-The program gets one JSON object on its standard input. For a flaky check it looks like this:
+The program gets one JSON object on its standard input. For `promoted`, it has `version`, `event`,
+`repo`, `branch`, `stage`, the promotion `id`, `commit`, and, when known, the previous commit
+`from`, answers `with` and deployment `url`. Filter by stage, since this includes automatic
+promotions and rollbacks. Match the id in `trib releases -json` for the changes.
+Only the watcher that records success starts the hook. It runs independently of the stage's
+checks. A restart does not replay it. Older watchers can skip it with `optional: [hooks.promoted]`.
+
+For a flaky check it looks like this:
 
 ```json
 {
@@ -3126,6 +3136,9 @@ It gets no standard input, but these variables: `TRIB_EVENT`, `TRIB_WHY`, `TRIB_
 `TRIB_COMMIT`, `TRIB_BRANCH`, `TRIB_TITLE` and `TRIB_CULPRIT`, which are empty if there is nothing to
 say, and `TRIB_BREAK` with the whole JSON object from above. Print that with `printf %s`, since `echo`
 changes it in some shells. If it is very long, the `output` and the `suspects` are left out.
+
+For `promoted`, a step gets `TRIB_EVENT`, `TRIB_STAGE`, `TRIB_COMMIT`, `TRIB_BRANCH`, `TRIB_FROM`,
+`TRIB_URL`, each answer as `TRIB_ASKED_name`, and the JSON as `TRIB_PROMOTION` (up to 64 KiB).
 
 The script comes from the newest commit on the branch, even if that is the one that broke. With exit
 status 75 it runs again, until its `limit` is over. `risk` can't be a step, because it has to answer.

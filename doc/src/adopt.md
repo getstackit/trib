@@ -90,6 +90,12 @@ TRIB can't see unstaged files or your local `node_modules`.
 Use a dedicated clone with an `origin` remote that supports atomic pushes.
 The watcher needs permission to push its reports and tags.
 
+Give independent branches different stage names. Tags such as `confidence/fast`
+belong to the whole repository. If that tag points to a commit outside the
+watched branch's first-parent history, the fast stage and checks that depend
+on it wait. This can also happen after rewriting the branch. Check which
+watcher owns the tag before changing it.
+
 **Review access first.** TRIB trusts people who can push to the repository
 to report passing checks. Checks run repository code. Read the
 [trust model](https://github.com/getstackit/trib/blob/main/SECURITY.md) and
@@ -184,6 +190,8 @@ the same task on the staged snapshot. Running both repeats the work.
 Run `trib doctor` to check your setup and see advice for pre-commit,
 Husky, Lefthook and hk. For example, replace the matching check in
 `.pre-commit-config.yaml` with this entry under `repos`.
+
+<!-- not tested: settings of pre-commit -->
 
 ```yaml
 - repo: local

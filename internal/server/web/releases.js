@@ -55,10 +55,20 @@ export function sums(r) {
     r.unknown ? "" : n ? plural(n, "change") : gone ? `took away ${plural(gone, "change")}` : "nothing new"].filter(Boolean).join(" · ");
 }
 
-// gave says what the steps of a release gave, such as its package. Only the start of a long hash
+const parts = values => Object.entries(values ?? {}).filter(([name]) => !name.endsWith("_url")).sort(([a], [b]) => a < b ? -1 : 1);
+
+// gave says what whoever promoted a release said, such as its version, and what its steps gave, such as its package. Only the start of a long hash
 // says something to a person, and an address is for following a deployment.
-export const gave = r => Object.entries(r.rollout?.given ?? {}).filter(([name]) => !name.endsWith("_url")).sort(([a], [b]) => a < b ? -1 : 1)
+export const gave = r => [...parts(r.with), ...parts(r.rollout?.given)]
   .map(([name, value]) => `${name.replaceAll("_", " ")} ${/^(sha256:)?[0-9a-f]{40,}$/.test(value) ? short(value.replace("sha256:", "")) : value}`).join(", ");
+
+// page leads to what came of what they said, such as the release of that version.
+function page(r) {
+  if (r.state !== "done" || !r.with || !/^https:\/\//.test(r.url ?? "")) return null;
+  const a = el("a", "", "Open it");
+  a.href = r.url;
+  return a;
+}
 
 const titles = {
   done: { brought: "Brought", removed: "Took away" },
@@ -71,7 +81,7 @@ function release(r) {
   const over = r.state === "done", words = titles[r.state] ?? titles.done, part = (title, all) => all.length ? [title ? el("h4", "part", title) : null, ...all.map(c => change(c, within))] : [];
   const d = more(within.trim(), line("summary", { sign: dot(look), title: r.title || short(r.commit), by: sums(r), time: hour(r) }),
     el("p", "detail", `${short(r.commit)}${r.from ? `, instead of ${short(r.from)}` : ""}${r.by ? ` · promoted by ${r.by}` : ""}`),
-    gave(r) ? el("p", "detail", `With ${gave(r)}`) : null,
+    gave(r) ? el("p", "detail", `With ${gave(r)}`, page(r) ? " · " : null, page(r)) : null,
     r.why ? el("p", "why", `${r.why}.`.replace(/[.]{2}$/, ".")) : null,
     r.unknown ? el("p", "detail", `trib can’t say what it changed: ${r.unknown}.`) : null,
     ...part(over && !r.removed.length ? "" : words.brought, r.changes), ...part(words.removed, r.removed),

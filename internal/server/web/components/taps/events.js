@@ -16,22 +16,31 @@ const landing = [
 ];
 
 const panel = () => $("events").getClientRects().length > 0;
+function fullWidth() {
+  const gutter = parseFloat(getComputedStyle(document.body).paddingInlineStart);
+  const edge = document.documentElement.clientWidth - gutter;
+  return [document.querySelector("header"), $("work")].every(node => {
+    const { left, right } = node.getBoundingClientRect();
+    return Math.abs(left - gutter) < 1 && Math.abs(right - edge) < 1;
+  });
+}
+
 const press = id => () => $(id).click();
 export const overlay = [
-  ["Events over work", "#panel", () => panel() && $("asks").inert && document.activeElement === $("raise")],
-  ["Close returns to Events", "#raise", () => !panel() && !$("asks").inert && document.activeElement === $("panel")],
+  ["Events over work", "#panel", () => panel() && $("offers").inert && document.activeElement === $("raise")],
+  ["Close returns to Events", "#raise", () => !panel() && !$("offers").inert && document.activeElement === $("panel")],
   ["Open Events again", "#panel", panel],
-  ["Escape closes Events", () => $("feed").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), () => !panel() && !$("asks").inert],
+  ["Escape closes Events", () => $("feed").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), () => !panel() && !$("offers").inert],
   ["Open the panel", "#panel", panel],
   ["Open a run", "#happened [data-show='run 4']", () => !panel() && !$("pane").inert && text($("list")).includes("its worker went quiet")],
 ];
 
 export const wide = [
-  ["Events at rest are hidden", () => {}, () => !panel()],
+  ["Work fills the page before opening Events", () => {}, () => !panel() && fullWidth()],
   // In a narrower window it covers the lists, so there it only opens by hand.
   ...matchMedia("(min-width: 80rem)").matches ? [
     ["a commit brings its events", "#log .commit .title", () => panel() && text($("about")).startsWith("about")],
-    ["hide them", "#panel", () => !panel()],
+    ["Closing Events restores the full width", "#panel", () => !panel() && fullWidth()],
     ["another commit doesn’t bring them back", "#log .commit:nth-of-type(n+3) .title", () => !panel()],
     ["ask for them again", "#panel", panel],
     ["letting go of it hides them", press("close"), () => !panel()],

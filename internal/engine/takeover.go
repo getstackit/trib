@@ -123,8 +123,8 @@ func (l *eventLog) remember(events []Event) error {
 		return nil
 	}
 	for _, e := range events {
-		if e.about == "" {
-			continue
+		if e.about == "" || e.lease != nil {
+			continue // restoring a leased report could overwrite a later decision
 		}
 		var report any
 		if err := json.Unmarshal(e.now, &report); err != nil {

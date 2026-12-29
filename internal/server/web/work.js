@@ -155,13 +155,13 @@ export function needs(data, pieces) {
   const out = (data.queue?.quarantine?.out ?? []).map(o => ({ key: `out ${o.commit}`, title: o.title, note: `in quarantine: ${o.why}`, to: "main" }));
   // One stack asks for one thing at a time, from its base up.
   const wanted = pieces.filter(p => p.state === "review" || p.forgotten), firstOf = p => p.group?.find(o => wanted.includes(o)) ?? p;
-  const also = p => p.group?.filter(o => o !== p && o.state === "review").length ?? 0;
   return [...out, ...wanted.filter(p => firstOf(p) === p)
     .sort((a, b) => b.above.length - a.above.length || new Date(a.at) - new Date(b.at))
     .map(p => ({ key: `ask ${p.name}`, title: p.title, piece: p, pull: p.state === "review" ? p.pull : null, to: "back",
-      note: [p.author, p.forgotten ? `${pieceIs("back")} ${age(since(p.at))} ago, not picked up` : p.pull.state === "changed" ? linkOf(p.pull).note : `waiting ${age(since(p.at))}`,
-        p.group || p.stack ? `stack of ${sizeOf(p.group ?? [p])}` : p.above.length ? `holds up ${p.above.length}` : "", also(p) ? `${also(p)} more to approve` : ""].filter(Boolean).join(" · "),
-      why: [p.forgotten && p.trouble ? `${p.trouble}.` : "", p.above.length ? `Blocks ${plural(p.above.length, "other")}` : ""].filter(Boolean).join(" ") })), ...unsteady(data)];
+      // The stack itself has the step count and approval progress.
+      note: [p.author, p.forgotten ? `${pieceIs("back")} ${age(since(p.at))} ago` : p.pull.state === "changed" ? linkOf(p.pull).note : `waiting ${age(since(p.at))}`].filter(Boolean).join(" · "),
+      action: p.trouble === "conflicts" ? "View conflict" : "",
+      why: [p.above.length ? `Blocks ${plural(p.above.length, "other")}` : "", p.forgotten ? p.trouble === "conflicts" ? "Merge conflict" : p.trouble || "Not picked up" : ""].filter(Boolean).join(" · ") })), ...unsteady(data)];
 }
 
 // Keep each stack together, starting at its base. Visit each branch once

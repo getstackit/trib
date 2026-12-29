@@ -60,8 +60,12 @@ func TestPageDesign(t *testing.T) {
 	looks := []look{
 		{"parts, light", "components/?check&theme=light", wide},
 		{"parts, dark", "components/?check&theme=dark", wide},
+		{"parts, narrow phone", "components/?check&theme=light", size{320, 844}},
+		{"parts, narrow desktop", "components/?check&theme=dark", size{900, 900}},
+		{"parts, wide desktop", "components/?check&theme=light", full},
 		{"parts, phone", "components/?check&width=phone", phone},
 		{"environments", "components/whole.html?check&state=environments&at=environments", wide},
+		{"enter a version", "components/whole.html?check&press&state=versioned", phone},
 		{"review a candidate", "components/whole.html?check&press&state=environments&at=environments", phone},
 		{"environments, dark phone", "components/whole.html?check&state=environments&at=environments&theme=dark&open=checks+production", phone},
 		{"healthy", "components/whole.html?check&state=healthy", wide},
@@ -70,6 +74,8 @@ func TestPageDesign(t *testing.T) {
 		{"somebody signed in", "components/whole.html?check&press&state=busy&person=ann", wide},
 		{"somebody signed in, narrow window", "components/whole.html?check&state=busy&person=ann", size{900, 800}},
 		{"one of several projects", "components/whole.html?check&press&state=busy&person=ann&hosted", wide},
+		{"long project name", "components/whole.html?check&press&state=busy&person=ann&hosted", size{900, 800}},
+		{"long project name, phone", "components/whole.html?check&press&state=busy&person=ann&hosted", size{320, 844}},
 		{"one of several projects, phone", "components/whole.html?check&press&state=busy&person=ann&hosted", phone},
 		{"somebody signed in, dark phone", "components/whole.html?check&press&state=busy&person=ann&theme=dark", phone},
 		{"events over work", "components/whole.html?check&press&state=busy&overlay", size{1100, 900}},
@@ -78,10 +84,19 @@ func TestPageDesign(t *testing.T) {
 		{"paused, phone", "components/whole.html?check&state=paused", phone},
 		{"busy, dark", "components/whole.html?check&state=busy&theme=dark", wide},
 		{"wide", "components/whole.html?check&state=busy", full},
-		{"narrowest with a search field, broken", "components/whole.html?check&state=broken", size{1344, 900}},
+		{"three stage labels and a time", "components/whole.html?check&state=broken", size{1100, 900}},
+		{"narrowest with a search field, broken", "components/whole.html?check&state=broken", size{1400, 900}},
 		{"panel, hotfix is ready", "components/whole.html?check&state=hotfixReady", full},
 		{"panel, behind a dial", "components/whole.html?check&state=busy&at=dials/wait", full},
+		{"forced colors, landings", "components/whole.html?check&forced&state=busy&at=dials/wait", full},
+		{"forced colors, checks", "components/whole.html?check&forced&state=busy&at=dials/checks", wide},
+		{"forced colors, tests", "components/whole.html?check&forced&state=busy&at=tests&open=" + shaky, wide},
+		{"forced colors, gauges", "components/whole.html?check&forced&state=busy&at=landing", wide},
+		{"search keys, phone", "components/whole.html?check&keys&state=busy&person=ann&hosted", phone},
+		{"search keys, narrow window", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{900, 800}},
+		{"search keys, before the field", "components/whole.html?check&keys&state=busy&person=ann&hosted", size{1399, 900}},
 		{"panel, pressing", "components/whole.html?check&press&state=busy", full},
+		{"panel, wide desktop", "components/whole.html?check&press&state=busy", size{1920, 1080}},
 		{"a very wide screen, dark", "components/whole.html?check&state=busy&away&theme=dark", size{2560, 1300}},
 		{"work waits long, phone", "components/whole.html?check&state=slow", phone},
 		{"what a commit has passed", "components/whole.html?check&press&state=proven&at=commits/" + strings.Repeat("0001", 10), wide},
@@ -95,6 +110,9 @@ func TestPageDesign(t *testing.T) {
 		{"busy, phone", "components/whole.html?check&state=busy", phone},
 		{"trib watch is away, phone", "components/whole.html?check&state=silent", phone},
 		{"no answer about some work", "components/whole.html?check&state=unanswered", wide},
+		{"away during a slowdown, narrow phone", "components/whole.html?check&press&state=slow&away", size{320, 844}},
+		{"outage, narrow phone", "components/whole.html?check&state=outage", size{320, 844}},
+		{"watch is away, narrow phone", "components/whole.html?check&state=silent", size{320, 844}},
 		{"slow and back after a while, phone", "components/whole.html?check&state=slow&away", phone},
 		{"landing together", "components/whole.html?check&state=landing&at=landing", full},
 		{"landing together, a stack is open, dark phone", "components/whole.html?check&state=landing&at=landing&theme=dark&open=pack+search/index", phone},
@@ -136,6 +154,8 @@ func TestPageDesign(t *testing.T) {
 		{"trib host, phone", "host/page/components/projects.html?check", phone},
 		{"trib host, busy", "host/page/components/projects.html?check&state=busy", wide},
 		{"trib host, busy phone", "host/page/components/projects.html?check&state=busy", phone},
+		{"trib host, tablet", "host/page/components/projects.html?check&state=busy", size{768, 900}},
+		{"trib host, narrow desktop", "host/page/components/projects.html?check&state=broken&theme=dark", size{900, 900}},
 		{"trib host, quiet dark phone", "host/page/components/projects.html?check&state=quiet&theme=dark", phone},
 	}
 
@@ -150,10 +170,23 @@ func TestPageDesign(t *testing.T) {
 	var stuck atomic.Bool // the others would wait just as long, for the same reason
 	check := func(b *browser, page look) {
 		t.Run(page.name, func(t *testing.T) {
+			if strings.Contains(page.path, "&forced&") {
+				media := func(value string) {
+					features := []map[string]string{{"name": "forced-colors", "value": value}}
+					if err := b.call(b.tab, "Emulation.setEmulatedMedia", map[string]any{"features": features}, nil); err != nil {
+						t.Fatal(err)
+					}
+				}
+				media("active")
+				defer media("none")
+			}
 			faults, err := b.faults(srv.URL+"/"+page.path, page.size.width, page.size.height)
 			if err != nil {
 				stuck.Store(true)
 				t.Fatal(err)
+			}
+			if strings.Contains(page.path, "&keys&") {
+				checkSearchKeys(t, b)
 			}
 			for i, f := range faults {
 				if i == 10 {

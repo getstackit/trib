@@ -66,7 +66,7 @@ export function drawFlow(svg, plan, lit, track, me) {
     flow(`M${branchAt} ${head}C${branchAt} ${spot(l) - 8} ${sideAt} ${head + 12} ${sideAt} ${spot(l)}`, "var(--bad)", 3);
     water.push(svgNode("circle", { cx: sideAt, cy: spot(l), r: 5, fill: "var(--ground)", stroke: "var(--bad)", "stroke-width": 2.5 }));
   }
-  for (const lane of plan.lanes) water.push(...laneNodes(lane, plan.lanes, plan.gutter + laneAt + apart * lane.out, branchAt, commits, spot));
+  for (const lane of plan.lanes) water.push(...laneNodes(lane, plan.lanes, plan.gutter + laneAt + apart * lane.out, branchAt, commits, spot, plan.stageHeight));
   for (const l of commits) {
     if (l.more) flow(`M${branchAt} ${spot(l) - 7}v14`, "var(--ground)", 3, { "stroke-dasharray": "3 2.5" });
     else water.push(svgNode("circle", { cx: branchAt, cy: spot(l), r: l.labels ? 7 : 4.5, fill: "var(--ground)", stroke: l.fixes?.length ? "var(--hotfix)" : colorOf(l), "stroke-width": l.labels ? 3 : 2 }));
@@ -132,9 +132,9 @@ export function highlight(plan, lit, track) {
 
 // laneNodes draws that line. Only what is running now is hatched, and the hatching moves the way
 // that the stage does.
-function laneNodes(lane, lanes, x, branchAt, commits, spot) {
+function laneNodes(lane, lanes, x, branchAt, commits, spot, stageHeight) {
   const { how, to } = lane, failed = stops(lane), color = failed ? "var(--bad)" : "var(--water)";
-  const { d, label, up } = pathOf(lane, lanes, x, branchAt, i => spot(commits.find(l => i >= l.from && i <= l.to)));
+  const { d, label, up } = pathOf(lane, lanes, x, branchAt, i => spot(commits.find(l => i >= l.from && i <= l.to)), stageHeight);
   const line = (stroke, width, more) => svgNode("path", { d, fill: "none", stroke, "stroke-width": width, ...more });
   const nodes = [];
   if (how === "moving" || how === "triage") {

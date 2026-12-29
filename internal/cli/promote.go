@@ -16,10 +16,12 @@ import (
 func promoteCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var from string
 	var asJSON bool
+	var with messages
 	wait := waitFlags(flags)
 	repo := repositoryFlags(flags)
 	flags.StringVar(&from, "from", "", "")
 	flags.BoolVar(&asJSON, "json", false, "")
+	flags.Var(&with, "with", "")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -29,12 +31,16 @@ func promoteCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	if err := validateWait(wait); err != nil {
 		return err
 	}
+	values, err := askedValues(with)
+	if err != nil {
+		return err
+	}
 	t, err := repo.open()
 	if err != nil {
 		return err
 	}
 	opts := engine.PromoteOptions{
-		Branch: repo.ref, Stage: flags.Arg(0), Commit: flags.Arg(1), From: from, Wait: *wait,
+		Branch: repo.ref, Stage: flags.Arg(0), Commit: flags.Arg(1), From: from, With: values, Wait: *wait,
 	}
 	// Without -from this only shows what would change. With -from the
 	// watcher checks that the environment still runs the expected commit.
@@ -55,6 +61,22 @@ func promoteCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	return writePromotionPreview(os.Stdout, preview, last)
 }
 
+// askedValues reads -with name=value.
+func askedValues(with []string) (map[string]string, error) {
+	values := map[string]string{}
+	for _, one := range with {
+		name, value, ok := strings.Cut(one, "=")
+		if !ok || name == "" {
+			return nil, fmt.Errorf("-with needs a name and a value, such as -with version=1.2.0, not %q", one)
+		}
+		if _, twice := values[name]; twice {
+			return nil, fmt.Errorf("-with has %s twice", name)
+		}
+		values[name] = value
+	}
+	return values, nil
+}
+
 func writePromotionPreview(w io.Writer, preview *engine.PromotionPreview, last *engine.Promotion) error {
 	out := bufio.NewWriter(w)
 	m := preview.Manifest
@@ -71,9 +93,17 @@ func writePromotionPreview(w io.Writer, preview *engine.PromotionPreview, last *
 		if m.From != "" {
 			seen = short(m.From)
 		}
-		fmt.Fprintf(out, "\nto do it:\n  trib promote -from %s %s %s\nto see every line:\n  git diff %s %s\n", seen, m.Stage, short(m.To.SHA), seen, short(m.To.SHA))
+		fmt.Fprintf(out, "\nto do it:\n  trib promote -from %s%s %s %s\nto see every line:\n  git diff %s %s\n", seen, blanks(preview.Asks), m.Stage, short(m.To.SHA), seen, short(m.To.SHA))
 	}
 	return out.Flush()
+}
+
+// blanks is what somebody still has to fill in.
+func blanks(asks []string) (text string) {
+	for _, name := range asks {
+		text += " -with " + name + "=..."
+	}
+	return text
 }
 
 func proofText(p engine.Proof) string {

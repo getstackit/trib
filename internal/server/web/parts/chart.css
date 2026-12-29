@@ -5,16 +5,18 @@
 .plot > .rule { display: flex; align-items: flex-end; }
 /* The numbers of a scale stand beside what is drawn, not under it. */
 .chart:has(.rule) > :not(.columns) { margin-left: var(--scale); }
+.chart:not(.small) > :not(.columns) { margin-right: var(--near); }
 .plot:not(.columns) > .rule { left: calc(-1 * var(--scale)); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .spot { position: absolute; width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--hollow); }
-.spot.odd { opacity: 1; background: var(--ink); }
 .peak { position: absolute; margin: 0 0 -.625rem var(--beside); font-size: var(--small); line-height: 1.25rem; white-space: nowrap; }
 .peak.before { transform: translateX(-100%); margin-left: calc(-1 * var(--beside)); }
 .marks { position: relative; height: 1.5rem; color: var(--quiet); font-size: var(--small); line-height: 1.5rem; }
 .marks:not(.columns) span { position: absolute; white-space: nowrap; }
 .columns { display: flex; gap: 0; padding-left: var(--scale); }
+/* Keep a little room after the last tick label even when an hour fills its column. */
+.columns { padding-right: var(--near); }
 .columns > :is(.column, span:not(.rule)) { flex: 0 1 6rem; text-align: center; }
 .columns > .apart { margin-left: var(--apart); }
 /* Over the rules, which would run through the numbers. */
@@ -25,9 +27,8 @@
 .share.queue, .key .queue { background: var(--water); }
 .share.again, .key .again { background: var(--bad); }
 .share.approval, .key .approval { background: var(--ink); }
-.share.ran, .key .ran { background: var(--new); }
 .share:is(.kept, .without, .reviewed), .key :is(.kept, .without, .reviewed) { background: var(--ink); }
-.share.unreviewed, .key .unreviewed { background: var(--new); }
+.share:is(.unreviewed, .ran), .key :is(.unreviewed, .ran) { background: repeating-linear-gradient(45deg, var(--quiet) 0 2px, var(--ground) 2px 4px); outline: 1px solid var(--quiet); outline-offset: -1px; }
 .chart.small { margin-top: var(--near); }
 .small .plot { height: 2.75rem; margin: 4px 4px 0; }
 .small .spot { width: 6px; height: 6px; margin: 0 0 -3px -3px; }
@@ -38,7 +39,7 @@
 .key span { display: flex; align-items: center; gap: var(--near); }
 .key i { width: 10px; height: 10px; border-radius: 50%; background: var(--hollow); }
 .key .usual { width: 14px; height: 2.5px; border-radius: 0; background: var(--ink); }
-.key .odd { background: var(--ink); }
+.spot.odd, .key .odd { background: var(--ink); border-radius: 0; }
 .measure { display: flex; justify-content: space-between; align-items: baseline; gap: var(--between); font-size: var(--text); }
 .measure > :first-child { overflow-wrap: anywhere; }
 .measure > :last-child { flex: none; }
@@ -49,3 +50,27 @@
 .trend.slower::before { content: "↗" / ""; }
 .trend.faster::before { content: "↘" / ""; }
 .measures > li { padding: var(--beside) 0; }
+
+.readings summary::before { content: "+" / ""; margin-right: var(--near); }
+.readings[open] summary::before { content: "−" / ""; }
+.readings table { width: 100%; border-collapse: collapse; font-size: var(--small); text-align: left; }
+.readings :is(th, td) { border-bottom: 1px solid var(--line); padding: var(--near) 0; overflow-wrap: anywhere; }
+.readings th { width: 26%; padding-right: var(--beside); font-weight: 600; }
+
+@media (forced-colors: active) {
+  .spot, .key i, .share, .plot path {
+    forced-color-adjust: none;
+    --ink: CanvasText;
+    --hollow: CanvasText;
+    --ground: Canvas;
+    --quiet: CanvasText;
+    --water: Highlight;
+    --bad: CanvasText;
+  }
+  .plot path { stroke-dasharray: 6 4; }
+  .key .usual { background: repeating-linear-gradient(90deg, CanvasText 0 5px, Canvas 5px 8px); }
+  .share:is(.checks, .own), .key :is(.checks, .own), .spot:not(.odd), .key i:not([class]) {
+    background: Canvas; border: 1px solid CanvasText;
+  }
+  .share.again, .key .again { outline: 1px solid CanvasText; outline-offset: -1px; background: repeating-linear-gradient(-45deg, CanvasText 0 2px, Canvas 2px 4px); }
+}

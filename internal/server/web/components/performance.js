@@ -54,6 +54,8 @@ export async function measure(count, tick) {
   const broad = [], narrow = [], first = $("dots").querySelector(".tie");
   for (let i = 0; i < 5; i++) {
     narrow.push(sample(() => search("item blue")));
+    if (!i && $("dots").getAnimations({ subtree: true }).some(a => a.transitionProperty === "opacity"))
+      faults.push("Search highlights should update without fading");
     if ($("list").firstElementChild.textContent !== count / 2 + " matches" ||
         $("dots").querySelectorAll(".pip:not(.dim)").length !== count / 2) faults.push("Narrow search missed work");
     await drawn();

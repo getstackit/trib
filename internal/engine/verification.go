@@ -3,11 +3,37 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
+
+// onMainline checks where the watched branch has been. An ordinary
+// ancestor check would also admit the tips of merged side branches.
+func (r Repo) onMainline(head, commit string) (bool, error) {
+	if commit == head {
+		return true, nil
+	}
+	if _, parents, ok := r.looseLinks(head); ok && len(parents) > 0 && parents[0] == commit && r.plainHistory() {
+		return true, nil
+	}
+	line, err := r.mainline(head)
+	return slices.Contains(line, commit), err
+}
+
+// Confidence tags are shared by stage name. A different branch may have
+// moved one, or the watched branch may have been rewritten.
+func (r Repo) confidenceConflict(head, tag, commit string) (string, error) {
+	if commit == "" {
+		return "", nil
+	}
+	if on, err := r.onMainline(head, commit); err != nil || on {
+		return "", err
+	}
+	return fmt.Sprintf("%s points to %s outside the first-parent history of %s", tag, short(commit), short(head)), nil
+}
 
 // One append-only history per stage. Each subject is the exact commit the
 // confidence tag used to point to. The current tag remains authoritative,

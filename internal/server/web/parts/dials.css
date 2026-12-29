@@ -3,11 +3,12 @@
 #dials:has(.speed-summary:only-child) { padding-bottom: 0; }
 .speed-summary { display: flex; align-items: center; gap: var(--near) var(--beside); justify-content: space-between; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; font: inherit; font-size: var(--small); color: var(--quiet); cursor: pointer; }
 .speed-summary b { white-space: nowrap; color: var(--ink); }
-.speed-summary span:last-child { display: flex; align-items: center; color: var(--link); }
+.speed-summary span:last-child { flex: none; display: flex; align-items: center; color: var(--link); }
 .speed-summary[aria-expanded=true] .icon { transform: rotate(180deg); }
 .dials { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--beside); }
 .dials > li { display: grid; }
 .dial { display: grid; grid-template: "name" auto "value" auto "gauge" auto / minmax(0, 1fr); align-content: start; row-gap: 2px; padding: .25rem 0; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; font-size: var(--text); line-height: 1.35; text-align: left; white-space: nowrap; cursor: pointer; }
+.dial[aria-pressed=true] > .name { text-decoration: underline; text-underline-offset: .15em; }
 .dial:hover, .dial[aria-pressed=true] { background: var(--picked); box-shadow: 0 0 0 .25rem var(--picked); }
 /* A squircle bends later than a circle does, so it needs a larger radius to look as round. */
 @supports (corner-shape: squircle) { .dial { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
@@ -38,7 +39,7 @@
 .gauge .needle { position: absolute; top: 0; left: clamp(0px, var(--at) - 6px, 100% - 12px); width: 12px; height: 12px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--ground); transition: left .6s; }
 .gauge:is(.late, .bad) .needle { background: var(--level); }
 @media (prefers-reduced-motion: reduce) { .gauge .needle { transition: none; } }
-@container (max-width: 21rem) { .dials { column-gap: var(--near); } .dial > .value { font-size: var(--small); } }
+@container (max-width: 21rem) { .dials { column-gap: var(--near); } .dial > .value { font-size: var(--small); white-space: normal; } }
 @container (min-width: 56rem) {
   .dials { column-gap: var(--far); margin-block: var(--near); }
   .dials li + li { position: relative; }
@@ -55,4 +56,9 @@
   .dials:has(.normal) .gauge { max-width: none; }
   .dial > .value, .dial > .name { white-space: normal; }
   .dial > .chevron { display: block; grid-area: chevron; align-self: center; justify-self: end; color: var(--quiet); }
+}
+
+@media (forced-colors: active) {
+  .gauge .range, .gauge .needle { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .gauge .needle { --level: CanvasText; outline: 2px solid Canvas; }
 }

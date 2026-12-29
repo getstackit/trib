@@ -49,6 +49,11 @@ export function answered(fix) {
 export const dials = (change = {}) => Object.entries({ landing: { value: 194, limit: 900 }, wait: { value: 287, limit: 684 }, checks: { value: 206, limit: 342 }, first: { value: 9, of: 10, limit: 7 }, ready: { value: 0, limit: 1800 } })
   .map(([name, d]) => ({ name, ...d, ...change[name] }));
 
+export function recentLandings() {
+  const past = landedBefore();
+  return { ...past, landings: past.landings.slice(-4) };
+}
+
 // landedBefore is what history.json has: two days of landings, busier in the evening, with a slow spell.
 export function landedBefore() {
   const landings = [], ran = { format: 1.2, vet: 12, test: 104 };
@@ -239,6 +244,7 @@ export const states = {
     production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
     production.environment.held = [{ service: "shop", commit: at(0), url: "https://example.com/deployments/1" }];
   }),
+  versioned: () => snapshot((d, { production }) => { production.environment.asks = ["version", "train"]; }),
   healthy: () => snapshot(),
   // Most checks passed on the work itself, so only one had to run again.
   proven: () => snapshot((d, { fast, soak, production, at }) => {
@@ -469,7 +475,7 @@ export function manifest(data, more) {
   const changes = data.commits.slice(start, 5).map(change), to = data.commits[start];
   const current = running === to.sha ? { changes: [], look: [] } : {};
   return { version: 1, stage: "production", after, from: running, to, changes, files: 7, added: 106, cut: 36, verification: "verified",
-    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "1 change has a check that nothing says passed"],
+    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "Nothing says that 1 change passed the checks."],
     choices: [{ ...to, verification: "verified" }, { ...data.commits[start + 1], verification: "verified" }], ...current, ...more };
 }
 
@@ -483,7 +489,7 @@ export function released(data, more) {
     release(6, 5, b, fix, { state: "failed", why: "page is crashed", changes: [change(b, 0), change(c, 1)] }),
     release(5, 27, fix, e, { hotfix: true, changes: [change(fix, 1)] }),
     release(4, 28, e, d, { removed: [change(d, 1)] }),
-    release(3, 29, d, e, { changes: [change(d, 0)] }),
+    release(3, 29, d, e, { with: { version: "v1.4.0" }, url: "https://code.example.com/shop/v1.4.0", changes: [change(d, 0)] }),
     release(2, 80, e, e),
     release(1, 81, e, f, { unknown: `${f.sha.slice(0, 8)} isn't in this repository any more` })], ...more };
 }

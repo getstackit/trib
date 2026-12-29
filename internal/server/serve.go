@@ -346,7 +346,11 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 			http.Error(w, a.Stage+" changed since you looked, so look again", http.StatusConflict)
 			return
 		}
-		decided.put(a.Stage, engine.Ask{Commit: a.Commit, From: a.From, By: askedBy(r), Time: time.Now().UTC()})
+		if why := m.CheckAnswers(a.With); why != "" {
+			http.Error(w, why, http.StatusBadRequest)
+			return
+		}
+		decided.put(a.Stage, engine.Ask{Commit: a.Commit, With: a.With, From: a.From, By: askedBy(r), Time: time.Now().UTC()})
 		live.poke()
 		live.tell(engine.PageNews{Kind: engine.NewsAsked})
 		w.WriteHeader(http.StatusAccepted)

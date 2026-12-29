@@ -200,25 +200,25 @@ export function packs(key, pieces, ends) {
 
 // lines lists exactly these pieces, and those of one stack together.
 export function lines(key, pieces, first = atFirst) {
-  const present = new Set(pieces), seen = new Set(), parts = [], later = [];
-  let shown = 0, left = 0;
-  const rest = `rest ${key}`;
-  for (const p of pieces) {
-    if (seen.has(p)) continue;
-    const group = p.group ?? [p], here = group.filter(o => present.has(o));
-    for (const o of here) seen.add(o);
-    const draw = () => p.group || p.stack ? stack(key, group, here) : work(p);
-    if (shown < first) parts.push(draw());
-    else {
-      left += here.length;
-      later.push({ here, draw });
+  const remaining = new Set(pieces);
+  function take(limit) {
+    const parts = [];
+    let shown = 0;
+    for (const p of remaining) {
+      if (shown >= limit) break;
+      const group = p.group ?? [p], here = group.filter(o => remaining.has(o));
+      for (const o of here) remaining.delete(o);
+      parts.push(p.group || p.stack ? stack(key, group, here) : work(p));
+      shown += here.length;
     }
-    shown += here.length;
+    return parts;
   }
+  const parts = take(first), left = remaining.size;
   if (left) {
     // A link or a river dot can pick a piece before its parent is open.
-    const needed = view.open.has(rest) || later.some(item => item.here.some(p => view.open.has(`piece ${p.name}`)));
-    parts.push(more(rest, `Show ${left} more`, ...needed ? later.map(item => item.draw()) : []));
+    const rest = `rest ${key}`;
+    const needed = view.open.has(rest) || pieces.some(p => remaining.has(p) && view.open.has(`piece ${p.name}`));
+    parts.push(more(rest, `Show ${left} more`, ...needed ? take(left) : []));
   }
   return parts;
 }

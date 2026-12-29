@@ -15,11 +15,12 @@ import (
 //
 // A tool can read it as JSON. ADAPTERS.md says how one could add to it.
 type Manifest struct {
-	Version int    `json:"version"`
-	Stage   string `json:"stage"`
-	After   string `json:"after"` // the stage that commits pass before they come here
-	From    string `json:"from"`  // the commit that runs there, or empty if that isn't known
-	To      Commit `json:"to"`
+	Version int      `json:"version"`
+	Stage   string   `json:"stage"`
+	After   string   `json:"after"` // the stage that commits pass before they come here
+	From    string   `json:"from"`  // the commit that runs there, or empty if that isn't known
+	To      Commit   `json:"to"`
+	Asks    []string `json:"asks,omitempty"` // answers required by the destination
 	// Back is set if To is older than From, and then Changes are what would be taken away.
 	Back    bool     `json:"back,omitempty"`
 	Changes []Change `json:"changes"` // newest first; a merged branch is one
@@ -159,7 +160,7 @@ func (t *Trib) Manifest(ref, stageName, commit string) (*Manifest, error) {
 		return nil, fmt.Errorf("%s, so it can't be promoted", decision.refused)
 	}
 	move := t.repo.step(from, to, line)
-	m := &Manifest{Version: 1, Stage: stage.Name, After: before.Name, From: from, Changes: []Change{}, Look: []string{}}
+	m := &Manifest{Version: 1, Stage: stage.Name, Asks: stage.Asks, After: before.Name, From: from, Changes: []Change{}, Look: []string{}}
 	m.Hotfix, m.Verification, m.Refused = fix, decision.verification, decision.refused
 	if from != to {
 		if m.Look, err = t.startsOver(ref, stage.Name, to); err != nil {

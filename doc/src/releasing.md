@@ -38,6 +38,7 @@ To go back, promote an older commit that passed. An urgent fix can go
 | The app can't say what it runs, but something else knows | [A step that says it](release-script.md#say-what-runs-there) |
 | An app store's review, or a rollout that takes hours | [A step that waits](release-script.md#wait-for-something) |
 | Test the package itself before it goes anywhere | [A check that needs a step](release-script.md#test-the-package-itself) |
+| Every release has a version | [A stage that asks for it](release-script.md#ask-for-a-version) |
 | Tell people about failures | [A hook](hooks.md) for `broken` or `handed-back`, which can be a step. For a finished release, add a step |
 
 This is all in `trib.yaml`:

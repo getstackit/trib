@@ -122,6 +122,41 @@ The steps after it get each one as a variable with the name of the step in front
   those share one. Don't build the commit into such a package, since `environment` has to answer with
   the one that you promoted. [A step](#say-what-runs-there) can go by the package instead.
 
+## Ask for a version
+
+A release can need something that only a person or an agent can say, such as its version.
+List the names in `asks`:
+
+```yaml
+stages:
+  - name: published
+    environment: whats-released
+    deploy: tag
+    asks: [version]
+    checks: [installs]
+checks:
+  installs: ./script/install-latest
+steps:
+  whats-released: {run: ./script/whats-released, gives: [commit]}
+  tag: ./script/tag "$TRIB_ASKED_version"
+```
+
+Whoever promotes says each one:
+
+```sh
+trib promote -from d5f8ce69 -with version=v1.4.0 published 5db743e8
+```
+
+- For releases on GitHub [there is an adapter](adapters.md#deployment) that makes the tag, so you may
+  need no script.
+- The steps in `deploy` get it as `$TRIB_ASKED_version`. A step that others need
+  doesn't, since it runs once for all stages.
+- TRIB doesn't know what it means. The step decides whether a version is right, and fails if not.
+- Without all of them nothing is promoted. Enter them on the dashboard and review them before confirming.
+- `trib releases published` lists them. Each is one line of at most 200 bytes, kept in the repository, so
+  don't put a secret there. Release notes belong where the release is, such as on GitHub.
+- An older TRIB refuses a `trib.yaml` with `asks`, so update the one that runs `trib watch` first.
+
 ## Test the package itself
 
 A check can need a step too. It then gets the values, and tests what you are about to release instead
@@ -161,12 +196,17 @@ aren't steps are [adapters](adapters.md#deployment):
 ```
 
 What deploys a commit is what its own `trib.yaml` says, so production gets it the same way as
-staging did. That also goes for an older commit that you go back to.
+staging did. That also goes for an older commit that you go back to. If its stage had no
+deployment instructions yet, TRIB uses the ones on the branch when it accepts the promotion.
+It remembers which revision supplied the instructions, even if the watcher restarts.
+The current branch still decides whether to allow the promotion.
 
 ## Say what runs there
 
 If your app has no address that answers with its commit, `environment` can be a step. It asks
 something that knows, such as your deployment server or the app store:
+
+<!-- not tested: goes on from the file above -->
 
 ```yaml
 steps:
@@ -178,6 +218,7 @@ steps:
 stages:
   - name: production
     environment: whats-live
+    checks: [production-up]
     deploy: release
 ```
 

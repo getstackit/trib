@@ -76,6 +76,8 @@ type Stage struct {
 	Deploy Names `yaml:"deploy"`
 	// Automatic has trib promote whatever passed the stage before, without anybody asking.
 	Automatic bool `yaml:"automatic"`
+	// Asks names what whoever promotes has to say, such as a version. Its steps hear it.
+	Asks []string `yaml:"asks"`
 	// Promotion names hooks for this destination, separate from the checks run there.
 	Promotion *PromotionHooks `yaml:"promotion"`
 	// Notice has patterns for the files that a person should hear about before they
@@ -278,6 +280,9 @@ func (c *Config) validate() error {
 		if s.Automatic && !s.Deploys() {
 			return fmt.Errorf("stage %q is automatic, so it needs deploy to say how commits get there", s.Name)
 		}
+		if err := c.validAsks(s); err != nil {
+			return fmt.Errorf("stage %q %w", s.Name, err)
+		}
 		if s.Environment == "" && s.Lands {
 			return fmt.Errorf("stage %q needs an environment that runs trib before that can land work", s.Name)
 		}
@@ -368,8 +373,9 @@ func (c *Config) Stage(name string) (Stage, error) {
 //	taken-out    trib took a commit out, and somebody has to mend it
 //	handed-back  work can't land as it is
 //	flaky        a check failed and then passed on the same files
+//	promoted     an environment confirmed the promoted commit
 //	disproved    a check passed, but fails from nothing on the same commit
-var HookEvents = []string{"broken", "blamed", "mended", "stopped", "started", "taken-out", "handed-back", "flaky", "disproved"}
+var HookEvents = []string{"broken", "blamed", "mended", "stopped", "started", "taken-out", "handed-back", "flaky", "disproved", "promoted"}
 
 // Hook is a program that hears of an event. In trib.yaml it is only the name, unless it says more.
 type Hook struct {

@@ -45,7 +45,7 @@ function everyLanding(past, now) {
   const marks = c.days.map(d => ({ x: Math.max(0, x(d.day)), text: dayName(d.day, now) })).filter((m, i, all) => (all[i + 1]?.x ?? 1.05) - m.x > .16);
   const text = `Half of the work landed within ${said(today)}${before.length ? `. Before that it was ${list(before.map(said))}` : ""}.`;
   return part("Every landing", "",
-    scatter({ says: text, levels, marks, dots: c.dots.map(d => ({ x: x(d.at), y: y(d.seconds), title: `${d.title}: ${took(d.seconds)}, ${clock(d.at)}` })),
+    scatter({ name: "Every landing", says: text, levels, marks, dots: c.dots.map(d => ({ x: x(d.at), y: y(d.seconds), at: clock(d.at), title: `${d.title}: ${took(d.seconds)}` })),
       lines: c.lines.map(l => l.map(u => ({ x: x(u.at), y: y(u.seconds) }))), note: { x: x(c.slowest.at), y: y(c.slowest.seconds), text: `slowest, ${took(c.slowest.seconds)}` } }),
     key([["", "one piece of work"], ["usual", "usual"]]));
 }
@@ -57,7 +57,7 @@ function whereItGoes(past) {
   const waiting = `${Math.round(100 * c.whole.queue / whole)}% of the time was spent waiting in line.`;
   const text = `${waiting} Work took ${took(c.whole.total)} on average in these hours, and the checks were ${took(c.whole.checks)} of that.`;
   return part("Where that time goes", waiting,
-    columns({ says: text, levels, all: c.hours.map(h => ({ at: hourName(h.at), apart: h.apart, text: h.total < 60 ? took(h.total) : `${Math.round(h.total / 60)}m`, title: there.map(([k, name]) => `${took(h[k])} ${name}`).join(", "),
+    columns({ name: "Where that time goes", says: text, levels, all: c.hours.map(h => ({ at: hourName(h.at), apart: h.apart, text: h.total < 60 ? took(h.total) : `${Math.round(h.total / 60)}m`, title: there.map(([k, name]) => `${took(h[k])} ${name}`).join(", "),
       parts: kinds.map(([k]) => ({ kind: k, size: h[k] / top })) })) }),
     key(there.toReversed().map(([k, name]) => [k, name])));
 }
@@ -66,7 +66,7 @@ function eachHour(past, now) {
   const last = new Date(now).setMinutes(0, 0, 0), all = Array.from({ length: 10 }, (_, i) => last - (9 - i) * hour);
   const counts = all.map(at => past.landings.filter(l => new Date(l.time).setMinutes(0, 0, 0) === at).length), most = Math.max(4, ...counts) * 1.15;
   const text = `${plural(counts.reduce((a, b) => a + b, 0), "piece")} of work landed in the last ten hours.`;
-  return part("Landed each hour", text, columns({ says: text, levels: [], all: all.map((at, i) => ({ at: hourName(at), text: counts[i] || "", parts: [{ kind: "", size: counts[i] / most }] })) }));
+  return part("Landed each hour", text, columns({ name: "Landed each hour", says: text, levels: [], all: all.map((at, i) => ({ at: hourName(at), text: counts[i] || "", parts: [{ kind: "", size: counts[i] / most }] })) }));
 }
 
 // withReview has how much of each day's work somebody looked at before it landed.
@@ -77,7 +77,7 @@ function withReview(past, now) {
   const says = d => `${d.reviewed} of ${d.of} reviewed${d.own ? `, ${d.own} self-approved` : ""}`;
   const looks = [["reviewed", "reviewed by somebody else"], ["own", "self-approved"], ["unreviewed", "no review"]];
   return part("Changes with a review", c.missing ? `Leaves out ${plural(c.missing, "change")} without a record of reviews.` : "",
-    columns({ says: `${dayName(today.day, now)}, ${says(today)}.`, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: `${d.reviewed} of ${d.of}`, title: says(d),
+    columns({ name: "Changes with a review", says: `${dayName(today.day, now)}, ${says(today)}.`, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: `${d.reviewed} of ${d.of}`, title: says(d),
       parts: looks.map(([look]) => ({ kind: look, size: (d[look] ?? d.none) / most })) })) }),
     key(looks.filter(([look]) => look !== "own" || own)));
 }
@@ -119,8 +119,8 @@ function everyRun(title, text, all, said) {
       if (!c.runs) return measure(c.name, "", "", null, { way: "", text: "", more: said(c) });
       const trend = trendOf(c);
       const x = i => (i + .5) / c.runs.length, y = s => .9 * s / c.slowest;
-      return measure(c.name, took(c.usual), `slowest ${took(c.slowest)}`, small({ says: `${c.name} ran ${plural(c.runs.length, "time")}, the last in ${took(c.last)}`,
-        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, title: `${took(r.seconds)}, ${clock(r.time)}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), c.memory ? `Needs up to ${memory(c.memory)} of memory.` : "", trend.more].filter(Boolean).join(" ") });
+      return measure(c.name, took(c.usual), `slowest ${took(c.slowest)}`, small({ name: `${title}, ${c.name}`, says: `${c.name} ran ${plural(c.runs.length, "time")}, the last in ${took(c.last)}`,
+        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, at: clock(r.time), title: `${took(r.seconds)}, usual ${took(r.usual)}${r.odd ? ", far slower than usual" : ""}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), c.memory ? `Needs up to ${memory(c.memory)} of memory.` : "", trend.more].filter(Boolean).join(" ") });
     })),
     key([["", "one run"], ["usual", "usual"], ["odd", "far slower than usual"]]));
 }
@@ -147,7 +147,7 @@ function withoutEvidence(past, commits, now) {
   const [last, ...before] = c.days.toReversed(), said = d => `${count(d)} ${{ Today: "today", Yesterday: "yesterday" }[dayName(d.day, now)] ?? `on ${new Date(d.day).toLocaleDateString([], { weekday: "long" })}`}`;
   const text = `${said(last)} came without evidence${before.length ? `. Before that it was ${list(before.map(said))}` : ""}.`;
   return [part(name, "Use trib commit to run checks before landing. Changes that need no checks are excluded.",
-    columns({ says: text, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: count(d), title: `${count(d)} came without evidence`, parts: [{ kind: "without", size: d.without / most }, { kind: "", size: (d.of - d.without) / most }] })) }),
+    columns({ name: "Work without evidence", says: text, levels: [], all: c.days.map(d => ({ at: dayName(d.day, now), text: count(d), title: `${count(d)} came without evidence`, parts: [{ kind: "without", size: d.without / most }, { kind: "", size: (d.of - d.without) / most }] })) }),
     key([["without", "without evidence"], ["", "with evidence"]])), c.work.length ? part("The latest without evidence", "", el("ul", "", ...c.work.slice(0, latest).map(l => el("li", "", leading(commits, l.commit, { sign: dot("landed"), title: l.title, by: madeBy(l), time: dayTime(l.time), loud: true }))))) : null];
 }
 

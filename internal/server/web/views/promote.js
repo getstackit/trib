@@ -30,6 +30,13 @@ export default {
   about: (_, selected) => ({ stage: selected.stage }),
   follow,
   act({ do: what }, value, changed) {
+    if (what === "sure" || what === "no") {
+      const form = document.querySelector("#list form[data-do=sure]");
+      const result = review.act(what, form ? Object.fromEntries(new FormData(form)) : undefined);
+      const key = what === "sure" ? "confirm" : "sure";
+      document.querySelector(`#list [data-key="${key}"]`)?.focus();
+      return result;
+    }
     if (what !== "choose") return review.act(what);
     promotion(value, true);
     changed();

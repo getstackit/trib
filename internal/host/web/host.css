@@ -1,8 +1,8 @@
 @media (min-width: 900px) { body { max-width: 74rem; padding-top: 1.5rem; } }
 main { padding-top: 1.5rem; }
 main > :is(section, ul):empty { display: none; }
+#needed { container-type: inline-size; }
 #needed .line { padding-block: var(--beside); }
-#needed .go.plain { border-color: var(--edge); background: var(--ground); color: var(--link); }
 #projects { container-type: inline-size; }
 #projects > li { padding: var(--apart) 0; }
 #needed + #projects { margin-top: var(--around); }
@@ -25,7 +25,10 @@ main > :is(section, ul):empty { display: none; }
 .leg.bad b { color: var(--bad); }
 .leg.bad > .pond { background: var(--bad-ground); }
 .leg.pier.bad > .pond { background: none; }
-@container (min-width: 44rem) { .course { display: flex; } .course > ul { flex: 1 1 0; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+/* Keep the ponds joined, but give the links below them room to wrap separately. */
+.leg > :not(.pond) { padding-right: var(--near); overflow-wrap: anywhere; }
+@container (min-width: 40rem) { .course > ul { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+@container (min-width: 64rem) { .course { display: flex; } .course > ul { flex: 1 1 0; } }
 .course .whole { grid-column: 1 / -1; }
 .latest { container-type: inline-size; }
 #projects h2 { font-size: var(--head); overflow-wrap: anywhere; }
