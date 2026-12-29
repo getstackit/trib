@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,7 +122,7 @@ func TestWorkerJobLogs(t *testing.T) {
 		t.Fatal("worker logged check output or credentials")
 	}
 	var worker, id string
-	events := []string{"worker.started", "worker.job.started", "check.completed", "worker.job.resources"}
+	events := []string{"worker.mixed", "worker.started", "worker.job.started", "check.completed", "worker.job.resources"}
 	lines := strings.Split(strings.TrimSpace(logs), "\n")
 	if len(lines) != len(events) {
 		t.Fatal(logs)
@@ -131,6 +133,11 @@ func TestWorkerJobLogs(t *testing.T) {
 			t.Fatalf("%v: %s", err, line)
 		}
 		switch events[i] {
+		case "worker.mixed":
+			if record["level"] != "warn" {
+				t.Fatal(line)
+			}
+			continue
 		case "worker.started":
 			worker, _ = record["worker"].(string)
 			if worker == "" || record["max_jobs"] != float64(1) {
@@ -182,4 +189,43 @@ func TestNobodyWaitsToSpeakOnceAJobIsOver(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestReleaseOnlyWorker(t *testing.T) {
+	step := StepJob{Kind: "release", Secrets: []string{"KEY"}}.scheduled()
+	check := CheckJob{Kind: "release"}.scheduled()
+	offer := Offer{Take: map[string]int{"release": 1}, Steps: true, Secrets: []string{"KEY"}, Merge: []string{"diff"}}
+	if !offer.trusted(step) || offer.trusted(check) || offer.merges("diff") {
+		t.Fatal("scheduler must reserve the worker for release steps")
+	}
+	mixed := offer
+	mixed.Take = map[string]int{"release": 1, "fast": 2}
+	if !mixed.trusted(check) || !mixed.merges("diff") {
+		t.Fatal("mixed worker lost ordinary jobs")
+	}
+	for name, sent := range map[string]SentJob{
+		"step":           {Job: step.wire()},
+		"check":          {Job: check.wire()},
+		"merge":          {Question: &SentQuestion{Merge: "diff"}},
+		"missing secret": {Job: StepJob{Kind: "release", Secrets: []string{"OTHER"}}.scheduled().wire()},
+		"wrong stage":    {Job: StepJob{Kind: "fast"}.scheduled().wire()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewEncoder(w).Encode(sent); err != nil {
+					t.Error(err)
+				}
+			}))
+			defer server.Close()
+			w := workshop{offer: offer, base: server.URL, client: server.Client()}
+			job, err := w.next(t.Context(), nil)
+			if name == "step" {
+				if err != nil || job == nil {
+					t.Fatalf("step refused: %v", err)
+				}
+			} else if job != nil || err == nil || !strings.Contains(err.Error(), "release-only") {
+				t.Fatalf("got %v, %v", job, err)
+			}
+		})
+	}
 }

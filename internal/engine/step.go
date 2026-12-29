@@ -49,9 +49,18 @@ func secretEnv(job StepJob) (env []string, err error) {
 	return env, nil
 }
 
+// A project without steps can have an ordinary stage called release.
+// Workers serving several projects must distinguish it from a step.
+func (o Offer) releaseOnly() bool {
+	return len(o.Take) == 1 && o.Take[cfg.ReleaseKind] > 0
+}
+
 // trusted says whether a worker may have a job. An older one would run a step that failed again.
 func (o Offer) trusted(job Job) bool {
 	step, ok := job.step()
+	if o.releaseOnly() && (!ok || job.Kind != cfg.ReleaseKind) {
+		return false
+	}
 	return !ok || o.Steps && !slices.ContainsFunc(step.Secrets, func(name string) bool { return !slices.Contains(o.Secrets, name) })
 }
 

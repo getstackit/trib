@@ -140,7 +140,7 @@ func (p *Pool) answer(w http.ResponseWriter, r *http.Request, id attemptID) {
 	q.ended <- a
 }
 
-func (o Offer) merges(tool string) bool { return slices.Contains(o.Merge, tool) }
+func (o Offer) merges(tool string) bool { return !o.releaseOnly() && slices.Contains(o.Merge, tool) }
 
 // mergeTools returns the names of the merge tools that this machine has.
 func mergeTools() (names []string) {
