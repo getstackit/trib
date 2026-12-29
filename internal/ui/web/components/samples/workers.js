@@ -4,7 +4,7 @@ import { ago, snapshot } from "./project.js";
 const job = (check, kind, commit, seconds, more) => ({ check, kind, commit, since: ago(seconds), ...more });
 
 export const pool = more => ({ wanted: 2, waiting: { fast: 1 }, next: [job("vet", "fast", "f".repeat(40), 12)], workers: [
-  { name: "worker-7f9c", most: 3, take: { fast: 2, other: 1 }, jobs: [job("test", "fast", "e".repeat(40), 40, { tape: "test" }), job("test", "fast", "f".repeat(40), 31)] },
+  { name: "worker-7f9c", on: "linux/amd64", most: 3, take: { fast: 2, other: 1 }, jobs: [job("test", "fast", "e".repeat(40), 40, { tape: "test" }), job("test", "fast", "f".repeat(40), 31)] },
   { name: "worker-b21d", most: 3, take: { fast: 2, other: 1 }, jobs: [job("soak", "soak", "0001".repeat(10), 74)] }], ...more });
 
 // crew is this many workers, of which every fifth has nothing to do, and one check seems stuck.

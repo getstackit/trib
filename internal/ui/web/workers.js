@@ -1,6 +1,7 @@
 // Draws the machines that run the checks, if trib watch hands them to others: how busy they
 // are, and for those who pick that, what each one runs and what waits.
 import { printedBy } from "./parts/checks.js";
+import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { median } from "./history.js";
 import { gateOf } from "./rows.js";
@@ -159,11 +160,13 @@ function crewLine(data, w, name, more) {
     el("span", "running", ...jobs, more ? el("span", "detail", more) : null));
 }
 
+const workerIcon = demand => icon(demand ? "cloud" : "workers");
+
 // opener is the name of a worker, which leads to more about it.
-function opener(w, name) {
-  const b = el("button", "fold", name);
+function opener(w, name, demand = false) {
+  const b = el("button", "fold worker-name", workerIcon(demand), name);
   b.type = "button";
-  b.dataset.show = b.dataset.key = `worker ${w.name}`;
+  b.dataset.show = b.dataset.key = `worker ${demand ? demandKey : ""}${w.name}`;
   return b;
 }
 
@@ -185,7 +188,7 @@ function onDemand(data, workers) {
   return [el("h3", "part", "On demand", el("span", "detail", ` ${workers.length}`)),
     el("p", "detail", "Each job starts a new worker."),
     ...workers.map(w => el("section", "",
-      el("h3", "part", opener({ name: demandKey + w.name }, w.name), el("span", w.installed ? "detail" : "detail trouble", " · " + demandState(w))),
+      el("h3", "part", opener(w, w.name, true), el("span", w.installed ? "detail" : "detail trouble", " · " + demandState(w))),
       busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) :
         w.done?.length ? el("ul", "jobs", doneLine(data, w.done[0])) : null))];
 }
@@ -201,7 +204,8 @@ export function view(data) {
   const oldest = w => Math.max(...w.jobs.map(j => since(j.since)));
   const working = pool.workers.filter(busyOf).sort((a, b) => oldest(b) - oldest(a));
   const about = w => ` ${busyOf(w)} of ${w.most} busy${same ? "" : ` · takes ${takes(w)}`}`;
-  return [el("h2", "", "Workers", el("span", "number", demand.length ? ` ${pool.workers.length} connected` : ` ${pool.workers.length}`)),
+  return [el("h2", "", "Workers"),
+    pool.workers.length || !demand.length || waiting ? el("h3", "part", "Connected", el("span", "detail", ` ${pool.workers.length}`)) : null,
     pool.workers.length ? el("p", "detail", `${busy} of ${room} places busy${same ? `. ${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}` : ""}.`)
       : demand.length && !waiting ? null : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected to take jobs from the default pool."),
     waiting ? el("h3", "part", "Waiting for a worker", el("span", "detail", ` ${waiting}`)) : null,
@@ -228,7 +232,9 @@ export function viewOne(data, name) {
   const title = el("h2", "", "Worker ", demand ? name.slice(demandKey.length) : w ? namesOf(pool.workers).get(w) : name.split("-").at(-1));
   if (!w) return [title, el("p", "none", demand ? "This worker is no longer configured." : "It isn’t connected any more. Workers are replaced when their number changes, and after a promotion."), all];
   const done = w.done ?? [];
-  return [title, el("p", "detail", demand ? `On demand · ${demandState(w)}. Each job starts a new worker.` : `${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
+  const type = demand ? "On demand" : w.on ? `Connected · ${w.on}` : "Connected";
+  return [title, el("p", "detail", el("span", "worker-type", workerIcon(demand), type),
+    demand ? ` · ${demandState(w)}. Each job starts a new worker.` : ` · ${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
     el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
     busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) : el("p", "none", "Nothing to do"),
     done.length ? el("h3", "part", "Ran before") : null,
