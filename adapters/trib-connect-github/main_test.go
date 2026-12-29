@@ -111,7 +111,7 @@ func testTheAppsLogin(t *testing.T, host string) {
 	}))
 	checks := "read"
 	mux.HandleFunc("GET /repos/ann/project/installation", app7(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"id": 1, "permissions": {"contents": "write", "checks": %q}}`, checks)
+		fmt.Fprintf(w, `{"id": 1, "permissions": {"contents": "write", "checks": %[1]q, "actions": %[1]q}}`, checks)
 	}))
 	var asked string
 	mux.HandleFunc("POST /app/installations/1/access_tokens", app7(func(w http.ResponseWriter, r *http.Request) {
@@ -168,11 +168,11 @@ func testTheAppsLogin(t *testing.T, host string) {
 		t.Error(login, err, asked)
 	}
 	// GitHub gives no login that may do more than the app.
-	if strings.Contains(asked, "checks") {
+	if strings.Contains(asked, "checks") || strings.Contains(asked, "actions") {
 		t.Error(asked)
 	}
 	checks = "write"
-	if _, err := a.access(ctx, adapter.AccessRequest{Kept: made.Kept, URL: project.URL}); err != nil || !strings.Contains(asked, `"checks":"write"`) {
+	if _, err := a.access(ctx, adapter.AccessRequest{Kept: made.Kept, URL: project.URL}); err != nil || !strings.Contains(asked, `"checks":"write"`) || !strings.Contains(asked, `"actions":"write"`) {
 		t.Error(asked, err)
 	}
 	for _, url := range []string{on("https://github.com/ann/other.git"), "https://example.com/ann/project.git", on("git@github.com:ann/project.git"), on("https://github.com:8443/ann/project.git")} {

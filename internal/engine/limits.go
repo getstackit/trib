@@ -34,7 +34,13 @@ func (l limits) of(c plannedCheck) time.Duration {
 	if times == 0 || c.typical == 0 || c.rank > 0 || c.outside {
 		return 0 // it isn't known how long it takes until it has passed a few times
 	}
-	return max(time.Duration(times*c.typical*float64(time.Second)), l.least)
+	least := l.least
+	if c.Builds != "" {
+		// The usual time is mostly from there. Workers step in when it is down, and can take
+		// many times as long.
+		least = max(least, leastBuild)
+	}
+	return max(time.Duration(times*c.typical*float64(time.Second)), least)
 }
 
 // cutOff says why a check was stopped.

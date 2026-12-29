@@ -238,6 +238,49 @@ func Workers(answer func(context.Context, WorkersRequest) (WorkersAnswer, error)
 	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "workers", answer) })
 }
 
+// BuildRequest asks another system to run a check, and to wait for the answer. That can take as
+// long as Within, in place of the usual 30 seconds. What the adapter prints to standard error is the
+// check's output. On SIGTERM it has to stop what it started, because nobody wants the answer.
+type BuildRequest struct {
+	Version int    `json:"version"`
+	Ask     string `json:"ask"`    // "build"
+	Remote  string `json:"remote"` // the git remote that has the commit
+	Target  string `json:"target"` // the branch that trib watches
+	Check   string `json:"check"`  // its name in trib.yaml
+	// Commit has only the files that the check may see. It is on no branch, and Ref leads to it
+	// until there is an answer.
+	Commit  string `json:"commit"`
+	Ref     string `json:"ref"`
+	Command string `json:"command"` // for sh -c, at the top of a checkout of Commit
+	// Began is for the command, as TRIB_BEGAN. It is the same for all tries of one check.
+	Began string `json:"began,omitempty"`
+	// Fresh asks for a run without anything that earlier ones left, such as caches.
+	Fresh bool `json:"fresh,omitempty"`
+	// Limit is after how many seconds the command has to be stopped, if it isn't zero. The time
+	// until it starts doesn't count.
+	Limit  float64 `json:"limit,omitempty"`
+	Within float64 `json:"within"` // how many seconds the adapter has for everything
+}
+
+// BuildAnswer says how the command went. If something else went wrong there, that is an error
+// and not a check that failed. Workers then run it instead.
+type BuildAnswer struct {
+	Passed bool `json:"passed"`
+	Late   bool `json:"late,omitempty"`   // it was stopped at its limit
+	Untold bool `json:"untold,omitempty"` // it exited with status 75, so it says itself that it can't tell
+	// On is the platform of the machine, such as linux/amd64. Without it, a pass counts anywhere.
+	On string `json:"on,omitempty"`
+	// These are seconds: until a machine was there, until the command started, and that itself.
+	Queue   float64 `json:"queue,omitempty"`
+	Setup   float64 `json:"setup,omitempty"`
+	Seconds float64 `json:"seconds"`
+}
+
+// Builds is the main function of an adapter that answers BuildRequests.
+func Builds(answer func(context.Context, BuildRequest) (BuildAnswer, error)) {
+	run(func(ctx context.Context) error { return serve(ctx, os.Stdin, os.Stdout, "build", answer) })
+}
+
 // RunningRequest asks what each service in a stage's environment runs. trib asks now and
 // then, to notice if that isn't what somebody promoted.
 type RunningRequest struct {

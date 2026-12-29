@@ -16,6 +16,10 @@ builds:
     main: ./adapters/trib-connect-github
     binary: trib-connect-github
   - <<: *common
+    id: trib-builds-github
+    main: ./adapters/trib-builds-github
+    binary: trib-builds-github
+  - <<: *common
     id: trib-deploy-github-release
     main: ./adapters/trib-deploy-github-release
     binary: trib-deploy-github-release

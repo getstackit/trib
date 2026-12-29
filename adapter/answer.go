@@ -61,6 +61,7 @@ func (DeployAnswer) needs() string    { return "state" }
 func (RunningAnswer) needs() string   { return "services" }
 func (WorkersAnswer) needs() string   { return "have" }
 func (MergeAnswer) needs() string     { return "files" }
+func (BuildAnswer) needs() string     { return "passed" }
 func (PromotionAnswer) needs() string { return "" }
 func (RiskAnswer) needs() string      { return "work" }
 func (a NewsAnswer) needs() string {
@@ -87,6 +88,20 @@ func (a PromotionAnswer) Verdict() PromotionVerdict {
 func (a PromotionAnswer) check() error {
 	if a.Verdict() == PromotionUnanswered {
 		return errors.New("expected passed (true or false) or pending (true)")
+	}
+	return nil
+}
+
+var platform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
+
+func (a BuildAnswer) check() error {
+	switch {
+	case a.On != "" && !platform.MatchString(a.On):
+		return fmt.Errorf("%q isn't a platform such as linux/amd64", a.On)
+	case a.Passed && (a.Late || a.Untold):
+		return errors.New("it says that it passed, and also that it didn't")
+	case min(a.Queue, a.Setup, a.Seconds) < 0:
+		return errors.New("it took less than no time")
 	}
 	return nil
 }

@@ -45,6 +45,8 @@ type jobCommand struct {
 	Since string
 	// Limit is how long the command can run before that counts as a failure, if it isn't zero.
 	Limit time.Duration
+	// Builds is the adapter that has it run on another system, if that isn't up to workers.
+	Builds string
 	// Turn, if there is one, hears when a job that gives way to others or needs a worker gets
 	// its turn, and when it has to wait again.
 	Turn func(Turn)

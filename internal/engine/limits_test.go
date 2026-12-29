@@ -27,6 +27,9 @@ func TestLimitFollowsTheUsualTime(t *testing.T) {
 			t.Errorf("%+v: limit %s, want %s", tc.c, got, tc.want)
 		}
 	}
+	if got := watchLimits.of(plannedCheck{typical: 200, Builds: "there"}); got != leastBuild {
+		t.Errorf("a check that workers may have to run stops after %s", got)
+	}
 	if got := (limits{}).of(plannedCheck{typical: 200}); got != 0 {
 		t.Errorf("limit %s without limits", got)
 	}

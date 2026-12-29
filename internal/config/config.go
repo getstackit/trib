@@ -423,6 +423,9 @@ type Check struct {
 	// Tests is a pattern for the reports that the command writes about its tests, in the
 	// format of JUnit. They only say more about the answer, so evidence doesn't depend on it.
 	Tests string
+	// Builds is the name in trib-builds-<name>, the adapter that trib watch has run it on another
+	// system. It is only about where, so evidence doesn't depend on it.
+	Builds string
 }
 
 func (c *Check) UnmarshalYAML(node *yaml.Node) error {
@@ -465,6 +468,10 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 			if err = value.Decode(&c.Tests); err == nil && c.Tests == "" {
 				err = fmt.Errorf("line %d: tests is where the command writes its test report, such as junit.xml", key.Line)
 			}
+		case "builds":
+			if err = value.Decode(&c.Builds); err == nil && !validName.MatchString(c.Builds) {
+				err = fmt.Errorf("line %d: builds is the name of an adapter of lowercase letters, digits, - or _, not %q", key.Line, c.Builds)
+			}
 		default:
 			err = fmt.Errorf("line %d: a check has no field %q", key.Line, key.Value)
 		}
@@ -489,6 +496,16 @@ func (c Check) validate() error {
 		if _, err := path.Match(c.Tests, ""); err != nil || strings.HasPrefix(c.Tests, "!") || strings.HasSuffix(c.Tests, "/") {
 			return fmt.Errorf("tests can't be %q: it is the path of a report, such as build/junit.xml or reports/*.xml", c.Tests)
 		}
+	}
+	// These would be lost without a word, or show up in the other system's logs.
+	switch {
+	case c.Builds == "":
+	case c.Tests != "":
+		return errors.New("can't have both builds and tests: trib gets no test reports from there")
+	case c.Env != nil:
+		return errors.New("can't have both builds and env: the other system decides which variables there are")
+	case len(c.Needs) > 0:
+		return errors.New("can't have both builds and needs: what steps give stays on trib's own machines")
 	}
 	for _, name := range c.Env {
 		if !validVariable.MatchString(name) {

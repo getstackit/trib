@@ -21,6 +21,7 @@ const (
 	Asked     = Promote + "asked/" // latest promotion request per stage
 	Done      = Promote + "done/"  // promotion results per stage
 	Given     = Root + "given/"    // what steps that others need answered, per step
+	Builds    = Root + "builds/"   // what another system checks right now; nobody fetches these
 
 	Requests        = Root + "requests/"
 	RequestBranches = "trib/requests/" // for clients that can only push branches
