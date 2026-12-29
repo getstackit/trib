@@ -183,10 +183,18 @@ type stepOutput struct {
 func (t *Trib) tryStep(ctx context.Context, name string, step cfg.Step, commit string, vars []string, given map[string]string, asks bool, say func(string)) (map[string]string, *stepOutput, error) {
 	output := &stepOutput{}
 	out := io.MultiWriter(&output.all, &output.said)
+	job := StepJob{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives}
+	// Only the watcher supplies the destination. Read it before adding
+	// anything from previous steps or rendering the repository's command.
+	for _, kv := range vars {
+		if stage, ok := strings.CutPrefix(kv, "TRIB_STAGE="); ok {
+			job.Stage = stage
+			break
+		}
+	}
 	for variable, value := range step.Given(given) {
 		vars = append(vars, variable+"="+value)
 	}
-	job := StepJob{Check: CheckName(name), Secrets: step.Secrets, Gives: step.Gives}
 	var res Result
 	var err error
 	switch command := step.StepCommand.(type) {

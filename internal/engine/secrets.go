@@ -25,6 +25,7 @@ const secretFile = "TRIB_SECRETS_FILE"
 type secretPolicy map[string]map[string]secretRule // project, then requested name
 
 type secretRule struct {
+	Stage    string   `yaml:"stage"`
 	Provider string   `yaml:"provider"`
 	Ref      string   `yaml:"ref"`
 	Project  string   `yaml:"project"`
@@ -57,7 +58,8 @@ func loadSecretPolicy() (secretPolicy, error) {
 	}
 	policy := make(secretPolicy)
 	for i, r := range rules {
-		if r.Project != "" && !cfg.ValidName(r.Project) || !secretKey.MatchString(r.Name) ||
+		if r.Project != "" && !cfg.ValidName(r.Project) || r.Stage != "" && !cfg.ValidName(r.Stage) ||
+			!secretKey.MatchString(r.Name) ||
 			!r.validSource() || len(r.Steps) == 0 ||
 			slices.ContainsFunc(r.Steps, func(step string) bool { return !cfg.ValidName(step) }) {
 			return nil, fmt.Errorf("invalid rule %d in %s", i+1, secretFile)
@@ -103,7 +105,7 @@ func (p secretPolicy) resolve(ctx context.Context, project string, job StepJob) 
 	if p != nil {
 		for _, name := range job.Secrets {
 			r, ok := p[project][name]
-			if !ok || !slices.Contains(r.Steps, string(job.Check)) {
+			if !ok || r.Stage != "" && r.Stage != job.Stage || !slices.Contains(r.Steps, string(job.Check)) {
 				return nil, fmt.Errorf("%s cannot use %s on this machine", job.Check, name)
 			}
 		}

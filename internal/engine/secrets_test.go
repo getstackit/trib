@@ -2,11 +2,16 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/getstackit/trib/internal/config"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestSecretsAreResolvedOncePerAttempt(t *testing.T) {
@@ -167,5 +172,40 @@ func TestSecretSourceIsUnambiguous(t *testing.T) {
 		if _, err := loadSecretPolicy(); err == nil {
 			t.Fatalf("accepted %s", source)
 		}
+	}
+}
+
+func TestSecretStageComesFromWatcher(t *testing.T) {
+	useSecretFile(t, "- {name: TOKEN, env: PROD, steps: [publish], stage: production}")
+	t.Setenv("TRIB_SECRET_PROD", "private")
+	t.Setenv("TRIB_STAGE", "production")
+	for _, stage := range []string{"", "staging", "production"} {
+		j := StepJob{Check: "publish", Stage: stage, Command: "export TRIB_STAGE=production", Secrets: []string{"TOKEN"}}
+		step, ok := (SentJob{Job: j.scheduled().wire()}).execution().step()
+		if !ok {
+			t.Fatal("missing step")
+		}
+		_, err := secretEnv(t.Context(), step)
+		if (err == nil) != (stage == "production") {
+			t.Errorf("unexpected decision for %q: %v", stage, err)
+		}
+	}
+}
+
+func TestWorkerReceivesSecretStage(t *testing.T) {
+	useSecretFile(t, "- {name: TOKEN, env: PROD, steps: [publish], stage: production}")
+	t.Setenv("TRIB_SECRET_PROD", "private")
+	a, b := shareFixture(t, newSerialFixture(t))
+	_, addr := pooled(t, b)
+	worker(t, a, addr, "other=1", 1)
+	var step config.Step
+	if err := yaml.Unmarshal([]byte(`{run: 'test "$TOKEN" = private && echo "$TOKEN"', secrets: [TOKEN]}`), &step); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	_, out, err := b.tryStep(ctx, "publish", step, a.git("rev-parse", "HEAD"), []string{"TRIB_STAGE=production"}, nil, false, func(string) {})
+	if err != nil || out.all.String() != "***\n" {
+		t.Fatal("worker did not run the authorized step", err)
 	}
 }

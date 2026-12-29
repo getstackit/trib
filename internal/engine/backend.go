@@ -92,6 +92,7 @@ type StepJob struct {
 }
 
 type stepPolicy struct {
+	Stage          string // destination, if known. Kind is the worker lane for all steps.
 	Secrets, Gives []string
 	Asks           bool // a repeated question does not justify scaling up
 }
