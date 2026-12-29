@@ -20,7 +20,16 @@ func testAdapter(dir string) string {
 	for name, script := range map[string]string{
 		"trib-stacks-test": landingScript + strings.TrimPrefix(script, "#!/bin/sh\n") + "}\n",
 		"trib-forge-test":  strings.ReplaceAll(strings.ReplaceAll(script, "stacks", "pulls"), "asked", "asked-pulls"),
-		"trib-deploy-test": strings.ReplaceAll(strings.ReplaceAll(script, "stacks", "deploy"), "asked", "asked-deploy") + "cat .git/asked-deploy >>.git/heard-deploy\n",
+		// The watcher can ask what is running while it deploys. Record each
+		// request from its own input before publishing the latest one.
+		"trib-deploy-test": `#!/bin/sh
+set -e
+in=$(cat)
+printf '%s\n' "$in" >>.git/heard-deploy
+printf '%s' "$in" >.git/asked-deploy.$$
+mv .git/asked-deploy.$$ .git/asked-deploy
+test -n "$TRIB_ADAPTER_SECRET" && cat .git/deploy
+`,
 		"trib-hook-review": "#!/bin/sh\ncat > .git/asked-review && test -n \"$TRIB_ADAPTER_SECRET\" && cat .git/review\n",
 		"trib-hook-warn":   "#!/bin/sh\ncat > .git/asked-warn && cat .git/warn\n",
 		"trib-hook-test":   "#!/bin/sh\ntest -n \"$TRIB_ADAPTER_SECRET\" && printf '%s\\n' \"$(cat)\" >> .git/told\n",
