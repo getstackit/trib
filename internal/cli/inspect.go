@@ -37,7 +37,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		flags.StringVar(&filter.landing, "landing", "", "")
 		flags.BoolVar(&filter.failed, "failed", false, "")
 		flags.DurationVar(&since, "since", 0, "")
-	case "status", "conflicts", "explain":
+	case "status", "conflicts", "explain", "times":
 		flags.BoolVar(&asJSON, "json", false, "")
 		if flags.Name() == "explain" {
 			flags.StringVar(&only, "only", "", "")
@@ -90,6 +90,9 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		snapshot, err := t.Snapshot(ctx, repo.ref)
 		if err != nil {
 			return err
+		}
+		if asJSON {
+			return writeTimesJSON(os.Stdout, snapshot)
 		}
 		return writeTimes(os.Stdout, snapshot)
 	default:

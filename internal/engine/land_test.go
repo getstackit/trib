@@ -184,6 +184,12 @@ func TestLandReusesEvidence(t *testing.T) {
 		if len(q.Requests) != 0 || len(q.Landed) != 1 || q.Landed[0].Commit != landed || q.Landed[0].Branch != "work" || q.Landed[0].Title != "add x" {
 			t.Errorf("queue = %+v", q)
 		}
+		if len(q.Landed) == 1 {
+			l := q.Landed[0]
+			if l.Trib != base || l.Checked == nil || *l.Checked != 0 {
+				t.Errorf("expected watcher %s to reuse all checks, got %+v", base, l)
+			}
+		}
 		if out := a.out.String(); !strings.Contains(out, "landed on main as "+short(landed)) {
 			t.Errorf("got:\n%s", out)
 		}

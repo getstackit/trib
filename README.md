@@ -1475,6 +1475,11 @@ Each merge records the watcher's build commit as `trib=` and how many checks it 
 as `checked=` in the `Trib-Landed` trailer when its build commit is known. This count
 excludes checks covered by evidence or recovered from another watcher.
 
+`trib times -json` lists recent check timings, flaky checks and outages under `stages`.
+Each entry in `landed` includes `trib` and `checked` when both are known. Work that
+landed together shares the same check count. Zero means the watcher reused all the
+results. A missing count means the record doesn't say.
+
 The landing worker reports its build commit, capabilities and active checks under
 `refs/trib/workers/<branch>`. Check `trib status` or `trib status -json` (under
 `queue.worker`) after a deployment. Compare the version with the intended release.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // landedTrailer is in the merge that landed some work. It says which request that
@@ -97,6 +98,9 @@ type Landing struct {
 	Together int    `json:"together"`
 	Run      string `json:"run,omitempty"` // the landing run that they were in
 	ID       string `json:"id,omitempty"`  // of this landing, as the events have it. Older ones have none
+
+	Trib    string `json:"trib,omitempty"`    // build commit of the watcher that landed it
+	Checked *int   `json:"checked,omitempty"` // checks it ran for the batch, including zero
 
 	asked bool // trib knew which pull requests there were
 	pull  bool // it had one
@@ -267,7 +271,11 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 
 // read takes in what a landed trailer says.
 func (l *Landing) read(trailer string) (timed bool) {
-	for i, field := range strings.Fields(trailer) {
+	fields := strings.Fields(trailer)
+	if build, count := protocol.LandingChecks(fields); isID(build) {
+		l.Trib, l.Checked = build, &count
+	}
+	for i, field := range fields {
 		name, value, _ := strings.Cut(field, "=")
 		switch {
 		case i == 0:

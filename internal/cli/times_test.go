@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -41,5 +42,34 @@ func TestTimesWriteError(t *testing.T) {
 	defer w.Close()
 	if err := writeTimes(w, &engine.Snapshot{Stages: []engine.StageSnapshot{{Name: "fast"}}}); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatal(err)
+	}
+}
+
+func TestTimesJSON(t *testing.T) {
+	s := &engine.Snapshot{
+		Stages: []engine.StageSnapshot{{Name: "fast", Timings: []engine.Timing{{Commit: "tip"}}}},
+		Queue: &engine.Queue{Landed: []engine.Landing{
+			{Trib: "build", Checked: new(0)}, {Branch: "unknown"},
+		}},
+	}
+	var out strings.Builder
+	if err := writeTimesJSON(&out, s); err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Stages []engine.StageSnapshot
+		Landed []map[string]any
+	}
+	if err := json.Unmarshal([]byte(out.String()), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Stages) != 1 || len(report.Stages[0].Timings) != 1 || report.Stages[0].Timings[0].Commit != "tip" ||
+		len(report.Landed) != 2 || report.Landed[0]["trib"] != "build" || report.Landed[0]["checked"] != float64(0) {
+		t.Fatal(out.String())
+	}
+	for _, key := range []string{"trib", "checked"} {
+		if _, ok := report.Landed[1][key]; ok {
+			t.Fatalf("unexpected %s in %s", key, out.String())
+		}
 	}
 }

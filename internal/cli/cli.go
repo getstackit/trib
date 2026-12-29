@@ -271,6 +271,7 @@ var commands = []command{
 `, releasesCommand},
 	{"times", `  trib times [-ref main]                 show how long recent checks took, how long work
                                          waited to land and what was broken
+      -json                              include the watcher build and checks run per landing
 `, inspectCommand},
 	{"tests", `  trib tests [-ref main]                 show which tests fail at random, got slower or
                                          never run, for checks that say in trib.yaml where
