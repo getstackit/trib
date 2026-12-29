@@ -69,6 +69,11 @@ func TestAPackageIsMadeOnce(t *testing.T) {
 func TestWhatAStepGives(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "gives")
 	job := StepJob{Gives: []string{"version", "digest"}, Secrets: []string{"KEY"}}
+	values, err := secretEnv(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hide := values.mask(nil)
 	for left, want := range map[string]string{
 		"version=1.4\nother=x\ndigest=a=b\n":              "",
 		"version=1.4\n":                                   "left no digest",
@@ -79,7 +84,7 @@ func TestWhatAStepGives(t *testing.T) {
 		if err := os.WriteFile(file, []byte(left), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		given, err := readGiven(file, job)
+		given, err := hide.readGiven(file, job)
 		if want == "" && (err != nil || given["version"] != "1.4" || given["digest"] != "a=b" || len(given) != 2) {
 			t.Errorf("%q: %v, %v", left, given, err)
 		}
@@ -91,11 +96,11 @@ func TestWhatAStepGives(t *testing.T) {
 	if err := os.Symlink("/etc/passwd", file); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readGiven(file, job); err == nil {
+	if _, err := hide.readGiven(file, job); err == nil {
 		t.Error("read what a step linked to")
 	}
 	os.Remove(file)
-	if _, err := readGiven(file, job); err == nil || !strings.Contains(err.Error(), "left no version") {
+	if _, err := hide.readGiven(file, job); err == nil || !strings.Contains(err.Error(), "left no version") {
 		t.Errorf("without a file: %v", err)
 	}
 }
