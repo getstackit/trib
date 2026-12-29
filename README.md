@@ -1472,6 +1472,10 @@ its work, and to make it stand out in the river. If a tool supplied no session I
 `trib status` and the page show what is in the queue. `trib times` shows how long
 work waited to land, checks included, and how many landed together.
 
+Each merge records the watcher's build commit as `trib=` and how many checks it ran
+as `checked=` in the `Trib-Landed` trailer when its build commit is known. This count
+excludes checks covered by evidence or recovered from another watcher.
+
 The landing worker reports its build commit, capabilities and active checks under
 `refs/trib/workers/<branch>`. Check `trib status` or `trib status -json` (under
 `queue.worker`) after a deployment. Compare the version with the intended release.
@@ -1812,25 +1816,6 @@ staging deploys main right away and a slower stage comes before it. trib checks 
 once, and remembers a pass. `confidence/staging` only moves to that commit once it has passed
 the stage before too, even if staging runs something newer by then. A commit that the stage
 before skipped can't pass, and isn't checked.
-
-If an environment runs the trib that lands your work, its page can answer while nothing
-lands. Add `lands: true` to its stage, and a commit only passes there once that version of trib
-has also landed work:
-
-```yaml
-  - name: production
-    environment: https://trib.example.com/version
-    checks: [trib-up]
-    lands: true
-```
-
-Its checks run at once. Until it has landed work that it had to check, `trib status` says that
-the stage waits for that. The stage fails if work is in line there and nothing lands or is handed
-back for 15 minutes, or three times what the checks usually take if that is longer. It doesn't
-while the [line is stopped](#when-the-environment-breaks) or the branch itself is broken. Work that came with all of its evidence doesn't count, and neither do
-checks that the version before it finished. Each merge says which version made it and how many
-checks that ran, as `trib=` and `checked=` in its `Trib-Landed` trailer. For that, trib has to
-know its own commit: set `TRIB_VERSION`, or build it from a clone.
 
 Checks run on the machine that runs `trib watch`, so they have to be able to reach
 the environment. A check that fails is tried again every 5 minutes, since an

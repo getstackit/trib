@@ -257,7 +257,7 @@ export const states = {
     queue.branches = [branch("cart/total", "Round totals in the cart", "sam", { pull: { ...pull(42, "Round totals in the cart", "closed"), ended: minutes(5) } })];
   }),
   current: () => snapshot((d, { fast, production, at }) => {
-    Object.assign(production, { state: "waiting", checks: [], waiting: "the new version hasn’t landed work yet", target: at(0), checks: [] });
+    Object.assign(production, { state: "waiting", checks: [], waiting: "the new version hasn’t passed staging yet", target: at(0) });
     Object.assign(production.environment, { running: at(0), behind: 0, ready: "", newer: 0 });
     Object.assign(production.environment.promotions[0], { commit: at(0), time: minutes(5), accepted: minutes(4), ended: minutes(2) });
     fast.flaky = ["test", "test-3", "page", "vet", "lint"].flatMap((check, i) =>

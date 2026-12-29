@@ -13,8 +13,6 @@ import (
 //
 // These are part of the stage's report, which can get lost. Then the commit has to run there
 // again, as if it had never been checked.
-//
-// The same goes for a stage with lands, where a commit counts once it has landed work.
 type EarlyPass struct {
 	Commit string `json:"commit"`
 	// Keys are those of the checks that passed. If the stage asks for others by the time
@@ -58,23 +56,19 @@ func (e EarlyPass) covers(checks []plannedCheck) bool {
 // planFor plans to check what an environment runs, though that lacks something and can't
 // pass yet. Once that is done, there is only something to wait for.
 func (c earlyCommit) planFor(t *Trib, config *Config, stage Stage) (*plan, error) {
-	running, lacks := c.running, c.lacks
+	running := c.running
 	p, err := t.planCommit(running, config, stage)
 	if err != nil {
 		return nil, err
 	}
-	p.lacks = lacks
-	waiting := fmt.Sprintf("it is running %s, which hasn't %s", short(running), lacks)
+	p.before = c.before
+	waiting := fmt.Sprintf("it is running %s, which hasn't passed %s", short(running), c.before)
 	done := slices.ContainsFunc(t.earlyPasses(stage.Name), func(e EarlyPass) bool { return e.Commit == running && e.covers(p.checks) })
 	if done {
-		waiting = fmt.Sprintf("it is running %s, which passed here but hasn't %s", short(running), lacks)
+		waiting = fmt.Sprintf("it is running %s, which passed here but hasn't passed %s", short(running), c.before)
 	}
 	if done || p.pending == 0 {
-		wait := &plan{waiting: waiting, stage: stage, tagRaw: p.tagRaw, tagged: p.tagged}
-		if done && lacks == lacksLanding {
-			wait.landing = running
-		}
-		return wait, nil
+		return &plan{waiting: waiting, stage: stage, tagRaw: p.tagRaw, tagged: p.tagged}, nil
 	}
 	return p, nil
 }

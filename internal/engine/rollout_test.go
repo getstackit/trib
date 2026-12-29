@@ -532,3 +532,27 @@ func TestDeploymentPinsFallback(t *testing.T) {
 	a.recordStaged("change adapter")
 	check(a.git("rev-parse", "HEAD"))
 }
+
+func TestDeploymentOfAnOlderStage(t *testing.T) {
+	a, _, _, _, head := withDeploys(t)
+	current, err := a.repo.config(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := current.Stage("production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := a.git("show", "HEAD:trib.yaml")
+	a.write("trib.yaml", strings.Replace(file, "deploy: test", "deploy: previous\n    lands: true", 1)+"\n")
+	a.recordStaged("older deployment")
+	now := Promotion{Commit: a.git("rev-parse", "HEAD")}
+	if _, err := a.repo.config(now.Commit); err == nil {
+		t.Fatal("accepted a retired stage requirement in the active policy")
+	}
+	p := promoter{Trib: a.Trib}
+	_, deploy, err := p.deploymentPlan(current, head, stage, &now)
+	if err != nil || len(deploy.Deploy) != 1 || deploy.Deploy[0] != "previous" {
+		t.Fatalf("older deployment: %v, %v", deploy.Deploy, err)
+	}
+}

@@ -162,6 +162,7 @@ func TestLandReusesEvidence(t *testing.T) {
 		if err := a.Commit(context.Background(), CommitOptions{}, []string{"-m", "add x", "--author", "Ann <ann@example.com>"}); err != nil {
 			t.Fatal(err)
 		}
+		b.version = base
 		stop := b.watch()
 		if err := a.land(); err != nil {
 			t.Fatalf("%v\n%s", err, b.out)
@@ -169,6 +170,9 @@ func TestLandReusesEvidence(t *testing.T) {
 		landed := a.remoteMain()
 		eventually(t, "the tag follows", func() bool { return a.sharedTag() == landed })
 		stop()
+		if message := a.git("log", "-1", "--format=%B", landed); !strings.Contains(message, " trib="+base+" checked=0") {
+			t.Errorf("landing with all evidence: %s", message)
+		}
 		// b may have checked the first commit before the work arrived.
 		if a.runs() > 2 {
 			t.Errorf("ran the check %d times, want no more for landing", a.runs())

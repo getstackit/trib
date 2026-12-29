@@ -30,6 +30,24 @@ type landingClock struct {
 	checked      int // the checks that this watcher ran for it
 }
 
+// landedBy is what a landing's trailer says about that.
+func landedBy(version string, checked int) string {
+	if !isID(version) {
+		return "" // it was built from who knows what
+	}
+	return fmt.Sprintf(" trib=%s checked=%d", version, checked)
+}
+
+// ranChecks counts the checks of a landing that this watcher has an answer to of its own.
+func (l *lander) ranChecks(checks []plannedCheck) (n int) {
+	for _, c := range checks {
+		if c.evidence == "" && !l.recovered[c.key] {
+			n++
+		}
+	}
+	return n
+}
+
 func (c landingClock) split(handed, now time.Time, gate time.Duration) (time.Duration, LandingPhases) {
 	// Round boundaries, then subtract, so the parts add up even for fast landings.
 	total := max(0, now.Sub(handed).Round(time.Millisecond))

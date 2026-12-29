@@ -80,7 +80,6 @@ type runState struct {
 	retry    verificationRetry
 	history  checkHistory
 	searches searches
-	judged   time.Time // when it last looked whether a version that has to land work should have
 }
 
 type inputCache struct {
@@ -142,8 +141,7 @@ type plan struct {
 	tagged   string // the commit it leads to
 	pending  int    // commits from the tag to the target, or one for an unchecked rollback
 	rollback bool
-	lacks    prerequisite // only an early check has a prerequisite left to meet
-	landing  string       // what the environment runs, if only landing work is left for it to do
+	before   string // the stage an early pass still needs
 	checks   []plannedCheck
 	timings  []Timing // from the evidence in history
 }
@@ -461,9 +459,6 @@ func (t *Trib) step(ctx context.Context, branch, ref, stageName string, shared b
 		if p.waiting == "" {
 			t.live.mended(p.tagged) // someone else verified it, or took it back
 		}
-		if p.landing != "" {
-			return p, t.judgeLanding(branch, ref, p, time.Now())
-		}
 		return p, nil
 	}
 	if p.target == t.retry.commit && !t.searches.tryAgain(p.target) {
@@ -577,9 +572,9 @@ func (t *Trib) verify(ctx context.Context, branch string, p *plan, shared bool) 
 		return err
 	}
 	t.live.mended(p.target)
-	if p.lacks != "" {
+	if p.before != "" {
 		t.live.passedEarly(p)
-		fmt.Fprintf(t.out, "%s passed %s early, which counts once it has %s\n", short(p.target), p.stage.Name, p.lacks)
+		fmt.Fprintf(t.out, "%s passed %s early, which counts once it has passed %s\n", short(p.target), p.stage.Name, p.before)
 	} else if err := t.pass(ctx, branch, p, shared); err != nil {
 		return err
 	}

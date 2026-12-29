@@ -83,9 +83,6 @@ type Stage struct {
 	// Notice has patterns for the files that a person should hear about before they
 	// promote a change to them.
 	Notice []string `yaml:"notice"`
-	// Lands says that the environment runs the trib that lands this repository's work. A
-	// commit only passes once it has landed some there.
-	Lands bool `yaml:"lands"`
 	// Hotfix says what a hotfix for the environment needs. Without it, that is every check
 	// of the stages before this one that isn't about an environment.
 	Hotfix *HotfixRules `yaml:"hotfix"`
@@ -132,13 +129,23 @@ func ValidName(name string) bool { return validName.MatchString(name) }
 
 // Parse decodes and validates a trib.yaml file.
 func Parse(data []byte) (*Config, error) {
+	return parse(data, false)
+}
+
+// ParseDeployment reads a candidate's deployment instructions for a promotion
+// or rollback. Only the current branch decides what has to pass.
+func ParseDeployment(data []byte) (*Config, error) {
+	return parse(data, true)
+}
+
+func parse(data []byte, deployment bool) (*Config, error) {
 	var c Config
 	var file yaml.Node
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&file); err != nil {
 		return nil, fmt.Errorf("%s: %w", File, err)
 	}
-	skipped, err := skipUnknown(&file)
+	skipped, err := skipUnknown(&file, deployment)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", File, err)
 	}
@@ -282,9 +289,6 @@ func (c *Config) validate() error {
 		}
 		if err := c.validAsks(s); err != nil {
 			return fmt.Errorf("stage %q %w", s.Name, err)
-		}
-		if s.Environment == "" && s.Lands {
-			return fmt.Errorf("stage %q needs an environment that runs trib before that can land work", s.Name)
 		}
 		for _, name := range s.Deploy {
 			if !validName.MatchString(name) {

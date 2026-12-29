@@ -348,7 +348,7 @@ func (t *Trib) awaitPromotion(ctx context.Context, branch, stage, commit, id str
 						}
 						return ErrChecksFailed
 					case s.State == StageStateWaiting && s.Waiting != "" && s.Environment.Running == commit:
-						// Its checks passed. The rest can take hours if nobody has any work to land.
+						// The preceding stage may still be checking this commit.
 						fmt.Fprintf(t.out, "%s runs %s; it hasn't passed there yet: %s\n", stage, short(commit), s.Waiting)
 						return nil
 					case s.State == StageStatePassed && s.Environment.Running == commit:
