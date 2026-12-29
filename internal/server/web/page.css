@@ -223,14 +223,14 @@ h2 { font-size: var(--head); line-height: 1.35; }
 .pip .cross { stroke: var(--ground); stroke-width: 1.75; stroke-linecap: round; }
 .pip.dim { opacity: .16; }
 .tie { fill: none; stroke: var(--hollow); stroke-width: 2; transition: opacity .2s; }
+/* A keystroke can change hundreds of highlights. Keep moving dots, but show matches immediately. */
+.finding #dots .pip { transition-property: transform; }
+.finding #dots .tie { transition: none; }
 .tie.far { opacity: .6; }
 .tie.many { opacity: 0; }
 .tie.dim { opacity: .16; }
 .tie.many.dim { opacity: 0; }
 .tie.on, .tie.pointed { stroke: var(--ink); opacity: 1; }
-/* A keystroke can change hundreds of highlights. Keep moving dots, but show matches immediately. */
-.finding #dots .pip { transition-property: transform; }
-.finding #dots .tie { transition: none; }
 .band { display: flex; flex-direction: column; align-items: flex-start; width: calc(100% + .5rem); margin-left: -.5rem; padding: .625rem 0 0 .5rem; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .band.low { justify-content: center; padding-top: 0; }
 .band > * { flex: none; max-width: 7.875rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
