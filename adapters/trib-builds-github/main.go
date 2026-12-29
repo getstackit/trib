@@ -153,10 +153,11 @@ func (b build) run(ctx context.Context, q adapter.BuildRequest) (a adapter.Build
 				began = time.Now()
 			}
 			if limit := time.Duration(q.Limit * float64(time.Second)); limit > 0 && time.Since(began) > limit {
+				a = adapter.BuildAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
+					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}
 				stop()
 				b.copyLog(ctx, at, j)
-				return adapter.BuildAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
-					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}, ctx.Err()
+				return a, ctx.Err()
 			}
 		case j.Started.IsZero() || j.Status == "queued" || j.Status == "":
 			if time.Since(asked) > b.patience {
@@ -240,7 +241,7 @@ func (b build) copyLog(ctx context.Context, at string, j job) (status int) {
 
 var (
 	stamp = regexp.MustCompile(`(?m)^\x{FEFF}?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ?`)
-	exit  = regexp.MustCompile(`(?m)^##\[error\]Process completed with exit code (\d+)\.$`)
+	exit  = regexp.MustCompile(`(?m)^##\[error\](?:Process completed with exit code (\d+)|The operation was canceled)\.$`)
 )
 
 // output cuts what the check printed out of the log of its job, and finds its exit status.
@@ -251,7 +252,9 @@ func output(log string) (said string, status int) {
 		said = after
 	}
 	if at := exit.FindStringSubmatchIndex(said); at != nil {
-		status, _ = strconv.Atoi(said[at[2]:at[3]])
+		if at[2] >= 0 {
+			status, _ = strconv.Atoi(said[at[2]:at[3]])
+		}
 		said = said[:at[0]]
 	}
 	return said, status
