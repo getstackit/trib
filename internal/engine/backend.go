@@ -45,8 +45,8 @@ type jobCommand struct {
 	Since string
 	// Limit is how long the command can run before that counts as a failure, if it isn't zero.
 	Limit time.Duration
-	// Builds is the adapter that has it run on another system, if that isn't up to workers.
-	Builds string
+	// RunsOn is the adapter that has it run on another system, if that isn't up to workers.
+	RunsOn string
 	// Turn, if there is one, hears when a job that gives way to others or needs a worker gets
 	// its turn, and when it has to wait again.
 	Turn func(Turn)
@@ -269,6 +269,9 @@ func (l *Local) Run(ctx context.Context, job Job, out io.Writer) (Result, error)
 
 // A speculative run only takes an idle slot. It never queues behind required work.
 func (l *Local) run(ctx context.Context, job Job, out io.Writer, spare bool) (res Result, err error) {
+	if job.RunsOn != "" {
+		return res, fmt.Errorf("%s requires the %s worker through trib watch -workers", job.Check, job.RunsOn)
+	}
 	if l.first != nil {
 		defer l.first.add()()
 	}

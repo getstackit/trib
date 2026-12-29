@@ -35,9 +35,8 @@ func (l limits) of(c plannedCheck) time.Duration {
 		return 0 // it isn't known how long it takes until it has passed a few times
 	}
 	least := l.least
-	if c.Builds != "" {
-		// The usual time is mostly from there. Workers step in when it is down, and can take
-		// many times as long.
+	if c.RunsOn != "" {
+		// Leave room for a cold runner.
 		least = max(least, leastBuild)
 	}
 	return max(time.Duration(times*c.typical*float64(time.Second)), least)

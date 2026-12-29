@@ -103,6 +103,11 @@ func (t *Trib) staging(opts CommitOptions) (*staged, error) {
 	stage.Checks = slices.DeleteFunc(slices.Clone(stage.Checks), func(c string) bool {
 		return slices.Contains(skip, c) || len(opts.Only) > 0 && !slices.Contains(opts.Only, c)
 	})
+	for _, name := range opts.Only {
+		if worker := config.Checks[name].RunsOn; worker != "" {
+			return nil, fmt.Errorf("%s runs on %s at landing", name, worker)
+		}
+	}
 	return &staged{tree: tree, head: head, config: config, stage: stage, skip: skip, why: why, target: opts.Target}, nil
 }
 
@@ -172,6 +177,13 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	if len(s.config.Skipped) > 0 {
 		fmt.Fprintln(t.out, saySkipped("this version of trib", s.config.Skipped))
 	}
+	s.stage.Checks = slices.DeleteFunc(s.stage.Checks, func(name string) bool {
+		if worker := s.config.Checks[name].RunsOn; worker != "" {
+			fmt.Fprintf(out, "  defer %s runs on %s at landing\n", name, worker)
+			return true
+		}
+		return false
+	})
 	if usesMise(s.config, s.stage) {
 		folders := s.config.MiseFolders()
 		tools, batchErr := t.repo.commands().TreeFiles(ctx, s.tree, cfg.ToolFiles(folders))

@@ -630,8 +630,7 @@ What stops the check is the signal `QUIT` at first. Go and Java programs answer 
 each of their threads was doing, so the output usually shows where it hung. After 5 seconds
 the rest is killed.
 
-A check with [`builds`](#running-checks-on-github-actions) gets at least 30 minutes, since workers may
-have to step in, and those can take much longer.
+A check with [`runs_on`](#running-checks-on-github-actions) gets at least 30 minutes for a cold start unless you set a limit.
 
 ## Checks that couldn't tell
 
@@ -716,7 +715,7 @@ Use read-only credentials and run only trusted code on that machine.
 TRIB starts each such check in a fresh checkout and masks the values it passes
 in the output. It cannot recognize encoded or transformed values. The names
 count toward evidence. Rotating a token alone does not rerun the check.
-These checks cannot use `builds` or `tests`, since external systems and test
+These checks cannot use a named worker or `tests`, since external systems and test
 reports could disclose a value.
 
 When a tool version or a non-secret setting affects the result, make it a
@@ -3025,7 +3024,7 @@ This is off unless a check asks for it:
 checks:
   integration:
     run: go test ./integration/...
-    builds: github
+    runs_on: github
 ```
 
 trib still merges, keeps the queue and decides what lands. It pushes the merge under
@@ -3033,18 +3032,18 @@ trib still merges, keeps the queue and decides what lands. It pushes the merge u
 runs it. That is quickest for checks that take minutes. Leave short ones on your workers, because
 a machine at GitHub takes about 10 seconds to come and then has to get your tools.
 
-**If GitHub can't tell, workers run the check.** That goes for GitHub being down, no machine within 5
-minutes, a step before the check that fails, and missing permissions. `trib watch` says why, and then
-leaves GitHub alone for 5 minutes. So keep workers that could run all of your checks.
+Omit `runs_on` or use `runs_on: default` for the usual pool. A named worker is
+required. If it cannot answer, TRIB reports the problem and leaves the check
+unresolved. Changing the worker changes what counts as evidence.
 
 To set it up:
 
-1. Run `trib watch` [with workers](#running-checks-on-other-machines), and with `trib-builds-github`
-   on its `PATH`. The image has it. Without workers, `builds` is ignored and checks run there.
+1. Run `trib watch` [with workers](#running-checks-on-other-machines), and with `trib-exec-github`
+   on its `PATH`. The image has it. Named workers require `-workers`.
 2. Let its login write actions: `TRIB_ADAPTER_GITHUB_TOKEN`, or the app of [a watcher for all
    projects](#several-projects). For an app, add the permission in its settings, and then
    accept it for each account where it is installed.
-3. Add this as `.github/workflows/trib-check.yml`, and land it before you use `builds`. The names of
+3. Add this as `.github/workflows/trib-check.yml`, and land it before you use `runs_on`. The names of
    the file, the inputs and the step `Check` have to stay as they are, and so has the line that the
    step prints first. What comes before that step is up to you.
 
@@ -3078,14 +3077,12 @@ jobs:
 ```
 
 - `fresh` is `true` when a check failed and runs again to rule out a fluke. Skip your cache then.
-- `trib commit` runs these checks on your own machine as usual, and landing reuses what passed there.
+- `trib commit` defers named checks to the watcher at landing.
 - The checkout has only the [files](#checking-only-what-a-change-affects) that the check declares.
 - While a check runs, trib shows a link to its log. It gets the text only if the check failed.
-- A check can't have `builds` together with `tests`, `env`, `secrets` or `needs`.
+- A check can't use a named worker together with `tests`, `env`, `secrets` or `needs`.
 - On a public repository, anyone can read the command and its output at GitHub.
 - It makes about 12 requests a minute for each check that runs, out of the 5,000 an hour that GitHub allows.
-- An older trib doesn't know `builds`. With
-  [`optional: [checks.builds]`](#settings-that-an-older-trib-doesnt-know) it runs those checks as before.
 
 ## Finding what broke
 
@@ -3739,7 +3736,7 @@ tries. The log of the one that failed is kept.
 4. TRIB sends `release-downloads` to [GitHub Actions](#running-checks-on-github-actions).
    It checks that the latest stable tag points to the promoted commit, downloads all four
    archives, verifies their hashes and contents, and compares the generated formula with
-   the public tap. If Actions cannot answer, an ordinary worker runs the same read-only check.
+   the public tap. An unavailable runner leaves the check unresolved.
 5. If a distribution job fails, rerun the failed jobs on GitHub. Once they pass, repeat the
    promotion with the same version and commit if TRIB reported a failure. Never move the tag.
 

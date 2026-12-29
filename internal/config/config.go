@@ -428,9 +428,8 @@ type Check struct {
 	// Tests is a pattern for the reports that the command writes about its tests, in the
 	// format of JUnit. They only say more about the answer, so evidence doesn't depend on it.
 	Tests string
-	// Builds is the name in trib-builds-<name>, the adapter that trib watch has run it on another
-	// system. It is only about where, so evidence doesn't depend on it.
-	Builds string
+	// RunsOn names an on-demand worker. Empty selects the default pool.
+	RunsOn string `yaml:"runs_on"`
 }
 
 func (c *Check) UnmarshalYAML(node *yaml.Node) error {
@@ -475,10 +474,8 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 			if err = value.Decode(&c.Tests); err == nil && c.Tests == "" {
 				err = fmt.Errorf("line %d: tests is where the command writes its test report, such as junit.xml", key.Line)
 			}
-		case "builds":
-			if err = value.Decode(&c.Builds); err == nil && !validName.MatchString(c.Builds) {
-				err = fmt.Errorf("line %d: builds is the name of an adapter of lowercase letters, digits, - or _, not %q", key.Line, c.Builds)
-			}
+		case "runs_on":
+			c.RunsOn, err = workerName(value)
 		default:
 			err = fmt.Errorf("line %d: a check has no field %q", key.Line, key.Value)
 		}
@@ -487,6 +484,17 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 		}
 	}
 	return nil
+}
+
+func workerName(node *yaml.Node) (string, error) {
+	var name string
+	if err := node.Decode(&name); err != nil || !ValidName(name) {
+		return "", fmt.Errorf("line %d: runs_on needs a worker name", node.Line)
+	}
+	if name == "default" {
+		return "", nil
+	}
+	return name, nil
 }
 
 func (c Check) validate() error {
@@ -498,8 +506,8 @@ func (c Check) validate() error {
 			return fmt.Errorf("invalid or repeated secret name %q", name)
 		}
 	}
-	if len(c.Secrets) > 0 && (c.Builds != "" || c.Tests != "") {
-		return errors.New("checks with secrets cannot use builds or test reports")
+	if len(c.Secrets) > 0 && (c.RunsOn != "" || c.Tests != "") {
+		return errors.New("checks with secrets cannot use runs_on or test reports")
 	}
 	if err := validPatterns(c.Files); err != nil {
 		return fmt.Errorf("files %w", err)
@@ -514,13 +522,13 @@ func (c Check) validate() error {
 	}
 	// These would be lost without a word, or show up in the other system's logs.
 	switch {
-	case c.Builds == "":
+	case c.RunsOn == "":
 	case c.Tests != "":
-		return errors.New("can't have both builds and tests: trib gets no test reports from there")
+		return errors.New("can't have both runs_on and tests: trib gets no test reports from there")
 	case c.Env != nil:
-		return errors.New("can't have both builds and env: the other system decides which variables there are")
+		return errors.New("can't have both runs_on and env: the other system decides which variables there are")
 	case len(c.Needs) > 0:
-		return errors.New("can't have both builds and needs: what steps give stays on trib's own machines")
+		return errors.New("can't have both runs_on and needs: what steps give stays on trib's own machines")
 	}
 	for _, name := range c.Env {
 		if !validVariable.MatchString(name) {
@@ -543,7 +551,7 @@ func validPatterns(patterns []string) error {
 var validVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func (c Check) Equal(other Check) bool {
-	return c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) && slices.Equal(c.Secrets, other.Secrets) &&
+	return c.RunsOn == other.RunsOn && c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) && slices.Equal(c.Secrets, other.Secrets) &&
 		(c.Env == nil) == (other.Env == nil) && slices.Equal(c.Env, other.Env)
 }
 
@@ -561,6 +569,9 @@ func (c Check) Asks() string {
 // gets if it declares them. Their values aren't in it, just like versions of tools.
 func (c Check) Command() string {
 	command := c.Script()
+	if c.RunsOn != "" {
+		command += fmt.Sprintf("\n# runs_on %q", c.RunsOn)
+	}
 	if len(c.Needs) > 0 {
 		command += fmt.Sprintf("\n# needs %q", c.Needs)
 	}

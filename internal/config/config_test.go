@@ -38,20 +38,26 @@ func TestConfigRejectsMistakes(t *testing.T) {
 	}
 }
 
-func TestBuilds(t *testing.T) {
+func TestRunsOn(t *testing.T) {
 	parse := func(fields string) (*Config, error) {
 		return Parse([]byte("checks: {a: {run: make, " + fields + "}}\nstages: [{name: fast, checks: [a]}]"))
 	}
-	c, err := parse("builds: github")
-	if err != nil || c.Checks["a"].Builds != "github" {
+	c, err := parse("runs_on: github")
+	if err != nil || c.Checks["a"].RunsOn != "github" {
 		t.Fatal(c, err)
 	}
-	// Where a check runs says nothing about what a pass proves.
-	if here := (Check{Run: "make"}); c.Checks["a"].Asks() != here.Asks() || !c.Checks["a"].Equal(here) {
-		t.Error("evidence depends on where it runs")
+	here := Check{Run: "make"}
+	if c.Checks["a"].Asks() == here.Asks() || c.Checks["a"].Equal(here) {
+		t.Error("reused local evidence for a named worker")
 	}
-	for _, fields := range []string{"builds: ''", "builds: ../x", "builds: a, tests: junit.xml", "builds: a, env: [HOME]", "builds: a, needs: [b]"} {
-		if _, err := parse(fields); err == nil || !strings.Contains(err.Error(), "builds") {
+	if d, err := parse("runs_on: default"); err != nil || !d.Checks["a"].Equal(here) {
+		t.Fatal(err)
+	}
+	if _, err := parse("builds: github"); err == nil {
+		t.Error("accepted obsolete selector")
+	}
+	for _, fields := range []string{"runs_on: ''", "runs_on: ../x", "runs_on: a, tests: junit.xml", "runs_on: a, env: [HOME]", "runs_on: a, needs: [b]"} {
+		if _, err := parse(fields); err == nil || !strings.Contains(err.Error(), "runs_on") {
 			t.Errorf("%s: %v", fields, err)
 		}
 	}

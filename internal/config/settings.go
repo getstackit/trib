@@ -28,7 +28,7 @@ var settings = map[string]bool{
 	"checks.with":          false, // the command would run without them
 	"checks.anywhere":      true,  // it runs checks again, or it always believed any machine
 	"checks.tests":         true,  // it names no tests
-	"checks.builds":        true,  // it runs them itself
+	"checks.runs_on":       false, // the execution environment is mandatory
 	"stages":               false,
 	"stages.name":          false,
 	"stages.checks":        false,

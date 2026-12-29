@@ -1,4 +1,4 @@
-// Command trib-builds-github runs checks of a project on GitHub Actions, for trib watch. It starts
+// Command trib-exec-github runs checks of a project on GitHub Actions, for trib watch. It starts
 // a workflow of the repository, waits for the step that runs the check, and says how that went.
 //
 // It uses the login of trib-forge-github, which needs to write actions.
@@ -36,10 +36,10 @@ const (
 )
 
 func main() {
-	adapter.Builds(func(ctx context.Context, q adapter.BuildRequest) (adapter.BuildAnswer, error) {
+	adapter.Exec(func(ctx context.Context, q adapter.ExecRequest) (adapter.ExecAnswer, error) {
 		r, err := github.Open(ctx, q.Remote)
 		if err != nil {
-			return adapter.BuildAnswer{}, err
+			return adapter.ExecAnswer{}, err
 		}
 		b := build{Repo: r, log: os.Stderr, every: 5 * time.Second, slower: 10 * time.Second, patience: 5 * time.Minute, trouble: time.Minute}
 		return b.run(ctx, q)
@@ -84,7 +84,7 @@ func (j job) check() (part, bool) {
 	return j.Steps[i], true
 }
 
-func (b build) run(ctx context.Context, q adapter.BuildRequest) (a adapter.BuildAnswer, err error) {
+func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAnswer, err error) {
 	var run struct {
 		ID  int64  `json:"workflow_run_id"`
 		URL string `json:"html_url"`
@@ -139,7 +139,7 @@ func (b build) run(ctx context.Context, q adapter.BuildRequest) (a adapter.Build
 		case there && check.Status == completed && (check.Conclusion == "success" || check.Conclusion == "failure"):
 			// What it saves for the next run is no reason to wait.
 			over = true
-			a = adapter.BuildAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
+			a = adapter.ExecAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
 			a.Queue, a.Setup, a.Seconds = between(j.Created, j.Started), between(j.Started, check.Started), between(check.Started, check.Completed)
 			if !a.Passed {
 				a.Untold = b.copyLog(ctx, at, j) == untold
@@ -153,7 +153,7 @@ func (b build) run(ctx context.Context, q adapter.BuildRequest) (a adapter.Build
 				began = time.Now()
 			}
 			if limit := time.Duration(q.Limit * float64(time.Second)); limit > 0 && time.Since(began) > limit {
-				a = adapter.BuildAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
+				a = adapter.ExecAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
 					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}
 				stop()
 				b.copyLog(ctx, at, j)

@@ -61,7 +61,7 @@ func (DeployAnswer) needs() string    { return "state" }
 func (RunningAnswer) needs() string   { return "services" }
 func (WorkersAnswer) needs() string   { return "have" }
 func (MergeAnswer) needs() string     { return "files" }
-func (BuildAnswer) needs() string     { return "passed" }
+func (ExecAnswer) needs() string      { return "passed" }
 func (PromotionAnswer) needs() string { return "" }
 func (RiskAnswer) needs() string      { return "work" }
 func (a NewsAnswer) needs() string {
@@ -94,7 +94,7 @@ func (a PromotionAnswer) check() error {
 
 var platform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 
-func (a BuildAnswer) check() error {
+func (a ExecAnswer) check() error {
 	switch {
 	case a.On != "" && !platform.MatchString(a.On):
 		return fmt.Errorf("%q isn't a platform such as linux/amd64", a.On)

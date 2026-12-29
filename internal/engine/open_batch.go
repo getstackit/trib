@@ -132,7 +132,7 @@ func (g *groups) tryPreview(head string, waiting []Request) {
 	g.preview = p
 	slices.SortStableFunc(plan.checks, func(a, b plannedCheck) int { return cmp.Compare(b.typical, a.typical) })
 	for _, c := range plan.checks {
-		if c.evidence != "" || c.outside || c.Builds != "" || len(c.Needs) > 0 || c.second || g.doubts(c) || g.history.failed[c.key].count > 0 {
+		if c.evidence != "" || c.outside || c.RunsOn != "" || len(c.Needs) > 0 || c.second || g.doubts(c) || g.history.failed[c.key].count > 0 {
 			continue
 		}
 		// Landing the current batch will already supply its own passes.

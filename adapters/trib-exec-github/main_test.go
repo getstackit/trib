@@ -99,16 +99,16 @@ const (
 		"2026-12-29T10:00:24.1234567Z Post job cleanup.\n"
 )
 
-var question = adapter.BuildRequest{Target: "main", Check: "test", Commit: "abc", Command: "go test ./...", Began: "2026-12-29T09:00:00Z"}
+var question = adapter.ExecRequest{Target: "main", Check: "test", Commit: "abc", Command: "go test ./...", Began: "2026-12-29T09:00:00Z"}
 
 func TestChecksThatEnd(t *testing.T) {
 	running := one("in_progress", "success", "in_progress", "")
-	times := adapter.BuildAnswer{On: "linux/amd64", Queue: 7, Setup: 13, Seconds: 60}
+	times := adapter.ExecAnswer{On: "linux/amd64", Queue: 7, Setup: 13, Seconds: 60}
 	passed, failed, untold := times, times, times
 	passed.Passed, untold.Untold = true, true
 	for name, c := range map[string]struct {
 		github *actions
-		want   adapter.BuildAnswer
+		want   adapter.ExecAnswer
 		says   string
 	}{
 		// The job still saves its cache.
