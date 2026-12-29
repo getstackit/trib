@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -42,5 +43,23 @@ func TestPageImports(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Nothing else notices an example that people never get to see.
+func TestPageListsItsExamples(t *testing.T) {
+	list, err := os.ReadFile("../web/components/components.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob("../web/components/examples/*.js")
+	if err != nil || len(files) < 10 {
+		t.Fatalf("found %d examples: %v", len(files), err)
+	}
+	for _, file := range files {
+		name := strings.TrimSuffix(filepath.Base(file), ".js")
+		if name != "tools" && !strings.Contains(string(list), `"`+name+`",`) {
+			t.Errorf("components.js doesn't list %q", name)
+		}
 	}
 }

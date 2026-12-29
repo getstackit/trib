@@ -1,0 +1,39 @@
+@media (min-width: 900px) {
+  #list > h2 .number { font-size: var(--body); }
+  #list > .part { font-size: var(--head); }
+  #list > .part:first-child { padding-top: 0; }
+  #list > .piece > summary { min-height: var(--press-height); }
+  #list > .piece + .piece { border-top: 1px solid var(--line); }
+  #list section > .part:has([data-show^="worker "]) { border-top: 1px solid var(--line); margin-top: var(--between); padding-top: var(--between); }
+}
+.part { padding: var(--apart) 0 var(--near); font-size: var(--text); font-weight: 600; }
+h4.part { margin: 0; padding-top: var(--beside); }
+h2 + .part, #happened > .part:first-child { padding-top: var(--beside); }
+#work.picked #list > h2:first-child { min-height: 2.5rem; }
+#list > * + h2 { margin-top: var(--apart); }
+.none { padding: .75rem 0; color: var(--quiet); font-size: var(--text); }
+#list summary:not(.line) { min-height: 32px; overflow-wrap: anywhere; }
+#list > details:not(.piece) > summary:not(.line) { margin-left: var(--indent); }
+.piece { overflow-wrap: anywhere; }
+.piece.bad .by { color: var(--bad); }
+.piece > :not(summary) { margin-left: var(--indent); }
+.piece > :last-child:not(summary) { margin-bottom: var(--between); }
+.group-of > :is(.piece, .line) { margin-left: 0; }
+.dot.draft, .dot.held, .dot.closed { background: none; }
+.dot.draft, .dot.closed { --c: var(--hollow); }
+.dot.hotfix { --c: var(--hotfix); }
+.dot.dormant { border-style: dotted; }
+.dot.review { --c: var(--ink); }
+.dot.back, .dot.aside, .dot.runs { --c: var(--ink); }
+.dot.landed { --c: var(--done); }
+.piece.first .dot { --c: var(--first); }
+.piece.first .by { color: var(--first); }
+.piece.hotfix .dot { --c: var(--hotfix); }
+.piece.hotfix.first .dot { border-color: var(--first); }
+.piece.hotfix .by { color: var(--hotfix); }
+.dot.trouble { --c: var(--bad); }
+.dot.late { --c: var(--late); }
+@media (min-width: 900px) {
+  #list .part [data-show^="worker "] { font-weight: 600; }
+}
+.piece[open] > summary { color: var(--link); }

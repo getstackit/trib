@@ -1,0 +1,14 @@
+.environment .candidate-row { --sign: 0px; }
+/* Deployment targets, last one first. */
+.environment { overflow-wrap: anywhere; font-size: var(--text); }
+.environment + .environment { border-top: 1px solid var(--line); margin-top: var(--between); padding-top: var(--between); }
+.environment .versions { margin-left: var(--indent); }
+.environment .versions > button { display: flex; text-align: left; }
+.environment .title { font-weight: 600; }
+.environment .acts { align-items: baseline; }
+.environment details[open] { flex-basis: 100%; margin-bottom: var(--beside); }
+/* Out of the way, so that the words are level with those of the links beside them. */
+.environment summary { position: relative; padding-left: 1rem; }
+.environment summary > .icon { position: absolute; left: -.25rem; }
+.environment details[open] > summary > .icon { rotate: 90deg; }
+.environment .requirements > li + li { margin-top: var(--beside); }

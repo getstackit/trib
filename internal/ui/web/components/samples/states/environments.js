@@ -1,0 +1,36 @@
+// Versions on their way to an environment.
+import { ago, all, back, checking, minutes, running, snapshot } from "../project.js";
+import { busy } from "../work.js";
+
+export default {
+  environments: () => snapshot((d, { fast, soak, staging, production, at }) => {
+    const dev = { ...staging, name: "dev", environment: { ...staging.environment, promotions: [] } };
+    const qa = { ...staging, name: "qa", checks: all(["integration"]), environment: { running: at(1), behind: 1, after: "dev", deploys: true, ready: at(0), newer: 1 } };
+    checking(back(qa, 2, at(2)), at(1), running("integration", 36));
+    const uat = { ...staging, name: "uat", checks: all(["checkout"]), target: at(2), environment: { running: at(2), behind: 2, after: "qa", deploys: true } };
+    const performance = { ...soak, name: "performance", checks: all(["backtest", "compare"]), target: at(2), timings: [] };
+    Object.assign(production.environment, { after: "performance", ready: at(2), newer: 3 });
+    d.stages = [fast, soak, dev, qa, back(uat, 2, at(2)), back(performance, 2, at(2)), production];
+  }),
+  drift: () => snapshot((d, { production, staging, at }) => {
+    Object.assign(staging, { state: "stuck", checks: [], error: "The version endpoint didn’t answer." });
+    Object.assign(staging.environment, { running: at(3), behind: 3, ready: at(0), newer: 3, promotions: [] });
+    production.environment.strays = [{ service: "checkout", commit: at(1), wants: at(5), since: minutes(2) }];
+    production.environment.held = [{ service: "shop", commit: at(0), url: "https://example.com/deployments/1" }];
+  }),
+  versioned: () => snapshot((d, { production }) => { production.environment.asks = ["version", "release_train"]; }),
+  nothingReady: () => snapshot((d, { soak, production, at }) => { back(soak, 5, at(5)); checking(soak, at(0), running("soak", 74)); Object.assign(production.environment, { ready: "", newer: 0 }); }),
+  deploying: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
+  together: () => snapshot((d, { soak, production, at }) => {
+    checking(back(soak, 1, at(1)), at(0), running("soak", 74));
+    production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
+  }),
+  goingBack: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(8), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
+  manyStages: () => busy((d, { fast, soak, staging, production, at }) => {
+    const together = (name, checks) => ({ ...staging, name, checks: all(checks) });
+    d.stages = [fast, soak, { ...soak, name: "performance", checks: all(["compare"]) }, staging, together("qa", ["integration"]), together("demo", ["opens"]), together("canary", ["errors"]), production];
+    production.environment.after = "canary";
+    production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
+  }),
+  deployFailed: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: minutes(8), accepted: minutes(8), started: true, ended: minutes(6), state: "failed", why: "the new version never answered" }); }),
+};

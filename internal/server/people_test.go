@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -122,8 +123,17 @@ func TestSigningIn(t *testing.T) {
 	if w := b.do("GET", "/promote/a?me=ann"); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "" || !strings.Contains(w.Body.String(), `href="/sign-in?to=%2fpromote%2fa%3fme%3dann"`) || !strings.Contains(w.Body.String(), "Sign in with Forge") {
 		t.Errorf("a stranger got %d %s", w.Code, w.Body)
 	}
-	if w := b.do("GET", "/parts/account.css"); w.Code != 200 {
-		t.Errorf("the page for signing in can't have its styles: %d", w.Code)
+	styles := []string{"parts/account.css"}
+	for _, m := range regexp.MustCompile(`@import "(styles/[^"]+)"`).FindAllStringSubmatch(b.do("GET", "/page.css").Body.String(), -1) {
+		styles = append(styles, m[1])
+	}
+	if len(styles) < 10 {
+		t.Errorf("page.css asks for %q", styles)
+	}
+	for _, name := range styles {
+		if w := b.do("GET", "/"+name); w.Code != 200 {
+			t.Errorf("the page for signing in can't have %s: %d", name, w.Code)
+		}
 	}
 	if w := b.do("GET", "/status.json"); w.Code != 401 || w.Body.String() != "sign in first\n" {
 		t.Errorf("a stranger got %d %s", w.Code, w.Body)

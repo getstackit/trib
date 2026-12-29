@@ -1,0 +1,23 @@
+#outdated, #signed-out { display: flex; align-items: center; justify-content: space-between; gap: var(--between); margin-bottom: var(--around); padding: .5rem .5rem .5rem 1rem; border-radius: var(--round); background: var(--shoal); }
+#problem, #state.bad { background: var(--bad-ground); border-radius: var(--round); padding: 1rem; margin-top: var(--around); }
+#state:empty { display: none; }
+#state { padding: 1.5rem 0 0; }
+#state h2 { font-size: var(--title); line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+#state p { margin-top: var(--near); max-width: 60ch; text-wrap: pretty; }
+#state:not(.bad) p { color: var(--quiet); }
+#state.bad h2 { color: var(--bad); }
+#state code { white-space: nowrap; }
+#tracking:not(:empty) { display: flex; flex-wrap: wrap; gap: 0 var(--around); align-items: center; padding: .375rem .75rem; background: var(--shoal); border-radius: var(--round); margin-top: var(--between); }
+#tracking .fold:first-child { margin-right: auto; text-align: left; overflow-wrap: anywhere; }
+/* Keep the start of the river in sight below this and the search on a phone. */
+@media (max-width: 899px) {
+  #state { padding-top: .5rem; }
+  #state p { font-size: var(--text); }
+  #state.bad { margin-top: var(--beside); padding: var(--between); }
+  #state .facts { margin-top: var(--beside); gap: var(--near) var(--beside); }
+  @media (max-width: 359px) {
+    #state.bad { padding: var(--beside); }
+    #state .facts { font-size: var(--decision); }
+  }
+  #state p.detail { display: none; } /* The dial has it, and the river has to be on the first screen. */
+}

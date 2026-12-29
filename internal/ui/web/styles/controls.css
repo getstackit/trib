@@ -1,0 +1,16 @@
+.go { flex: none; display: inline-flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: var(--link); font: inherit; font-size: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; }
+.go:hover { background: var(--picked); }
+/* Only the action that sends a promotion is filled. */
+.go[data-do=yes] { line-height: 1.25; overflow-wrap: anywhere; border-color: var(--press); background: var(--press); color: var(--on-press); }
+.go[data-do=yes]:hover { text-decoration: underline; }
+@media (max-width: 480px) { .typed.typed { flex-basis: 100%; } }
+.typed { flex: 1 1 12rem; min-width: 0; height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
+.typed::placeholder { color: var(--quiet); opacity: 1; }
+.fold.printed { min-height: 24px; font-weight: inherit; }
+summary:not(.line), .fold { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--text); cursor: pointer; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.fold:is(:disabled, [aria-disabled=true]) { color: var(--quiet); cursor: default; }
+@media (pointer: coarse) {
+  #list summary, .fold, .event > * > .line, .event > .line { min-height: var(--touch); }
+}

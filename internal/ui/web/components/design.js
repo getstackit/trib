@@ -288,10 +288,10 @@ export function styleFaults(sheets) {
     const rules = text.replace(/\/\*[^]*?\*\//g, "").replace(/:root \{[^}]*\}/g, "");
     for (const [, rule, body] of rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const color = body.match(/#[\da-f]{3,8}\b|light-dark\(/i);
-      if (color) found.push(`Repetition: “${rule.trim()}” has a color without a name. Those are at the top of page.css`);
+      if (color) found.push(`Repetition: “${rule.trim()}” has a color without a name. Those are in styles/names.css`);
       for (const [, name, value] of body.matchAll(/(?:^|[;\s])((?:margin|(?:row-|column-)?gap)[a-z-]*):([^;]+)/g)) {
         const odd = [...value.matchAll(/(?<![\w.-])(\d*\.?\d+)(rem|px)/g)].find(([, n, unit]) => n * (unit === "rem" ? 16 : 1) > finest);
-        if (odd) found.push(`Positioning: ${name} of “${rule.trim()}” is ${odd[0]}. Use one of the gaps at the top of page.css`);
+        if (odd) found.push(`Positioning: ${name} of “${rule.trim()}” is ${odd[0]}. Use one of the gaps in styles/names.css`);
       }
     }
   }
