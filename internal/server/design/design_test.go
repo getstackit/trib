@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -249,6 +251,76 @@ func findBrowser(t *testing.T) string {
 			return path
 		}
 	}
-	t.Fatalf("found no Chromium or Chrome. Install one, or name it in %s", browserVariable)
+	if path := playwrightShell(); path != "" {
+		return path
+	}
+	t.Fatalf("found no Chromium or Chrome. Install one, run playwright install chromium, or name it in %s", browserVariable)
 	return ""
+}
+
+// Playwright installs a headless shell per revision outside PATH. Prefer
+// the newest executable one, even while another revision is installing.
+func playwrightShell() string {
+	root := os.Getenv("PLAYWRIGHT_BROWSERS_PATH")
+	if root == "" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			return ""
+		}
+		root = filepath.Join(cache, "ms-playwright")
+	}
+	if !filepath.IsAbs(root) {
+		return ""
+	}
+	var newest int
+	var shell string
+	entries, _ := os.ReadDir(root)
+	for _, entry := range entries {
+		n, ok := strings.CutPrefix(entry.Name(), "chromium_headless_shell-")
+		if !ok {
+			continue
+		}
+		revision, err := strconv.Atoi(n)
+		if err != nil || revision <= newest {
+			continue
+		}
+		dir := filepath.Join(root, entry.Name())
+		for _, file := range []string{
+			"chrome-headless-shell-linux64/chrome-headless-shell",
+			"chrome-headless-shell-mac-arm64/chrome-headless-shell",
+			"chrome-headless-shell-mac-x64/chrome-headless-shell",
+			"chrome-linux/headless_shell",
+		} {
+			if path, err := exec.LookPath(filepath.Join(dir, file)); err == nil {
+				shell, newest = path, revision
+				break
+			}
+		}
+	}
+	return shell
+}
+
+func TestPlaywrightShell(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PLAYWRIGHT_BROWSERS_PATH", root)
+	install := func(revision string, mode os.FileMode) string {
+		dir := filepath.Join(root, "chromium_headless_shell-"+revision, "chrome-headless-shell-linux64")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "chrome-headless-shell")
+		if err := os.WriteFile(path, nil, mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	install("1001", 0o644)
+	if got := playwrightShell(); got != "" {
+		t.Fatalf("selected an incomplete install: %s", got)
+	}
+	install("999", 0o755)
+	want := install("1000", 0o755)
+	if got := playwrightShell(); got != want {
+		t.Fatalf("selected %q, want %q", got, want)
+	}
 }
