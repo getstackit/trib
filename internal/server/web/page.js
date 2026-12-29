@@ -13,9 +13,8 @@ import { showAccount } from "./parts/account.js";
 import { below as placeMenu, closeOnMove, dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import * as code from "./code.js";
-import { dialOf } from "./behind.js";
 import { dialsOf } from "./dials.js";
-import { dials as drawDials, phoneDials } from "./parts/dials.js";
+import { dials as drawDials } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as panel from "./panel.js";
 import { put, times } from "./parts.js";
@@ -38,7 +37,6 @@ const $ = id => document.getElementById(id);
 let data, reached = 0, drawn = [], plan, arrived = false;
 let spotted = 0; // the number of the event that someone picked
 
-let expandedDials = false;
 const mobile = matchMedia("(max-width: 899px)");
 const narrow = matchMedia("(max-width: 374px)");
 narrow.addEventListener("change", () => draw());
@@ -54,16 +52,17 @@ function describe(about, pieces) {
 }
 
 // drawWork draws the river of all work and the list beside it.
-function drawWork(bad, measured) {
+function drawWork(h, measured) {
   // What people look at stays, whatever happens in it.
   // On a phone that would cover the headline.
-  if (!view.show) navigation.start(bad && !mobile.matches ? "main" : "events");
+  if (!view.show) navigation.start(h.bad && !h.dial && !mobile.matches ? "main" : "events");
   away.follow(view.show, draw);
   const page = current = model(data, view, measured, mobile.matches, Boolean(away.since()));
   view.show = page.view.show;
   const { pieces, matches, looked, about } = page;
   $("work").hidden = false;
   const restore = river.beforeDraw();
+  put($("dials"), drawDials(measured, looked.key === "dial" ? looked.name : "", h.dial));
   render.overview(page);
   events.look(about, feed);
   describe(about, pieces);
@@ -179,9 +178,7 @@ function draw() {
   put($("state"), drawHeadline(h));
   const measured = dialsOf(data);
   colorLevels($("work"), data.stages);
-  const gauges = mobile.matches ? phoneDials : drawDials;
-  put($("dials"), gauges(measured, dialOf(view.show), h.dial, expandedDials));
-  drawWork(h.bad && !h.dial, measured);
+  drawWork(h, measured);
   explained();
   put($("times"), measured.length ? [] : times(data)); // it is behind the dials
   $("more").hidden = !$("times").children.length;
@@ -277,22 +274,12 @@ for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventL
   show(to);
   if (!mobile.matches) window.scrollTo(0, 0);
 });
-$("overview").addEventListener("click", e => {
-  const to = e.target.closest("[data-show]")?.dataset.show;
-  if (to) show(to);
-});
-// Picking the same again lets go of it.
 $("dials").addEventListener("click", e => {
-  if (e.target.closest(".speed-summary")) {
-    expandedDials = !expandedDials;
-    draw();
-    return;
-  }
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to) return;
+  e.stopPropagation(); // On phones the dials are inside the open sheet.
   explained("");
-  show(to === view.show && !view.find ? "events" : to);
-  if (view.show === to && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
+  if (to !== view.show || view.find) show(to);
 });
 $("away").addEventListener("click", e => {
   const act = e.target.closest("[data-away]")?.dataset.away;
@@ -396,7 +383,7 @@ $("find").addEventListener("input", () => {
     put($("happened"), events.draw(null));
     put($("list"), render.content(current, section));
     restore();
-  } else drawWork(false, current.measured);
+  } else drawWork(headline(data), current.measured);
   const { top } = $("pane").getBoundingClientRect();
   if (view.find && !(mobile.matches && document.activeElement === $("find")) && (top < 0 || top > innerHeight / 2)) $("pane").scrollIntoView();
 });

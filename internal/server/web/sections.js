@@ -15,7 +15,8 @@ const sections = [
   { name: "History", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
   { name: "Environments", has: /^(environments|promote|releases .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
   // What is off is what people want to know about.
-  { name: "Speed", has: /^dial .+$/, opens: ({ measured }) => {
+  { name: "Speed", has: /^dial .+$/, opens: ({ measured }, show) => {
+    if (show.startsWith("dial ")) return show;
     const d = measured.find(d => d.off) ?? measured.find(d => d.key === "wait") ?? measured[0];
     return d && `dial ${d.key}`;
   } },
@@ -30,7 +31,7 @@ const sectionOf = show => sections.find(s => s.has?.test(show)) ?? sections[0];
 export function sectionsFor(page, show, limit = 4) {
   const here = sectionOf(show);
   const links = sections.map(s => {
-    const to = s.opens(page);
+    const to = s.opens(page, show);
     if (!to) return null;
     const a = el("a", "", icon(s.name.toLowerCase()), s.name);
     a.href = below(s === sections[0] ? "" : write({ show: to, open: [], unfold: [] }));

@@ -12,7 +12,7 @@ function opens(name, path, words) {
   const secondary = phone() && (name !== "Environments" || matchMedia("(max-width: 374px)").matches); // the others are behind More
   return [
     ...(secondary ? more : []),
-    [name, link(name), () => (!phone() || text($("sheet-title")).startsWith(name)) && (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
+    [name, link(name), () => $("dials").offsetHeight > 0 && !$("dials").closest("[inert]") && (!phone() || text($("sheet-title")).startsWith(name)) && (phone() || $("pane").offsetTop <= $("flow").offsetTop + 16) && current() === name && location.pathname === path && text($("list")).includes(words) && sheet() === phone()],
     [`Close ${name}`, "#close", () => current() === "River" && !sheet() && (!secondary || document.activeElement === $("more-button"))],
   ];
 }

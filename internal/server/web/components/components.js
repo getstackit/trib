@@ -13,7 +13,7 @@ import * as releases from "../releases.js";
 import * as tests from "../tests.js";
 import * as behind from "../behind.js";
 import { dialsOf } from "../dials.js";
-import { dials as drawDials, explain, phoneDials } from "../parts/dials.js";
+import { dials as drawDials, explain } from "../parts/dials.js";
 import { headline as drawHeadline } from "../parts/headline.js";
 import { icon, icons } from "../parts/icon.js";
 import { dot as sign, line } from "../parts/line.js";
@@ -26,7 +26,7 @@ import { strandedFixes } from "../hotfixes.js";
 import { fill } from "../output.js";
 import { message } from "../parts/message.js";
 import { checksOf } from "../parts/checks.js";
-import { offered, offeredShort, overviewOf, put, row, times } from "../parts.js";
+import { offered, offeredShort, put, row, times } from "../parts.js";
 import { offers } from "../offers.js";
 import { act, open as openPromotion, view as promotion } from "../promote.js";
 import { colorLevels, drawRiver } from "../river.js";
@@ -291,11 +291,6 @@ const components = [
       ["In the river", () => sectionExample("events")[0]], ["Behind a dial", () => sectionExample("dial wait")[0]],
       ["Phone", () => sectionExample("events", true)[0]], ["More sections", () => sectionExample("events", true)[1]],
       ["Without environments, dials or workers", () => place("nav", "sections", ...sectionsFor({ data: { stages: [] }, measured: [] }, "main").primary)]] },
-    { name: "Overview", about: "Shortcuts to work and environments while another view is open.", code: "parts.js overviewOf", examples: [
-      ...[["Busy", states.busy], ["Ready to release", states.healthy]].map(([name, data]) => [name, () => {
-        const d = data(), pieces = piecesOf(d);
-        return place("div", "overview", ...overviewOf(upperOf(d, pieces, ""), offers(d)).filter(Boolean));
-      }])] },
     { name: "River key", code: "#symbols", examples: [["", () => above(own("#symbols", riverKey))]] },
     { name: "Notices", about: "About the page itself, above everything else.", code: "#outdated #signed-out #problem #tracking", examples: [
       ["The page is out of date", () => own("#outdated")],
@@ -310,8 +305,7 @@ const components = [
       ["A session opened", () => looking({}, () => listed(opened("[data-key]:not([data-key='away rest'])", away.listOf(missed(true), states.busy()))))],
       ["They were away for longer than trib knows", () => listed(away.listOf({ ...missed(true), landed: [] }, states.busy(), ago(9e5)))]] },
     { name: "Dials", about: "Whether work goes through as it should. The bar is the normal range, and the dot is how it is now. One out of its range is orange, or red if it is by far or something is broken.", code: "dials.js, parts/dials.js", examples: [
-      ["On a phone", () => place("section", "dials", ...phoneDials(dialsOf(states.busy()), "", "", false))],
-      ["On a phone, expanded", () => place("section", "dials", ...phoneDials(dialsOf(states.busy()), "", "", true))],
+      ["Check duration selected", () => place("section", "dials", ...drawDials(dialsOf(states.busy()), "checks"))],
       ["All in range", measured(states.healthy)], ["Work waits long", measured(states.slow)], ["Nothing lands", measured(states.outage)], ["Nothing happened lately", measured(states.idle)], ["A new project, where nothing is usual yet", measured(states.young)]] },
     { name: "A dial explained", about: "What a dial says to somebody who points at it: what it measures, how that is now, and what matters most about it.", code: "parts/dials.js explain", examples: [
       ["In range", pointed("landing", states.healthy)], ["Off", pointed("wait", states.slow)], ["Near its limit", pointed("checks", states.slow)], ["Nothing to measure", pointed("wait", states.idle)], ["Nothing is usual yet", pointed("wait", states.young)]] },

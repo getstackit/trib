@@ -1,15 +1,9 @@
 /* What dials.js draws: all measures beside each other, and below them why some are off. */
-#dials:has(.speed-summary) { padding-top: 0; }
-#dials:has(.speed-summary:only-child) { padding-bottom: 0; }
-.speed-summary { display: flex; align-items: center; gap: var(--near) var(--beside); justify-content: space-between; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; font: inherit; font-size: var(--small); color: var(--quiet); cursor: pointer; }
-.speed-summary b { white-space: nowrap; color: var(--ink); }
-.speed-summary span:last-child { flex: none; display: flex; align-items: center; color: var(--link); }
-.speed-summary[aria-expanded=true] .icon { transform: rotate(180deg); }
 .dials { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--beside); }
 .dials > li { display: grid; }
 .dial { display: grid; grid-template: "name" auto "value" auto "gauge" auto / minmax(0, 1fr); align-content: start; row-gap: 2px; padding: .25rem 0; border: 0; border-radius: var(--round); background: none; color: inherit; font: inherit; font-size: var(--text); line-height: 1.35; text-align: left; white-space: nowrap; cursor: pointer; }
-.dial[aria-pressed=true] > .name { text-decoration: underline; text-underline-offset: .15em; }
-.dial:hover, .dial[aria-pressed=true] { background: var(--picked); box-shadow: 0 0 0 .25rem var(--picked); }
+.dial[aria-current] > .name { text-decoration: underline; text-underline-offset: .15em; }
+.dial:hover, .dial[aria-current] { background: var(--picked); box-shadow: 0 0 0 .25rem var(--picked); }
 /* A squircle bends later than a circle does, so it needs a larger radius to look as round. */
 @supports (corner-shape: squircle) { .dial { border-radius: calc(3 * var(--round)); corner-shape: squircle; } }
 .dial > .name { grid-area: name; color: var(--quiet); font-size: var(--small); }
@@ -25,7 +19,7 @@
 .dials:has(.late, .bad) + .cause { margin-top: var(--beside); }
 .dial.bad { --level: var(--bad); --under: var(--bad-ground); }
 .dial:is(.late, .bad) { background: var(--under); box-shadow: 0 0 0 .25rem var(--under); }
-.dial:is(.late, .bad):is(:hover, [aria-pressed=true]) { box-shadow: 0 0 0 .25rem var(--under), 0 0 0 calc(.25rem + 1.5px) var(--level); }
+.dial:is(.late, .bad):is(:hover, [aria-current]) { box-shadow: 0 0 0 .25rem var(--under), 0 0 0 calc(.25rem + 1.5px) var(--level); }
 .dial:is(.late, .bad) > .value { color: var(--level); }
 #explain { position: absolute; z-index: 3; width: max-content; max-width: min(22rem, 100vw - 2rem); padding: var(--between); pointer-events: none; animation: appear .15s .2s backwards; }
 #explain > * + * { margin-top: var(--beside); }
