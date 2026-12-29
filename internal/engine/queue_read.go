@@ -104,18 +104,8 @@ func (r Repo) queueDetails(branch, head string) (*Queue, error) {
 		if req.Pull, err = r.queuePull(rep.Pulls, req.Branch, req.SHA); err != nil {
 			return nil, err
 		}
-		if !req.matchesLanding() {
-			continue
-		}
-		if !req.consolidated() {
-			if req.Stack, err = r.stackOf(u, rep.Pulls, *req); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		var summary StackSummary
-		if _, err := r.inspectStack(u, head, *req, rep.Pulls, &summary); err == nil && len(summary.Members) > 0 {
-			req.Stack = &summary
+		if req.Stack, err = r.stackOf(u, head, *req, rep.Pulls); err != nil {
+			return nil, err
 		}
 	}
 	q.nextSteps(branch)

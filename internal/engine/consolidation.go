@@ -61,98 +61,31 @@ func (q Request) consolidated() bool {
 	return q.Combines // a request read from a published report
 }
 
-// StackSummary is attached only when the pinned member PRs still match.
-type StackSummary struct {
-	Approval string      `json:"approval"` // pending, consolidated, or individual
-	Members  []StackPull `json:"members"`
-}
-
-type StackPull struct {
-	Branch   string `json:"branch"`
-	SHA      string `json:"sha"`
-	PR       int    `json:"pr"`
-	Base     string `json:"base"`
-	Title    string `json:"title"`
-	URL      string `json:"url"`
-	Approved bool   `json:"approved"`
-}
-
 // Approval covers the exact combined pull request or every original PR. Neither
 // overrides a draft, a change request, a stale head or an unrelated PR.
 func (l *lander) stackApproval(u *unlanded, head string, q Request) (*Verdict, error) {
 	return l.repo.inspectStack(u, head, q, l.report.Pulls, nil)
 }
 
-// The dashboard uses the same validation and review decisions as landing.
-// A stack that changed must never hide an independent review request.
-func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, summary *StackSummary) (*Verdict, error) {
-	hold := func(reason Reason, pull int, why string) (*Verdict, error) {
-		return &Verdict{Why: why, Reason: reason, Pull: pull}, nil
+// An approval of a separate landing PR can cover every member. Check the
+// exact reviews and original bases of all of them before allowing that.
+func exactStackReview(m adapter.StackMember, open adapter.Pull) (bool, *Verdict) {
+	if open.Into != m.Into || open.Head != m.Commit || !strings.EqualFold(open.URL, m.URL) {
+		return false, &Verdict{Reason: ReasonStackChanged, Why: fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number)}
 	}
-	if pulls == nil || pulls.Error != "" {
-		return hold(ReasonPullUnknown, 0, "waiting for current pull requests for the stack")
+	if open.Draft {
+		return false, &Verdict{Reason: ReasonDraft, Pull: m.Number, Why: fmt.Sprintf("pull request #%d is still a draft", m.Number)}
 	}
-	if err := r.checkCombined(q.landing, u.target, head); err != nil {
-		return hold(ReasonStackChanged, 0, err.Error())
-	}
-	landing := q.landing.Pull
-	all := append(slices.Clone(q.landing.Members), landing)
-	included := map[string]bool{}
-	var missing []string
-	var members []StackPull
-	combined := false
-	for _, m := range all {
-		open := pulls.Open[m.Branch]
-		if u.tips[m.Branch] != m.Commit {
-			return hold(ReasonStackChanged, 0, fmt.Sprintf("%s changed or landed after the stack was made ready", m.Branch))
+	approved := false
+	for _, review := range open.Reviews {
+		if review.Says == adapter.Changes {
+			return false, &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Reason: ReasonChangesRequested, Pull: m.Number, Refused: true}
 		}
-		if open.Number != m.Number || open.Into != m.Into || open.Head != m.Commit || !strings.EqualFold(open.URL, m.URL) {
-			return hold(ReasonStackChanged, 0, fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number))
-		}
-		included[m.Branch] = true
-		if open.Draft {
-			return hold(ReasonDraft, m.Number, fmt.Sprintf("pull request #%d is still a draft", m.Number))
-		}
-		approved := false
-		for _, review := range open.Reviews {
-			if review.Says == adapter.Changes {
-				return &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Reason: ReasonChangesRequested, Pull: m.Number, Refused: true}, nil
-			}
-			if review.Says == adapter.Approved && review.Commit == m.Commit {
-				approved = true
-			}
-		}
-		if m == landing {
-			combined = approved
-			continue
-		}
-		if summary != nil {
-			members = append(members, StackPull{m.Branch, m.Commit, m.Number, m.Into, open.Title, open.URL, approved})
-		}
-		if !approved {
-			missing = append(missing, fmt.Sprintf("#%d", m.Number))
+		if review.Says == adapter.Approved && review.Commit == m.Commit {
+			approved = true
 		}
 	}
-	for name, open := range pulls.Open {
-		if !included[name] && u.tips[name] != "" && u.has(q.SHA, name) {
-			return hold(ReasonStackChanged, open.Number, fmt.Sprintf("pull request #%d is included but missing from the stack", open.Number))
-		}
-	}
-	if summary != nil {
-		summary.Members = members
-		switch {
-		case combined:
-			summary.Approval = "consolidated"
-		case len(missing) == 0:
-			summary.Approval = "individual"
-		default:
-			summary.Approval = "pending"
-		}
-	}
-	if !combined && len(missing) > 0 {
-		return hold(ReasonNeedsApproval, landing.Number, fmt.Sprintf("pull request #%d needs approval for the whole stack, or approve %s individually", landing.Number, strings.Join(missing, ", ")))
-	}
-	return nil, nil
+	return approved, nil
 }
 
 // recentAnswer is how old an answer about pull requests may be when work lands.
