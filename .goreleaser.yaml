@@ -40,6 +40,10 @@ builds:
     main: ./adapters/trib-people-github
     binary: trib-people-github
   - <<: *common
+    id: trib-secrets-github
+    main: ./adapters/trib-secrets-github
+    binary: trib-secrets-github
+  - <<: *common
     id: trib-stacks-github
     main: ./adapters/trib-stacks-github
     binary: trib-stacks-github

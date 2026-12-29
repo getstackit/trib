@@ -15,7 +15,7 @@ can say that one branch builds on another, but not that something should land.
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
 | [Builds](#builds) | run this check on this commit | runs it on this machine or a worker | works, with GitHub Actions |
-| [Secrets](#secrets) | fetch one credential for a step | reads a variable on the machine | works, with your own programs |
+| [Secrets](#secrets) | fetch one credential for a step | reads a variable on the machine | works, with GitHub Apps and your own programs |
 | [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
 | [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
 | [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | works, with Railway |
@@ -99,6 +99,30 @@ The Go helper is `adapter.Secrets`. Exit with a nonzero status on failure.
 TRIB discards stderr and never quotes a failed reply in a job.
 Keep the provider and its credentials out of reach of the user running checks.
 A step that receives a credential can use or disclose it.
+
+### GitHub App tokens
+
+Install `trib-secrets-github` on the machine running the step. Set
+`TRIB_PROVIDER_GITHUB_APP_ID` to the App ID and `TRIB_PROVIDER_GITHUB_KEY_FILE`
+to the absolute path of its PEM key, readable only by the account running TRIB.
+Use a separate account for checks and worker steps. Install the App on the
+repositories it needs on GitHub.com and grant the required contents permissions.
+
+Each reference has the installation ID, repository ID and contents access
+(`read` or `write`). For a release and a Homebrew tap, give the step two names
+in `trib.yaml`, for example `secrets: [GITHUB_TOKEN, TAP_TOKEN]`.
+A standalone worker could have these rules in `TRIB_SECRETS_FILE`.
+
+<!-- not tested: machine policy for the GitHub App provider -->
+```yaml
+- {name: GITHUB_TOKEN, provider: github, ref: 123/456/write, steps: [publish]}
+- {name: TAP_TOKEN, provider: github, ref: 123/789/write, steps: [publish]}
+```
+
+Replace the example IDs with the real ones. Each request asks GitHub for
+[a token for one repository](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app).
+GitHub installation tokens expire after an hour. A long-running step needs to
+finish using its token before then. A new attempt asks for a new one.
 
 ## Stacks
 
