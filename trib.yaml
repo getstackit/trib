@@ -123,8 +123,9 @@ checks:
     if age > datetime.timedelta(minutes=3):
         sys.exit("The watcher has not reported in three minutes")
     PYTHON
-  # This can run again on a worker if Actions cannot answer. Only read public files.
+  # A fresh runner checks the public downloads and formula after publication.
   release-downloads:
+    runs_on: github
     run: script/check-release --published
     limit: 15m
 
