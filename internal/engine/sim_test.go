@@ -501,6 +501,11 @@ func (w *world) rightly(v Verdict) {
 			w.count("handed back because main never passed")
 		} else if w.quarantines && w.doubted(v.Time) {
 			w.count("handed back because main had failed from nothing")
+		} else if w.quarantines && slices.Equal(v.Checks, []string{"deep"}) && p.read(m[2]).fails("deep") != "" &&
+			w.deeper[w.setUp(p.repo.Dir, "rev-parse", string(v.Request)+"^1")] {
+			// Quarantine is only for what breaks the stage that all work has to pass. Main may well
+			// fail a check of a later stage, which the risk hook wanted for this work.
+			w.count("handed back because main failed a check that the risk hook added")
 		} else if w.quarantines {
 			w.unfair("%.8s was handed back because main was broken, in spite of the quarantine: %s", v.Request, v.Why)
 		}
