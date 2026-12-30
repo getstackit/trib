@@ -31,7 +31,7 @@ export default {
   }),
   together: () => snapshot((d, { soak, production, at }) => {
     checking(back(soak, 1, at(1)), at(0), running("soak", 74));
-    production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
+    production.environment.promotions.unshift({ id: "ship", why: "watcher is building", commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
   }),
   goingBack: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(8), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
   manyStages: () => busy((d, { fast, soak, staging, production, at }) => {

@@ -1,5 +1,5 @@
 // Lists what happened, newest first. trib says it in the same words as trib events does.
-import { activity, checkText, isBad, isCheck, namesLanding, outcome, problemEvent } from "./activity.js";
+import { activity, checkText, inProgress, isBad, isCheck, namesLanding, outcome, problemEvent } from "./activity.js";
 import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
@@ -278,13 +278,21 @@ function cleanupEntry(it) {
 }
 
 // entry draws something with its steps, which are there when people open it.
-function entry(it, spot) {
+function entry(it, spot, data) {
   if (it.of?.startsWith("run ")) return runEntry(it);
   if (it.of?.startsWith("request ")) return requestEntry(it, spot);
   if (it.of?.startsWith("cleanup ")) return cleanupEntry(it);
   if (about.run && !find && view.feed !== "all") return stepEntry(it.steps[0]);
-  if (it.steps.length === 1) return single(it.steps[0], spot);
-  const now = standing(it), d = el("details", "", said("summary", now, iconOf(now), colorOf(now), clock(it.steps[0]), `${it.steps.length} steps`), steps(it));
+  let now = it.steps.length === 1 ? it.steps[0] : standing(it);
+  // The adapter can move on without a new event. Keep the recorded words in
+  // All events, searches and the expanded steps.
+  if (it.of?.startsWith("promotion ") && now.kind === "promotion-changed" && inProgress(data, now)) {
+    const p = data.stages.find(s => s.name === now.stage).environment.promotions[0];
+    const text = [now.stage + ": deploying " + short(p.commit), p.by && "by " + p.by, p.why].filter(Boolean).join(" · ");
+    now = { ...now, text, url: p.url || now.url };
+  }
+  if (it.steps.length === 1) return single(now, spot);
+  const d = el("details", "", said("summary", now, iconOf(now), colorOf(now), clock(it.steps[0]), `${it.steps.length} steps`), steps(it));
   d.dataset.key = `event ${it.of}`;
   d.dataset.event = now.n;
   return el("li", colorOf(now), d, links(now), ...notesOf(it.steps, now), gone(now, spot));
@@ -299,7 +307,7 @@ function button(label, act) {
 
 // draw lists them. Spot has the number of the one that was picked, and whether what it is
 // about was found in the river.
-export function draw(spot) {
+export function draw(data, spot) {
   if (!events) return [problem ? el("p", "none", `Can’t get the events: ${problem} `, button("Try again", "again")) : el("p", "none", "Loading")];
   if (!events.length) return [el("p", "none", !complete ? "Loading" : find ? "Nothing that happened has those words."
     : Object.keys(about).length ? "Nothing has been written down about this." : "Nothing has been written down yet. trib watch does that.")];
@@ -307,7 +315,12 @@ export function draw(spot) {
   for (const it of entries()) {
     const day = new Date(it.steps[0].time).toDateString();
     if (days.at(-1)?.day !== day) days.push({ day, lines: [] });
-    days.at(-1).lines.push(entry(it, spot));
+    const row = entry(it, spot, data);
+    if (it.steps.some(e => inProgress(data, e))) {
+      row.classList.add("ongoing");
+      row.querySelector(".title").prepend(el("span", "unseen", "In progress, "));
+    }
+    days.at(-1).lines.push(row);
   }
   const name = day => day === new Date().toDateString() ? "Today"
     : new Date(day).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });

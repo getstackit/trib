@@ -9,6 +9,27 @@ export const isBad = e => failed.has(e.kind) || e.kind === "run-ended" && ["fail
 const attention = new Set(["work-held", "check-interrupted", "line-started", "landing-unstuck", "stage-unstuck", "settings-skipped", "settings-known", "queue-paused", "queue-resumed", "quarantine-ended", "commits-put-back"]);
 export const problemEvent = e => isBad(e) || attention.has(e.kind) || e.kind === "run-ended" && ["postponed", "interrupted"].includes(e.state);
 
+// A search or a page of history may omit the end of a run. Only mark starts
+// that still match the live report, including the particular try of a check.
+export function inProgress(data, e) {
+  const running = checks => checks?.some(c => c.name === e.check && c.state === "running"
+    && (!c.started || Date.parse(e.time) >= Date.parse(c.started))) ?? false;
+  if (e.run) {
+    const request = data.queue?.requests?.find(r => r.run === e.run && r.state === "checking");
+    if (!request) return false;
+    if (e.kind === "check-started") return running(request.among || request.ahead ? data.batchChecks?.[e.run] : data.queue.worker?.checks);
+    return e.kind === "run-started" || e.kind === "work-checking";
+  }
+  if (!e.stage) return false;
+  const stage = data.stages.find(s => s.name === e.stage);
+  if (e.kind === "promotion-changed") {
+    const p = stage?.environment?.promotions?.[0];
+    return e.state === "deploying" && p?.state === "deploying" && !p.ended && p.id === e.id && p.commit === e.commit;
+  }
+  if (stage?.state !== "checking" || stage.target !== e.commit) return false;
+  return e.kind === "stage-checking" || e.kind === "check-started" && running(stage.checks);
+}
+
 // Use the event fields directly. Text remains the fallback for unknown events.
 export function outcome(e) {
   switch (e.kind) {
