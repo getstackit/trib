@@ -16,9 +16,14 @@ import (
 	"testing"
 )
 
+// What trib keeps for itself. The commands and the page leave it out.
+var internalEvents = []string{"noted", "changes", "writers", "known"}
+
 // EVENTS.md lists every kind of event and every field of one, and none that is gone.
 func TestEventsAreDocumented(t *testing.T) {
 	kinds, fields := declaredEvents(t)
+	internal := func(name string) bool { return slices.Contains(internalEvents, name) }
+	kinds, fields = slices.DeleteFunc(kinds, internal), slices.DeleteFunc(fields, internal)
 	reasons := constants(t, "reasons.go")
 	text, err := os.ReadFile("../EVENTS.md")
 	if err != nil {
@@ -92,7 +97,7 @@ func TestEventsAreDocumented(t *testing.T) {
 	compare(t, "field", fields, fieldsHere)
 	compare(t, "reason", reasons, reasonsHere)
 	for _, field := range fields {
-		if !slices.Contains(used, field) && !slices.Contains([]string{"n", "time", "kind", "changes", "writers"}, field) {
+		if !slices.Contains(used, field) && !slices.Contains([]string{"n", "time", "kind"}, field) {
 			t.Errorf("EVENTS.md doesn't say which kinds have the field %q", field)
 		}
 	}
