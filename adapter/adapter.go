@@ -201,11 +201,24 @@ type DeployRequest struct {
 	With map[string]string `json:"with,omitempty"`
 }
 
+// DeployJob is work the deployment started outside the connected pool.
+// State is queued, running, passed, failed or skipped.
+type DeployJob struct {
+	Worker  string    `json:"worker"` // on-demand provider
+	Name    string    `json:"name"`
+	State   string    `json:"state"`
+	Step    string    `json:"step,omitempty"` // current step, or the one that failed
+	URL     string    `json:"url,omitempty"`
+	Started time.Time `json:"started,omitzero"`
+	Ended   time.Time `json:"ended,omitzero"`
+}
+
 // DeployAnswer is how far that has got.
 type DeployAnswer struct {
-	State string `json:"state"`         // Deploying, Deployed or Failed
-	Why   string `json:"why,omitempty"` // what it waits for, or why it failed
-	URL   string `json:"url,omitempty"` // where a person can follow it
+	Jobs  []DeployJob `json:"jobs,omitempty"`
+	State string      `json:"state"`         // Deploying, Deployed or Failed
+	Why   string      `json:"why,omitempty"` // what it waits for, or why it failed
+	URL   string      `json:"url,omitempty"` // where a person can follow it
 }
 
 const (

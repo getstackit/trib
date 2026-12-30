@@ -314,6 +314,9 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 	}
 	at := time.Now().UTC()
 	waited := at.Sub(*r.Began)
+	if err == nil {
+		now.Jobs = answer.Jobs
+	}
 	switch {
 	case err != nil:
 		now.Why = name + ": " + err.Error()
@@ -321,6 +324,7 @@ func (p *promoter) deployPart(ctx context.Context, name string, stage Stage, now
 			now.unknown(now.Why, at)
 		}
 	case answer.State == adapter.Failed:
+		now.URL = cmp.Or(answer.URL, now.URL)
 		now.end(PromotionStateFailed, name+": "+cmp.Or(answer.Why, "it failed"), at)
 	case answer.State == adapter.Deployed:
 		now.Started, now.Why, now.URL = true, "", cmp.Or(answer.URL, now.URL)

@@ -10,6 +10,8 @@ import (
 // OnDemandWorker is a destination for single-use workers. Its jobs don't
 // occupy places on connected machines or count towards their scaling.
 type OnDemandWorker struct {
+	Observed  bool       `json:"observed,omitempty"` // only seen through a deployment
+	Queued    []PoolJob  `json:"queued,omitempty"`
 	Name      string     `json:"name"`
 	Installed bool       `json:"installed"`
 	Jobs      []PoolJob  `json:"jobs,omitempty"`
@@ -105,4 +107,48 @@ func (p *Pool) onDemandStatus() (out []OnDemandWorker) {
 	}
 	slices.SortFunc(out, func(a, b OnDemandWorker) int { return strings.Compare(a.Name, b.Name) })
 	return out
+}
+
+// Merge the latest deployment reports into the reader's snapshot. A workflow
+// started by a tag doesn't go through Pool.Run or occupy connected capacity.
+func (s *PoolStatus) addDeploymentJobs(stages []StageSnapshot) {
+	for _, stage := range stages {
+		if stage.Environment == nil {
+			continue
+		}
+		for _, p := range stage.Environment.Promotions {
+			for _, j := range p.Jobs {
+				active := p.State == PromotionStateDeploying && p.Ended == nil
+				done := j.State == "passed" || j.State == "failed"
+				if j.Worker == "" || j.Name == "" || !done && (!active || j.State != "running" && j.State != "queued") {
+					continue
+				}
+				i := slices.IndexFunc(s.OnDemand, func(w OnDemandWorker) bool { return w.Name == j.Worker })
+				if i < 0 {
+					i = len(s.OnDemand)
+					s.OnDemand = append(s.OnDemand, OnDemandWorker{Name: j.Worker, Observed: true})
+				}
+				w := &s.OnDemand[i]
+				job := PoolJob{Check: CheckName(j.Name), Kind: StageName(stage.Name), Commit: p.Commit, Since: j.Started, Step: j.Step, URL: j.URL}
+				if job.Since.IsZero() {
+					job.Since = p.Accepted
+				}
+				switch j.State {
+				case "queued":
+					w.Queued = append(w.Queued, job)
+				case "running":
+					w.Jobs = append(w.Jobs, job)
+				default:
+					seconds := max(0, j.Ended.Sub(job.Since).Seconds())
+					w.Done = append(w.Done, PoolDone{PoolJob: job, State: CheckState(j.State), Seconds: seconds})
+				}
+			}
+		}
+	}
+	for i := range s.OnDemand {
+		w := &s.OnDemand[i]
+		finished := func(d PoolDone) time.Time { return d.Since.Add(time.Duration(d.Seconds * float64(time.Second))) }
+		slices.SortStableFunc(w.Done, func(a, b PoolDone) int { return finished(b).Compare(finished(a)) })
+		w.Done = w.Done[:min(len(w.Done), mostDone)]
+	}
 }

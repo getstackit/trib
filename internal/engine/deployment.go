@@ -27,6 +27,7 @@ func (p Promotion) observed(o deploymentObservation, at time.Time) Promotion {
 			p.unknown(p.Why, at)
 		}
 	} else {
+		p.Jobs = o.answer.Jobs
 		p.Started, p.URL, p.Why = true, o.answer.URL, o.answer.Why
 		switch {
 		case o.answer.State == adapter.Failed:

@@ -48,3 +48,36 @@ func TestDeploymentObservation(t *testing.T) {
 		})
 	}
 }
+
+func TestDeploymentJobsAppearBesideDispatchedChecks(t *testing.T) {
+	at := time.Unix(1234, 0)
+	p := Promotion{Commit: "tip", State: PromotionStateDeploying, Accepted: at}
+	answer := adapter.DeployAnswer{State: adapter.Deploying, Jobs: []adapter.DeployJob{
+		{Worker: "cloud", Name: "Install", State: "running", Step: "Verify", URL: "https://example/job", Started: at},
+		{Worker: "cloud", Name: "Build", State: "passed", Started: at, Ended: at.Add(time.Minute)},
+		{Worker: "cloud", Name: "Mac", State: "queued"},
+		{Worker: "other", Name: "Test", State: "failed", Started: at, Ended: at.Add(time.Second)},
+		{Worker: "other", Name: "Publish", State: "skipped"},
+	}}
+	now := p.observed(deploymentObservation{answer: answer}, at)
+	status := func() *PoolStatus {
+		s := &PoolStatus{OnDemand: []OnDemandWorker{{Name: "cloud", Installed: true, Jobs: []PoolJob{{Check: "test"}}, Done: []PoolDone{{Check: "previous", Since: at}}}}}
+		s.addDeploymentJobs([]StageSnapshot{{Name: "publish", Environment: &EnvironmentSnapshot{Promotions: []Promotion{now}}}})
+		return s
+	}
+	s := status()
+	if len(s.OnDemand) != 2 || len(s.Workers) != 0 || len(s.Waiting) != 0 {
+		t.Fatal(s)
+	}
+	w := s.OnDemand[0]
+	if !w.Installed || w.Observed || len(w.Jobs) != 2 || w.Jobs[1].Step != "Verify" || w.Jobs[1].Kind != "publish" || w.Jobs[1].URL != "https://example/job" || len(w.Queued) != 1 || len(w.Done) != 2 || w.Done[0].Check != "Build" || w.Done[0].Seconds != 60 {
+		t.Fatalf("%+v", w)
+	}
+	if other := s.OnDemand[1]; !other.Observed || len(other.Done) != 1 || other.Done[0].State != CheckStateFailed {
+		t.Fatal(other)
+	}
+	now.unknown("timed out", at)
+	if after := status().OnDemand[0]; len(after.Jobs) != 1 || len(after.Queued) != 0 {
+		t.Fatal(after)
+	}
+}
