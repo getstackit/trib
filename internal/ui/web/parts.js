@@ -102,7 +102,7 @@ function about(data, c, shown, said, stages = []) {
 }
 
 // reached draws how far a commit has got. The stage that somebody picked shows all of its checks.
-const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), state: s.state, text: s.text, bad: s.bad, checks: s.checks, proof: s.clean, whole: view.show === `stage ${s.name}`,
+const reached = (data, stages) => stagesOf(stages.map(s => ({ label: stageLabel(s), state: s.state, text: s.text, bad: s.bad, checks: s.checks, proof: s.clean, output: s.output, whole: view.show === `stage ${s.name}`,
   key: `checks ${s.name}`, open: view.unfold.has(`checks ${s.name}`),
   notes: (s.notes ?? []).filter(Boolean).map(n => n.startsWith(`${s.name}: `) ? n.slice(s.name.length + 2) : n) })), linkTo(data));
 

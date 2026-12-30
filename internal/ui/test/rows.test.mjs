@@ -66,5 +66,27 @@ test("a broken main says since when, what trib does and what is left for people"
   const known = facts(broken([{ check: "test", culprit: "c0", answer: "c0 broke it", began: now }]));
   assert.match(known.Trib, /says c0 broke it/);
   assert.match(known.You, /^Fix or revert c0\. Nothing lands until then\./);
-  assert.match(facts(broken([{ check: "test", answer: "nothing broke it" }])).You, /^Somebody has to look at it\./);
+  assert.match(facts(broken([{ check: "test", answer: "nothing broke it" }])).You, /^Find out why test fails, and land a fix\./);
+});
+
+test("a check that failed when it ran again says what to do, and leads to its output", () => {
+  const { headline } = page, time = new Date().toISOString();
+  const again = (clean, n = 1) => {
+    const stages = [stage("fast", 0), stage("soak", 0)];
+    stages[n].clean = { commit: "c0", time, passed: "c2", failed: [stages[n].name], ...clean };
+    const h = headline({ branch: "origin/main", commits: history(3), stages });
+    return { ...h, ...Object.fromEntries(h.facts.map(f => [f.about, `${f.first ?? ""} ${f.text ?? ""}`.trim()])) };
+  };
+  const changed = again({ changed: ["soak"], output: "seed 7" });
+  assert.equal(changed.title, "soak failed when checked again");
+  assert.match(changed.Trib, /no commit broke it, as it now fails on c2 too/);
+  assert.match(changed.You, /^Fix soak\. Look for a test that differs each time.* Work still lands\.$/);
+  assert.deepEqual(changed.show, { label: "What soak printed", to: "stage soak" });
+
+  const known = again({ culprits: { fast: "c1" } }, 0);
+  assert.match(known.Trib, /c1 broke it/);
+  assert.match(known.You, /^Fix or revert c1\. Until then/);
+  assert.equal(known.show, null);
+  // An older trib watch only has words.
+  assert.match(again({ broke: ["soak: already fails at c2"] }).Trib, /^says already fails at c2$/);
 });

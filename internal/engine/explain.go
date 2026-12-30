@@ -82,7 +82,11 @@ func (t *Trib) explanation(s *Snapshot) (*Explanation, error) {
 			gone = append(gone, out...)
 		}
 		if c := st.Clean; c != nil && len(c.Failed) > 0 {
-			e.Breaks = append(e.Breaks, Break{Kind: "leftovers", Stage: st.Name, Commit: c.Commit, Since: &c.Time, Why: c.String(),
+			culprit := ""
+			if len(c.Failed) == 1 {
+				culprit = c.Culprits[c.Failed[0]]
+			}
+			e.Breaks = append(e.Breaks, Break{Kind: "leftovers", Culprit: culprit, Stage: st.Name, Commit: c.Commit, Since: &c.Time, Why: c.String(),
 				Checks: brokenChecks(config, c.Failed), Output: c.Log, Found: c.Broke,
 				Reproduce: append([]string{"git worktree add --detach ../" + short(c.Commit) + " " + c.Commit, "cd ../" + short(c.Commit)}, commandsOf(config, c.Failed)...),
 				Next:      "Mend it on a branch, then run trib commit -clean and trib land."})

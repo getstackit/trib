@@ -163,7 +163,7 @@ func (e Event) String() string {
 	case StageUnstuck:
 		said = e.Stage + ": can be checked again"
 	case EvidenceDisproved:
-		said = fmt.Sprintf("%s: %s passed on %s, but not from nothing, so that evidence doesn't count any more", e.Stage, e.Check, short(e.Commit))
+		said = fmt.Sprintf("%s: %s passed on %s, but failed when run again in a fresh checkout, so that evidence doesn't count any more", e.Stage, e.Check, short(e.Commit))
 	case SearchStarted:
 		said = fmt.Sprintf("%s: looking for what broke %s among %s", e.Stage, e.Check, commits(e.Among))
 	case SearchAnswered:

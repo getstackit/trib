@@ -137,7 +137,7 @@ func TestBlameSparesABatchThatTheCheckCannotSee(t *testing.T) {
 	if err := f.run(); err == nil {
 		t.Fatal("it passed")
 	}
-	if out := f.out.String(); strings.Contains(out, "broken by") || !strings.Contains(out, "nothing in this batch broke it") {
+	if out := f.out.String(); strings.Contains(out, "broken by") || !strings.Contains(out, "none of the commits after it broke it") {
 		t.Errorf("blamed a commit that the check can't see:\n%s", out)
 	}
 }
@@ -347,6 +347,9 @@ stages: [{name: fast, checks: [web]}]
 		if len(s.Clean.Broke) != 1 || !strings.HasPrefix(s.Clean.Broke[0], "web: broken by "+short(bad)) {
 			t.Errorf("blamed %v, want %s", s.Clean.Broke, short(bad))
 		}
+		if s.Clean.Culprits["web"] != bad || len(s.Clean.Changed) > 0 {
+			t.Errorf("blamed %v, and says that %v changed", s.Clean.Culprits, s.Clean.Changed)
+		}
 
 		// From here on the check gets everything, on other machines too. Work that waits
 		// is no reason to go back to a commit that is broken as well.
@@ -361,7 +364,7 @@ stages: [{name: fast, checks: [web]}]
 		next := a.remoteMain()
 		eventually(t, "the next commit fails", func() bool { return a.see().State == "failed" })
 		eventually(t, "nobody is blamed for it", func() bool {
-			return strings.Contains(b.said(), "nothing in this batch broke it") || strings.Contains(b.said(), "already fails at")
+			return strings.Contains(b.said(), "already fails on")
 		})
 		if a.remoteMain() != next {
 			t.Errorf("main moved to %s", a.git("log", "-1", "--format=%B", a.remoteMain()))

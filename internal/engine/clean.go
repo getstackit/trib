@@ -22,6 +22,10 @@ type CleanCheck struct {
 	Time   time.Time `json:"time"`
 	Failed []string  `json:"failed,omitempty"` // until they pass from nothing on a newer commit
 	Broke  []string  `json:"broke,omitempty"`  // what the search for the cause of that found
+	// Culprits are the commits that broke those checks, for the checks where trib found one.
+	Culprits map[string]string `json:"culprits,omitempty"`
+	// Changed are the checks that now also fail on Passed, so no commit since then broke them.
+	Changed []string `json:"changed,omitempty"`
 	// Random says which checks gave different answers for the same files. Those aren't in Failed.
 	Random []string `json:"random,omitempty"`
 	Log    string   `json:"output,omitempty"` // the end of what those printed
@@ -86,13 +90,14 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				said := fmt.Sprintf("%s fails at random: it %s from nothing", withNames(c.name, before.tests, len(before.tests)), &n)
 				result.Random = append(result.Random, said)
 			}
-			var answer string
+			var answer, culprit string
+			var changed bool
 			if err == nil && !res.Passed() {
 				if res.Late == 0 && t.uncertain(c, &n) {
 					answer = fmt.Sprintf("inconclusive after %d runs. Every failing test also passed on these files. A fresh pass is required", n.runs)
 				} else {
 					var lacks bool
-					if lacks, answer, err = side.explain(ctx, c, last.Passed, p.target); lacks {
+					if lacks, changed, answer, culprit, err = side.explain(ctx, c, last.Passed, p.target); lacks {
 						lacking[c.name] = c.Asks()
 					}
 				}
@@ -110,6 +115,15 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				state = "failed"
 				result.Failed = append(result.Failed, c.name)
 				wrong = append(wrong, Disproof{Check: c.name, Key: c.key, Commit: p.target, Time: time.Now()})
+				if culprit != "" {
+					if result.Culprits == nil {
+						result.Culprits = map[string]string{}
+					}
+					result.Culprits[c.name] = culprit
+				}
+				if changed {
+					result.Changed = append(result.Changed, c.name)
+				}
 				if answer != "" {
 					result.Broke = append(result.Broke, c.name+": "+answer)
 				}
@@ -142,33 +156,45 @@ func (t *Trib) giveWay() {
 
 // explain looks into a check that fails from nothing with all files, on a commit that
 // had passed it. It says whether that is because the check declares less than it needs,
-// and what broke it since a commit on which it did pass, if there is one.
-func (t *Trib) explain(ctx context.Context, c plannedCheck, passed, target string) (lacks bool, answer string, err error) {
+// and what broke it since a commit on which it did pass, if there is one. If the same check
+// fails there now too, no commit did, and it has changed.
+func (t *Trib) explain(ctx context.Context, c plannedCheck, passed, target string) (lacks, changed bool, answer, culprit string, err error) {
 	if len(c.Files) > 0 && !c.all {
 		job, err := t.job(ctx, c, target)
 		if err != nil {
-			return false, "", err
+			return false, false, "", "", err
 		}
 		job.Aside = true
 		res, err := t.runForgiving(ctx, t.backend, c, job, io.Discard)
 		if err != nil {
-			return false, "", err
+			return false, false, "", "", err
 		}
 		lacks = job.Files != nil && res.Passed()
 	}
 	if passed == "" {
-		return lacks, "", nil
+		return lacks, false, "", "", nil
 	}
 	if on, err := t.repo.contains(target, passed); err != nil || !on {
-		return lacks, "", err
+		return lacks, false, "", "", err
 	}
 	out, err := t.repo.git("rev-list", "--first-parent", "--reverse", passed+".."+target)
 	if err != nil || out == "" {
-		return lacks, "", err
+		return lacks, false, "", "", err
 	}
 	c.all = true
-	answer, _, _, err = t.blameOne(ctx, strings.Fields(out), c, nil, 2, nil)
-	return lacks, answer, err
+	answer, culprit, settled, err := t.blameOne(ctx, strings.Fields(out), c, nil, 2, nil)
+	if err != nil || !settled || culprit != "" {
+		return lacks, false, answer, culprit, err
+	}
+	// A new check or command never passed there, so that it fails there says nothing.
+	config, err := t.repo.config(passed)
+	if err != nil {
+		return lacks, false, answer, "", err
+	}
+	if was, ok := config.Checks[c.name]; ok && was.Asks() == c.Asks() {
+		return lacks, true, fmt.Sprintf("now fails on %s too, which passed before, so no commit since then broke it", short(passed)), "", nil
+	}
+	return lacks, false, answer, "", nil
 }
 
 // ShortCheckWarning explains why a check now sees every file.
@@ -178,7 +204,7 @@ func ShortCheckWarning(check string) string {
 
 func (c CleanCheck) String() string {
 	if len(c.Failed) > 0 {
-		return fmt.Sprintf("%s passed at %s, but not when run from nothing with all files", strings.Join(c.Failed, ", "), short(c.Commit))
+		return fmt.Sprintf("%s passed on %s, but failed when run again in a fresh checkout with all files", strings.Join(c.Failed, ", "), short(c.Commit))
 	}
 	if len(c.Random) > 0 {
 		return fmt.Sprintf("%s was checked from nothing. %s", short(c.Commit), strings.Join(c.Random, ". "))
@@ -228,6 +254,9 @@ func (r *reporter) trust(check plannedCheck) {
 		}
 		c := *rep.Clean
 		c.Failed = slices.DeleteFunc(slices.Clone(c.Failed), func(name string) bool { return name == check.name })
+		c.Changed = slices.DeleteFunc(slices.Clone(c.Changed), func(name string) bool { return name == check.name })
+		c.Culprits = maps.Clone(c.Culprits)
+		delete(c.Culprits, check.name)
 		if len(c.Failed) == 0 {
 			c.Log, c.Broke = "", nil
 		}

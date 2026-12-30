@@ -2151,7 +2151,7 @@ somebody does something. A phone has short names for the dials:
   the ones before.
 - **Runs that landed:** of the last 10 runs in the last hour. Normal is 7 or more.
 - **Newest version:** how long work has landed since a commit last passed all that comes before the
-  last environment. Normal is up to 30 minutes.
+  first environment that waits for a person to promote it. Without one, it is the last environment. Normal is up to 30 minutes.
 
 What the checks usually take is the time of the slowest one that work needs to land, by the landings
 of the last seven days. trib needs three hours with landings to know it. Work that is held for an

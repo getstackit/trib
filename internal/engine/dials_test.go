@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getstackit/trib/internal/config"
 )
 
 // day makes up the events of a branch, by the minute.
@@ -180,6 +182,11 @@ func TestDialsShowThatNoVersionIsReady(t *testing.T) {
 		d.add(m+7, Event{Kind: StageFailed, Stage: "soak"})
 	}
 	wantDial(t, d.at(340)[DialReady], 42*60, 1800, 298, "soak failed 4 times")
+	// A stage that has passed since isn't why.
+	d.add(341, Event{Kind: StagePassed, Stage: "soak", Commit: "newer"})
+	if ready := d.at(342)[DialReady]; !ready.Off || strings.Contains(ready.Why, "failed") {
+		t.Errorf("blamed a failure that is over: %+v", ready)
+	}
 	// After a quiet night it counts from the first that landed.
 	d = humming()
 	d.hand(700, "morning")
@@ -268,6 +275,12 @@ func TestWhatIsUsual(t *testing.T) {
 
 func TestStagesBeforePeople(t *testing.T) {
 	c := &Config{Stages: []Stage{{Name: "fast"}, {Name: "soak"}, {Name: "staging", Environment: "s"}, {Name: "production", Environment: "p"}}}
+	if got := beforePeople(c); !slices.Equal(got, []string{"soak", "staging"}) {
+		t.Error(got)
+	}
+	// A release waits for people after production, which they promote as well.
+	c.Stages[2].Deploy, c.Stages[2].Automatic, c.Stages[3].Deploy = config.Names{"railway"}, true, config.Names{"railway"}
+	c.Stages = append(c.Stages, Stage{Name: "release", Environment: "r", Deploy: config.Names{"github-release"}})
 	if got := beforePeople(c); !slices.Equal(got, []string{"soak", "staging"}) {
 		t.Error(got)
 	}

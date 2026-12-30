@@ -433,7 +433,7 @@ func (c scene) stageFailed() *Cause {
 	if times > 1 {
 		what = fmt.Sprintf("%s failed %d times.", stage, times)
 	}
-	return &Cause{Kind: CauseStage, What: what, Do: "Look at what it printed, below. Mend that on the branch, or take out the change that broke it.", Show: "stage " + stage}
+	return &Cause{Kind: CauseStage, What: what, Do: "Look at what it printed, then land a fix or revert the change that broke it.", Show: "stage " + stage}
 }
 
 func (c scene) stageWaits() *Cause {

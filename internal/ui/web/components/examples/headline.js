@@ -9,6 +9,8 @@ export default {
     ["Broken", state(states.broken)],
     ["Broken, and the cause is known", state(states.found)],
     ["A later stage failed", state(states.stageFailed)],
+    ["Failed when checked again, by no commit", state(states.recheckFailed)],
+    ["Failed when checked again, and the cause is known", state(states.recheckFound)],
     ["Work waits long", state(states.slow)],
     ["Nothing lands", state(states.outage)],
     ["Trib watch is away", state(states.silent)],
