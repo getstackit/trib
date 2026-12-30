@@ -3,11 +3,11 @@ import { states } from "../samples.js";
 import { listed, opened } from "./tools.js";
 
 export default {
-  name: "Environments",
+  name: "Releases",
   about: "Where each version runs, what comes next and which checks it needs.",
   code: "environments.js",
   examples: [
-    ["Four environments", () => listed(environments.view(states.environments()))],
+    ["Four channels", () => listed(environments.view(states.environments()))],
     ["Publishing a version", () => listed(environments.view(states.publishing()))],
     ["Requirements", () => listed(opened("details", environments.view(states.environments())))],
     ["Deployment in progress", () => listed(environments.view(states.deploying()))],

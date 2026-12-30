@@ -103,7 +103,7 @@ const signs = {
   "commit-pushed": "commit", "commit-reverted": "returned", "commits-quarantined": "aside", "commits-put-back": "merged", "quarantine-ended": "passed", "branches-deleted": "removed",
   "line-stopped": "alert", "line-started": "started", "landing-stuck": "alert", "landing-unstuck": "started", "stage-stuck": "alert", "stage-unstuck": "started", "evidence-disproved": "alert",
   "stage-checking": "started", "stage-passed": "passed", "stage-failed": "failed", "check-started": "started", "check-passed": "passed", "check-failed": "failed", "check-skipped": "passed", "check-interrupted": "returned", "check-stopped": "removed",
-  "search-started": "search", "search-answered": "search", "environment-changed": "environments", "promotion-changed": "promoted", "hotfix-landed": "hotfix", "settings-skipped": "settings", "settings-known": "settings",
+  "search-started": "search", "search-answered": "search", "environment-changed": "releases", "promotion-changed": "promoted", "hotfix-landed": "hotfix", "settings-skipped": "settings", "settings-known": "settings",
 };
 const iconOf = e => e.kind === "run-ended" ? runIcon(e.state) : signs[e.kind];
 

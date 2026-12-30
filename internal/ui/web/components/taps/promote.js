@@ -10,7 +10,7 @@ const fileFocus = ["focus stays inside the file", () => $("code").querySelector(
 
 export const phone = [
   ["the line about promoting", "#offers .line", () => sheet() && text($("list")).includes("to production")],
-  ["All releases", "#list [data-show^=releases]", () => sheet() && text($("list")).includes("Releases to production")],
+  ["All releases", "#list [data-show^=releases]", () => sheet() && text($("list")).includes("production history")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
   fileFocus,
@@ -33,8 +33,8 @@ function hold() {
 }
 
 export const wide = [
-  ["Environments", "#sections [data-show=environments]", () => Boolean($("list").querySelector(".environment"))],
-  ["Releases", "#list .environment [data-show='releases production']", () => text($("list")).includes("Releases to production")],
+  ["Releases", "#sections [data-show=environments]", () => Boolean($("list").querySelector(".environment"))],
+  ["Production history", "#list .environment [data-show='releases production']", () => text($("list")).includes("production history")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
   fileFocus,
@@ -42,16 +42,16 @@ export const wide = [
   ["back", () => history.back(), () => !$("code").open && Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code again", "#list .piece[open] > [data-code]", drawn],
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
-  ["Environments from release history", "#parent", () => Boolean($("list").querySelector(".environment"))],
+  ["Releases from release history", "#parent", () => Boolean($("list").querySelector(".environment"))],
   ["Back to River", "#close", () => !$("list").querySelector(".environment")],
   ["Roll back", "#offers [data-show='rollback production']", () => text($("list")).includes("Roll back production") && $("list").querySelectorAll("[data-promote]").length === 2],
   ["Review going back", "#list .go[data-promote]", () => text($("list")).includes("Takes away 2 changes") && text($("list").querySelector("[data-do=sure]")) === "Roll back production"],
   ["Another version to go back to", "#list [data-show='rollback production']", () => location.pathname === "/rollback/production" && $("list").querySelectorAll(".go").length === 2],
-  ["Environments from rolling back", "#parent", () => Boolean($("list").querySelector(".environment"))],
+  ["Releases from rolling back", "#parent", () => Boolean($("list").querySelector(".environment"))],
   ["Back to River", "#close", () => !$("list").querySelector(".environment")],
 ];
 
-// It starts from Environments.
+// It starts from Releases.
 export const release = [
   ["River", "#close", () => !$("list").querySelector(".environment")],
   ["Review release", "#offers .go[data-promote]", () => text($("list")).includes("Review release to production")],

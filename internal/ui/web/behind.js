@@ -167,7 +167,7 @@ function guidance(d) {
 // A version can be ready for one destination while a newer one is still being checked.
 function versions(data, releases) {
   if (!data.stages.some(s => s.environment)) return null;
-  const all = el("button", "fold", "All environments");
+  const all = el("button", "fold", "All channels");
   all.type = "button";
   all.dataset.show = "environments";
   return part("Releases", "", ...releases.map(offeredShort), all);

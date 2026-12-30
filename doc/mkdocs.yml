@@ -86,7 +86,7 @@ plugins:
         Releases:
           - releasing.md: Which way to release fits, and approvals before it
           - release-script.md: Steps, secrets, versions, packages, waiting for a review
-          - stages.md: Environments, promoting, going back, hotfixes
+          - stages.md: Channels, promoting, going back, hotfixes
         Reference:
           - cli.md: Every command and flag
           - events.md: Every kind, field and reason of trib events -json

@@ -73,7 +73,7 @@ function drawWork(h, measured) {
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(data, spot));
-  // Keep a review and going back the same width as Environments. Its events are still available on request.
+  // Keep a review and going back the same width as Releases. Its events are still available on request.
   besides = !["promote", "rollback"].includes(looked.key) && Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
   sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);

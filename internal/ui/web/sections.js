@@ -13,7 +13,7 @@ const sections = [
   // It has its own place in the header, on every page.
   { name: "Inbox", has: /^needs$/, opens: () => null },
   { name: "History", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
-  { name: "Environments", has: /^(environments|promote|(releases|rollback) .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
+  { name: "Releases", has: /^(environments|promote|(releases|rollback) .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
   // What is off is what people want to know about.
   { name: "Speed", has: /^dial .+$/, opens: ({ measured }, show) => {
     if (show.startsWith("dial ")) return show;
@@ -40,7 +40,7 @@ export function sectionsFor(page, show, limit = 4) {
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
   });
-  // Inbox has its own place. At the narrowest widths, Environments goes under More too.
+  // Inbox has its own place. At the narrowest widths, Releases goes under More too.
   const primary = links.slice(0, limit).filter(Boolean), more = links.slice(limit).filter(Boolean);
   if (!page.mobile || primary.length + more.length <= limit) return { primary: [...primary, ...more], more: [], name: here.name };
   const button = el("button", "", "More", icon("down"));

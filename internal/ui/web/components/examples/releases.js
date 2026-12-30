@@ -10,8 +10,8 @@ const went = (more, open = ".none") => () => looking({}, async () => {
 });
 
 export default {
-  name: "Releases",
-  about: "What went to an environment, newest first, and what each promotion changed there. The black dot is what people use now.",
+  name: "History of a channel",
+  about: "What went to a channel, newest first, and what each promotion changed there. The black dot is what people use now.",
   code: "releases.js listOf",
   examples: [
     ["All", went()],

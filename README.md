@@ -21,7 +21,7 @@ TRIB tests it merged with the latest `main` and lands it, or sends it back with 
 - **One bad branch doesn't stop the rest.** Branches are tested together and land with a merge each. If a batch
   fails, TRIB tries smaller groups to find the one to send back.
 - **You see what needs a person.** The dashboard shows which approvals hold up other work, what failed and what
-  runs in each [environment](doc/src/stages.md). `trib status -json` has the same for agents.
+  runs in each [channel](doc/src/stages.md). `trib status -json` has the same for agents.
 
 ## Get started
 
