@@ -68,10 +68,15 @@ checks:
     mise: test:docs
     anywhere: true
     files: [mise.toml, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/*_test.go"]
+  # Does what the quickstart says. Changes to other tests can't break that.
+  quickstart:
+    mise: test:quickstart
+    anywhere: true
+    files: [go.mod, go.sum, mise.toml, script/with-engine, adapter, adapters/ci, internal, skills, doc/src/quickstart.md, "!internal/engine/*_test.go"]
   # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core
-    files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!internal/integration/inputs", "!adapters/trib-*/**", "!adapters/internal"]
+    files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!internal/integration/inputs", "!internal/integration/quickstart", "!adapters/trib-*/**", "!adapters/internal"]
     tests: junit.xml
     anywhere: true
   page:
@@ -136,7 +141,7 @@ checks:
 
 stages:
   - name: fast
-    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
+    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page]
   - name: soak
     checks: [soak, races]
   - name: staging
