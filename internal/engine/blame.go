@@ -273,7 +273,7 @@ func (t *Trib) blameOne(ctx context.Context, batch []string, c plannedCheck, fou
 			continue
 		}
 		if bad == 0 && round == 0 {
-			return fmt.Sprintf("already fails at %s, so nothing in this batch broke it", short(before)), "", true, nil
+			return fmt.Sprintf("already fails on %s, so none of the commits after it broke it", short(before)), "", true, nil
 		}
 		return fmt.Sprintf("no clear culprit, %s passed and then failed", short(before)), "", false, nil
 	}

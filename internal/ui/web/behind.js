@@ -173,6 +173,12 @@ function versions(data, releases) {
   return part("Releases", "", ...releases.map(offeredShort), all);
 }
 
+// untilPeople is where the first stage is that waits for a person, as for the dial.
+function untilPeople(stages) {
+  const asks = stages.findIndex(s => s.environment?.deploys && !s.environment.automatic);
+  return asks < 0 ? stages.findLastIndex(s => s.environment) : asks;
+}
+
 // onTheWay has what a version goes through before people can promote it. How long that takes is
 // with all the other checks.
 function onTheWay(stages) {
@@ -196,7 +202,7 @@ export function view(data, dial, releases, now = Date.now()) {
   const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
   const waits = past ? null : el("p", "none", answer.problem || "Loading");
   const all = { landing: () => [past && eachHour(past, now), past && withReview(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
-    first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [versions(data, releases), onTheWay(later.slice(0, later.findLastIndex(s => s.environment))), ...outages(later)] };
+    first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [versions(data, releases), onTheWay(later.slice(0, untilPeople(later))), ...outages(later)] };
   return [top, guidance(d), dial === "ready" ? null : waits, ...all[dial](), about].filter(Boolean);
 }
 

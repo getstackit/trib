@@ -564,7 +564,7 @@ func (t *Trib) lookFor(m *Manifest, config *Config, stage Stage, reports map[str
 		}
 		rep := reports[s.Name]
 		if rep.Clean != nil && len(rep.Clean.Failed) > 0 {
-			say("%s failed when it was last run from nothing, on %s.", strings.Join(rep.Clean.Failed, " and "), short(rep.Clean.Commit))
+			say("%s failed when it was last run in a fresh checkout, on %s.", strings.Join(rep.Clean.Failed, " and "), short(rep.Clean.Commit))
 		}
 		if s.Environment != "" && rep.Error != "" {
 			say("%s can't be checked right now: %s", s.Name, rep.Error)

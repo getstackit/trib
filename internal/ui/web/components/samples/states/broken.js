@@ -31,6 +31,15 @@ const broken = {
     soak.outages = [{ commit: at(0), checks: ["soak"], began: minutes(5) }];
     soak.searches = [{ check: "soak", among: 4 }];
   }),
+  // Soak passed, and failed when it ran again in a fresh checkout. The last commit to pass that fails now too.
+  recheckFailed: () => snapshot((d, { soak, at }) => {
+    soak.clean = { commit: at(0), time: minutes(27), failed: ["soak"], passed: at(4), changed: ["soak"], broke: [`soak: now fails on ${at(4).slice(0, 8)} too, which passed before, so no commit since then broke it`],
+      output: "--- FAIL: TestCartsSettle (71.2s)\n    settle_test.go:310: seed 202612301100: 2 carts never settled" };
+  }),
+  recheckFound: () => snapshot((d, { fast, at }) => {
+    fast.clean = { commit: at(0), time: minutes(27), failed: ["test"], passed: at(4), culprits: { test: at(2) }, broke: [`test: broken by ${at(2).slice(0, 8)}`],
+      output: "--- FAIL: TestCart (0.31s)\n    cart_test.go:42: got 3, want 4" };
+  }),
   // Trib looks for what broke soak while it checks a newer commit there.
   triaging: () => snapshot((d, { soak, staging, production, at }) => {
     for (const stage of [soak, staging, production]) back(stage, 6, at(6));

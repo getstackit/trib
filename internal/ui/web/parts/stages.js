@@ -41,7 +41,8 @@ const provenOf = sum => {
 const marks = { passed: "passed", checking: "running", waiting: "waiting" };
 
 // stagesOf takes for each stage its label, how it is, what it says and its checks. Notes are news about
-// it, and proof is what is only said beside its checks. Of a whole one all checks show. LinkOf gives
+// it, and proof is what is only said beside its checks. Of a whole one all checks show, and the
+// output of those that failed. LinkOf gives
 // the address of a commit.
 export const stagesOf = (stages, linkOf) => el("ul", "stages", ...stages.map(s => {
   const sum = sumOf(s.checks ?? []), state = marks[s.state] ?? "failed";
@@ -49,5 +50,6 @@ export const stagesOf = (stages, linkOf) => el("ul", "stages", ...stages.map(s =
     el("div", "", el("div", `says ${state}`, el("span", "", mark(state), s.text), sum.passed.length ? count(sum, s) : null, provenOf(sum)),
       sum.loud.length ? el("ul", "checks", ...sum.loud.map(c => check(c))) : null,
       ...s.notes.map(n => el("p", s.bad ? "why trouble" : "detail", n)),
+      s.whole && s.output ? el("pre", "", s.output) : null,
       sum.passed.length && (s.whole || s.open) ? [proofs(sum, linkOf), s.proof ? el("p", "detail", s.proof) : null] : null));
 }));

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -149,5 +150,34 @@ func TestACleanCheckWithAlternatingFailuresNeedsAFreshPass(t *testing.T) {
 	_, c, out := verifyClean(t, a, b, 1)
 	if c.Passed != "" || len(c.Failed) != 1 || len(c.Broke) != 1 || !strings.Contains(c.Broke[0], "inconclusive") || len(a.reported().Disproved) != 1 {
 		t.Fatalf("%+v\n%s", c, out)
+	}
+}
+
+func TestACleanCheckSaysThatNoCommitBrokeIt(t *testing.T) {
+	a, b := twoMachines(t)
+	outage := a.log + ".outage"
+	a.check("test ! -e " + outage)
+	a.git("push", "-q", "origin", "main")
+	if err := b.run(); err != nil {
+		t.Fatal(err)
+	}
+	b.schedule.interval = time.Millisecond
+	stop := b.watch()
+	first := a.git("rev-parse", "main")
+	eventually(t, "it passes in a fresh checkout", func() bool { c := a.see().Clean; return c != nil && c.Passed == first })
+	stop()
+	a.push("one")
+	if err := b.run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outage, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stop = b.watch()
+	var c *CleanCheck
+	eventually(t, "it fails there", func() bool { c = a.see().Clean; return len(c.Failed) == 1 })
+	stop()
+	if len(c.Changed) != 1 || len(c.Culprits) > 0 || len(c.Broke) != 1 || !strings.Contains(c.Broke[0], "now fails on "+short(first)+" too") {
+		t.Errorf("found %+v", c)
 	}
 }

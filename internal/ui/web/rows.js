@@ -58,13 +58,33 @@ function blame(s, title, goes, unharmed) {
   const sure = found.filter(q => q.culprit), left = sure.filter(q => !q.fix || q.fix.startsWith("not ")), names = [...new Set(left.map(q => short(q.culprit)))];
   const retried = o && !all.length && s.state !== "failed";
   const you = open.length || !all.length ? { first: "Nothing to do yet." } : left.length ? { first: `Fix or revert ${list(names)}.`, text: goes }
-    : sure.length ? { first: "Nothing to do yet." } : { first: "Somebody has to look at it.", text: goes };
+    : sure.length ? { first: "Nothing to do yet." } : { first: `Find out why ${list([...new Set(found.map(q => q.check))])} ${found.length > 1 ? "fail" : "fails"}, and land a fix.`, text: goes };
   return { title, bad: true, text: "", facts: [
     { about: "Broken", text: [lasts, among > 1 ? `since one of ${plural(among)}` : ""].filter(Boolean).join(", ") || "since the last check" },
     { about: "Trib", text: open.length ? among > 1 ? "is testing them to find which one" : "is finding out what broke it" : found.length ? `says ${found.map(q => `${found.length > 1 ? `${q.check}: ` : ""}${q.answer}${q.fix ? `, ${q.fix}` : ""}`).join("\n")}`
       : retried ? o.commit === s.target ? "is trying again, in case it was a fluke" : "is checking what came after it" : "doesn’t know yet what broke it" },
     { about: "You", first: you.first, text: [you.text, unharmed].filter(Boolean).join(" ") }] };
 }
+
+// recheck says what to do about checks that had passed, and failed when they ran once more in a
+// fresh checkout. An older trib watch only says what it found in words.
+function recheck(s, goes) {
+  const { failed, commit, time, passed, culprits = {}, changed = [], broke = [] } = s.clean, one = failed.length === 1;
+  const names = [...new Set(failed.map(c => culprits[c]).filter(Boolean))].map(short), left = failed.filter(c => !culprits[c]), undeclared = failed.filter(c => s.short?.includes(c));
+  const found = failed.map(c => [c, culprits[c] ? `${short(culprits[c])} broke it` : changed.includes(c) ? `no commit broke it, as it now fails on ${short(passed)} too, which passed before`
+    : broke.find(b => b.startsWith(`${c}: `))?.slice(c.length + 2)]).filter(([, says]) => says).map(([c, says]) => one ? says : `${c}: ${says}`);
+  return { title: `${list(failed)} failed when checked again`, bad: true, text: "", facts: [
+    { about: "Broken", text: `${list(failed)} passed on ${short(commit)}, then failed there ${age(since(time))} ago in a fresh checkout` },
+    { about: "Trib", text: found.length ? `says ${found.join("\n")}` : "doesn’t know yet what broke it" },
+    { about: "You", first: [names.length ? `Fix or revert ${list(names)}.` : "", left.length ? `Fix ${list(left)}.` : ""].filter(Boolean).join(" "),
+      text: [left.length && left.every(c => changed.includes(c)) ? "Look for a test that differs each time, or something it needs outside the repository." : "",
+        undeclared.length ? `List all files that ${list(undeclared)} ${undeclared.length > 1 ? "need" : "needs"} in trib.yaml.` : "", goes].filter(Boolean).join(" ") }], show: printed(s) };
+}
+
+// outputOf is the end of what a stage's checks printed when they failed, as far as trib knows.
+export const outputOf = s => s.clean?.failed?.length ? s.clean.output : s.state === "failed" ? outage(s)?.output : "";
+// printed leads to that.
+const printed = s => outputOf(s) ? { label: `What ${s.clean?.failed?.length ? list(s.clean.failed) : list(failing(s)) || s.name} printed`, to: `stage ${s.name}` } : null;
 
 // pause says what a person has paused. Nothing is wrong then, so it isn't bad.
 function pause(q) {
@@ -105,9 +125,9 @@ export function headline(data) {
   if (gate?.state === "failed") return blame(gate, `${list(failing(gate)) || gate.name} failed on ${name}`, "Nothing lands until then.", unharmed);
   if (gate && outage(gate) && gate.behind) return blame(gate, `${list(outage(gate).checks)} failed on ${name}`, "", unharmed);
   const later = data.stages.find(s => s.state === "failed" && s.name !== gate?.name);
-  if (later) return blame(later, later.environment ? `${later.name} is failing ${list(failing(later))}` : `${list(failing(later))} failed on ${name}`, "Work still lands.", unharmed);
+  if (later) return { ...blame(later, later.environment ? `${later.name} is failing ${list(failing(later))}` : `${list(failing(later))} failed on ${name}`, "Work still lands.", unharmed), show: printed(later) };
   const unclean = data.stages.find(s => s.clean?.failed?.length);
-  if (unclean) return say(`${list(unclean.clean.failed)} passed on ${name}, but not when checked again from nothing`, true, why(unclean));
+  if (unclean) return recheck(unclean, unclean.name === gate?.name ? "Until then, work has to pass in a fresh checkout to land." : "Work still lands.");
   const paused = pause(q);
   if (paused) return paused;
   if (quarantine) return say("Work can land again", false,
@@ -136,7 +156,7 @@ const lacks = check => `${check} needs files that it doesn’t declare, so it ge
 // why says what stands in a stage's way.
 export function why(s) {
   if (s.state === "stuck") return s.error;
-  if (s.clean?.failed?.length) return `${list(s.clean.failed)} passed at ${short(s.clean.commit)}, but not when run from nothing with all files.${(s.clean.broke ?? []).map(b => `\n${b}`).join("")}${(s.short ?? []).map(c => `\n${lacks(c)}`).join("")}`;
+  if (s.clean?.failed?.length) return `${list(s.clean.failed)} passed on ${short(s.clean.commit)}, but failed when run again in a fresh checkout.${(s.clean.broke ?? []).map(b => `\n${b}`).join("")}${(s.short ?? []).map(c => `\n${lacks(c)}`).join("")}`;
   if (s.waiting) return `Waiting, because ${s.waiting}.`;
   if (s.state === "quiet") return `Nothing has been heard for ${age(since(s.updated))}, so trib watch may have stopped.`;
   return (s.searches ?? []).map(q => q.answer
@@ -217,7 +237,7 @@ function tagOf(s, n, data) {
     return data.commits[i]?.sha === s.clean.commit ? `${random ? "Was checked" : "Also passed"} from nothing ${ago}.`
       : `${short(s.clean.commit)} ${random ? "was checked" : "also passed"} from nothing ${ago}.`;
   };
-  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, state: "passed", checks: s.checks, clean: clean(i), ...more,
+  const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, state: "passed", checks: s.checks, clean: clean(i), output: outputOf(s), ...more,
     text: text + (i >= data.commits.length && (e ? e.running : s.tagged) ? `, ${plural(i)} back` : "") });
   if (!e) {
     if (!s.tagged) return tag(Infinity, "nothing has passed yet");

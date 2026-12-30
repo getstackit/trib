@@ -768,7 +768,7 @@ func TestBlameDoesNotAccuseWhenTheCheckIsAtFault(t *testing.T) {
 		if err := f.run(); !errors.Is(err, ErrChecksFailed) {
 			t.Fatal(err)
 		}
-		if out := f.out.String(); !strings.Contains(out, "new: already fails at") {
+		if out := f.out.String(); !strings.Contains(out, "new: already fails on") {
 			t.Errorf("want already fails:\n%s", out)
 		}
 	})

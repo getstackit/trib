@@ -146,6 +146,9 @@ func writeClean(out io.Writer, s engine.StageSnapshot) {
 		for _, line := range s.Clean.Broke {
 			fmt.Fprintf(out, "  %s\n", line)
 		}
+		if len(s.Clean.Failed) > 0 {
+			fmt.Fprintln(out, "  trib explain has the output and how to reproduce it")
+		}
 	}
 	for _, name := range s.Short {
 		fmt.Fprintf(out, "  %s\n", engine.ShortCheckWarning(name))

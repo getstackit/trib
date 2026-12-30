@@ -275,6 +275,12 @@ for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventL
   show(to);
   if (!mobile.matches) window.scrollTo(0, 0);
 });
+$("state").addEventListener("click", e => {
+  const to = e.target.closest("[data-show]")?.dataset.show;
+  if (!to) return;
+  show(to);
+  revealRow();
+});
 $("dials").addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to) return;

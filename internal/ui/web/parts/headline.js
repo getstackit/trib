@@ -3,7 +3,15 @@ import { say } from "./causes.js";
 import { el } from "../words.js";
 
 // headline takes a title and a text, with what to do next if that is known, or facts instead of that. A fact says who or what it is
-// about, and may begin with something that people shouldn't miss.
-export const headline = ({ title, text, next, facts }) => [title ? el("h2", "", title) : null,
+// about, and may begin with something that people shouldn't miss. Show is a view that has more.
+export const headline = ({ title, text, next, facts, show }) => [title ? el("h2", "", title) : null,
   facts ? el("dl", "facts", ...facts.flatMap(f => [el("dt", "", f.about), el("dd", "", f.first ? el("b", "", f.first) : null, f.first && f.text ? " " : null, f.text)])) : text ? el("p", "", text) : null,
-  next ? el("p", "detail", ...say(next)) : null];
+  next ? el("p", "detail", ...say(next)) : null, show ? leads(show) : null];
+
+function leads({ label, to }) {
+  const b = el("button", "fold", label);
+  b.type = "button";
+  b.dataset.show = to;
+  b.dataset.key = "headline";
+  return b;
+}

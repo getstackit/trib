@@ -124,7 +124,7 @@ type flow struct {
 	ready   []time.Time                // a commit passed all that it needs before people can promote it
 	paused  bool                       // by a person, so nothing is waiting for trib
 	stuck   []Event
-	broke   []Event // stages that failed
+	broke   []Event // stages that failed, and haven't passed since
 }
 
 // flowOf goes through events, oldest first. The commits that passed all of the stages in
@@ -238,6 +238,8 @@ func flowOf(events []Event, before []string) *flow {
 				f.slowest[e.Check] = append(f.slowest[e.Check], measured{e.Time, d})
 			}
 		case StagePassed:
+			// It is over, so it isn't why anything waits now.
+			f.broke = slices.DeleteFunc(f.broke, func(b Event) bool { return b.Stage == e.Stage })
 			if !slices.Contains(before, e.Stage) {
 				break
 			}
@@ -595,15 +597,21 @@ func (t *Trib) Status(ctx context.Context, branch string) (*Snapshot, error) {
 }
 
 // beforePeople names the stages that a commit goes through once it is on the branch, until
-// it can go to the environment that people use, which is the last.
+// it waits for a person. That is at the first environment that trib deploys only when asked, or
+// at the last one if trib deploys none. What comes after that waits for people, not for trib.
 func beforePeople(config *Config) (names []string) {
-	for i, stage := range slices.Backward(config.Stages) {
-		if i > 0 && stage.Environment != "" {
-			for _, s := range config.Stages[1:i] {
-				names = append(names, s.Name)
-			}
+	last := -1
+	for i, stage := range config.Stages {
+		if i == 0 || stage.Environment == "" {
+			continue
+		}
+		last = i
+		if stage.Deploys() && !stage.Automatic {
 			break
 		}
+	}
+	for i := 1; i < last; i++ {
+		names = append(names, config.Stages[i].Name)
 	}
 	return names
 }

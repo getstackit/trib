@@ -7,6 +7,7 @@
 #state:not(.bad) p { color: var(--quiet); }
 #state.bad h2 { color: var(--bad); }
 #state code { white-space: nowrap; }
+#state .fold { margin-top: var(--between); }
 #tracking:not(:empty) { display: flex; flex-wrap: wrap; gap: 0 var(--around); align-items: center; padding: .375rem .75rem; background: var(--shoal); border-radius: var(--round); margin-top: var(--between); }
 #tracking .fold:first-child { margin-right: auto; text-align: left; overflow-wrap: anywhere; }
 /* Keep the start of the river in sight below this and the search on a phone. */
