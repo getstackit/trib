@@ -77,6 +77,10 @@ run = "go test -vet=off ./doc"
 description = "Check that trib.yaml gives each check the files that its Go packages need"
 run = "go test -vet=off ./internal/integration/inputs"
 
+[tasks."test:quickstart"]
+description = "Run the commands of the quickstart in an empty folder"
+run = "script/with-engine imported go test -vet=off ./internal/integration/quickstart"
+
 [tasks."test:projects"]
 description = "Check that this version can read trib.yaml of the other projects that production serves"
 # go run would hide the exit status that asks trib to try again later.
@@ -99,7 +103,7 @@ uv run --quiet --locked mkdocs build --strict # with --quiet it would miss broke
 description = "Test every Go package outside the engine shards and adapters"
 run = '''
 all=$(go list ./...) || exit 1
-packages=$(printf '%s\n' "$all" | grep -Ev '^github\.com/getstackit/trib/(internal/engine$|adapters(/|$))')
+packages=$(printf '%s\n' "$all" | grep -Ev '^github\.com/getstackit/trib/(internal/engine$|internal/integration/quickstart$|adapters(/|$))')
 test -n "$packages" && script/with-engine imported go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off $packages
 '''
 

@@ -36,8 +36,9 @@ var packagesOf = map[string][]string{
 	"soak":            {"./internal/engine"},
 	"test-adapters":   {"./adapters/..."},
 	"events-doc":      {"./doc"},
+	"quickstart":      {"./internal/integration/quickstart"},
 	"page":            {"./internal/ui/design"},
-	"test-packages":   {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs"},
+	"test-packages":   {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs", "!./internal/integration/quickstart"},
 }
 
 type goPackage struct {
