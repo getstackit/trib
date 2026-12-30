@@ -23,21 +23,20 @@ const root = "../../.."
 // packagesOf says which packages a check builds and tests. A check with files of its own has to
 // be here, even if it has none.
 var packagesOf = map[string][]string{
-	"format":            nil,
-	"docs":              nil,
-	"inputs":            {"./internal/integration/inputs"},
-	"static-analysis":   {"./..."},
-	"test":              {"./internal/engine"},
-	"test-2":            {"./internal/engine"},
-	"test-3":            {"./internal/engine"},
-	"test-4":            {"./internal/engine"},
-	"races":             {"./internal/engine"},
-	"soak":              {"./internal/engine"},
-	"release-rehearsal": {"./apps/trib", "./adapters/..."},
-	"test-adapters":     {"./adapters/..."},
-	"events-doc":        {"./doc"},
-	"page":              {"./internal/ui/design"},
-	"test-packages":     {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs"},
+	"format":          nil,
+	"docs":            nil,
+	"inputs":          {"./internal/integration/inputs"},
+	"static-analysis": {"./..."},
+	"test":            {"./internal/engine"},
+	"test-2":          {"./internal/engine"},
+	"test-3":          {"./internal/engine"},
+	"test-4":          {"./internal/engine"},
+	"races":           {"./internal/engine"},
+	"soak":            {"./internal/engine"},
+	"test-adapters":   {"./adapters/..."},
+	"events-doc":      {"./doc"},
+	"page":            {"./internal/ui/design"},
+	"test-packages":   {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs"},
 }
 
 type goPackage struct {
