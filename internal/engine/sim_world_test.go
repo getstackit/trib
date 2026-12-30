@@ -1196,3 +1196,35 @@ func TestWhenHandingBackForABrokenMainIsFair(t *testing.T) {
 		}
 	}
 }
+
+func TestHandingBackForACheckThatTheRiskHookAddedIsFair(t *testing.T) {
+	passed := time.Now()
+	f := newFixture(t)
+	work := f.git("rev-parse", "HEAD")
+	f.git("commit", "-q", "--allow-empty", "-m", "the request, with the work as its parent")
+	request := f.git("rev-parse", "HEAD")
+	good, bad := newCode(), newCode()
+	bad["src/a/one"] = append(bad["src/a/one"], "slowbug x")
+	for _, tc := range []struct {
+		name  string
+		asked bool
+		check string
+		main  code
+		fair  bool
+	}{
+		{"main fails it", true, "deep", bad, true},
+		{"main passes it", true, "deep", good, false},
+		{"nobody asked for it", false, "deep", bad, false},
+		{"another check failed", true, "a", bad, false},
+	} {
+		w := &world{quarantines: true, seen: map[string]int{}, start: passed,
+			moves:  []move{{ref: "refs/tags/confidence/fast", at: passed}},
+			deeper: map[string]bool{work: tc.asked}, codes: map[string]code{"31eef342": tc.main}}
+		w.judge = &party{world: w, repo: f.repo}
+		w.rightly(Verdict{Request: RequestID(request), Time: passed.Add(time.Minute), Checks: []string{tc.check},
+			Why: tc.check + " failed once merged with main at 31eef342, where " + tc.check + " fails without this work too"})
+		if fair := len(w.wrong) == 0; fair != tc.fair {
+			t.Errorf("%s: fair = %v, want %v: %v", tc.name, fair, tc.fair, w.wrong)
+		}
+	}
+}
