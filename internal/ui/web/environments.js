@@ -1,5 +1,6 @@
 // Only deployments get a row. Stages between them are requirements for the next
 // destination. The watcher decides which commit qualifies, even after a rollback.
+import { deploymentJobs, last, waiting } from "./deployment.js";
 import { runsHotfix } from "./hotfixes.js";
 import { more, releasesButton } from "./lists.js";
 import { checksOf } from "./parts/checks.js";
@@ -42,7 +43,7 @@ function waits(h) {
   return el("p", "why", `A deployment of ${short(h.commit)} for ${h.service}, which trib didn’t start, waits for a person’s approval. `, see);
 }
 
-function destination({ stage: s, requires, offer: o }) {
+function destination(data, { stage: s, requires, offer: o }) {
   const e = s.environment;
   const live = e.running ? `${s.state === "stuck" ? "Last seen" : runsHotfix(s) ? "Running hotfix" : "Running"} ${short(e.running)}` : "Running version unknown";
   const tagged = s.tagged && s.tagged !== e.running ? `Newest pass ${short(s.tagged)}` : "";
@@ -60,10 +61,11 @@ function destination({ stage: s, requires, offer: o }) {
       e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Review restoring ${short(e.strays[0].wants)}`), o, e.strays[0].wants, "back") : null,
       ...(e.held ?? []).map(waits),
       o.news ? el("p", "why", o.news) : null,
+      o.news && !waiting(data, s.name) ? deploymentJobs(last(e)) : null,
       o.caution ? el("p", "caution", o.caution) : null,
       ...candidates(o, true),
       o.rest ? el("p", "detail", o.rest) : null,
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, other)));
 }
 
-export const view = data => [el("h2", "", "Environments"), ...destinations(data).map(destination)];
+export const view = data => [el("h2", "", "Environments"), ...destinations(data).map(d => destination(data, d))];

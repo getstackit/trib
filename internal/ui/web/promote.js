@@ -1,6 +1,6 @@
 // Shows what a promotion would change and lets a person decide. What it shows comes from
 // manifest.json, and is about one commit, whatever becomes ready in the meantime.
-import { going, last, underWay, waiting } from "./deployment.js";
+import { deploymentJobs, going, last, underWay, waiting } from "./deployment.js";
 import { held, lacking } from "./offers.js";
 import { below } from "./address.js";
 import { more, releasesButton } from "./lists.js";
@@ -217,7 +217,9 @@ export function view(data) {
     ...(told.length ? [el("h3", "part", "About this hotfix"), ...told.map(f => answersOf(f, told.length > 1))] : []),
     ...(look.length ? [el("h3", "part", "Review before promoting"), el("ul", "look", ...look.map(l => el("li", "", l)))] : []),
     missingProof(m, gaps),
-    busy ? el("p", "why", busy, " ", follow) : null, error, decide(data, m),
+    busy ? el("p", "why", busy, " ", follow) : null,
+    p?.commit === m.to.sha && !waiting(data, m.stage) ? deploymentJobs(p) : null,
+    error, decide(data, m),
     later ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null,
     ...(m.changes.length ? [el("h3", "part", m.back ? "It would take away" : "It would bring"), ...m.changes.map(c => change(c)),
       m.from && m.from !== m.to.sha ? opens(`${m.from}..${m.to.sha}`, "View all code") : null] : [])];

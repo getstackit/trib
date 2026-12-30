@@ -18,6 +18,7 @@ export default {
     ["One opened", went({}, "[data-key='release p7']")],
     ["Went back, and a hotfix", went({ older: 0 }, "[data-key='release p4'], [data-key='release p5']")],
     ["It failed, or can’t be told", went({ older: 0 }, "[data-key='release p6'], [data-key='release p1']")],
+    ["A job failed", went({ older: 0 }, "[data-key='release p6']")],
     ["None yet", went({ older: 0, releases: [] })],
   ],
 };

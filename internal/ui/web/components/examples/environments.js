@@ -8,6 +8,7 @@ export default {
   code: "environments.js",
   examples: [
     ["Four environments", () => listed(environments.view(states.environments()))],
+    ["Publishing a version", () => listed(environments.view(states.publishing()))],
     ["Requirements", () => listed(opened("details", environments.view(states.environments())))],
     ["Deployment in progress", () => listed(environments.view(states.deploying()))],
     ["A service differs and staging stopped answering", () => listed(environments.view(states.drift()))],

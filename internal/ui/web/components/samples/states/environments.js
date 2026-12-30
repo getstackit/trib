@@ -21,6 +21,14 @@ export default {
   versioned: () => snapshot((d, { production }) => { production.environment.asks = ["version", "release_train"]; }),
   nothingReady: () => snapshot((d, { soak, production, at }) => { back(soak, 5, at(5)); checking(soak, at(0), running("soak", 74)); Object.assign(production.environment, { ready: "", newer: 0 }); }),
   deploying: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
+  publishing: () => snapshot((d, { production, at }) => {
+    const job = (name, state, more) => ({ name, state, worker: "cloud", url: "https://example.com/log", ...more });
+    production.environment.ready = at(0);
+    production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann", time: ago(82), accepted: ago(80), started: true, state: "deploying",
+      why: "v1.4.0 · running Images / Publish · running Programs / Build archives · queued Install on Mac · 1 passed", url: "https://example.com/run",
+      jobs: [job("Check tag", "passed", { started: ago(78), ended: ago(65) }), job("Images", "running", { step: "Publish", started: ago(61) }),
+        job("Programs", "running", { step: "Build archives", started: ago(55) }), job("Install on Mac", "queued")] });
+  }),
   together: () => snapshot((d, { soak, production, at }) => {
     checking(back(soak, 1, at(1)), at(0), running("soak", 74));
     production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });

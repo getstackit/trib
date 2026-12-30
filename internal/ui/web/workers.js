@@ -1,5 +1,6 @@
 // Draws the machines that run the checks, if trib watch hands them to others: how busy they
 // are, and for those who pick that, what each one runs and what waits.
+import { jobLink } from "./deployment.js";
 import { printedBy } from "./parts/checks.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
@@ -112,7 +113,7 @@ export function places(data, chosen = "") {
   drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
   const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(pool.no_taker)}`) : null].filter(Boolean);
   const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + busyOf(w), 0);
-  if (demand.some(w => !w.installed)) words.push(el("span", "detail trouble", "adapter missing"));
+  if (demand.some(missing)) words.push(el("span", "detail trouble", "adapter missing"));
   else if (running || (!room && demand.length)) words.push(el("span", "detail", running ? `${running} running on demand` : `${demand.length} on demand`));
   return { nodes: [...drawn && (room || more || waiting) ? [drawn.node] : [], ...words], tall: (drawn?.tall ?? 0) + row * words.length };
 }
@@ -146,8 +147,8 @@ function what(data, job) {
 
 function jobLine(data, job, runs) {
   const usual = usualOf(data, job), slow = runs && isSlow(data, job);
-  return line("li", { sign: runs ? placeOf(data, job) : el("i", "place queued"), title: [printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
-    by: [what(data, job), usual ? `${slow ? "far longer than the usual" : "usually"} ${length(Math.max(1, Math.round(usual)))}` : ""].filter(Boolean).join(" · "), time: length(Math.max(1, Math.floor(since(job.since)))), loud: true }, slow ? "slow" : "");
+  return line("li", { sign: runs ? placeOf(data, job) : el("i", "place queued"), title: [jobLink(job.check, job.url) ?? printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
+    by: [runs ? "" : "queued", job.step, what(data, job), usual ? `${slow ? "far longer than the usual" : "usually"} ${length(Math.max(1, Math.round(usual)))}` : ""].filter(Boolean).join(" · "), time: length(Math.max(1, Math.floor(since(job.since)))), loud: true }, slow ? "slow" : "");
 }
 
 // crewLine is one worker among many: its places, and what it runs.
@@ -181,16 +182,22 @@ export function namesOf(workers) {
 // A named destination starts one runner per job. It has no fixed number
 // of places and never adds to the capacity of the connected pool.
 const demandKey = "on-demand/";
-const demandState = w => !w.installed ? "Adapter missing" : busyOf(w) ? `${busyOf(w)} running` : "Adapter installed";
+const missing = w => !w.installed && !w.observed;
+const demandState = w => [missing(w) && "Adapter missing", busyOf(w) && `${busyOf(w)} running`, w.queued?.length && `${w.queued.length} queued`]
+  .filter(Boolean).join(" · ") || (w.observed ? "Reported by deployment" : "Adapter installed");
+
+function jobList(data, w) {
+  const jobs = [...(w.jobs ?? []).map(j => jobLine(data, j, true)), ...(w.queued ?? []).map(j => jobLine(data, j, false))];
+  return jobs.length ? el("ul", "jobs", ...jobs) : null;
+}
 
 function onDemand(data, workers) {
   if (!workers?.length) return [];
   return [el("h3", "part", "On demand", el("span", "detail", ` ${workers.length}`)),
     el("p", "detail", "Each job starts a new worker."),
     ...workers.map(w => el("section", "",
-      el("h3", "part", opener(w, w.name, true), el("span", w.installed ? "detail" : "detail trouble", " · " + demandState(w))),
-      busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) :
-        w.done?.length ? el("ul", "jobs", doneLine(data, w.done[0])) : null))];
+      el("h3", "part", opener(w, w.name, true), el("span", missing(w) ? "detail trouble" : "detail", " · " + demandState(w))),
+      jobList(data, w) ?? (w.done?.length ? el("ul", "jobs", doneLine(data, w.done[0])) : null)))];
 }
 
 export function view(data) {
@@ -235,8 +242,8 @@ export function viewOne(data, name) {
   const type = demand ? "On demand" : w.on ? `Connected · ${w.on}` : "Connected";
   return [title, el("p", "detail", el("span", "worker-type", workerIcon(demand), type),
     demand ? ` · ${demandState(w)}. Each job starts a new worker.` : ` · ${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
-    el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
-    busyOf(w) ? el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true))) : el("p", "none", "Nothing to do"),
+    w.queued?.length ? el("h3", "part", "Running and queued") : el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
+    jobList(data, w) ?? el("p", "none", "Nothing to do"),
     done.length ? el("h3", "part", "Ran before") : null,
     done.length ? el("ul", "jobs", ...done.map(j => doneLine(data, j))) : null,
     all];
@@ -244,6 +251,6 @@ export function viewOne(data, name) {
 
 function doneLine(data, job) {
   const failed = job.state === "failed", ended = new Date(new Date(job.since).getTime() + job.seconds * 1000);
-  return line("li", { sign: dot(failed ? "trouble" : "closed"), title: [printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
-    by: [job.unanswered ? "no result" : failed ? "failed" : "passed", `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
+  return line("li", { sign: dot(failed ? "trouble" : "closed"), title: [jobLink(job.check, job.url) ?? printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
+    by: [job.unanswered ? "no result" : failed ? "failed" : "passed", job.step, `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
 }
