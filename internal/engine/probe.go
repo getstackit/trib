@@ -208,11 +208,11 @@ func (l *lander) tryAgain(ctx context.Context, a *attempt, tip string, checks []
 	side := l.parallelChecks(apart(l.backend))
 	side.grace = l.grace
 	p.second.trib = side
-	// With only one check, we already know what to compare. Run it
+	// With only one failure, we already know what to compare. Run it
 	// on the base between the two attempts. Otherwise both can fail
 	// during an outage that ends just before the base is checked.
 	var base *Trib
-	if len(checks) == 1 {
+	if len(f.checks) == 1 && len(a.before) == 0 {
 		base = l.independentChecks(apart(l.backend))
 		p.check = f.checks[0]
 	}

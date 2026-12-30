@@ -390,30 +390,29 @@ func TestSlowCheckRecoversDuringConfirmation(t *testing.T) {
 }
 
 func TestAnOutageThatEndsAfterTheSecondFailureIsNotTheWorksFault(t *testing.T) {
-	a, b := healing(t, `checks:
+	for name, patience := range map[string]time.Duration{"quick": time.Hour, "slow": -1} {
+		t.Run(name, func(t *testing.T) {
+			a, b := healing(t, `checks:
   a: echo a
   b: echo b
 stages: [{name: fast, checks: [a, b]}]
 `)
-	onFakeClock(t, func(t *testing.T) {
-		if err := b.run(); err != nil {
-			t.Fatal(err)
-		}
-		main := a.remoteMain()
-		var failures atomic.Int32
-		b.backend = hookBackend{b.backend, func(_ context.Context, job Job, _ io.Writer) (Result, error) {
-			// The outage is over as soon as the work has failed twice.
-			down := job.Check == "a" && failures.Load() < 2
-			if down && job.Commit != main {
-				failures.Add(1)
-			}
-			return Result{outcome: outcomeOf(!down)}, nil
-		}}
-		a.work("one", "one", "")
-		a.handOver()
-		stop := b.watch()
-		inTheEnd(t, "the work lands", func() bool { return strings.Contains(a.files(), "one") })
-		stop()
-		unharmed(t, b)
-	}, a, b)
+			onFakeClock(t, func(t *testing.T) {
+				if err := b.run(); err != nil {
+					t.Fatal(err)
+				}
+				var failures atomic.Int32
+				b.patience = patience
+				b.backend = hookBackend{b.backend, func(_ context.Context, job Job, _ io.Writer) (Result, error) {
+					return Result{outcome: outcomeOf(job.Check != "a" || failures.Add(1) > 2)}, nil
+				}}
+				a.work("one", "one", "")
+				a.handOver()
+				stop := b.watch()
+				inTheEnd(t, "the work lands", func() bool { return strings.Contains(a.files(), "one") })
+				stop()
+				unharmed(t, b)
+			}, a, b)
+		})
+	}
 }

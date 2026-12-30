@@ -836,7 +836,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 			}
 			if l.hotfix == "" && l.report.Stopped == nil && decision != splitFirst {
 				var last func(context.Context, *probe)
-				if decision == confirmThenInvestigate && len(f.checks) == 1 && len(a.before) == 0 && l.canWait(a) {
+				if len(f.checks) == 1 && len(a.before) == 0 && l.canWait(a) {
 					last = l.lastTry(tip, p.checks, f)
 				}
 				failure.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before, last)
