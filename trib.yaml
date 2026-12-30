@@ -55,7 +55,7 @@ checks:
     mise: test:adapters
     tests: junit-adapters.xml
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/setup, skills]
+    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/protocol, internal/setup, skills]
   # Check event kinds, fields, states and examples in EVENTS.md, and the examples and commands in all
   # documents. A check of its own keeps a change to a document from running all other tests.
   events-doc:

@@ -10,10 +10,10 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func main() {
@@ -42,9 +42,8 @@ func review(ctx context.Context, req adapter.PromotionRequest) (adapter.Promotio
 		return adapter.PromotionAnswer{}, errors.New("expected a promotion request with a branch and full commit ID")
 	}
 	// Use the branch the watcher fetched. Its checkout can be many landings behind.
-	version := "trib=" + req.Commit
 	out, err := exec.CommandContext(ctx, "git", "log", "--first-parent", "--merges", "--fixed-strings",
-		"--grep= "+version+" ", "-z", "--format=%ce%n%(trailers:key=Trib-Landed,valueonly)",
+		"--grep=trib="+req.Commit, "-z", "--format=%ce%n%(trailers:key=Trib-Landed,valueonly)",
 		"--end-of-options", req.Commit+"..refs/remotes/origin/"+req.Branch, "--").Output()
 	if err != nil {
 		return adapter.PromotionAnswer{}, err
@@ -57,12 +56,8 @@ func review(ctx context.Context, req adapter.PromotionRequest) (adapter.Promotio
 		// Both fields must come from the same landing. A count of zero
 		// means the watcher reused all the evidence or recovered old checks.
 		for line := range strings.Lines(trailers) {
-			_, rest, found := strings.Cut(line, " "+version+" checked=")
-			if !found {
-				continue
-			}
-			value, _, _ := strings.Cut(strings.TrimSpace(rest), " ")
-			if n, err := strconv.Atoi(value); err == nil && n > 0 {
+			build, checked := protocol.LandingChecks(strings.Fields(line))
+			if build == req.Commit && checked > 0 {
 				return adapter.PromotionAnswer{Passed: new(true), Reason: "Landed work it had to check"}, nil
 			}
 		}

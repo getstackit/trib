@@ -60,9 +60,7 @@ func TestInterruptedLanding(t *testing.T) {
 		t.Fatalf("after restart: %q, %s", ran, b.out)
 	}
 	a.wantLanded("feature")
-	if message := a.git("log", "-1", "--format=%B", "origin/main"); !strings.Contains(message, " trib="+version+" checked=1") {
-		t.Errorf("it should only count what this watcher checked:\n%s", message)
-	}
+	wantLandingChecks(t, a.queued(), version, 1)
 }
 
 func TestInterruptedEvidenceScope(t *testing.T) {
@@ -171,9 +169,7 @@ func TestInterruptedGroup(t *testing.T) {
 			if ran := a.ran(); ran != "api" {
 				t.Fatalf("after restart: %q, %s", ran, b.out)
 			}
-			if message := a.git("log", "-1", "--format=%B", "origin/main"); !strings.Contains(message, " trib="+next.version+" checked=1") {
-				t.Fatalf("wrong credit for recovered checks: %s", message)
-			}
+			wantLandingChecks(t, a.queued(), next.version, 1)
 		})
 	}
 }

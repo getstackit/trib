@@ -153,6 +153,20 @@ func TestSubmissionKeepsItsRequestState(t *testing.T) {
 	}
 }
 
+func wantLandingChecks(t *testing.T, q *Queue, build string, count int) {
+	t.Helper()
+	if len(q.Landed) == 0 {
+		t.Fatal("no landing recorded")
+	}
+	l := q.Landed[0]
+	if l.Checked == nil {
+		t.Fatalf("no check count for %s", l.Commit)
+	}
+	if l.Trib != build || *l.Checked != count {
+		t.Fatalf("want watcher %s to have run %d checks, got %s, %d", build, count, l.Trib, *l.Checked)
+	}
+}
+
 func TestLandReusesEvidence(t *testing.T) {
 	a, b := twoMachines(t)
 	onFakeClock(t, func(t *testing.T) {
@@ -170,9 +184,6 @@ func TestLandReusesEvidence(t *testing.T) {
 		landed := a.remoteMain()
 		eventually(t, "the tag follows", func() bool { return a.sharedTag() == landed })
 		stop()
-		if message := a.git("log", "-1", "--format=%B", landed); !strings.Contains(message, " trib="+base+" checked=0") {
-			t.Errorf("landing with all evidence: %s", message)
-		}
 		// b may have checked the first commit before the work arrived.
 		if a.runs() > 2 {
 			t.Errorf("ran the check %d times, want no more for landing", a.runs())
@@ -184,12 +195,7 @@ func TestLandReusesEvidence(t *testing.T) {
 		if len(q.Requests) != 0 || len(q.Landed) != 1 || q.Landed[0].Commit != landed || q.Landed[0].Branch != "work" || q.Landed[0].Title != "add x" {
 			t.Errorf("queue = %+v", q)
 		}
-		if len(q.Landed) == 1 {
-			l := q.Landed[0]
-			if l.Trib != base || l.Checked == nil || *l.Checked != 0 {
-				t.Errorf("expected watcher %s to reuse all checks, got %+v", base, l)
-			}
-		}
+		wantLandingChecks(t, q, base, 0)
 		if out := a.out.String(); !strings.Contains(out, "landed on main as "+short(landed)) {
 			t.Errorf("got:\n%s", out)
 		}
