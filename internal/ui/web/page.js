@@ -72,7 +72,7 @@ function drawWork(h, measured) {
   views.follow(looked, data, draw);
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
-  put($("happened"), events.draw(spot));
+  put($("happened"), events.draw(data, spot));
   // Keep the review the same width as Environments. Its events are still available on request.
   besides = looked.key !== "promote" && Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
@@ -132,7 +132,7 @@ function freshness() {
 // A run uses events for its checks and its place on the river.
 function feed() {
   if (spotted || view.show === "checking" || view.show.startsWith("run ")) draw();
-  else if (data?.stages) put($("happened"), events.draw(null));
+  else if (data?.stages) put($("happened"), events.draw(data, null));
 }
 
 let painted = 0;
@@ -382,7 +382,7 @@ $("find").addEventListener("input", () => {
     highlight(plan, current.matches, view.track);
     events.look(current.about, feed);
     describe(current.about, current.pieces);
-    put($("happened"), events.draw(null));
+    put($("happened"), events.draw(data, null));
     put($("list"), render.content(current, section));
     restore();
   } else drawWork(headline(data), current.measured);

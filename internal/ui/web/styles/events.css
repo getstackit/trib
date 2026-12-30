@@ -17,6 +17,12 @@ html:not(.raised) #happened .part { display: none; }
 .events > .event:last-child::before { bottom: auto; height: calc(var(--pad) + .68rem); }
 .events > .event:only-child::before { display: none; }
 .event .dot { --c: var(--quiet); background: var(--ground); }
+.event.ongoing .dot { --c: var(--link); }
+.event.ongoing .kind::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--bed); border-top-color: var(--water); }
+@media (prefers-reduced-motion: no-preference) {
+  .event.ongoing .kind::after { animation: event-turn 1.6s linear infinite; }
+  @keyframes event-turn { to { transform: rotate(1turn); } }
+}
 .event.bad .dot { --c: var(--bad); }
 .event .line:is(:hover, [aria-pressed=true]) > .dot { background: var(--picked); }
 .event button[aria-pressed=true] { background: var(--picked); box-shadow: var(--bleed); }

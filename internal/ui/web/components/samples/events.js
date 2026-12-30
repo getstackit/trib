@@ -9,6 +9,10 @@ const newest = events => events.toSorted((a, b) => b.n - a.n);
 const landed = "0001".repeat(10);
 
 export const events = {
+  ongoing: newest([
+    event("stage-checking", 1.3, "soak: checking 00010001", { stage: "soak", commit: landed, of: ["stage soak " + landed] }),
+    event("check-started", 1.2, "soak: soak started", { stage: "soak", check: "soak", commit: landed, of: ["stage soak " + landed] }),
+    event("promotion-changed", .7, "production: promotion to 00010001 by ann: deploying: page is queued", { stage: "production", commit: landed, id: "ship", state: "deploying", of: ["promotion ship"] })]),
   activity: newest([
     event("work-handed-over", 16, "handed over: Round totals", { branch: "cart/total", landing: "a", title: "Round totals" }),
     event("work-checking", 14, "trying to land: Round totals", { branch: "cart/total", landing: "a", run: "one" }),

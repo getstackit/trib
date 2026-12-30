@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-const { activity, checkText, outcome } = await import("../web/activity.js");
+const { activity, checkText, inProgress, outcome } = await import("../web/activity.js");
 
 test("a shared run and its retry belong to the right handovers of a reused branch", () => {
   const events = [
@@ -43,4 +43,43 @@ test("a partial batch shows the run once until the work is known", () => {
   assert.deepEqual(activity(events), [{ of: "request b", steps: events }]);
   events.push({ kind: "work-handed-over", landing: "a" });
   assert.deepEqual(activity(events).map(it => it.of), ["request a", "request b"]);
+});
+
+test("a promotion stays active after the page switches, until the deployment ends", () => {
+  const event = { kind: "promotion-changed", state: "deploying", stage: "production", commit: "abc", id: "second" };
+  const promotion = { state: "deploying", id: "second", commit: "abc" };
+  const data = { stages: [{ name: "production", state: "stuck", environment: { running: "abc", promotions: [promotion] } }] };
+  assert.equal(inProgress(data, event), true);
+  assert.equal(inProgress(data, { ...event, id: "first" }), false);
+  promotion.state = "done";
+  assert.equal(inProgress(data, event), false);
+});
+
+test("only the current attempt of a check is active, even with a filtered history", () => {
+  const time = "2026-01-20T14:00:00Z";
+  const check = { name: "test", state: "running", started: time };
+  const stage = { name: "fast", state: "checking", target: "abc", checks: [check] };
+  const data = { stages: [stage] };
+  const event = { kind: "check-started", stage: "fast", commit: "abc", check: "test", time };
+  assert.equal(inProgress(data, event), true);
+  assert.equal(inProgress(data, { ...event, time: "2026-01-20T13:59:59Z" }), false);
+  assert.equal(inProgress(data, { ...event, commit: "before" }), false);
+  check.state = "passed";
+  assert.equal(inProgress(data, event), false);
+  assert.equal(inProgress(data, { ...event, kind: "stage-checking" }), true);
+  stage.state = "passed";
+  assert.equal(inProgress(data, { ...event, kind: "stage-checking" }), false);
+});
+
+test("a landing and a parallel batch track their own runs and checks", () => {
+  const requests = [{ state: "checking", run: "main" }, { state: "checking", run: "batch", ahead: 1 }];
+  const data = { queue: { requests, worker: { checks: [{ name: "test", state: "passed" }] } },
+    batchChecks: { batch: [{ name: "test", state: "running" }] } };
+  assert.equal(inProgress(data, { kind: "work-checking", run: "main" }), true);
+  assert.equal(inProgress(data, { kind: "run-started", run: "old" }), false);
+  const event = { kind: "check-started", check: "test", run: "batch" };
+  assert.equal(inProgress(data, event), true);
+  assert.equal(inProgress(data, { ...event, run: "main" }), false);
+  requests.pop();
+  assert.equal(inProgress(data, event), false);
 });
