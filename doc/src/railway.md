@@ -1,8 +1,7 @@
 # Run TRIB on Railway
 
-This is what to know when the watcher, its workers and the page run on
-[Railway](https://railway.com), or when TRIB deploys your project there. The images and their
-variables are in [watching from a server](monitoring.md#watching-from-a-server).
+This is for running TRIB on [Railway](https://railway.com), or having it deploy your project there. The images and their variables are in
+[watching from a server](monitoring.md#watching-from-a-server).
 
 ## Services
 
@@ -12,26 +11,23 @@ variables are in [watching from a server](monitoring.md#watching-from-a-server).
 | `worker` | `tini -- trib-start work` | As many as you need. It holds no login |
 | `page` | `tini -- trib-start serve` | The only one with a public address |
 
-Turn off automatic deploys for the watcher, the workers and the production page. They
-should run what somebody promoted, not whatever landed last.
+Turn off automatic deploys for all three, so that they only run what somebody promoted.
+
+Two CPUs and 2 GB are enough for a worker that runs two checks at a time, if each stays below 1 GB. `trib status` shows how much each used.
+Railway stops a container that goes over its limit.
 
 ## Give each environment a token of its own
 
-A Railway project token opens one environment. For production the watcher takes
-`TRIB_ADAPTER_RAILWAY_TOKEN`. For a stage called `staging`, make a second token in that
-environment and set `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, and name its services in
-`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`.
+A project token opens one environment. The watcher takes the one for production as `TRIB_ADAPTER_RAILWAY_TOKEN`. For a stage called
+`staging`, make a second one there and set it as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, with the services in
+`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters.md#with-railway) has the rest.
 
-If the watcher has several projects in `TRIB_PROJECTS`, set `TRIB_DEPLOYS` to the name of the one that
-these tokens are for. No project gets them otherwise.
+If the watcher has several projects, set `TRIB_DEPLOYS` to the name of the one that these tokens are for. No project gets them otherwise.
 
-## Railway can hold deploys after a landing
+## Let TRIB deploy what lands
 
-Railway deploys a push by itself only if it knows who pushed. TRIB lands work as a GitHub
-App, which has no account on Railway, so those deployments wait with the state
-**Needs approval**. The stage then stays behind, though its checks passed.
-
-Let TRIB deploy the stage instead. Deployments that it starts with a token aren't held:
+Railway only deploys a push by itself if it knows who pushed. It doesn't know TRIB's GitHub App, so those deployments wait with the state
+**Needs approval**. Have TRIB deploy the stage instead, and turn off Railway's automatic deploys for that service:
 
 ```yaml
 stages:
@@ -42,46 +38,21 @@ stages:
     automatic: true   # deploys as soon as the stage before it passed
 ```
 
-See [promoting](stages.md#promoting) for `automatic`. Then turn off Railway's own automatic deploys
-for that service, or the held ones pile up.
+## Changing a variable
 
-## Saving a variable can deploy the newest commit
+After you change a variable, Railway offers **Deploy**. That builds the newest commit on the branch, even if nobody promoted it.
 
-After you change a variable, Railway offers **Deploy**. That doesn't restart what runs now. It
-builds the newest commit on the branch, even if nobody promoted it.
+- **To save without deploying,** hold Option, or Alt, while you click **Deploy**. The service gets the value with its next deployment.
+- **To use it at once,** save it that way, and then choose **Redeploy** in the menu of the deployment that runs.
 
-- To save without deploying, hold Option, or Alt, while you click **Deploy**. The service
-  gets the new value with its next deployment.
-- To use the new value at once, save it that way, and then choose **Redeploy** in the menu of
-  the deployment that runs. That takes the same commit again.
+If it happened anyway, `trib status` says that a service runs a commit that nobody promoted. Promoting puts it right.
 
-`trib status` says when a service runs a commit that nobody promoted. Promoting puts it right.
-
-## Saving the promoted commit
-
-For a service pinned to a commit, TRIB updates the saved pin after the deployment
-succeeds. It can replace an earlier pin for that service. If other settings are
-staged or the returned pins differ from the ones requested, TRIB leaves the
-changes unapplied and reports a warning. Check the staged changes before applying
-them yourself.
-
-Avoid editing the environment while TRIB saves the pins. TRIB reads back the
-patch just before applying it, but another edit can still arrive between those
-two requests.
+Don't edit the environment while a promotion ends, because TRIB then saves the promoted commit there. If it warns that it couldn't, look at
+the staged changes before you apply them.
 
 ## Changing the login
 
-Keep the old key or token until one landing has gone through every stage with the new one. A
-landing that works proves only that TRIB may push. What follows it, such as a deployment to
+Keep the old key or token until one landing has gone through every stage with the new one. What follows a landing, such as a deployment to
 staging, can depend on who pushed.
 
-Then delete the old one in both places: on GitHub, and the variable on Railway. Look at the
-environment's shared variables too.
-
-## Memory and CPU
-
-Two CPUs and 2 GB are enough for a worker that runs two checks at a time, if each stays
-below 1 GB. Railway stops a container that goes over its limit, and TRIB runs the check
-again elsewhere. `trib status` and the page show how much memory each check used.
-
-A new container starts without caches, so the first checks after a deployment are slow.
+Then delete the old one on GitHub and on Railway, also among the environment's shared variables.

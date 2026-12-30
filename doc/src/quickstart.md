@@ -1,32 +1,21 @@
 # Your first verified commit
 
-Already have a project? [Adopt TRIB with your existing checks and Git workflow](adopt.md).
-
-Try TRIB in a new local repository. You'll run one check, inspect its evidence and see the same check skipped when TRIB verifies `main`. You need Git 2.38 or newer with a configured author, and Linux or macOS.
+Run one check in a new local repository, and see TRIB skip it when it verifies `main`. To use a project that you have, go to
+[Adopt TRIB](adopt.md).
 
 ## Install the CLI
 
-Starting with v0.3.0, install the stable CLI and its adapters together with Homebrew.
+You need Linux or macOS, and Git 2.38 or newer with a configured author.
 
 ```sh
 brew install getstackit/tap/trib
-trib --version
 ```
 
-To build the CLI from the main branch with Go, run
-
-```sh
-go install github.com/getstackit/trib@main
-trib help
-```
-
-This installs the version on `main`, which the [CLI reference](cli.md) follows. Tagged releases may have fewer commands.
-
-If your shell can't find `trib`, add Go's install directory to your PATH. By default that's `$(go env GOPATH)/bin`.
+[Go can install it too](setup.md#install-the-cli).
 
 ## Define one check
 
-Start with a commit that defines a stage named `fast`. Its only check looks for a line containing exactly `hello`.
+This one looks for a line with exactly `hello`:
 
 ```sh
 git init -b main trib-demo
@@ -52,7 +41,7 @@ trib commit -m "Check the greeting"
 git log -1 --format=%B
 ```
 
-Look for a `Trib-Evidence: greeting` trailer in the message. Its key identifies the input files and command that passed.
+The message now has a `Trib-Evidence: greeting` line. It says for which files and command the check passed.
 
 ## Verify main
 
@@ -61,11 +50,10 @@ trib run -local
 trib status -local
 ```
 
-The output should say `skip` for the greeting check and show `confidence/fast` at your new commit. The files and command still match the evidence. Using `-local` keeps the tag in this repository.
+This says `skip` for the check, since the files and the command are still the same. The tag `confidence/fast` is now at your commit. `-local`
+keeps it in this repository.
 
 ## See a failure before it lands
-
-Change the greeting and try to commit again.
 
 ```sh
 echo goodbye > greeting.txt
@@ -73,7 +61,7 @@ git add greeting.txt
 trib commit -clean -m "Update the greeting"
 ```
 
-The check looks for `hello`, so the command exits with status 1. Your change stays staged. Run `git diff --cached` to inspect it. To keep the change and satisfy the check, put each greeting on its own line.
+The check fails, so nothing is committed and your change stays staged. Mend it and commit again:
 
 ```sh
 printf 'hello\ngoodbye\n' > greeting.txt
@@ -82,6 +70,4 @@ trib commit -m "Add a farewell"
 trib run -local
 ```
 
-The new commit has its own evidence, and `confidence/fast` advances to it.
-
-Ready to work with a team? [Try TRIB alongside your existing CI](adopt.md) or [configure your own checks](setup.md).
+Next, [try TRIB alongside your CI](adopt.md) or [configure your own checks](setup.md).
