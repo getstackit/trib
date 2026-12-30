@@ -379,6 +379,9 @@ To get work onto main, make a branch and stage your changes, then run
   trib commit -m "what it does"
   trib land
 
+The docs are at https://getstackit.github.io/trib/, and for agents as plain text at
+https://getstackit.github.io/trib/llms.txt
+
 `)
 	for _, cmd := range commands {
 		b.WriteString(cmd.help)

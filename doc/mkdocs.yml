@@ -69,10 +69,29 @@ plugins:
   - llmstxt:
       full_output: llms-full.txt
       sections:
-        Get started: [why.md, quickstart.md, adopt.md, setup.md, add-project.md]
-        Guides: [checks.md, landing.md, agents.md, monitoring.md, recovery.md, hooks.md, railway.md]
-        Releases: [releasing.md, release-script.md, stages.md]
-        Reference: [cli.md, events.md, adapters.md, development.md]
+        Get started:
+          - why.md: What it saves, what it needs and whom it trusts
+          - quickstart.md: Try one check in a new local repository
+          - adopt.md: Move an existing repository over step by step, beside its CI
+          - setup.md: Write trib.yaml, turn on the queue, use mise, report and mute tests
+          - add-project.md: One more repository for a watcher that already runs
+        Guides:
+          - checks.md: What a check sees, when a pass is reused, caches, time limits
+          - landing.md: The queue, conflicts, stacks, approvals, commands on pull requests
+          - agents.md: The skill, exit statuses, sandboxes, who made each change
+          - monitoring.md: The dashboard, servers, workers, GitHub Actions, finding what is slow
+          - recovery.md: Work that came back, a broken main, reverting, quarantine
+          - hooks.md: Run something of yours when trib does something, say how risky work is
+          - railway.md: Services, tokens and what to look out for there
+        Releases:
+          - releasing.md: Which way to release fits, and approvals before it
+          - release-script.md: Steps, secrets, versions, packages, waiting for a review
+          - stages.md: Environments, promoting, going back, hotfixes
+        Reference:
+          - cli.md: Every command and flag
+          - events.md: Every kind, field and reason of trib events -json
+          - adapters.md: Connect a tool of yours, and settings of the ones there are
+          - development.md: Work on TRIB itself
 hooks: [pages.py]
 # pages.py adds internal/cli, which the docs check hasn't got.
 watch: [../ADAPTERS.md, ../EVENTS.md]
