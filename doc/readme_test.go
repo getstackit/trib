@@ -16,7 +16,8 @@ func TestDocumentsStayShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 1000, "../CLAUDE.md": 50, "src/monitoring.md": 4000}
+	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 1000, "../CLAUDE.md": 50, "src/monitoring.md": 4000,
+		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 1000}
 	for _, file := range files {
 		if limits[file] == 0 {
 			limits[file] = 2600

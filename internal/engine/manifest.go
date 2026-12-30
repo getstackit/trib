@@ -13,7 +13,7 @@ import (
 // Manifest is what putting a commit in an environment would change there, and how far
 // each part of that can be trusted. It is all that a person needs to decide.
 //
-// A tool can read it as JSON. ADAPTERS.md says how one could add to it.
+// trib promote -json prints it.
 type Manifest struct {
 	Version int      `json:"version"`
 	Stage   string   `json:"stage"`

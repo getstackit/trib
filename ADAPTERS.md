@@ -1,128 +1,58 @@
 # Adapters
 
-trib has opinions about how work flows, and none about which tools your team uses.
+An adapter connects trib to a tool that your team uses. It is a program in any language that gets a question as JSON and answers
+with facts. trib decides what they mean.
 
-**The core** isn't swappable: git as the shared record, evidence on commits, the queue,
-stages and their tags, and what trib does when main breaks. It works with nothing but
-git and shell commands.
-
-**An adapter** connects one of your tools. It is a separate program, in any language,
-that gets a question as JSON and answers with facts. trib decides what they mean: a tool
-can say that one branch builds on another, but not that something should land.
-
-| Seam | trib asks | Without an adapter | Now |
+| Seam | trib asks | Without an adapter | There is one for |
 |---|---|---|---|
-| [Stacks](#stacks) | what does each branch build on? | goes by the commits | works, with stackit and GitHub |
-| [Forge](#forge) | which pull requests are open, and who approved what? | shows branches; anyone who can push can land | works, with GitHub |
-| [On-demand workers](#on-demand-workers) | run this check on this commit | uses the default pool when no worker is named | works, with GitHub Actions |
-| [Secrets](#secrets) | fetch one credential for a check or step | reads a variable on the machine | works, with GitHub Apps and your own programs |
-| [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | works, on one machine; Railway tried by hand |
-| [Promotion hooks](#promotion-hooks) | does this commit qualify for this environment? | uses stage evidence | works, with your own programs |
-| [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | works, with Railway |
-| [Merging](#merging) | can you merge these files, which git can't? | hands the work back | works, with Mergiraf |
-| [People](#people) | who is this, and what can they do in the repository? | asks for one password | built for GitHub, not tried with real accounts |
-| [Manifest](#manifest) | what else should a person know before promoting this? | goes by the commits and their evidence | design |
+| [Stacks](#stacks) | what does each branch build on? | goes by the commits | Stackit, GitHub |
+| [Forge](#forge) | which pull requests are open, and who approved what? | anyone who can push can land | GitHub |
+| [Merging](#merging) | can you merge these files, which git can't? | hands the work back | Mergiraf |
+| [Deployment](#deployment) | put this commit there | asks a URL what runs, and never deploys | Railway, GitHub's releases |
+| [Promotion hooks](#promotion-hooks) | may this commit go to this environment? | goes by its checks | none, write your own |
+| [Workers](#workers) | have this many machines ready for checks | uses the ones that connect | one machine, Railway |
+| [On-demand workers](#on-demand-workers) | run this check on this commit | uses its workers | GitHub Actions |
+| [Secrets](#secrets) | fetch one credential for a check or step | reads a variable on the machine | GitHub Apps |
+| [People](#people) | who is this, and what can they do in the repository? | asks for one password | GitHub |
+| [Connections](#connections) | let `trib host` into a team's repositories | needs keys made by hand | GitHub |
 
-A seam is settled once two real tools use it. Until then, expect it to change.
+To run something when main breaks or work comes back, use a [hook](doc/src/hooks.md) instead. To deploy with a script of your own, use
+[a step](doc/src/release-script.md).
 
-To run something of yours when main breaks or work is handed back, use a
-[hook](doc/src/hooks.md).
-
-Agents aren't a seam. trib never starts one: they use trib [through its
-commands](doc/src/agents.md#from-an-agent), like people do. A hook can start one, if you want that.
-
-## Choosing one
+## Installing one
 
 ```yaml
 adapters:
   stacks: stackit
 ```
 
-That runs a program called `trib-stacks-stackit`, found on the `PATH` of the machine
-that runs `trib watch -land`. Nothing else has to be installed anywhere: that machine
-publishes what it learns, and `trib status` and the page read it from the repository.
+That runs `trib-stacks-stackit`, from the `PATH` of the machine that runs `trib watch -land`. The image has those for
+Railway, Stackit and GitHub, apart from `trib-stacks-github`. To install another one, put its name in place of the last word:
 
-trib.yaml has a name and not a command on purpose. An adapter may hold a token, and
-anyone who can land work can change trib.yaml. Which program gets the token is up to
-whoever runs the machine. Put secrets in variables that start with `TRIB_ADAPTER_`:
-trib doesn't pass those to checks. Checks that run as the same user could still find
-them, so use `-check-user` too.
+```sh
+go install github.com/getstackit/trib/adapters/trib-stacks-stackit@main
+```
 
-## The rules for all of them
+Give it its secrets in variables that start with `TRIB_ADAPTER_`, which trib keeps from checks. Checks that run as the same user could
+still find them, so use `-check-user` too.
 
-- One JSON object on standard input, one on standard output, then exit. The working
-  directory is a clone of the repository except for [secrets](#secrets).
-- If it can't answer, it prints why on standard error and exits with another status than
-  0. Except for secret providers, trib shows that, goes on with the last answer or without one, and asks again later.
-  Only [approvals](#forge) are different: newer work waits, since landing can't be undone.
-- Give the list even if it is empty: `{"pulls": []}` says that there are none, and `{}` doesn't
-  say anything. trib takes an answer that lacks what it needs, or has a word it doesn't know in
-  `says`, `state` or `kind`, as no answer at all.
-- Ignore fields you don't know. `version` changes if ignoring them would be wrong, so refuse
-  another version, and any `ask` that you can't answer.
-- It has 30 seconds. Work waits to land while trib asks, so be quick. Only
-  [on-demand workers](#on-demand-workers) get longer.
+## Writing one
 
-### Trying one
+- **Input and output.** It gets one JSON object on standard input, prints one on standard output, and exits. It runs in a clone of the
+  repository. [`adapter/`](https://github.com/getstackit/trib/tree/main/adapter) says what every field means, and does the rest for adapters in Go.
+- **If it can't answer,** it says why on standard error and exits with another status than 0. trib shows that, goes on with the last
+  answer, and asks again later. Only newer work that may need an [approval](#forge) waits.
+- **Give lists even if they are empty.** `{"pulls": []}` says that there are none, and `{}` is no answer. Neither is a word that trib
+  doesn't know in `says`, `state` or `kind`.
+- **Ignore fields that you don't know.** Refuse another `version`, and any `ask` that you can't answer.
+- **Be quick.** Work waits while trib asks, and it gives up after 30 seconds unless a seam below says otherwise.
+
+This says whether an adapter keeps to these rules, but not whether its answers are true. Set its variables first. It doesn't deploy or
+start anything:
 
 ```sh
 trib adapter check forge github
 ```
-
-That runs `trib-forge-github` in this repository the way that `trib watch` does, and says which of
-these rules it keeps to. It works for an adapter in any language, and exits with status 1 if one is
-broken, or 2 if the adapter can't answer here. Set its variables first. It only asks what changes nothing, so it doesn't try to
-deploy or to start workers. It can't tell whether an answer is true either, only whether trib can
-rely on its form.
-
-## Secrets
-
-The operator chooses the provider in [TRIB_SECRETS_FILE](doc/src/release-script.md#use-a-secret-provider).
-For `provider: store`, install `trib-secrets-store` on a trusted absolute `PATH`.
-Use a lowercase letter followed by lowercase letters or digits. The process
-runs from `/` with only `PATH` and the `TRIB_PROVIDER_STORE_*` variables.
-Give it access to the team's secret store there or through its machine identity.
-
-One request arrives on stdin. Its reference comes from the operator's file.
-
-```json
-{"version":1,"ask":"secret","ref":"shop/live/upload"}
-```
-
-Return a JSON object on stdout, up to 64 KiB, with one nonblank string.
-
-```json
-{"value":"example"}
-```
-
-The Go helper is `adapter.Secrets`. Exit with a nonzero status on failure.
-TRIB discards stderr and never quotes a failed reply in a job.
-Keep the provider and its credentials out of reach of the user running checks.
-A check or step that receives a credential can use or disclose it.
-
-### GitHub App tokens
-
-Install `trib-secrets-github` on the machine running the step. Set
-`TRIB_PROVIDER_GITHUB_APP_ID` to the App ID and `TRIB_PROVIDER_GITHUB_KEY_FILE`
-to the absolute path of its PEM key, readable only by the account running TRIB.
-Use a separate account for checks and worker steps. Install the App on the
-repositories it needs on GitHub.com and grant the required contents permissions.
-
-Each reference has the installation ID, repository ID and contents access
-(`read` or `write`). For a release and a Homebrew tap, give the step two names
-in `trib.yaml`, for example `secrets: [GITHUB_TOKEN, TAP_TOKEN]`.
-A standalone worker could have these rules in `TRIB_SECRETS_FILE`.
-
-<!-- not tested: machine policy for the GitHub App provider -->
-```yaml
-- {name: GITHUB_TOKEN, provider: github, ref: 123/456/write, steps: [publish]}
-- {name: TAP_TOKEN, provider: github, ref: 123/789/write, steps: [publish]}
-```
-
-Replace the example IDs with the real ones. Each request asks GitHub for
-[a token for one repository](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app).
-GitHub installation tokens expire after an hour. A long-running step needs to
-finish using its token before then. A new attempt asks for a new one.
 
 ## Stacks
 
@@ -135,35 +65,23 @@ finish using its token before then. A new attempt asks for a new one.
 {"branches": [{"name": "user-api", "on": "user-model"}, {"name": "user-model", "on": "main"}]}
 ```
 
-Leave out branches the tool doesn't know. trib works those out from the commits.
+Leave out branches that the tool doesn't know, and trib goes by their commits. To hold a branch that somebody locked in the tool, say why and
+what to do about it, as in `"locked": "it is locked in Stackit. Run stackit unlock on user-api"`.
 
-If somebody locked a branch in the tool, add why it must not land and what to do about it, as in
-`"locked": "it is locked in Stackit. Run stackit unlock on user-api"`. trib then holds its work
-until an answer comes without that. A lock that comes while the work is being checked is too late.
+| | `stackit` | `github` |
+|---|---|---|
+| Reads | what `stackit submit` pushed | the base of each open pull request |
+| Needs | only git | `TRIB_ADAPTER_GITHUB_TOKEN`, which can read pull requests |
+| Holds back | branches locked with `stackit lock` | none |
+| Lands a stack whole | with one more pull request, by `stackit merge` 0.32 or newer | with its own pull requests |
 
-Commits show a stack only until someone changes the lower branch. Then the upper one
-still has the old commits, and would land them. With an adapter, trib knows better:
-
-- Work lands after the branches below it, whatever order it was handed over in.
-- Each submitted parent must land before its child, even if the child contains every parent commit.
-- The stacks adapter can identify a parent that has no request yet. If
-  that isn't handed over, or was handed back, `trib status` and the page say so.
-- Once a parent lands, the next branch can proceed. If the worker saw a child
-  include a parent that was later rewritten or deleted, the child stays held
-  until the original commit lands or the child is restacked and resubmitted.
-
-`commit_url` can say where people see a commit, such as `https://github.com/o/r/commit/{commit}`.
-trib puts the full hash in place of `{commit}`, and its page then links to that.
-
-trib asks when work is handed over, and once a minute. It also asks before it
-[deletes branches that landed](doc/src/landing.md#branches-that-landed), and then `branches` has those
-too. It keeps the ones that an open pull request comes from or goes into.
+If the forge adapter is `github` and all your branches have pull requests, you need no adapter for stacks. If you name one, it counts
+in place of what the pull requests say. Stackit only publishes what a branch is on with `stackit submit`, so without that, hand over parents first.
 
 ### Landing a whole stack
 
-[`trib land --stack`](doc/src/landing.md#landing-a-stack-together) also asks the adapter for stacks, or the
-one with the forge's name if `stacks` isn't set. This runs where somebody hands the stack over and
-with their access, so install the adapter there. The watcher's token stays read-only.
+[`trib land --stack`](doc/src/landing.md#landing-a-stack-together) asks the adapter on the machine of whoever runs it, with their login.
+Refuse these questions if you can't do that. Each has 5 minutes.
 
 ```json
 {"version": 1, "ask": "prepare", "remote": "origin", "target": "main", "branch": "user-api"}
@@ -176,19 +94,11 @@ with their access, so install the adapter there. The watcher's token stays read-
  "keep": "stack"}
 ```
 
-That only says what is in the stack, from the bottom up, and changes nothing. trib checks that the
-branches are at these commits, that each has the work of the one below, and that people have
-approved them. Then it asks the same with that answer as `plan`, and the adapter gets the pull
-requests ready, so that the forge shows them as merged once the top one is on the target. trib may
-ask that again after an interruption. If it fails, it leaves things as they were.
-
-A tool that makes one more pull request of the whole stack says `"combines": true`, and once that is
-there, has it in `combined`, with the same fields as a member. Then that lands, and it can be
-approved in place of the members. trib checks that it is nothing but a clean merge of the top member
-into a commit of the target. To go on with one from another machine, trib asks with its `number` in
-place of `branch` and `plan`, and the adapter answers with the plan that it was made with, even if it
-is closed by then. `notes` are for the person who runs trib, and trib gives `keep` back
-as it is.
+1. **Without `plan`,** say what is in the stack, from the bottom up, and change nothing. trib checks the commits and approvals. It hands
+   `keep` back as it is, and shows `notes` to the person.
+2. **With that answer as `plan`,** prepare the pull requests, so that the forge shows them as merged once the top one is on the
+   target. trib may ask this again after an interruption. If it fails, leave things as they were.
+3. **For `finish`,** clean up if `landed` is true, and put everything back if it is false. Answer `{"done": true}`.
 
 <!-- not tested: the plan is left out -->
 
@@ -196,48 +106,12 @@ as it is.
 {"version": 1, "ask": "finish", "remote": "origin", "target": "main", "landed": true, "plan": {…}}
 ```
 
-```json
-{"done": true}
-```
+A tool that makes one more pull request of the whole stack says `"combines": true`, and has it in `combined` once it is there. It may be
+nothing but a clean merge of the top member into a commit of the target. To go on with one from another machine, trib asks with its `number`
+in place of `branch` and `plan`. Answer with the plan that it was made with, even if it is closed by then.
 
-If `landed` is false, the stack won't land as it is, and the adapter puts everything back. Both
-questions have 5 minutes. An adapter that can't do this refuses them, and its branches land one by one.
-
-**With GitHub:** `trib-stacks-github` uses `TRIB_ADAPTER_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`,
-or else the sign-in of `gh`, and has to be able to write pull requests. GitHub only marks the lowest
-pull request of a stack as merged when a commit is pushed to its base, and doesn't let the bases of
-the others change. So the adapter dissolves the stack and has every pull request go into the target.
-If the work is handed back, it changes the bases back and makes the stack again.
-
-**With Stackit:** `trib-stacks-stackit` runs `stackit merge`, 0.32 or newer.
-
-This repository uses `stacks: stackit` with `forge: github`. Stackit supplies
-published parent relationships. GitHub supplies reviews and pull request bases
-for approval checks. Creating branches locally with Stackit and handing them
-over with `trib land` alone leaves the metadata local. For those branches,
-submit parents first so the worker can use Git ancestry. Use `stackit submit`
-when you also want to publish the stack for review.
-
-| | `stackit` | `github` |
-|---|---|---|
-| Install | `go install github.com/getstackit/trib/adapters/trib-stacks-stackit@main` | the same, with `trib-stacks-github` |
-| Reads | what `stackit submit` pushed to `refs/stackit/metadata/` | the base of each open pull request |
-| Needs | only git | `TRIB_ADAPTER_GITHUB_TOKEN`, which can read pull requests |
-| Covers | stacks made with stackit, trees included | GitHub's stacks, and pull requests chained by hand |
-| Holds back | branches locked with `stackit lock` | none |
-| Landing it whole | with one more pull request | with the pull requests themselves |
-
-stackit can create GitHub's stacks too. Then either adapter will do, and `stackit` needs
-no token. `github` can do without one for a public repository, but GitHub allows 60
-requests an hour that way, which is too few for a busy queue.
-
-To exercise progressive landing and restacking with the Stackit CLI installed,
-run this from the repository root. It uses a temporary local remote and skips
-if `stackit` is missing from `PATH`.
-
-```sh
-go test ./internal/engine -run '^TestStackitProgressiveLanding$' -count=1 -v
-```
+**With GitHub,** the login has to be able to write pull requests. It is `TRIB_ADAPTER_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or that of
+`gh`. The adapter dissolves the stack on GitHub, and makes it again if the work comes back.
 
 ## Forge
 
@@ -249,36 +123,30 @@ go test ./internal/engine -run '^TestStackitProgressiveLanding$' -count=1 -v
 ```json
 {"pulls": [{"branch": "add-report", "into": "main", "number": 12, "title": "Add a report",
   "url": "https://github.com/o/r/pull/12", "author": "bo", "draft": false, "head": "5db743e8…",
-  "reviews": [{"by": "ann", "says": "approved", "commit": "5db743e8…"}]}]}
+  "reviews": [{"by": "ann", "says": "approved", "commit": "5db743e8…"}]}],
+ "commit_url": "https://github.com/o/r/commit/{commit}"}
 ```
 
-That runs `trib-forge-github` for `adapters: {forge: github}`. Give at most one open pull
-request for each branch: the one into the target, or else the newest.
+- **One pull request for each branch:** the open one into the target, or else the newest open one.
+- **`reviews`** has the last word of each person who may change the repository, `approved` or `changes`, and the full hash that they
+  looked at. Give the `time` if the forge doesn't know the commit. Leave out comments, programs, and people who can only read. Don't drop
+  reviews of older commits, since trib decides whether they count.
+- **`stacked`** says that the forge has it in a stack, and won't let its base change.
+- **`closed`** can have the newest pull request of branches without an open one, with its `head`, when it `ended`, and whether it was
+  `merged`. trib doesn't land that `head` unless it was.
 
-`author` is who opened it, if the forge knows. trib records that and who approved it when it lands
-the work.
+**To have the forge queue work,** which a project should have to opt into, use these on an open pull request of the same repository. Only
+count people who may change it:
 
-`reviews` has the last word of each person who may change the repository: `approved` or
-`changes`, and the full hash of the commit they looked at. If the forge doesn't know that, give
-the `time` they said it instead of the `commit`. Leave out comments, programs, and
-people who can only read. Whether an approval still counts after another push is for trib
-to decide, and so is [whether the work needs one](doc/src/landing.md#asking-for-a-persons-approval).
+| Field | When to give it |
+|---|---|
+| `submit` | `true` to queue exactly this `head` once it is approved. Leaving it out later withdraws it |
+| `cancelled` | When somebody last asked to take it out. Leave out `submit` until somebody approves it or asks again after that |
+| `again` | When somebody last asked to land or retry it. trib then tries a `head` that it handed back once more |
 
-`closed` can have the newest pull request of branches without an open one, with its last commit
-as `head`, when it `ended`, and `"merged": true` if it was. trib then stops showing the branch
-as work in progress until there is a new commit on it, and doesn't land work with that `head`
-unless it was merged.
+### News from the forge
 
-trib asks when work is handed over, and once a minute. It also asks before it
-[deletes branches that landed](doc/src/landing.md#branches-that-landed), and then `branches` has those
-too. It keeps the ones that an open pull request comes from or goes into. For a Stackit consolidation, return the full current commit in `head` for every PR.
-Only reviews with an exact `commit` count for that request. The pull requests also say what
-builds on what, so on GitHub this makes the adapter for stacks unnecessary. If you name one
-anyway, that one counts. `"stacked": true` on a pull request says that the forge has it in a stack
-and won't let its base change on its own.
-
-An adapter can also read what the forge sends when something changes. Whatever arrives at the
-page's `/hooks/forge` goes to the adapter on the machine that runs `trib serve`:
+Whatever arrives at the page's `/hooks/forge` goes to the adapter on the machine that runs `trib serve`, so that trib looks sooner:
 
 ```json
 {"version": 1, "ask": "news", "headers": {"x-github-event": "push", "x-hub-signature-256": "sha256=…"},
@@ -289,139 +157,58 @@ page's `/hooks/forge` goes to the adapter on the machine that runs `trib serve`:
 {"news": [{"kind": "pushed", "branch": "add-report"}]}
 ```
 
-`body` is in base64, so that the adapter can check the signature. **It has to**, because anyone
-can send something there. If it isn't from the forge, answer `{"refused": true}`. The other
-kind is `pull-changed`, for pull requests and what people say about them. Leave out `branch` if
-the forge doesn't say it, and give an empty list for anything else. trib only takes this as a
-reason to look sooner. An adapter that can't do it answers with an error, and trib goes on
-looking by itself.
+**Check the signature** of `body`, which is in base64, because anyone can send something there. If it isn't from the forge, answer
+`{"refused": true}`. The other kind is `pull-changed`, also for reviews and comments. Leave out `branch` if you don't know it, and give an
+empty list for anything else.
 
-**With GitHub:**
+### Showing progress on the forge
 
-- Install it with `go install github.com/getstackit/trib/adapters/trib-forge-github@main`.
-- It goes by the address of the remote, so it also asks a [GitHub Enterprise](doc/src/monitoring.md#github-enterprise).
-- To hear from GitHub at once, [add a webhook](https://getstackit.github.io/trib/monitoring/#watching-from-a-server).
-- It needs `TRIB_ADAPTER_GITHUB_TOKEN`: a fine-grained token for the repository, with
-  read access to pull requests. To [report queue progress on GitHub](doc/src/adopt.md#submit-from-github),
-  also grant write access to commit statuses. A GitHub App needs write access to checks instead. Reporting is off by default.
-- It makes one request for every 100 open pull requests, one for those closed last, two for each branch's reviews
-  and comments, and one for each person who approved. GitHub allows 5,000 an hour, which is
-  enough for about 35 branches with a pull request.
-- Pull requests from forks aren't shown, because trib only lands branches of the repository.
-- **Approving.** Press "Approve", or write `approve`, `approved` or `/approve` and nothing else,
-  in a review or an ordinary comment. After `/approve` there can be more text. GitHub doesn't
-  let you press the button on your own pull requests, which include those that your agents
-  open with your account. An agent with your account can write it too, so give agents an
-  account of their own if you want to rule that out.
-- **Asking for more.** `/trib land`, `/trib cancel` and `/trib retry` in a comment
-  [queue the work, take it out and try it again](doc/src/landing.md#asking-for-a-persons-approval).
-- A comment doesn't say which commit it is about. It counts for what trib had seen on the
-  branch by then, and only until that changes. If you comment within seconds of a push, trib
-  may ask for another approval.
-- When trib lands the work, GitHub shows the pull request as merged. That only goes for its
-  base branch, and GitHub refuses to change the base afterwards. So trib holds a stacked pull
-  request until its base is the branch that the work lands on. GitHub changes that
-  by itself if you delete the branch below after it was merged.
-- A rule on GitHub that main needs a pull request also stops trib, unless its key may bypass
-  the rule. "Dismiss stale approvals" undoes an approval when the work is handed over after
-  it, because that adds a commit. Leave it off, since trib checks that itself.
-
-## On-demand workers
-
-A check in `trib.yaml` can name an adapter: `runs_on: github` has `trib watch` run it with
-`trib-exec-github` instead of on a [worker](doc/src/monitoring.md#running-checks-on-other-machines). This is for
-a build system that a team already has.
+With `trib watch -land -forge-status URL`, trib asks this for each open pull request, and for what became of it:
 
 ```json
-{"version": 1, "ask": "exec", "remote": "origin", "target": "main", "kind": "check", "stage": "fast", "check": "integration",
- "commit": "5db743e8…", "ref": "refs/trib/builds/1798560000-k3v9x2ab", "command": "go test ./integration/...",
- "began": "2026-12-29T17:00:00Z", "fresh": false, "limit": 1800, "within": 2700}
+{"version": 1, "ask": "status", "remote": "origin", "target": "main", "commit": "5db743e8…", "state": "pending",
+ "place": "line", "description": "2nd in line", "details": "", "url": "https://trib.example.com/queue"}
+```
+
+Answer `{"sent": true}`. The same can come twice. `state` is `pending`, `success`, `failure` or `error`. For a forge that can show more,
+`place` is `outside` (not queued), `approval`, `line`, `checks`, `back` (handed back) or `landed`.
+
+### What is in the way
+
+trib asks what on the forge would keep it from landing, for `trib doctor` and `trib status`. It never holds up work:
+
+```json
+{"version": 1, "ask": "obstacles", "remote": "origin", "target": "main"}
 ```
 
 ```json
-{"passed": true, "on": "linux/amd64", "queue": 7, "setup": 13, "seconds": 62}
+{"obstacles": [{"what": "the ruleset \"checks\" requires a pull request for main", "url": "https://example.com/settings/rules/1", "refuses": true}]}
 ```
 
-Run `command` with `sh -c` at the top of a checkout of `commit`, with `began` in `TRIB_BEGAN`. The commit
-is on no branch. It has only the files that the check may see, and `ref` leads to it on the remote
-until you answer. If `fresh` is true, use nothing that earlier runs left.
+`refuses` means that the forge won't take what trib pushes. Leave it out for what only competes with trib, such as merging by itself. Fail
+if you can't tell, since an empty list says that nothing is in the way.
 
-The same request runs a step with `kind: step`. The field `check` holds its
-name and `stage` is empty when it is shared. Dispatch exactly once and report
-uncertainty as an error. TRIB records an unknown outcome for a lost response,
-timeout or indeterminate answer. The operator checks the external job before retrying.
+### With GitHub
 
-`secrets` lists the credential names that the worker must provide. Never accept
-a credential value through the request. The workflow must authorize the job
-and requested names before it supplies credentials. Withhold private logs.
-
-A job takes minutes, so the rules above need two additions:
-
-- `within` says how many seconds the adapter has. It keeps running until there is an answer,
-  and follows the build by itself. What it prints to standard error is the check's output.
-- If trib no longer wants the answer, it sends SIGTERM. The adapter then has 15 seconds to stop what
-  it started, and exits.
-
-`"passed": false` counts against the work, so only say that if the command itself failed. For anything
-else, exit with another status than 0. TRIB reports the failure and keeps the job on its requested worker. Two more fields say why a check didn't pass:
-
-- `"late": true` if you stopped it because the command ran for `limit` seconds. Waiting for a machine
-  doesn't count.
-- `"untold": true` if it exited with status 75, which [says that it can't tell](doc/src/checks.md#checks-that-couldnt-tell).
-
-`on` is the [platform](doc/src/checks.md#where-a-check-passed) of the machine. Leave it out only if you don't know,
-because the pass then counts everywhere. The other numbers are seconds: until there was a machine,
-until the command started, and what the command took.
-
-**With GitHub Actions:** see [Running checks on GitHub Actions](doc/src/monitoring.md#running-checks-on-github-actions).
-Install it with `go install github.com/getstackit/trib/adapters/trib-exec-github@main`. It uses the login of
-the adapter for the [forge](#forge), which also needs write access to actions.
-
-## Workers
-
-[Workers](doc/src/monitoring.md#running-checks-on-other-machines) connect to `trib watch` by themselves, so it
-needn't know where they are. How many there should be depends on the work, and `trib
-watch -scale 1-4 -scale-with local` asks `trib-workers-local` for that many. This is set where
-`trib watch` runs and not in `trib.yaml`, because it costs money.
-
-```json
-{"version": 1, "ask": "workers", "want": 3}
-```
-
-```json
-{"have": 2, "why": "the third is still being built"}
-```
-
-trib asks when the number changes, and the same again every minute, so that a worker that died is
-replaced. Start and stop only what it takes to get there, and answer right away. trib counts on a
-worker once that connects, not once the adapter says so. The adapter gets `TRIB_WORK_PASSWORD`,
-which the workers need.
-
-By default trib asks for fewer workers only after 5 idle minutes. An adapter that lets running
-checks finish when it shrinks the pool can include `"can_drain": true` in its answers. Then trib
-can also [ask for fewer while checks run](doc/src/monitoring.md#running-checks-on-other-machines).
-Send SIGTERM once so the departing workers stop taking new work and finish what they have.
-
-**On one machine:** `go install github.com/getstackit/trib/adapters/trib-workers-local@main`, and
-set `TRIB_ADAPTER_LOCAL_WORKER` to the command for one worker. It runs each in the background in a
-repository of its own, under `trib-workers` in the `.git` directory of the watcher's clone, with
-its log next to that. They go on when `trib watch` stops, and wait for the next one.
-
-**With Railway:** `trib-workers-railway` changes the number of replicas of the service that runs
-`trib work`, named in `TRIB_ADAPTER_RAILWAY_WORKER`. It uses the same `TRIB_ADAPTER_RAILWAY_TOKEN` as
-[deployment](#deployment). The service has to run in one region, and Railway keeps at least one
-replica. Railway starts the last deployment again with the new number, so it is the same commit, but
-the workers are all new ones. Set the draining time under Settings, Deploy to at least the length
-of the slowest check. At 600 seconds or more the adapter reports `can_drain`. Checks that outlast
-the draining time may have to run again.
-
-If you write one yourself: don't commit the number as a change to the environment, as `railway
-scale` does. For a service pinned to a commit, Railway then deployed the newest one of its branch.
+- **Token.** `TRIB_ADAPTER_GITHUB_TOKEN` is a fine-grained token for the repository with read access to pull requests. To
+  [show progress on GitHub](doc/src/landing.md#showing-it-on-github), it also needs write access to commit statuses, or a GitHub App write
+  access to checks. For another server, see [GitHub Enterprise](doc/src/monitoring.md#github-enterprise).
+- **Webhook.** To hear from GitHub at once, [add one](doc/src/monitoring.md#watching-from-a-server).
+- **Limits.** GitHub's 5,000 requests an hour are enough for about 35 branches with a pull request.
+- **Forks.** Their pull requests aren't shown, because trib only lands branches of the repository.
+- **Approving.** Press "Approve", or write `approve`, `approved` or `/approve` and nothing else in a review or a comment. After `/approve`
+  there can be more text. GitHub has no button for your own pull requests, which include those that agents open with your account.
+  An agent with your account can write it too, so give agents one of their own to rule that out.
+- **Comments right after a push.** A comment counts for what trib had seen on the branch by then, so trib may ask for another
+  approval.
+- **Rules on GitHub.** If main needs a pull request there, let trib's login bypass that. Leave "Dismiss stale approvals" off, because
+  handing work over adds a commit. trib checks that itself.
+- **Stacked pull requests** wait until their base is the branch that they land on. GitHub changes it if you delete the branch below once
+  that is merged.
 
 ## Merging
 
-Git finds a conflict wherever both sides changed the same lines, even if the changes have nothing
-to do with each other. A tool that knows the language can settle some of those.
+Git finds a conflict wherever both sides changed the same lines. A tool that knows the language can settle some of those:
 
 ```yaml
 adapters:
@@ -437,83 +224,27 @@ adapters:
 {"files": [{"path": "api/user.go", "merged": "…"}]}
 ```
 
-`ours` is what the target has, and `theirs` comes from the work that is to land. Leave out the files
-that you can't merge for certain. If any is left out, the work is handed back as before.
+`ours` is what the target has. Leave out the files that you can't merge for certain, because no person looks at the result. If any is
+missing, the work is handed back.
 
-trib only asks if git can't merge some work, and then remembers the answer for those versions. The
-work still has to pass its checks with the merged files, and the commit that lands it names them after
-`Trib-Settled`. trib doesn't ask about, or doesn't take the answer for:
+trib still hands back conflicts in these:
 
 - files that one side deleted, renamed or added, and those that aren't text or are over 1 MB
 - `trib.yaml`, and what [takes a person's approval](doc/src/landing.md#asking-for-a-persons-approval)
 - files that no check sees before the work lands
-- hotfixes, which go on top of what an environment runs
+- hotfixes
 
-If the tool fails, the work is handed back with the reason, and trib doesn't ask again for a minute.
+`trib conflicts` also shows conflicts that the tool would settle.
 
-The tool runs on a [worker](doc/src/monitoring.md#running-checks-on-other-machines) if there are any, like the
-rest of what a project needs, and otherwise where `trib watch -land` runs. Workers look for it on their
-`PATH` when they start. It takes no room from checks there, so a busy worker answers too. If no worker
-has it, or none is connected within 30 seconds, the work is handed back. trib doesn't start a worker for this.
-`trib conflicts` doesn't know about the tool, so it also shows conflicts that this would settle.
-
-**With [Mergiraf](https://mergiraf.org):** put `mergiraf` and `trib-merge-mergiraf` on the `PATH` of
-your workers, or of the machine that runs `trib watch -land` if you have none. The `trib-worker` image
-has only the second. To get the other one, build
-[your own image](doc/src/monitoring.md#for-your-own-project) from it, or run `cargo install --locked mergiraf`. Then
-`trib adapter check merge mergiraf` says whether it works there. `go install github.com/getstackit/trib/adapters/trib-merge-mergiraf@main`
-gets the adapter if you don't use the image.
-
-## Promotion hooks
-
-For each name under a stage's [promotion settings](doc/src/stages.md#release-candidates-by-environment),
-the watcher runs `trib-hook-<name>` with one JSON question on standard input. If one of
-the steps in `trib.yaml` has that name, it
-[asks that](https://getstackit.github.io/trib/releasing/#ask-somebody-first) instead.
-It runs in the watcher's repository with the same environment as an adapter,
-including `TRIB_ADAPTER_*` variables. Use the supplied hashes to identify the change.
-The checked-out files may be for another commit.
-
-```json
-{"version":1,"event":"promotion","repo":"shop","branch":"main","stage":"production",
- "from":"1f0aa9c2…","commit":"5db743e8…","config":"abe52ce9…"}
-```
-
-`repo` is the directory name. `stage` names the destination. `from` is what runs
-there (empty if unknown), `commit` the target, and `config` the Git blob ID of
-the branch's current `trib.yaml`. IDs are full length. Key a manual approval by
-the repository, branch, destination, both versions and config. Make repeated calls
-safe, including after a watcher restart.
-
-Exit successfully within 30 seconds and print one answer on standard output.
-A bare JSON `true` or `false` also works for a decision without a reason.
-
-| Example answer | State | Effect when required |
-|---|---|---|
-| `{"passed":true,"reason":"QA approved"}` | passed | Satisfies this requirement |
-| `{"passed":false,"reason":"Regression in backtest"}` | failed | Blocks deployment |
-| `{"pending":true,"reason":"Awaiting QA"}` | pending | Blocks while awaiting a decision |
-| Timeout, nonzero exit, empty or invalid output | unanswered | Blocks until the service answers |
-
-An advisory hook never blocks. Keep secrets out of `reason`, which goes into Git
-and the preview. The watcher runs up to four promotion hooks concurrently. It
-shows `checking` before the first answer and retries pending and unanswered hooks
-after at least 30 seconds. A yes or no is final for that review. The watcher keeps
-up to 50 recent reviews per destination for the current running version and
-config. Advancing the branch alone leaves decisions intact.
-
-The watcher starts with the newest preceding pass and eligible hotfixes. For
-a previously unreviewed older version, an explicit deployment request starts
-the review. The watcher checks every required answer again in the stored review
-before it starts deployment. If a request is refused, ask again once the checks
-pass. An approval alone never starts a deployment.
+**With [Mergiraf](https://mergiraf.org):** put `mergiraf` and `trib-merge-mergiraf` on the `PATH` of your
+[workers](doc/src/monitoring.md#running-checks-on-other-machines), or of the machine that runs `trib watch -land` if you have none. The
+`trib-worker` image lacks `mergiraf`, so [build your own](doc/src/monitoring.md#for-your-own-project) from it, or run
+`cargo install --locked mergiraf`. Then try it there with `trib adapter check merge mergiraf`.
 
 ## Deployment
 
-What runs somewhere needs no adapter: a stage's `environment` is a URL that answers with the
-commit. To also put commits there with [`trib promote`](doc/src/stages.md#promoting), name an adapter
-in the stage. `deploy: railway` runs `trib-deploy-railway`. To run a script of your own, you need
-no adapter, but [a step](doc/src/release-script.md).
+To put commits somewhere with [`trib promote`](doc/src/stages.md#promoting), name an adapter in the stage. `deploy: railway` runs
+`trib-deploy-railway`.
 
 ```json
 {"version": 1, "ask": "deploy", "stage": "production", "commit": "5db743e8…",
@@ -524,30 +255,17 @@ no adapter, but [a step](doc/src/release-script.md).
 {"state": "deploying", "why": "page is building", "url": "https://railway.com/project/…"}
 ```
 
-`state` is `deploying`, `deployed` or `failed`. trib asks the same again every few seconds, so
-the answer has to come right away and asking must do no harm: start the deployment only if it
-isn't there or under way. The next question may come from another process, because trib can be
-what is being deployed. `since` is when trib took the request on. A deployment of that commit
-that failed before then doesn't count. A `why` with `deployed` is for what went wrong without
-keeping the commit from running; people see it next to the promotion.
+- **Answer right away.** trib asks the same every few seconds until `state` is `deployed` or `failed`, for up to 30 minutes, or 5 if
+  the adapter only fails.
+- **Only start what isn't there or under way.** The next question may come from another process, because trib can be what is being
+  deployed.
+- **Ignore older failures.** A deployment of that commit that failed before `since` doesn't count.
+- **`with`** has what the stage [asks for](doc/src/release-script.md#ask-for-a-version), such as `{"version": "v1.4.0"}`.
+- **`jobs`** can list work that this started elsewhere, in every answer: its `worker` (the provider), `name` and `state` (`queued`, `running`,
+  `passed`, `failed` or `skipped`), and if known its `step`, `url`, `started` and `ended`. They don't decide when the deployment is done.
+- trib believes `deployed` once the stage's `environment` says the same.
 
-If the deployment starts work elsewhere, include a `jobs` list in each answer, including
-the last. Each job has a `worker` (the on-demand provider), a `name` and a `state` of `queued`,
-`running`, `passed`, `failed` or `skipped`. Include the current or failed `step`, a job `url`
-and RFC 3339 times `started` and `ended` when known. TRIB shows these jobs on the promotion
-and lists the work under its provider on Workers. Only the deployment's own `state`
-decides when it is done.
-
-trib decides what may be deployed, and only asks for commits that passed the stage before. It
-believes `deployed` once the environment's URL says the same. It gives up after 30 minutes,
-or after 5 if the adapter only fails.
-
-An adapter can also answer what runs there, which trib asks every two minutes. If a service
-runs something else than the last promotion put there, `trib status` says so. trib doesn't change it.
-An adapter that can't tell exits with an error, as for any question it doesn't know.
-A service can also have `held`: the newest deployment that something else than trib started and
-that waits there for a person's approval, with its `commit` and `url`. trib shows that too, except on
-a stage with `automatic`, where the cloud's own deployments are only in the way.
+It can also say what runs there. trib shows it if that isn't what was promoted:
 
 ```json
 {"version": 1, "ask": "running", "stage": "production"}
@@ -557,15 +275,12 @@ a stage with `automatic`, where the cloud's own deployments are only in the way.
 {"services": [{"name": "page", "commit": "5db743e8…"}, {"name": "watcher", "commit": "1f0aa9c2…", "held": {"commit": "9496ae46…", "url": "https://…"}}]}
 ```
 
-If the answers to that can stand for the environment, name the adapter there too, as in
-`environment: github-release`. Then trib asks it once a minute instead of a URL, and all services
-have to run the same commit.
+`held` is the newest deployment that trib didn't start, if it waits there for a person's approval. With the adapter's name as `environment`, as
+in `environment: github-release`, trib asks this instead of a URL. All services then have to run the same commit.
 
-A stage can [ask whoever promotes](doc/src/release-script.md#ask-for-a-version) for something with
-`asks`, such as a version. A `deploy` question then has that as `"with": {"version": "v1.4.0"}`.
+### With GitHub's releases
 
-**With GitHub's releases:** `trib-deploy-github-release` makes the tag of a version and waits until a
-workflow of yours that runs for tags has made the release. No worker and no other key is needed.
+`trib-deploy-github-release` makes a tag and waits until a workflow of yours that runs for tags has made the release:
 
 ```yaml
 stages:
@@ -576,46 +291,153 @@ stages:
     checks: [installs]
 ```
 
-- Install it with `go install github.com/getstackit/trib/adapters/trib-deploy-github-release@main`. It uses the
-  login of `trib-forge-github`, which has to be allowed to write `contents`.
-- `version` has to look like `v1.4.0` or `1.4.0`. A tag that is there already for another commit is
-  refused, and one for the same commit is used, so you can promote again after a failure.
-- For stable releases, use `asks: [stable_version]` in place of `asks: [version]`. Both `1.4.0` and
-  `v1.4.0` create `v1.4.0`. A new tag must be newer than the latest release. This mode requires
-  Actions read access and waits for the tag workflow to finish, including any distribution jobs.
-- The workflow can write the notes and a `promoted` hook can add to them on GitHub.
-- With read access to `actions` too, a workflow that fails ends the promotion right away. Otherwise that
-  takes until the time is up.
-- The environment runs the commit of the release that GitHub calls the latest.
+- It uses the login of `trib-forge-github`, which needs write access to `contents`. With read access to `actions` too, it notices at once
+  if the workflow fails.
+- `version` looks like `v1.4.0` or `1.4.0`. After a failure, promote the same commit again with the same one.
+- With `asks: [stable_version]`, a new version has to be newer than the latest release, the tag always begins with `v`, and the whole
+  workflow has to finish. This needs read access to `actions`.
 
-**With Railway:**
+### With Railway
 
-- Install it with `go install github.com/getstackit/trib/adapters/trib-deploy-railway@main`.
-- It needs `TRIB_ADAPTER_RAILWAY_TOKEN`: a project token, which works for one environment. That
-  has to have the name of the stage. The token can do more there than deploy, such as change
-  variables, because Railway has none that can do less.
-- `TRIB_ADAPTER_RAILWAY_SERVICES` has the services to deploy, such as `page,watcher`. Each has to
-  run the commit before the next one starts, and if one fails the rest stay as they are. If
-  `trib watch` is one of them, put it last.
-- For a second environment, set the same two variables with the stage's name at the end, in capitals
-  and with `_` for `-`, such as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`. That stage then uses only those.
-- The services have to be connected to the repository, and shouldn't deploy new commits by
-  themselves.
-- Where Railway has a commit saved for a service, it goes back to that one when somebody changes
-  a setting. So once everything runs, the adapter saves the promoted commit there. It doesn't if
-  other changes are staged in Railway, because it would apply those too.
-- trib's own production is deployed this way. Its page and its `trib watch` took under two
-  minutes together, and `trib watch` went on with the promotion after it was replaced itself.
+- `TRIB_ADAPTER_RAILWAY_TOKEN` is a project token for the environment with the stage's name. It can also change variables there.
+- `TRIB_ADAPTER_RAILWAY_SERVICES` has the services in the order to deploy them, such as `page,watcher`. Put `trib watch` last.
+- For a second environment, add the stage's name to both, in capitals and with `_` for `-`, as in `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`.
+- Connect the services to the repository, and turn off deploying new commits by themselves.
+- Don't leave changes staged in Railway. The adapter then can't save the promoted commit, and Railway may go back to an older one when
+  somebody changes a setting.
+
+## Promotion hooks
+
+For each name under a stage's [promotion settings](doc/src/stages.md#release-candidates-by-environment), the watcher runs
+`trib-hook-<name>`, or the [step](doc/src/releasing.md#ask-somebody-first) of that name:
+
+```json
+{"version":1,"event":"promotion","repo":"shop","branch":"main","stage":"production",
+ "from":"1f0aa9c2…","commit":"5db743e8…","config":"abe52ce9…"}
+```
+
+`from` is what runs there, or empty if unknown, and `config` is the Git blob of `trib.yaml`. Go by these hashes, since the files that are
+checked out may be of another commit. Store an approval by all of these fields, so that it doesn't count for anything else.
+
+| Answer | If it is required |
+|---|---|
+| `{"passed":true,"reason":"QA approved"}` | the commit may go there |
+| `{"passed":false,"reason":"Regression in backtest"}` | it may not |
+| `{"pending":true,"reason":"Awaiting QA"}` | it waits, and trib asks again after at least 30 seconds |
+| anything else, or none within 30 seconds | the same |
+
+A bare `true` or `false` works too. Yes and no are final until another commit runs there or `trib.yaml` changes. Keep secrets out of `reason`,
+which goes into Git. An approval never starts a deployment.
+
+## Workers
+
+`trib watch -scale 1-4 -scale-with local` asks `trib-workers-local` for as many [workers](doc/src/monitoring.md#running-checks-on-other-machines)
+as there is work for. Set this where `trib watch` runs:
+
+```json
+{"version": 1, "ask": "workers", "want": 3}
+```
+
+```json
+{"have": 2, "why": "the third is still being built"}
+```
+
+- Start and stop only what it takes to get there, and answer right away. trib asks again every minute, so replace workers that died.
+- Give the workers `TRIB_WORK_PASSWORD`, which the adapter gets.
+- Say `"can_drain": true` if workers that you stop can finish their checks. Send them SIGTERM once. trib then also asks for fewer while checks run,
+  and otherwise only after 5 idle minutes.
+
+**On one machine:** set `TRIB_ADAPTER_LOCAL_WORKER` to the command for one worker. They keep running when `trib watch` stops. Their logs are
+under `trib-workers` in the `.git` directory of the watcher's clone.
+
+**With Railway:** `trib-workers-railway` sets the number of replicas of the service named in `TRIB_ADAPTER_RAILWAY_WORKER`, with the same
+`TRIB_ADAPTER_RAILWAY_TOKEN` as for [deployment](#deployment). The service has to run in one region, and keeps at least one replica. Each change
+replaces all workers, so under Settings, Deploy, set the draining time to at least the length of the slowest check. From 600 seconds
+on, the adapter says `can_drain`.
+
+If you write one for Railway yourself, don't use `railway scale`. It deployed the newest commit of the branch in place of the pinned one.
+
+## On-demand workers
+
+A check with `runs_on: github` runs with `trib-exec-github` instead of on a worker. To set that up, see
+[Running checks on GitHub Actions](doc/src/monitoring.md#running-checks-on-github-actions).
+
+```json
+{"version": 1, "ask": "exec", "remote": "origin", "target": "main", "kind": "check", "stage": "fast", "check": "integration",
+ "commit": "5db743e8…", "ref": "refs/trib/builds/1798560000-k3v9x2ab", "command": "go test ./integration/...",
+ "began": "2026-12-29T17:00:00Z", "fresh": false, "limit": 1800, "within": 2700}
+```
+
+```json
+{"passed": true, "on": "linux/amd64", "queue": 7, "setup": 13, "seconds": 62}
+```
+
+- **Run `command`** with `sh -c` at the top of a checkout of `commit`, with `began` in `TRIB_BEGAN`. The commit is on no branch, and `ref` leads
+  to it on the remote until you answer. If `fresh` is true, use nothing that earlier runs left.
+- **Keep running until there is an answer,** for up to `within` seconds. What you print to standard error is the check's output.
+- **On SIGTERM,** stop what you started within 15 seconds, and exit.
+- **Only say `"passed": false` if the command itself failed,** because that counts against the work. Add `"late": true` if you stopped it after
+  `limit` seconds of running, or `"untold": true` if it exited with status 75, which
+  [says that it can't tell](doc/src/checks.md#checks-that-couldnt-tell). For anything else, exit with another status than 0.
+- **`on`** is the [platform](doc/src/checks.md#where-a-check-passed) of the machine. Without it, the pass counts everywhere.
+- **`queue`, `setup` and `seconds`** are how long it took until there was a machine, until the command started, and to run it.
+- **For a step,** `kind` is `step`, and `check` has its name. Start it exactly once. If you can't tell how it went, fail, and a person looks
+  before it runs again.
+- **`secrets`** lists the names of credentials that the job needs. Check that the job may have them before you supply them there, and
+  keep them out of the logs.
+
+## Secrets
+
+The operator names the provider in [TRIB_SECRETS_FILE](doc/src/release-script.md#use-a-secret-provider). `provider: store` runs
+`trib-secrets-store`, from an absolute path on `PATH` that others can't write to. Such a name has only lowercase letters and digits, and begins with a letter.
+
+```json
+{"version":1,"ask":"secret","ref":"shop/live/upload"}
+```
+
+```json
+{"value":"example"}
+```
+
+It runs from `/`, not in a clone, with only `PATH` and the variables that start with `TRIB_PROVIDER_STORE_`. An answer has up to 64 KiB. trib
+throws away what it prints to standard error, and doesn't go on with an older answer if it fails. Keep the provider and its login away
+from the user that runs checks.
+
+### GitHub App tokens
+
+`trib-secrets-github` makes tokens that are good for one repository and one hour. A step has to be done with one by then.
+
+1. Install a GitHub App on the repositories, on GitHub.com, with the access to contents that you need.
+2. Install the adapter on the machine that runs the step. Set `TRIB_PROVIDER_GITHUB_APP_ID`, and `TRIB_PROVIDER_GITHUB_KEY_FILE` to the
+   absolute path of the App's PEM key, which only the account running TRIB can read. Run checks and steps as another account.
+3. Name the secrets in `trib.yaml`, as in `secrets: [GITHUB_TOKEN, TAP_TOKEN]`, and say in `TRIB_SECRETS_FILE` what each is. `ref` has the
+   installation's ID, the repository's ID, and `read` or `write`:
+
+<!-- not tested: machine policy for the GitHub App provider -->
+```yaml
+- {name: GITHUB_TOKEN, provider: github, ref: 123/456/write, steps: [publish]}
+- {name: TAP_TOKEN, provider: github, ref: 123/789/write, steps: [publish]}
+```
+
+## People
+
+`trib serve -people github` runs `trib-people-github` to let people
+[sign in to the page](doc/src/monitoring.md#signing-in-with-github).
+
+| `ask` | Asks for | Answer |
+|---|---|---|
+| `sign-in` | where to send someone, who comes back to `back` with `state` | `tool`, its name, and `url` |
+| `signed-in` | who that is, given the `query` that they came back with | `id`, which never changes, and `name` |
+| `person` | what the account with that `id` and `name` can do in the repository of `remote` | `can`, which is `nothing`, `read` or `push`, and `public`, which says whether anyone can read it |
+
+- `challenge` and `verifier` are for [PKCE](https://datatracker.ietf.org/doc/html/rfc7636), with SHA-256. trib checks `state` itself.
+- trib also asks `sign-in` when it starts, so say there what setting is missing.
+- If the name belongs to an account with another `id` now, that person can do `nothing`.
+- Don't keep what someone's sign-in gives access to.
 
 ## Connections
 
-`trib host -connect github` lets a person connect an account on the page, so that trib gets into its
-repositories without keys made by hand. It runs `trib-connect-github`, which answers five questions.
-It is only for `trib host`, so it isn't in `trib.yaml`. What the adapter needs to remember goes into
-`kept`, which can be anything. trib stores it and hands it back, and shows it to nobody. With
-`trib host -watch -connect github` there is no page and nothing is stored, so trib only asks for `access`,
-without `kept`. The adapter then goes by its variables that begin with `TRIB_ADAPTER_LOGIN_`, which trib
-gives to no other program.
+`trib host -connect github` runs `trib-connect-github` to let a person connect an account on the page.
 
 | `ask` | Asks for | Answer |
 |---|---|---|
@@ -625,90 +447,8 @@ gives to no other program.
 | `access` | a login for the repository at `url` | `user`, `password`, `ends`, and optionally `password_file` and `env` |
 | `which` | which repository something sent to `hook` is about | `url`, or `refused` if the tool didn't send it |
 
-trib asks for `access` again before the login `ends`, and keeps the password in a file that git reads
-each time. `password_file` names a variable that tells the project's other adapters where that file
-is, and `env` has more variables for them. All begin with `TRIB_ADAPTER_`. What the tool sends goes on
-to the project's page, whose forge adapter looks at the signature again.
-
-`adapter/connect.go` has the fields, and `adapter.Connector` answers them in Go.
-
-## People
-
-`trib serve -people github` lets people sign in to the page with their account on GitHub. It runs
-`trib-people-github`, which answers three questions. The name isn't in `trib.yaml`, because whoever
-changes that could then let others in.
-
-| `ask` | Asks for | Answer |
-|---|---|---|
-| `sign-in` | where to send someone, who comes back to `back` with `state` | `tool`, its name, and `url` |
-| `signed-in` | who that is, given the `query` that they came back with | `id`, which never changes, and `name` |
-| `person` | what the account with that `id` and `name` can do in the repository of `remote` | `can`, which is `nothing`, `read` or `push`, and `public`, which says whether anyone can read it |
-
-`challenge` and `verifier` are for [PKCE](https://datatracker.ietf.org/doc/html/rfc7636), with
-SHA-256. trib checks `state`. It also asks `sign-in` when it starts, and doesn't start if the adapter
-can't answer, so say there what setting is missing. If the name belongs to an account with another
-`id` now, that person can do `nothing`. Don't keep what someone's sign-in gives access to.
-
-What somebody can do on the page is up to trib: `push` lets them promote, and `read` lets them look
-unless the repository is public. `adapter/people.go` has the fields, and `adapter.People` answers
-them in Go. [Signing in with GitHub](doc/src/monitoring.md#signing-in-with-github) says how to set it up.
-
-## Manifest
-
-What a person sees before they promote something is a manifest. `trib promote -json production`
-prints it: the commits it goes from and to, each `change` with who `made` it, its `files` and
-its `proof`, what is worth a `look`, and how much differs in the end. trib makes it from git and
-the evidence alone.
-
-An adapter would get that on its standard input and answer with more: the tickets or goals
-behind each change, a release note, or another reason to look. It would add to the manifest and
-not take anything away, since what isn't proven has to show whatever a tool thinks of it. It
-would run where the page or the command runs, because a person waits for the answer.
-
-## Where trib assumes a tool today
-
-The program itself assumes only git, with a remote called `origin`. `deploy/` assumes
-GitHub and Railway, because it is how trib runs for its own repository. It has the adapters
-for the forge and for deploying, and passes only their settings on.
-
-`trib init` drafts checks from GitHub Actions, the only CI it can read. That is in `adapters/ci` and
-part of the program, so that a new project needs only one install. For another CI, add a function
-like it there and name it in `ci.go`.
-
-## Optional forge submission and progress
-
-An open pull in a `pulls` answer can set `submit: true` and supply the exact
-`head` to request submission after approval. Only do so for same-repository
-branches and explicit project opt-in. Withdrawing selection withdraws the
-automatic request. Always return current reviews, including refusals.
-
-Give `cancelled` the time when somebody last asked there to take the pull request out of the
-queue. trib withdraws what was handed over before then, by hand too. Leave out `submit` until
-somebody approves it or asks for it after that. Give `again` the time when somebody last asked
-for it to land or to be retried. If trib handed that head back before then, it tries it once more.
-Only count people who may change the repository.
-
-With `trib watch -land -forge-status URL` the watcher separately asks the
-forge adapter for `status` with version 1, remote, target, commit, state
-(pending, failure, error or success), description and url. For a forge that can show more,
-`place` is `outside` (nobody has queued it), `approval` (it waits for a person), `line`, `checks`,
-`back` (it was handed back) or `landed`, and `details` has more lines about it. It asks about every
-open pull request, and about what became of it. Answer
-`{"sent":true}` after delivery. Delivery can repeat on restart and has
-no effect on whether work may land.
-
-A forge adapter can also say what on the forge would keep trib from landing. `trib watch -land` asks
-when it starts and once an hour, or every 10 minutes while something is in the way, with the login
-that it has:
-
-```json
-{"version": 1, "ask": "obstacles", "remote": "origin", "target": "main"}
-```
-
-```json
-{"obstacles": [{"what": "the ruleset \"checks\" requires a pull request for main", "url": "https://example.com/settings/rules/1", "refuses": true}]}
-```
-
-`refuses` means that the forge won't take what trib pushes. Without it, the setting only competes with
-trib, such as merging pull requests by itself. An empty list says that nothing is in the way, so fail
-if you can't tell. `trib doctor` shows the answer, and `trib status` what refuses. It never holds work up.
+- Put what you need to remember into `kept`. trib stores it, hands it back, and shows it to nobody.
+- `trib host -watch -connect github` stores nothing, and only asks for `access`, without `kept`. Go by variables that begin with
+  `TRIB_ADAPTER_LOGIN_` then, which no other program gets.
+- `password_file` names a variable that tells the project's other adapters which file has the password, and `env` has more variables for them.
+  All begin with `TRIB_ADAPTER_`.
