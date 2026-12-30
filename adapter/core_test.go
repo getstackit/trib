@@ -20,6 +20,7 @@ func TestTheCoreNamesNoTool(t *testing.T) {
 	allowed := []string{
 		"github.com/getstackit/trib",                     // where trib is
 		"ghcr.io/getstackit/trib-worker",                 // its image for workers
+		"getstackit.github.io/trib/",                     // its docs
 		"github.com/BurntSushi/toml",                     // a library, by where it is
 		"github.com/go-git/go-billy/v6/osfs",             // filesystem for Git objects
 		"github.com/go-git/go-git/v6/plumbing",           // Git object names

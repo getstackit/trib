@@ -16,8 +16,8 @@ func TestDocumentsStayShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 1000, "../CLAUDE.md": 50, "src/monitoring.md": 4000,
-		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 1000}
+	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 500, "../CLAUDE.md": 50, "src/monitoring.md": 4000,
+		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 900}
 	for _, file := range files {
 		if limits[file] == 0 {
 			limits[file] = 2100
@@ -36,6 +36,7 @@ func TestDocumentsStayShort(t *testing.T) {
 
 var (
 	links       = regexp.MustCompile(`\]\(([^):#]*\.md)?(?:#([^)]+))?\)`)
+	onSite      = regexp.MustCompile(`https://getstackit\.github\.io/trib/([a-z./-]*[a-z/])?(?:#([\w-]+))?`)
 	headings    = regexp.MustCompile(`(?m)^#+ (.+)$`)
 	fences      = regexp.MustCompile("(?ms)^ *```.*?^ *```$")
 	notInAnchor = regexp.MustCompile(`[^\p{L}\p{N}_ -]`)
@@ -61,6 +62,40 @@ func TestLinksInDocumentsOnGitHub(t *testing.T) {
 				t.Errorf("%s links to #%s, a heading that %s doesn't have", file, link[2], target)
 			}
 		}
+	}
+}
+
+// Agents in other projects have copies of the skill, and trib's help, with these addresses.
+func TestAddressesOfTheDocsSiteWork(t *testing.T) {
+	found := 0
+	for _, file := range []string{"../skills/trib/SKILL.md", "../internal/cli/cli.go", "../README.md", "../RELEASES.md"} {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range onSite.FindAllStringSubmatch(string(text), -1) {
+			found++
+			if m[1] == "" || m[1] == "llms.txt" {
+				continue
+			}
+			page := "src/" + strings.Trim(strings.TrimSuffix(m[1], "index.md"), "/") + ".md"
+			switch page {
+			case "src/adapters.md":
+				page = "../ADAPTERS.md"
+			case "src/events.md":
+				page = "../EVENTS.md"
+			case "src/cli.md":
+				continue
+			}
+			if _, err := os.Stat(page); err != nil {
+				t.Errorf("%s has the address %s, which the site lacks. Older copies have it too, so keep that page", file, m[0])
+			} else if m[2] != "" && !slices.Contains(anchors(t, page), m[2]) {
+				t.Errorf("%s has the address %s, and %s has no such heading. Older copies have it too, so keep the heading", file, m[0], page)
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("found no addresses")
 	}
 }
 

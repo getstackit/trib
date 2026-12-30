@@ -18,7 +18,7 @@ check, which runs when a page, `ADAPTERS.md` or `EVENTS.md` changes.
 
 Each page is a file in `src/`, apart from three. The build adds [ADAPTERS.md](../ADAPTERS.md) and
 [EVENTS.md](../EVENTS.md) as `adapters.md` and `events.md`, and the output of `go run ./apps/trib help`
-as `cli.md`. A new page also needs a line in the navigation and in the sections for `llms.txt`,
+as `cli.md`. A new page also needs a line in the navigation and in the sections for `llms.txt`, where agents choose by its description,
 which are both in `mkdocs.yml`.
 
 The [README](../README.md) only introduces TRIB and links here. Describe a feature on its page

@@ -33,6 +33,32 @@ use the cache.
 
 If you suspect the code that reads Git's files without starting Git, compare with `TRIB_DIRECT_READS=off trib status`.
 
+## Changing how the page looks
+
+`trib serve` shows each part of the page with made-up data at `/components/`, and the whole page at
+`/components/whole.html?state=busy`. The page of `trib host` is at `/page/components/projects.html?state=busy`. Look at what you
+changed there in light, dark and at phone width.
+
+`script/trib check page` runs the page's tests on what is staged, and `script/trib commit` reuses that. `node --test
+internal/ui/test/*.test.mjs` is quicker, for what the page works out. Add `?check` to an address to see what breaks a rule there.
+
+| To add | Put it in |
+| --- | --- |
+| A part that several views draw | `internal/ui/web/parts/`, with its styles beside it |
+| A state of a part | `components/examples/`, with data in `components/samples/`. No test notices a state without an example |
+| A view, such as what is behind a dial | `views/`, and a line in `views.js` |
+| Other styles | A file in `styles/`, with what a phone or a wide screen needs. In `page.css`, a later file wins |
+| A choice | A plain `<select>` in a `pick`. What opens above the page has the class `pop` |
+
+The tests measure contrast, gaps, colors, and what is cut off or touches. These need your eye:
+
+- **Contrast.** What people look for is large, bold or black, and what is said about it is small and gray. Blue is what is queued or
+  running, or can be pressed. Words are red only for what is broken now. What failed and is over has a red dot and plain words.
+- **Repetition.** A line is a dot, a title, and who and what happened, in every list. Draw it with `parts/line.js`. Work is a dot, and an
+  event has an icon that says the same as the words beside it.
+- **Alignment.** Dots, text and times are at the same places in every list.
+- **Positioning.** What belongs together is closer than what doesn't. The gaps have names in `styles/names.css`.
+
 ## Simulating many clients
 
 The simulator has made-up clients share a repository with a real `trib watch`. They conflict, break things, rewrite queued work and

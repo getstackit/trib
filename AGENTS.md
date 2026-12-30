@@ -20,35 +20,14 @@ something fails. What is particular to this repository:
 
 If trib lacks something that you need, don't work around it. Build it if it is small, or say what is missing.
 
-[Developing TRIB](doc/src/development.md) has the tools and tests.
+Read these when you need them:
+
+- [Developing TRIB](doc/src/development.md) has the tools and tests.
+- [Changing how the page looks](doc/src/development.md#changing-how-the-page-looks), before you touch `internal/ui`.
 
 ## Write documents
 
-Every line has to tell readers something that they need to do or decide. Leave out how trib works inside, what the page shows by
-itself, and what another page says. If a check can enforce a rule, write the check and not the rule.
-
-## Change how the page looks
-
-`trib serve` shows each part of the page with made-up data at `/components/`, and the whole page at
-`/components/whole.html?state=busy`. The page of `trib host` is at `/page/components/projects.html?state=busy`. Look at what you
-changed there in light, dark and at phone width.
-
-`script/trib check page` runs the page's tests on what is staged, and `script/trib commit` reuses that. `node --test
-internal/ui/test/*.test.mjs` is quicker, for what the page works out. Add `?check` to an address to see what breaks a rule there.
-
-| To add | Put it in |
-| --- | --- |
-| A part that several views draw | `internal/ui/web/parts/`, with its styles beside it |
-| A state of a part | `components/examples/`, with data in `components/samples/`. No test notices a state without an example |
-| A view, such as what is behind a dial | `views/`, and a line in `views.js` |
-| Other styles | A file in `styles/`, with what a phone or a wide screen needs. In `page.css`, a later file wins |
-| A choice | A plain `<select>` in a `pick`. What opens above the page has the class `pop` |
-
-The tests measure contrast, gaps, colors, and what is cut off or touches. These need your eye:
-
-- **Contrast.** What people look for is large, bold or black, and what is said about it is small and gray. Blue is what is queued or
-  running, or can be pressed. Words are red only for what is broken now. What failed and is over has a red dot and plain words.
-- **Repetition.** A line is a dot, a title, and who and what happened, in every list. Draw it with `parts/line.js`. Work is a dot, and an
-  event has an icon that says the same as the words beside it.
-- **Alignment.** Dots, text and times are at the same places in every list.
-- **Positioning.** What belongs together is closer than what doesn't. The gaps have names in `styles/names.css`.
+- **Explain things on the docs site,** in [`doc/src`](doc/README.md), and only once. In files for agents, such as this one and the skill, link to
+  the page. Keep only what an agent has to know before it would look anything up.
+- Every line has to tell readers something that they need to do or decide. Leave out how trib works inside, and what the page shows by itself.
+- If a check can enforce a rule, write the check and not the rule.
