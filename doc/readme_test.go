@@ -20,7 +20,7 @@ func TestDocumentsStayShort(t *testing.T) {
 		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 1000}
 	for _, file := range files {
 		if limits[file] == 0 {
-			limits[file] = 2600
+			limits[file] = 2100
 		}
 	}
 	for file, limit := range limits {
