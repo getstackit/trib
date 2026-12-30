@@ -5,7 +5,20 @@
 .version-info details[open] { flex-basis: 100%; }
 .answers dt { font-size: var(--small); color: var(--quiet); margin-top: var(--beside); }
 .answers dd { margin: 0; font-size: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.look li { padding: .1875rem 0 .1875rem .75rem; border-left: 3px solid var(--done); margin-top: var(--near); font-size: var(--text); overflow-wrap: anywhere; }
+/* What is known about a version, and the decision that rests on it. */
+.verdict { margin-top: var(--between); padding: var(--between) var(--around) var(--around); background: var(--surface); border-radius: var(--soft); }
+.findings { display: grid; gap: var(--near); font-size: var(--text); }
+.finding { display: flex; gap: var(--beside); overflow-wrap: anywhere; }
+.finding > .mark { flex: none; display: inline-flex; align-items: center; height: calc(1.45 * var(--text)); color: var(--quiet); }
+.finding.alert > .mark { color: var(--late); }
+.finding.failed > .mark { color: var(--bad); }
+.finding.running > .mark { color: var(--water); }
+.finding > div { flex: 1; }
+#list .finding summary { min-height: calc(1.45 * var(--text)); }
+.finding details > :last-child { margin-bottom: var(--between); }
+.finding p { overflow-wrap: anywhere; }
+.proved { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--near) var(--around); margin: var(--near) 0; color: var(--quiet); font-size: var(--small); }
+.proved dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--beside) var(--around); margin-top: var(--around); }
 .decide .question { display: grid; gap: var(--near); flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .decide .typed { box-sizing: border-box; width: 100%; }
@@ -18,8 +31,17 @@
 .change { --sign: 0px; }
 .change > :not(summary) { margin-left: 0; }
 .files li { font: var(--small)/1.5 ui-monospace, monospace; }
-.release { margin-top: var(--between); font-weight: 600; }
-.candidate { overflow-wrap: anywhere; font-weight: 600; }
-.review-notes { margin-block: var(--beside); padding: var(--between) var(--around); background: var(--surface); border-radius: var(--round); font-size: var(--text); }
-.review-notes summary { font-weight: 600; }
-.review-notes p { overflow-wrap: anywhere; }
+.brings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--between); padding-top: var(--beside); }
+.brings > .fold { margin-left: auto; }
+/* Who made a change, beside how much it changes. */
+.change .who { margin-right: var(--between); }
+@container (min-width: 34rem) {
+  .change > .line:not([open] > *) { grid-template-columns: var(--sign) minmax(0, 1fr) 20rem 4.75rem; }
+  .change > .line:not([open] > *) > .by { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; }
+  .change > .line:not([open] > *) .who { overflow: hidden; text-overflow: ellipsis; }
+}
+@container (min-width: 34rem) and (max-width: 48rem) {
+  .change > .line:not([open] > *) { grid-template-columns: var(--sign) minmax(0, 1fr) 10rem 4.75rem; }
+  .change > .line:not([open] > *) > .by { grid-template-columns: minmax(0, 1fr); }
+  .change > .line:not([open] > *) .who { display: none; }
+}
