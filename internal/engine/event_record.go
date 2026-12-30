@@ -28,6 +28,7 @@ type recorder struct {
 	previous map[requestCheck]EvidenceKey // diagnostics only, guarded by mu
 	tries    checkTries                   // guarded by mu
 	back     map[string]bool              // landings whose work came back, guarded by mu
+	over     map[string]bool              // landings that the observer ended, guarded by mu
 	wake     chan struct{}
 }
 
@@ -100,6 +101,12 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 	r.sending.Lock()
 	defer r.sending.Unlock()
 	r.mu.Lock()
+	for i, e := range events {
+		// The lander can still think that this waits, and would open its landing again.
+		if e.Kind == WorkReleased && r.over[e.Landing] {
+			events[i].Landing = ""
+		}
+	}
 	r.noteReturns(events)
 	pending := r.pending
 	r.pending = nil
@@ -113,7 +120,8 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 	return err
 }
 
-// noteReturns remembers what the lander handed back, for the observer.
+// noteReturns remembers what the lander handed back, for the observer, and the other way
+// around what the observer saw end.
 func (r *recorder) noteReturns(events []Event) {
 	held.Must(&r.mu)
 	for _, e := range events {
@@ -126,6 +134,13 @@ func (r *recorder) noteReturns(events []Event) {
 			r.back[e.Landing] = true
 		case e.Kind == WorkReleased:
 			delete(r.back, e.Landing)
+		case e.Kind == WorkHandedOver:
+			delete(r.over, e.Landing)
+		case e.Kind == WorkWithdrawn, e.Kind == WorkDropped, e.Kind == WorkGone:
+			if r.over == nil {
+				r.over = map[string]bool{}
+			}
+			r.over[e.Landing] = true
 		}
 	}
 }

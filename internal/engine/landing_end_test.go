@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -131,6 +132,25 @@ func TestOnlyWorkThatWasHandedOverHasAnOpenLanding(t *testing.T) {
 	known.take(Event{Kind: WorkReleased, Branch: "put-back-c0", Commit: "c2", Landing: "c2"})
 	if len(known.Landings) != 1 || known.Landings["l1"].Branch != "work" {
 		t.Errorf("landings = %v", known.Landings)
+	}
+}
+
+// The lander looks at the queue less often than the observer, so it can let go of work that
+// is no longer there.
+func TestWorkThatIsGoneIsNotOpenedAgain(t *testing.T) {
+	_, b := twoMachines(t)
+	r := newRecorder(b.repo, "main")
+	work := func(kind EventKind) Event { return Event{Kind: kind, Branch: "work", Commit: "c1", Landing: "l1"} }
+	r.record(work(WorkHandedOver), work(WorkHeld), work(WorkWithdrawn))
+	if err := r.flush(t.Context(), git.Transaction{}, work(WorkReleased)); err != nil {
+		t.Fatal(err)
+	}
+	known, err := newEventLog(b.repo, "main").knownWork()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(known.Landings) != 0 {
+		t.Errorf("still open: %v", known.Landings)
 	}
 }
 
