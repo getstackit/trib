@@ -894,5 +894,5 @@ func TestCrashAfterLandingEvent(t *testing.T) {
 }
 
 func (r pushed) isReport() bool {
-	return strings.HasPrefix(r.ref, protocol.Queue) || strings.HasPrefix(r.ref, protocol.Live) || strings.HasPrefix(r.ref, protocol.Done) || strings.HasPrefix(r.ref, protocol.Hotfixes)
+	return strings.HasPrefix(r.ref, protocol.Queue) || strings.HasPrefix(r.ref, protocol.Live) || strings.HasPrefix(r.ref, protocol.Disproved) || strings.HasPrefix(r.ref, protocol.Done) || strings.HasPrefix(r.ref, protocol.Hotfixes)
 }
