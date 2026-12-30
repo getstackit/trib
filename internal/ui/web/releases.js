@@ -94,7 +94,7 @@ function release(r) {
 
 // listOf draws the list.
 export function listOf(report) {
-  const nodes = [el("h2", "", `Releases to ${report.stage}`)];
+  const nodes = [el("h2", "", `${report.stage} history`)];
   let day = "";
   for (const r of report.releases) {
     if (dayOf(at(r)) !== day) nodes.push(el("h3", "part", day = dayOf(at(r))));
@@ -110,4 +110,4 @@ export function listOf(report) {
 }
 
 export const view = stage => answer.value?.stage === stage ? [...listOf(answer.value), answer.problem ? el("p", "why", answer.problem) : null]
-  : [el("h2", "", `Releases to ${stage}`), el("p", "none", answer.problem || "Loading")];
+  : [el("h2", "", `${stage} history`), el("p", "none", answer.problem || "Loading")];

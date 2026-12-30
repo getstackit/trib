@@ -26,7 +26,7 @@ export default {
     ["What is flaky", deep("first", states.flaky)],
     ["Newest version", deep("ready", states.stageFailed)],
     ["Newest version, being checked", deep("ready", states.busy)],
-    ["Releases ready for two environments", deep("ready", states.environments)],
+    ["Releases ready for two channels", deep("ready", states.environments)],
     ["A new project", deep("wait", states.young, () => ({ landings: landedBefore().landings.slice(-1), checks: ["test"], later: [], last: {}, failed: [] }))],
     ["Nothing landed yet", deep("checks", states.idle, () => ({ landings: [], checks: ["test"], later: [], last: {}, failed: [] }))],
     ["It can’t be had", deep("wait", states.healthy, () => null)],

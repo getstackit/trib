@@ -19,6 +19,6 @@ export default {
     ["Behind a dial", () => sectionExample("dial wait")[0]],
     ["Phone", () => sectionExample("events", true)[0]],
     ["More sections", () => sectionExample("events", true)[1]],
-    ["Without environments, dials or workers", () => place("nav", "sections", ...sectionsFor({ data: { stages: [] }, measured: [] }, "main").primary)],
+    ["Without channels, dials or workers", () => place("nav", "sections", ...sectionsFor({ data: { stages: [] }, measured: [] }, "main").primary)],
   ],
 };

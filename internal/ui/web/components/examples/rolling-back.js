@@ -12,7 +12,7 @@ const before = (data, more) => async () => {
 
 export default {
   name: "Rolling back",
-  about: "What ran in an environment before, to go back to. A review of what that takes away follows.",
+  about: "What ran in a channel before, to go back to. A review of what that takes away follows.",
   code: "rollback.js view",
   examples: [
     ["What ran before", before(quiet)],

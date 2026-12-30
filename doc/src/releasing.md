@@ -6,7 +6,7 @@ TRIB decides which commit may go where, and keeps a record of what went out. The
 
 1. **A commit qualifies.** It has landed and passed the [stage](stages.md) before the destination. You can add
    [an approval or a check by another tool](#ask-somebody-first).
-2. **Somebody asks for it,** with `trib promote production` or on the dashboard, after seeing what would change. Or a stage is
+2. **Somebody asks for it,** with `trib promote production` or under **Releases** on the dashboard, after seeing what would change. Or a stage is
    [`automatic`](stages.md#promoting).
 3. **Something deploys it:** [a script of yours](release-script.md), [an adapter](adapters.md#deployment), or several in a row.
 4. **The app says what it runs,** at the address in the stage's `environment`. The release is only done once that is the new commit.
@@ -14,7 +14,7 @@ TRIB decides which commit may go where, and keeps a record of what went out. The
 
 To go back, promote an older commit that passed. An urgent fix can go [on top of what production runs](stages.md#hotfixes).
 
-[![Releases to production by day, with a failed one, a hotfix and one that went back](assets/demos/releases.png)](assets/demos/releases.png)
+[![What went to production by day, with a failed one, a hotfix and one that went back](assets/demos/releases.png)](assets/demos/releases.png)
 
 ## Find your setup
 

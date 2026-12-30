@@ -35,7 +35,7 @@ export function lacking(data, s) {
 }
 
 // offers says what could be promoted to each destination, where it comes from,
-// and why the rest can't. The default list puts the final destination first, like Environments.
+// and why the rest can't. The default list puts the final destination first, like Releases.
 // With an explicit list of stages, return one choice per stage in the supplied order.
 export function offers(data, stages = data.stages.filter(s => s.environment?.deploys && !s.environment.automatic).reverse()) {
   const main = data.branch.replace(/^origin\//, ""), place = sha => data.commits.findIndex(c => c.sha === sha);

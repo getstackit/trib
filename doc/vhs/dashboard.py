@@ -98,7 +98,7 @@ def capture_examples(browser, url, scheme):
     part("failure")
 
     for name, at, text in [("tests", "tests", "Muted"), ("workers", "workers", "Waiting for a worker"),
-                           ("releases", "releases/production", "Releases to production")]:
+                           ("releases", "releases/production", "production history")]:
         show("fourWorkers", at)
         pane.get_by_text(text).first.wait_for()
         part(name)

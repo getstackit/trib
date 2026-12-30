@@ -12,12 +12,12 @@ import (
 // places and kinds are the paths that the page has for what people look at. A name follows
 // each of the kinds. internal/ui/web/address.js says what they stand for.
 var (
-	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine"}
+	places = []string{"history", "events", "needs", "groups", "away", "releases", "workers", "tests", "quarantine"}
 	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases", "rollback"}
 )
 
 // placesOfWork are the paths of what is on its way, and formerPlaces those that they had under
-// other names, for links to them.
+// other names, for links to them. What is under releases was environments.
 func placesOfWork() (paths []string) {
 	for _, p := range engine.Places() {
 		if p.Listed {
@@ -27,7 +27,8 @@ func placesOfWork() (paths []string) {
 	return paths
 }
 
-func formerPlaces() (paths []string) {
+func formerPlaces() []string {
+	paths := []string{"environments"}
 	for _, p := range engine.Places() {
 		paths = append(paths, p.Former...)
 	}

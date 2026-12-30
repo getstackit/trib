@@ -9,16 +9,17 @@ import { names } from "./names.js";
 export const root = new URL(import.meta.url.replace(/(\/v\/[0-9a-f]+)?\/[^/]*$/, "/"));
 export const below = path => new URL(path, root);
 
-// What `show` in the view is, and its path. trib serve has the paths too, in address.go.
+// What `show` in the view is, and its path. The page of all releases is environments here, because
+// "releases production" is what went to one of its channels. trib serve has the paths too, in address.go.
 const places = {
-  main: "history", events: "events", needs: "needs", groups: "groups", away: "away", environments: "environments", workers: "workers", tests: "tests", quarantine: "quarantine",
+  main: "history", events: "events", needs: "needs", groups: "groups", away: "away", environments: "releases", workers: "workers", tests: "tests", quarantine: "quarantine",
   ...Object.fromEntries(Object.entries(names).filter(([, n]) => n.path).map(([key, n]) => [key, n.path])),
 };
 // The same for one thing of many, whose name follows.
 const kinds = { stage: "stages", commit: "commits", run: "runs", dial: "dials", worker: "workers", output: "output", releases: "releases", rollback: "rollback" };
 const reversed = of => Object.fromEntries(Object.entries(of).map(([key, path]) => [path, key]));
 // Links to what a place was called before still work.
-const former = Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key])));
+const former = { environments: "environments", ...Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key]))) };
 const placeAt = { ...former, ...reversed(places) }, kindAt = reversed(kinds);
 
 // How much of a hash is in an address.

@@ -36,7 +36,7 @@ function promotion(o, f) {
   return b;
 }
 
-// The River and Environments offer the same versions with the same action.
+// The River and Releases offer the same versions with the same action.
 export function candidates(o, nested = false) {
   return o.from.map(f => line("div", {
     sign: nested ? null : dot(f.hotfix ? "hotfix" : "landed"), title: f.title, loud: true, end: promotion(o, f),

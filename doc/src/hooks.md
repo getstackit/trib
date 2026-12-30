@@ -23,7 +23,7 @@ That runs `trib-hook-tell-us`, which has to be on the `PATH` of the machine that
 | `promoted` | a promotion succeeded and the environment confirmed the commit |
 | `disproved` | a check passed on a commit, but [fails there from nothing](checks.md#evidence-that-was-wrong) |
 
-To have a tool decide before a deployment, see [promotion hooks](stages.md#release-candidates-by-environment).
+To have a tool decide before a deployment, see [promotion hooks](stages.md#release-candidates-by-channel).
 
 ## Writing one
 

@@ -16,6 +16,7 @@ test("the path says what people look at", () => {
     [{ show: "workers" }, "workers"],
     [{ show: "tests" }, "tests"],
     [{ show: "stage production" }, "stages/production"],
+    [{ show: "environments" }, "releases"],
     [{ show: "releases production" }, "releases/production"],
     [{ show: "rollback production" }, "rollback/production"],
     [{ show: "worker rep 1/b?" }, "workers/rep%201/b%3F"],
@@ -31,6 +32,10 @@ test("the path says what people look at", () => {
 test("links to what a place was called before still work", () => {
   for (const { path, former } of Object.values(names)) for (const old of former)
     assert.equal(write(parse(below(`${old}?by=author`))), `${path}?by=author`);
+});
+
+test("a link to the page of environments leads to the releases", () => {
+  assert.equal(write(parse(below("environments"))), "releases");
 });
 
 test("a commit is there with the start of its hash", () => {

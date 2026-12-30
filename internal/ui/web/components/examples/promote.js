@@ -7,7 +7,7 @@ const offer = (data, draw = offered) => () => place("div", "offers", ...offers(d
 
 export default {
   name: "Promote",
-  about: "What runs in an environment and what can go there next.",
+  about: "What runs in a channel and what can go there next.",
   code: "parts.js offered, offeredShort",
   examples: [
     ["Up to date", offer(states.current)],

@@ -308,7 +308,7 @@ stages:
 
 ## Promotion hooks
 
-For each name under a stage's [promotion settings](doc/src/stages.md#release-candidates-by-environment), the watcher runs
+For each name under a stage's [promotion settings](doc/src/stages.md#release-candidates-by-channel), the watcher runs
 `trib-hook-<name>`, or the [step](doc/src/releasing.md#ask-somebody-first) of that name:
 
 ```json

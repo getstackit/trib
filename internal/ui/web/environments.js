@@ -1,4 +1,5 @@
-// Only deployments get a row. Stages between them are requirements for the next
+// The page of releases. A stage with an environment is called a channel here, because it is somewhere
+// that a version goes out to, which needn’t run it. Only those get a row. Stages between them are requirements for the next
 // destination. The watcher decides which commit qualifies, even after a rollback.
 import { deploymentJobs, last, waiting } from "./deployment.js";
 import { runsHotfix } from "./hotfixes.js";
@@ -50,7 +51,7 @@ function destination(data, { stage: s, requires, offer: o }) {
   const tagged = s.tagged && s.tagged !== e.running ? `Newest pass ${short(s.tagged)}` : "";
   const look = troubled(s) ? "trouble" : s.state === "checking" ? "ready" : e.running ? "runs" : "closed";
   const checks = more(`checks ${s.name}`, el("summary", "", icon("more"), "Checks"),
-    el("p", "", el("b", "", s.target ? `Checks on ${short(s.target)}` : "Environment checks")),
+    el("p", "", el("b", "", s.target ? `Checks on ${short(s.target)}` : "Channel checks")),
     checksOf(s.checks) ?? el("p", "detail", "No results yet"),
     el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement)));
   return el("section", "environment",
@@ -68,4 +69,4 @@ function destination(data, { stage: s, requires, offer: o }) {
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, canGoBack(s) ? rollbackButton(s.name) : null)));
 }
 
-export const view = data => [el("h2", "", "Environments"), ...destinations(data).map(d => destination(data, d))];
+export const view = data => [el("h2", "", "Releases"), ...destinations(data).map(d => destination(data, d))];

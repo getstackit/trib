@@ -1,12 +1,15 @@
 # Stages and promotion
 
-## Stages and environments
+## Stages and channels
 
 Stages run in order. Work has to pass the first one to land. Each later one only takes commits that passed the one before, and
 never holds up landing, so it can be slow.
 
 A stage with an `environment` checks a commit where it runs. That is a URL that answers with the full hash of the commit running
 there, or [a step](release-script.md#say-what-runs-there) that finds out.
+
+The page calls such a stage a channel, because a version goes out to it: a server such as production, or a published release that
+people download. **Releases** lists all channels.
 
 ```yaml
 stages:
@@ -70,7 +73,7 @@ password can promote, or, if people [sign in with GitHub](monitoring.md#signing-
 A deployment that fails is tried up to 3 times. If somebody goes back to an older commit, that stays until a newer one is ready.
 Turn off whatever else deploys there.
 
-### Release candidates by environment
+### Release candidates by channel
 
 To have other tools or people agree before a commit can go somewhere, name [promotion hooks](adapters.md#promotion-hooks):
 
@@ -101,9 +104,9 @@ $ trib releases production
 ```
 
 It shows the last 10, or as many as `-n` says, out of up to 1,000 that trib carried out itself. The page has the same in
-**Environments**, with the code.
+**Releases**, under **Release history** of a channel, with the code.
 
-[![Releases to production by day, with a failed one, a hotfix and one that went back](assets/demos/releases.png)](assets/demos/releases.png)
+[![What went to production by day, with a failed one, a hotfix and one that went back](assets/demos/releases.png)](assets/demos/releases.png)
 
 ## Hotfixes
 
