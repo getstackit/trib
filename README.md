@@ -1865,9 +1865,9 @@ starts with what is worth a look, such as work that was reverted on the way or h
 evidence. It changes nothing. Name a commit to see that one instead, and add `-json` for a
 tool.
 
-In this sample preview, the candidate passed staging. **Worth a look** flags a
-Dockerfile change and a change with missing evidence. Select **View diff** to
-inspect the files before deciding whether to promote.
+In this sample preview, the candidate passed staging. A Dockerfile change and a
+change with missing evidence are marked as worth a look. Select **View all code**
+to inspect the files before deciding whether to promote.
 
 [![Production preview with the current and proposed commits, check results and changes](doc/src/assets/demos/promotion.png)](doc/src/assets/demos/promotion.png)
 
