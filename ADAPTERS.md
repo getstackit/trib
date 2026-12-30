@@ -531,6 +531,13 @@ what is being deployed. `since` is when trib took the request on. A deployment o
 that failed before then doesn't count. A `why` with `deployed` is for what went wrong without
 keeping the commit from running; people see it next to the promotion.
 
+If the deployment starts work elsewhere, include a `jobs` list in each answer, including
+the last. Each job has a `worker` (the on-demand provider), a `name` and a `state` of `queued`,
+`running`, `passed`, `failed` or `skipped`. Include the current or failed `step`, a job `url`
+and RFC 3339 times `started` and `ended` when known. TRIB shows these jobs on the promotion
+and lists the work under its provider on Workers. Only the deployment's own `state`
+decides when it is done.
+
 trib decides what may be deployed, and only asks for commits that passed the stage before. It
 believes `deployed` once the environment's URL says the same. It gives up after 30 minutes,
 or after 5 if the adapter only fails.

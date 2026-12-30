@@ -100,9 +100,10 @@ const (
 // Promotion is an Ask and what came of it.
 type Promotion struct {
 	Ask
-	ID     string           `json:"id"`               // of the commit that holds the Ask
-	Review *PromotionReview `json:"review,omitempty"` // hook evidence at the decision
-	Plan   string           `json:"plan,omitempty"`   // commit supplying the deployment instructions
+	Jobs   []adapter.DeployJob `json:"jobs,omitempty"`
+	ID     string              `json:"id"`               // of the commit that holds the Ask
+	Review *PromotionReview    `json:"review,omitempty"` // hook evidence at the decision
+	Plan   string              `json:"plan,omitempty"`   // commit supplying the deployment instructions
 	// State is deploying, done, failed or refused. Done means that it runs there, and
 	// not that it passed the stage's checks.
 	Uncertain bool           `json:"uncertain,omitempty"` // failed with unknown effects, requires a person to resume

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/semver"
 
@@ -121,7 +122,7 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	if err != nil {
 		return a, err
 	}
-	return adapter.DeployAnswer{State: adapter.Deployed, URL: made.HTMLURL}, nil
+	return adapter.DeployAnswer{State: adapter.Deployed, URL: made.HTMLURL, Jobs: a.Jobs}, nil
 }
 
 // tagged says which commit a tag is for.
@@ -151,6 +152,7 @@ func makeTag(ctx context.Context, r github.Repo, tag, commit string) error {
 func workflows(ctx context.Context, r github.Repo, tag string, a *adapter.DeployAnswer) (busy, known bool, err error) {
 	var all struct {
 		Runs []struct {
+			ID                       int64
 			Name, Status, Conclusion string
 			HTMLURL                  string `json:"html_url"`
 		} `json:"workflow_runs"`
@@ -162,14 +164,32 @@ func workflows(ctx context.Context, r github.Repo, tag string, a *adapter.Deploy
 	if err != nil {
 		return false, false, err
 	}
+	// Each run's jobs are advisory. A slow or inaccessible job list must
+	// never decide the promotion, even after the release has been published.
+	details, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	for _, run := range all.Runs {
+		jobs := workflowJobs(details, r, run.ID)
+		a.Jobs = append(a.Jobs, jobs...)
 		switch {
 		case run.Status != "completed":
-			busy, a.Why, a.URL = true, run.Name+" is making the release of "+tag, run.HTMLURL
+			busy, a.Why, a.URL = true, tag+" · "+run.Name+" "+strings.ReplaceAll(run.Status, "_", " "), run.HTMLURL
 		case run.Conclusion != "success" && run.Conclusion != "skipped" && run.Conclusion != "neutral":
 			a.State, a.URL = adapter.Failed, run.HTMLURL
-			a.Why = fmt.Sprintf("%s ended with %s for %s. Run it again on GitHub and then promote again, or fix it and take the next version", run.Name, run.Conclusion, tag)
+			where := run.Name
+			for _, job := range jobs {
+				if job.State == "failed" {
+					where = describe(job)
+					break
+				}
+			}
+			a.Why = fmt.Sprintf("%s ended with %s for %s. Run it again on GitHub and then promote again, or fix it and take the next version", where, run.Conclusion, tag)
 			return false, true, nil
+		}
+	}
+	if busy {
+		if progress := describeJobs(a.Jobs); progress != "" {
+			a.Why = tag + " · " + progress
 		}
 	}
 	return busy, len(all.Runs) > 0, nil

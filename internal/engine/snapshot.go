@@ -187,6 +187,9 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 			furthest = max(furthest, st.Environment.Behind)
 		}
 	}
+	if s.Queue != nil && s.Queue.Worker != nil && s.Queue.Worker.Pool != nil {
+		s.Queue.Worker.Pool.addDeploymentJobs(s.Stages)
+	}
 	// Go past the last tag and through recent events, but not all of a long history.
 	s.Commits, err = t.repo.historyWithQueue(head, 0, min(max(furthest+8, 60), 200), s.Queue)
 	return s, err

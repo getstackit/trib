@@ -33,6 +33,8 @@ type PoolStatus struct {
 
 // PoolJob is a job that runs on a worker or waits for one.
 type PoolJob struct {
+	Step   string    `json:"step,omitempty"` // progress inside a deployment job
+	URL    string    `json:"url,omitempty"`  // link to the external job
 	Check  CheckName `json:"check"`
 	Kind   StageName `json:"kind"`
 	Commit string    `json:"commit,omitempty"` // unless the check only gets some of its files
@@ -131,10 +133,16 @@ func (s *PoolStatus) String() string {
 	var b strings.Builder
 	for _, w := range s.OnDemand {
 		status := "installed"
-		if !w.Installed {
+		if w.Observed {
+			status = "reported by deployment"
+		} else if !w.Installed {
 			status = "missing adapter"
 		}
-		fmt.Fprintf(&b, "%s on demand, %s, %d running\n", w.Name, status, len(w.Jobs))
+		fmt.Fprintf(&b, "%s on demand, %s, %d running", w.Name, status, len(w.Jobs))
+		if len(w.Queued) > 0 {
+			fmt.Fprintf(&b, ", %d queued", len(w.Queued))
+		}
+		b.WriteByte('\n')
 	}
 	if len(s.Workers) == 0 && len(s.OnDemand) == 0 {
 		b.WriteString("no workers are connected\n")
