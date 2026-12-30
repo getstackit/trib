@@ -51,3 +51,32 @@ func TestIgnoreOtherStages(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreviewGroupsReleaseChanges(t *testing.T) {
+	const review = `{"stage":"release","from":"aaaa","to":{"sha":"bbbb"},"changes":[
+		{"sha":"1111","branch":"fix/broken","title":"Fix a crash"},
+		{"sha":"2222","branch":"feat/new","title":"A new flag"},
+		{"sha":"3333","title":"feat(cli)!: drop a flag"},
+		{"sha":"4444","title":"fix(ui): undone","gone":"reverted"},
+		{"sha":"5555","title":"Tidy up"},
+		{"sha":"6666","title":"fix(ui): second fix"}]}`
+	var out strings.Builder
+	if err := preview(strings.NewReader(review), &out); err != nil {
+		t.Fatal(err)
+	}
+	rest := out.String()
+	if strings.Contains(rest, "undone") {
+		t.Fatal(rest)
+	}
+	for _, want := range []string{"### Breaking changes", "drop a flag", "### Features", "A new flag", "### Fixes", "Fix a crash", "second fix", "### Other changes", "Tidy up", "compare/aaaa...bbbb"} {
+		var found bool
+		if _, rest, found = strings.Cut(rest, want); !found {
+			t.Fatalf("missing or misplaced %q in %s", want, out.String())
+		}
+	}
+	for _, bad := range []string{`{}`, `{"stage":"production","to":{"sha":"aaa"}}`, `{"stage":"release","to":{"sha":"aaa"},"back":true}`} {
+		if err := preview(strings.NewReader(bad), &out); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}

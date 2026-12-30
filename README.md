@@ -3819,8 +3819,17 @@ the rehearsal locally. It builds all four archives and tests formula generation.
 The checks have no publishing credentials. Keep tag creation and tap updates out
 of these commands because TRIB can retry them.
 
-After confirmation the `promoted` hook adds up to 20 recent changes and a comparison link to
-the GitHub release. If it fails, take the promotion id from `trib releases -json release`.
+Preview the changes that the `promoted` hook will append to the GitHub release.
+
+```sh
+script/trib promote -json release | go run ./adapters/internal/trib-hook-release-notes -preview
+```
+
+The preview makes no changes. It groups up to 20 recent changes by commit prefix
+(`feat:`, `fix:`, or `!` before the colon for a breaking change) or branch prefix
+(`feat/`, `fix/`, `breaking/`). Other work appears under **Other changes**.
+Keep upgrade instructions in `RELEASES.md`. The hook preserves them and links
+to the full comparison. If it fails, take the promotion id from `trib releases -json release`.
 With `trib` on PATH, a current clone of `getstackit/trib` and a GitHub login that can edit
 the release, retry only the notes with
 `GH_TOKEN="$(gh auth token)" go run ./adapters/internal/trib-hook-release-notes -retry ID`.
