@@ -56,12 +56,12 @@ checks:
     tests: junit-adapters.xml
     anywhere: true
     files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/protocol, internal/setup, skills]
-  # Check event kinds, fields, states and examples in EVENTS.md, and the examples and commands in all
-  # documents. A check of its own keeps a change to a document from running all other tests.
+  # Compares the documents with the code: events, examples, commands, settings, variables and links.
+  # A check of its own keeps a change to a document from running all other tests.
   events-doc:
     mise: test:events-doc
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, "*.md", doc, skills, internal/config, internal/cli, internal/engine/events.go, internal/engine/reasons.go, internal/engine/run.go, internal/engine/promote.go]
+    files: [go.mod, go.sum, mise.toml, "*.md", doc, skills, deploy/start, adapter, "adapters/**/*.go", "internal/**/*.go"]
   # The site that GitHub publishes has to build. The page with the output of trib help is left
   # without it, or this would compile trib for every change to its code.
   docs:

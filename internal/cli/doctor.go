@@ -185,6 +185,9 @@ func diagnose(ctx context.Context, repo git.Repository, ref string, out io.Write
 			break
 		}
 	}
+	for _, line := range checkAdvice(cfg.Checks, func(name string) string { b, _ := top.ReadFile(name); return string(b) }) {
+		fmt.Fprintln(out, line)
+	}
 	if _, err := repo.Run(ctx, "remote", "get-url", "origin"); err != nil {
 		fmt.Fprintln(out, "No origin remote. Local checks work, landing needs origin.")
 	}

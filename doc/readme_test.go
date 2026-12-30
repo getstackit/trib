@@ -9,14 +9,27 @@ import (
 	"testing"
 )
 
-// The README grew to 4,000 lines before its guides moved to doc/src.
-func TestReadmeStaysShort(t *testing.T) {
-	text, err := os.ReadFile("../README.md")
+// The README grew to 36,000 words before its guides moved to doc/src and lost two thirds. Cut
+// something before you raise a limit.
+func TestDocumentsStayShort(t *testing.T) {
+	files, err := filepath.Glob("src/*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lines := strings.Count(string(text), "\n"); lines > 150 {
-		t.Errorf("README.md has %d lines, and should have at most 150. Describe features on a page in doc/src and link to it", lines)
+	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 1000, "../CLAUDE.md": 50, "src/monitoring.md": 4000}
+	for _, file := range files {
+		if limits[file] == 0 {
+			limits[file] = 2600
+		}
+	}
+	for file, limit := range limits {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if words := len(strings.Fields(string(text))); words > limit {
+			t.Errorf("%s has %d words, and should have at most %d", file, words, limit)
+		}
 	}
 }
 
