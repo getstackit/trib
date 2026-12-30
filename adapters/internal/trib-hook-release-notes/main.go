@@ -19,7 +19,7 @@ import (
 	"github.com/getstackit/trib/adapters/internal/github"
 )
 
-type change struct{ SHA, Title, Gone string }
+type change struct{ SHA, Title, Branch, Gone string }
 type release struct {
 	ID, State, Commit, From, URL, Unknown string
 	With                                  map[string]string
@@ -28,11 +28,40 @@ type release struct {
 
 func main() {
 	retry := flag.String("retry", "", "promotion id to retry from a clone")
+	draft := flag.Bool("preview", false, "print notes for a release review from trib promote -json release on stdin")
 	flag.Parse()
-	if err := run(context.Background(), os.Stdin, *retry); err != nil {
+	var err error
+	switch {
+	case *draft && *retry != "":
+		err = errors.New("choose either -preview or -retry")
+	case *draft:
+		err = preview(os.Stdin, os.Stdout)
+	default:
+		err = run(context.Background(), os.Stdin, *retry)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// Preview uses the review only. It needs neither credentials nor a release on GitHub.
+func preview(input io.Reader, out io.Writer) error {
+	var review struct {
+		Stage, From string
+		To          change
+		Back        bool
+		Changes     []change
+	}
+	if err := json.NewDecoder(input).Decode(&review); err != nil {
+		return err
+	}
+	if review.Stage != "release" || review.To.SHA == "" || review.Back {
+		return errors.New("expected a forward release review from trib promote -json release")
+	}
+	r := release{From: review.From, Commit: review.To.SHA, Changes: review.Changes}
+	_, err := fmt.Fprintln(out, summary("https://github.com/getstackit/trib", r))
+	return err
 }
 
 func run(ctx context.Context, input io.Reader, retry string) error {
@@ -102,11 +131,33 @@ func update(ctx context.Context, repo github.Repo, r release) error {
 	return repo.Send(ctx, http.MethodPatch, fmt.Sprintf("/releases/%d", published.ID), map[string]string{"body": body}, nil)
 }
 
+var subject = regexp.MustCompile(`^([a-z]+)(?:\([^)]+\))?(!?):\s`)
+
+func section(c change) string {
+	kind, _, _ := strings.Cut(c.Branch, "/")
+	if match := subject.FindStringSubmatch(strings.ToLower(c.Title)); match != nil {
+		if match[2] == "!" {
+			return "Breaking changes"
+		}
+		kind = match[1]
+	}
+	switch kind {
+	case "breaking":
+		return "Breaking changes"
+	case "feat":
+		return "Features"
+	case "fix":
+		return "Fixes"
+	}
+	return "Other changes"
+}
+
 func summary(web string, r release) string {
 	var out strings.Builder
-	fmt.Fprintln(&out, marker+"\n## What’s in this release")
+	fmt.Fprint(&out, marker+"\n## What’s in this release")
 	// Keep this readable even for the first release after hundreds of changes.
 	if r.Unknown == "" {
+		groups := make(map[string][]change)
 		count := 0
 		for _, c := range r.Changes {
 			if c.Gone != "" {
@@ -115,22 +166,32 @@ func summary(web string, r release) string {
 			if count == 20 {
 				break
 			}
-			title := strings.Join(strings.Fields(c.Title), " ")
-			if len([]rune(title)) > 180 {
-				title = string([]rune(title)[:180]) + "…"
-			}
-			// Treat a commit subject as text, even if it looks like Markdown or a mention.
-			title = strings.Map(func(c rune) rune {
-				if c == '`' {
-					return '’'
-				}
-				if unicode.IsControl(c) {
-					return -1
-				}
-				return c
-			}, title)
-			fmt.Fprintf(&out, "\n- [%.8s](%s/commit/%s) `%s`", c.SHA, web, c.SHA, title)
+			key := section(c)
+			groups[key] = append(groups[key], c)
 			count++
+		}
+		for _, key := range []string{"Breaking changes", "Features", "Fixes", "Other changes"} {
+			if len(groups[key]) == 0 {
+				continue
+			}
+			fmt.Fprintf(&out, "\n\n### %s\n", key)
+			for _, c := range groups[key] {
+				title := strings.Join(strings.Fields(c.Title), " ")
+				if len([]rune(title)) > 180 {
+					title = string([]rune(title)[:180]) + "…"
+				}
+				// Treat a commit subject as text, even if it looks like Markdown or a mention.
+				title = strings.Map(func(c rune) rune {
+					if c == '`' {
+						return '’'
+					}
+					if unicode.IsControl(c) {
+						return -1
+					}
+					return c
+				}, title)
+				fmt.Fprintf(&out, "\n- [%.8s](%s/commit/%s) `%s`", c.SHA, web, c.SHA, title)
+			}
 		}
 	}
 	if r.From != "" && r.From != r.Commit {
