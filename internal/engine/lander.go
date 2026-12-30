@@ -835,7 +835,11 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 				}
 			}
 			if l.hotfix == "" && l.report.Stopped == nil && decision != splitFirst {
-				failure.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before)
+				var last func(context.Context, *probe)
+				if decision == confirmThenInvestigate && len(f.checks) == 1 && len(a.before) == 0 && l.canWait(a) {
+					last = l.lastTry(tip, p.checks, f)
+				}
+				failure.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before, last)
 				if probe := failure.probe; probe != nil && a.work[0].reverts != "" {
 					// Nothing is worth checking before the branch is mended.
 					<-probe.done
