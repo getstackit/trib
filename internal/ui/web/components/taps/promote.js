@@ -27,7 +27,7 @@ function hold() {
     const reply = await fetchBefore(path, options);
     if (!String(path).includes("manifest.json")) return reply;
     const m = await reply.json();
-    return Response.json({ ...m, to: m.choices[1] });
+    return Response.json(m);
   };
   $("list").querySelector("[data-do=yes]").click();
 }
@@ -44,19 +44,25 @@ export const wide = [
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
   ["Environments from release history", "#parent", () => Boolean($("list").querySelector(".environment"))],
   ["Back to River", "#close", () => !$("list").querySelector(".environment")],
-  ["Other versions", "#offers [data-promote]", () => text($("list")).includes("to production")],
+  ["Roll back", "#offers [data-show='rollback production']", () => text($("list")).includes("Roll back production") && $("list").querySelectorAll("[data-promote]").length === 2],
+  ["Review going back", "#list .go[data-promote]", () => text($("list")).includes("Takes away 2 changes") && text($("list").querySelector("[data-do=sure]")) === "Roll back production"],
+  ["Another version to go back to", "#list [data-show='rollback production']", () => location.pathname === "/rollback/production" && $("list").querySelectorAll(".go").length === 2],
+  ["Environments from rolling back", "#parent", () => Boolean($("list").querySelector(".environment"))],
+  ["Back to River", "#close", () => !$("list").querySelector(".environment")],
+];
+
+// It starts from Environments.
+export const release = [
+  ["River", "#close", () => !$("list").querySelector(".environment")],
+  ["Review release", "#offers .go[data-promote]", () => text($("list")).includes("Review release to production")],
   ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
-  ["Another version", () => {
-    $("choice").selectedIndex = 1;
-    $("choice").dispatchEvent(new Event("change", { bubbles: true }));
-  }, () => $("choice")?.selectedIndex === 1 && Boolean(document.querySelector("[data-do=sure]"))],
+  ["Other versions", "#list .others summary", () => Boolean($("list").querySelector(".others[open] [data-promote]"))],
+  ["Another version", "#list .others [data-promote]", () => location.pathname.startsWith("/promote/production/00040004") && Boolean(document.querySelector("[data-do=sure]"))],
   ["The first reply leaves this review alone", () => {
     globalThis.fetch = fetchBefore;
     finish(new Response("ok"));
   }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
-  ["Environments from review", "#parent", () => location.pathname === "/environments"],
-  ["Back to River", "#close", () => !$("list").querySelector(".environment")],
 ];
 
 let sent;

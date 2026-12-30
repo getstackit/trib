@@ -10,8 +10,8 @@
 //   quiet    true if nothing is picked in it, so that the page looks as it does at first
 //   about    what the events beside it are about, given the name
 //   follow   gets what it needs while somebody looks. It is told "" when nobody does.
-//   act      what happens when somebody presses something with data-do in it, changes a choice or sends a form that
-//            has that. It gets the dataset and what was typed or chosen.
+//   act      what happens when somebody presses something with data-do in it, or sends a form that
+//            has that. It gets the dataset and what was typed.
 //   draw     what is in the list, given the page and the name
 //
 // model.js computes the page passed to each view.
@@ -24,6 +24,7 @@ import needs from "./views/needs.js";
 import output from "./views/output.js";
 import promote from "./views/promote.js";
 import releases from "./views/releases.js";
+import rollback from "./views/rollback.js";
 import run from "./views/run.js";
 import search from "./views/search.js";
 import stretch from "./views/stretch.js";
@@ -41,7 +42,7 @@ import workers from "./views/workers.js";
  *   draw: (page: PageModel, name: string) => (HTMLElement | null)[]}} DashboardView
  */
 /** @type {DashboardView[]} */
-const views = [away, dial, environments, events, groups, needs, output, promote, releases, run, tests, worker, workers];
+const views = [away, dial, environments, events, groups, needs, output, promote, releases, rollback, run, tests, worker, workers];
 
 // history is the river of what landed. It is on the page itself, not in the list.
 export const history = { key: "main", draw: () => [] };

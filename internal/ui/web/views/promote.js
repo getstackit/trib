@@ -29,7 +29,7 @@ export default {
   key: "promote",
   about: (_, selected) => ({ stage: selected.stage }),
   follow,
-  act({ do: what }, value, changed) {
+  act({ do: what }) {
     if (what === "sure" || what === "no") {
       const form = document.querySelector("#list form[data-do=sure]");
       const result = review.act(what, form ? Object.fromEntries(new FormData(form)) : undefined);
@@ -37,9 +37,7 @@ export default {
       document.querySelector(`#list [data-key="${key}"]`)?.focus();
       return result;
     }
-    if (what !== "choose") return review.act(what);
-    promotion(value, true);
-    changed();
+    return review.act(what);
   },
   draw: page => review.view(page.data),
 };

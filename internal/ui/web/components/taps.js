@@ -30,7 +30,7 @@ function stepsFor() {
   if (asked.has("away")) return away.everywhere;
   switch (asked.get("state")) {
     case "versioned": return promote.versioned;
-    case "environments": return environments.candidate;
+    case "environments": return [...environments.candidate, ...promote.release];
     case "manyStages": return history.crowded;
     case "proven": return history.proven;
     case "fourWorkers": return workers.wide;

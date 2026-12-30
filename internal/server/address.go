@@ -13,7 +13,7 @@ import (
 // each of the kinds. internal/ui/web/address.js says what they stand for.
 var (
 	places = []string{"history", "events", "needs", "groups", "away", "environments", "workers", "tests", "quarantine"}
-	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases"}
+	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases", "rollback"}
 )
 
 // placesOfWork are the paths of what is on its way, and formerPlaces those that they had under

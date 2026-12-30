@@ -6,7 +6,7 @@ import { Answer, drawn } from "./drawn.js";
 import { matching } from "../related.js";
 import { checkHeartbeats, connect } from "./live.js";
 import { pressed } from "./taps.js";
-import { code, events, file, landedBefore, manifest, messages, missed, released, states, tested, workload } from "./samples.js";
+import { code, events, file, landedBefore, messages, missed, released, reviewed, states, tested, workload } from "./samples.js";
 
 const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
@@ -30,7 +30,7 @@ data.hosted = asked.has("hosted"); // with other projects beside it
 const answers = {
   "status.json": data,
   "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }),
-  "manifest.json": manifest(data),
+  "manifest.json": asked => JSON.stringify(reviewed(data, asked.get("commit"))),
   "releases.json": released(data),
   "code.json": code(),
   "file.txt": file,

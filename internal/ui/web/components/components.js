@@ -64,6 +64,7 @@ const listed = [
     "account",
     "promotion-review",
     "releases",
+    "rolling-back",
     "single-tests",
     "timings",
   ]],

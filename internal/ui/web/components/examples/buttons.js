@@ -8,7 +8,7 @@ export default {
   examples: [
     ["Promotion", () => { const b = button("go", "Promote 00010001 to production"); b.dataset.do = "yes"; return b; }],
     ["Quiet", () => el("div", "attention", button("go", "See why"))],
-    ["Link", () => button("fold", "Other versions")],
+    ["Link", () => button("fold", "Release history")],
     ["Link that can’t be used", () => button("fold", "Following pay/wallet · No recent activity", { disabled: true })],
   ],
 };

@@ -15,7 +15,7 @@ const places = {
   ...Object.fromEntries(Object.entries(names).filter(([, n]) => n.path).map(([key, n]) => [key, n.path])),
 };
 // The same for one thing of many, whose name follows.
-const kinds = { stage: "stages", commit: "commits", run: "runs", dial: "dials", worker: "workers", output: "output", releases: "releases" };
+const kinds = { stage: "stages", commit: "commits", run: "runs", dial: "dials", worker: "workers", output: "output", releases: "releases", rollback: "rollback" };
 const reversed = of => Object.fromEntries(Object.entries(of).map(([key, path]) => [path, key]));
 // Links to what a place was called before still work.
 const former = Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key])));

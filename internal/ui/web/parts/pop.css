@@ -18,9 +18,6 @@
 .pick select { appearance: none; field-sizing: content; padding-right: 1.375rem; text-overflow: ellipsis; cursor: pointer; }
 .pick:has(> [hidden]) { display: none; }
 .pick .icon { margin: 0 var(--near) 0 -1.25rem; pointer-events: none; }
-.pick.field { display: flex; }
-.pick.field select { flex: 1; padding-right: 2.25rem; }
-.pick.field .icon { margin: 0 var(--between) 0 -1.75rem; color: var(--quiet); }
 /* In a line of its own, one is only words until somebody points at it. */
 .pick.plain select { min-height: var(--press-height); padding-left: .5rem; border: 0; border-radius: var(--round); background: none; color: var(--quiet); font: inherit; font-size: var(--small); }
 .pick.plain .icon { color: var(--quiet); }

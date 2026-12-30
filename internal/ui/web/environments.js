@@ -2,12 +2,13 @@
 // destination. The watcher decides which commit qualifies, even after a rollback.
 import { deploymentJobs, last, waiting } from "./deployment.js";
 import { runsHotfix } from "./hotfixes.js";
-import { more, releasesButton } from "./lists.js";
+import { more, releasesButton, rollbackButton } from "./lists.js";
 import { checksOf } from "./parts/checks.js";
 import { candidates, promotes } from "./parts.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { offers } from "./offers.js";
+import { canGoBack } from "./rollback.js";
 import { troubled, why } from "./rows.js";
 import { el, short } from "./words.js";
 
@@ -52,7 +53,6 @@ function destination(data, { stage: s, requires, offer: o }) {
     el("p", "", el("b", "", s.target ? `Checks on ${short(s.target)}` : "Environment checks")),
     checksOf(s.checks) ?? el("p", "detail", "No results yet"),
     el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement)));
-  const other = e.running && e.deploys ? promotes(el("button", "fold", "Other versions"), o, e.running, "other") : null;
   return el("section", "environment",
     line("div", { sign: dot(look), heading: true, title: s.name, loud: true, time: states[s.state], by: [live, tagged, !e.deploys && "Deployed externally"].filter(Boolean).join(" · ") }),
     el("div", "versions",
@@ -65,7 +65,7 @@ function destination(data, { stage: s, requires, offer: o }) {
       o.caution ? el("p", "caution", o.caution) : null,
       ...candidates(o, true),
       o.rest ? el("p", "detail", o.rest) : null,
-      el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, other)));
+      el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, canGoBack(s) ? rollbackButton(s.name) : null)));
 }
 
 export const view = data => [el("h2", "", "Environments"), ...destinations(data).map(d => destination(data, d))];

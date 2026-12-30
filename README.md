@@ -1949,7 +1949,13 @@ the particular commit you would deploy.
 
 The page has this at the top, under "Promote to production": what is ready from main and what is
 ready as a hotfix, each with its own button, and what newer commits still wait for. A button shows
-the same as above first, with every changed line. **Other versions** is for going back.
+the same as above first, with every changed line. If the newest version has something that should
+wait, **Release another version instead** has the earlier ones that are ready too.
+
+**Roll back** starts from what ran there before, with how long each version did. Its review shows
+what going back takes away. Those changes stay on the branch, so the next release brings back
+whatever isn't reverted there.
+
 **Environments** has what [went out](#what-went-out) before, under **Releases**. To let people promote from it too, give
 `trib watch` its address with `-page https://…` and its password in `TRIB_PASSWORD`. Then
 everybody with that password can promote, and trib notes the user name they gave. If people

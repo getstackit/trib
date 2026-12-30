@@ -1,12 +1,12 @@
 /* What a promotion would change. */
-.pick:has(#choice) { margin: var(--beside) 0; }
-#choice { min-height: var(--press-height); padding: 0 2.25rem 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--ground); color: inherit; font: inherit; }
+.candidate { font-weight: 600; overflow-wrap: anywhere; }
 .version-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--around); }
 .version-info details[open] { flex-basis: 100%; }
 .answers dt { font-size: var(--small); color: var(--quiet); margin-top: var(--beside); }
 .answers dd { margin: 0; font-size: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* What is known about a version, and the decision that rests on it. */
 .verdict { margin-top: var(--between); padding: var(--between) var(--around) var(--around); background: var(--surface); border-radius: var(--soft); }
+.verdict > .detail { margin-top: var(--between); }
 .findings { display: grid; gap: var(--near); font-size: var(--text); }
 .known { display: flex; gap: var(--beside); overflow-wrap: anywhere; }
 .known > .mark { flex: none; display: inline-flex; align-items: center; height: calc(1.45 * var(--text)); color: var(--quiet); }
@@ -45,3 +45,6 @@
   .change > .line:not([open] > *) > .by { grid-template-columns: minmax(0, 1fr); }
   .change > .line:not([open] > *) .who { display: none; }
 }
+.others { margin-top: var(--apart); }
+#list > .others:not(.piece) > summary:not(.line) { margin-left: 0; }
+.others .candidate-row { --sign: 0px; }

@@ -18,7 +18,7 @@ export default {
   about: "What a promotion would change, and the last question before it happens.",
   code: "promote.js view",
   examples: [
-    ["Current version", review(states.current)],
+    ["What runs now", review(states.current)],
     ["To decide, with missing evidence", review(quiet)],
     ["Asking once more", review(quiet, {}, "sure")],
     ["Publishing a version", review(states.publishing, { look: [], changes: [] })],

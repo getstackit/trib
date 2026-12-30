@@ -15,6 +15,5 @@ export default {
   examples: [
     ["Its list", () => above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person"))],
     ["Its list, from the keyboard", () => { const list = above(dropped("Group work by", ["Nothing", "Person", "Session", "Folder"], "Person")); list.classList.add("keys"); return list; }],
-    ["In a form", () => { const node = own("#lanes .pick"); node.className = "pick field"; node.firstElementChild.id = "choice"; return node; }],
   ],
 };

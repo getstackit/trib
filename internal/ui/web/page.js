@@ -73,8 +73,8 @@ function drawWork(h, measured) {
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
   put($("happened"), events.draw(data, spot));
-  // Keep the review the same width as Environments. Its events are still available on request.
-  besides = looked.key !== "promote" && Boolean(view.find.trim() || Object.keys(about).length);
+  // Keep a review and going back the same width as Environments. Its events are still available on request.
+  besides = !["promote", "rollback"].includes(looked.key) && Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
   sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);
   put($("list"), content);
@@ -410,9 +410,6 @@ document.addEventListener("toggle", e => {
   if (key.startsWith("rest ") && current) put($("list"), render.content(current, section));
   else if (/^(piece|author|session|folder) /.test(key)) draw(); // the events are about that one, and the river shows it
 }, true);
-$("list").addEventListener("change", e => {
-  if (e.target.matches("select[data-do]")) does(e.target, e.target.value);
-});
 
 $("reload").addEventListener("click", () => location.reload());
 $("enter").addEventListener("click", () => location.reload()); // which asks them to sign in
