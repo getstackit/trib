@@ -75,7 +75,7 @@ plugins:
         Reference: [cli.md, events.md, adapters.md, development.md]
 hooks: [pages.py]
 # pages.py adds internal/cli, which the docs check hasn't got.
-watch: [../README.md, ../ADAPTERS.md, ../EVENTS.md]
+watch: [../ADAPTERS.md, ../EVENTS.md]
 markdown_extensions:
   - attr_list
   - md_in_html

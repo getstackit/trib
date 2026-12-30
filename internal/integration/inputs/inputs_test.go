@@ -97,7 +97,7 @@ func named(t *testing.T, patterns []string) []string {
 	return slices.DeleteFunc(names, func(name string) bool { return slices.Contains(no, name) })
 }
 
-// sees works like the patterns in trib.yaml, see the README.
+// sees works like the patterns in trib.yaml, see doc/src/checks.md.
 func sees(patterns []string) func(file string) bool {
 	var with, without []*regexp.Regexp
 	for _, p := range patterns {

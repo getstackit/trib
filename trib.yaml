@@ -67,7 +67,7 @@ checks:
   docs:
     mise: test:docs
     anywhere: true
-    files: [mise.toml, README.md, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/*_test.go"]
+    files: [mise.toml, ADAPTERS.md, EVENTS.md, doc, "!doc/README.md", "!doc/vhs", "!doc/*_test.go"]
   # A check with files of its own gets what ignore leaves out too, unless it says so again.
   test-packages:
     mise: test:core

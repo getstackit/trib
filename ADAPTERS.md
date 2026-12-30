@@ -26,10 +26,10 @@ can say that one branch builds on another, but not that something should land.
 A seam is settled once two real tools use it. Until then, expect it to change.
 
 To run something of yours when main breaks or work is handed back, use a
-[hook](README.md#hooks).
+[hook](doc/src/hooks.md).
 
 Agents aren't a seam. trib never starts one: they use trib [through its
-commands](README.md#from-an-agent), like people do. A hook can start one, if you want that.
+commands](doc/src/agents.md#from-an-agent), like people do. A hook can start one, if you want that.
 
 ## Choosing one
 
@@ -156,12 +156,12 @@ still has the old commits, and would land them. With an adapter, trib knows bett
 trib puts the full hash in place of `{commit}`, and its page then links to that.
 
 trib asks when work is handed over, and once a minute. It also asks before it
-[deletes branches that landed](README.md#branches-that-landed), and then `branches` has those
+[deletes branches that landed](doc/src/landing.md#branches-that-landed), and then `branches` has those
 too. It keeps the ones that an open pull request comes from or goes into.
 
 ### Landing a whole stack
 
-[`trib land --stack`](README.md#landing-a-stack-together) also asks the adapter for stacks, or the
+[`trib land --stack`](doc/src/landing.md#landing-a-stack-together) also asks the adapter for stacks, or the
 one with the forge's name if `stacks` isn't set. This runs where somebody hands the stack over and
 with their access, so install the adapter there. The watcher's token stays read-only.
 
@@ -262,7 +262,7 @@ the work.
 `changes`, and the full hash of the commit they looked at. If the forge doesn't know that, give
 the `time` they said it instead of the `commit`. Leave out comments, programs, and
 people who can only read. Whether an approval still counts after another push is for trib
-to decide, and so is [whether the work needs one](README.md#asking-for-a-persons-approval).
+to decide, and so is [whether the work needs one](doc/src/landing.md#asking-for-a-persons-approval).
 
 `closed` can have the newest pull request of branches without an open one, with its last commit
 as `head`, when it `ended`, and `"merged": true` if it was. trib then stops showing the branch
@@ -270,7 +270,7 @@ as work in progress until there is a new commit on it, and doesn't land work wit
 unless it was merged.
 
 trib asks when work is handed over, and once a minute. It also asks before it
-[deletes branches that landed](README.md#branches-that-landed), and then `branches` has those
+[deletes branches that landed](doc/src/landing.md#branches-that-landed), and then `branches` has those
 too. It keeps the ones that an open pull request comes from or goes into. For a Stackit consolidation, return the full current commit in `head` for every PR.
 Only reviews with an exact `commit` count for that request. The pull requests also say what
 builds on what, so on GitHub this makes the adapter for stacks unnecessary. If you name one
@@ -299,7 +299,7 @@ looking by itself.
 **With GitHub:**
 
 - Install it with `go install github.com/getstackit/trib/adapters/trib-forge-github@main`.
-- It goes by the address of the remote, so it also asks a [GitHub Enterprise](README.md#github-enterprise).
+- It goes by the address of the remote, so it also asks a [GitHub Enterprise](doc/src/monitoring.md#github-enterprise).
 - To hear from GitHub at once, [add a webhook](https://getstackit.github.io/trib/monitoring/#watching-from-a-server).
 - It needs `TRIB_ADAPTER_GITHUB_TOKEN`: a fine-grained token for the repository, with
   read access to pull requests. To [report queue progress on GitHub](doc/src/adopt.md#submit-from-github),
@@ -314,7 +314,7 @@ looking by itself.
   open with your account. An agent with your account can write it too, so give agents an
   account of their own if you want to rule that out.
 - **Asking for more.** `/trib land`, `/trib cancel` and `/trib retry` in a comment
-  [queue the work, take it out and try it again](README.md#asking-for-a-persons-approval).
+  [queue the work, take it out and try it again](doc/src/landing.md#asking-for-a-persons-approval).
 - A comment doesn't say which commit it is about. It counts for what trib had seen on the
   branch by then, and only until that changes. If you comment within seconds of a push, trib
   may ask for another approval.
@@ -329,7 +329,7 @@ looking by itself.
 ## On-demand workers
 
 A check in `trib.yaml` can name an adapter: `runs_on: github` has `trib watch` run it with
-`trib-exec-github` instead of on a [worker](README.md#running-checks-on-other-machines). This is for
+`trib-exec-github` instead of on a [worker](doc/src/monitoring.md#running-checks-on-other-machines). This is for
 a build system that a team already has.
 
 ```json
@@ -367,19 +367,19 @@ else, exit with another status than 0. TRIB reports the failure and keeps the jo
 
 - `"late": true` if you stopped it because the command ran for `limit` seconds. Waiting for a machine
   doesn't count.
-- `"untold": true` if it exited with status 75, which [says that it can't tell](README.md#checks-that-couldnt-tell).
+- `"untold": true` if it exited with status 75, which [says that it can't tell](doc/src/checks.md#checks-that-couldnt-tell).
 
-`on` is the [platform](README.md#where-a-check-passed) of the machine. Leave it out only if you don't know,
+`on` is the [platform](doc/src/checks.md#where-a-check-passed) of the machine. Leave it out only if you don't know,
 because the pass then counts everywhere. The other numbers are seconds: until there was a machine,
 until the command started, and what the command took.
 
-**With GitHub Actions:** see [Running checks on GitHub Actions](README.md#running-checks-on-github-actions).
+**With GitHub Actions:** see [Running checks on GitHub Actions](doc/src/monitoring.md#running-checks-on-github-actions).
 Install it with `go install github.com/getstackit/trib/adapters/trib-exec-github@main`. It uses the login of
 the adapter for the [forge](#forge), which also needs write access to actions.
 
 ## Workers
 
-[Workers](README.md#running-checks-on-other-machines) connect to `trib watch` by themselves, so it
+[Workers](doc/src/monitoring.md#running-checks-on-other-machines) connect to `trib watch` by themselves, so it
 needn't know where they are. How many there should be depends on the work, and `trib
 watch -scale 1-4 -scale-with local` asks `trib-workers-local` for that many. This is set where
 `trib watch` runs and not in `trib.yaml`, because it costs money.
@@ -399,7 +399,7 @@ which the workers need.
 
 By default trib asks for fewer workers only after 5 idle minutes. An adapter that lets running
 checks finish when it shrinks the pool can include `"can_drain": true` in its answers. Then trib
-can also [ask for fewer while checks run](README.md#running-checks-on-other-machines).
+can also [ask for fewer while checks run](doc/src/monitoring.md#running-checks-on-other-machines).
 Send SIGTERM once so the departing workers stop taking new work and finish what they have.
 
 **On one machine:** `go install github.com/getstackit/trib/adapters/trib-workers-local@main`, and
@@ -445,13 +445,13 @@ work still has to pass its checks with the merged files, and the commit that lan
 `Trib-Settled`. trib doesn't ask about, or doesn't take the answer for:
 
 - files that one side deleted, renamed or added, and those that aren't text or are over 1 MB
-- `trib.yaml`, and what [takes a person's approval](README.md#asking-for-a-persons-approval)
+- `trib.yaml`, and what [takes a person's approval](doc/src/landing.md#asking-for-a-persons-approval)
 - files that no check sees before the work lands
 - hotfixes, which go on top of what an environment runs
 
 If the tool fails, the work is handed back with the reason, and trib doesn't ask again for a minute.
 
-The tool runs on a [worker](README.md#running-checks-on-other-machines) if there are any, like the
+The tool runs on a [worker](doc/src/monitoring.md#running-checks-on-other-machines) if there are any, like the
 rest of what a project needs, and otherwise where `trib watch -land` runs. Workers look for it on their
 `PATH` when they start. It takes no room from checks there, so a busy worker answers too. If no worker
 has it, or none is connected within 30 seconds, the work is handed back. trib doesn't start a worker for this.
@@ -460,13 +460,13 @@ has it, or none is connected within 30 seconds, the work is handed back. trib do
 **With [Mergiraf](https://mergiraf.org):** put `mergiraf` and `trib-merge-mergiraf` on the `PATH` of
 your workers, or of the machine that runs `trib watch -land` if you have none. The `trib-worker` image
 has only the second. To get the other one, build
-[your own image](README.md#for-your-own-project) from it, or run `cargo install --locked mergiraf`. Then
+[your own image](doc/src/monitoring.md#for-your-own-project) from it, or run `cargo install --locked mergiraf`. Then
 `trib adapter check merge mergiraf` says whether it works there. `go install github.com/getstackit/trib/adapters/trib-merge-mergiraf@main`
 gets the adapter if you don't use the image.
 
 ## Promotion hooks
 
-For each name under a stage's [promotion settings](README.md#release-candidates-by-environment),
+For each name under a stage's [promotion settings](doc/src/stages.md#release-candidates-by-environment),
 the watcher runs `trib-hook-<name>` with one JSON question on standard input. If one of
 the steps in `trib.yaml` has that name, it
 [asks that](https://getstackit.github.io/trib/releasing/#ask-somebody-first) instead.
@@ -511,7 +511,7 @@ pass. An approval alone never starts a deployment.
 ## Deployment
 
 What runs somewhere needs no adapter: a stage's `environment` is a URL that answers with the
-commit. To also put commits there with [`trib promote`](README.md#promoting), name an adapter
+commit. To also put commits there with [`trib promote`](doc/src/stages.md#promoting), name an adapter
 in the stage. `deploy: railway` runs `trib-deploy-railway`. To run a script of your own, you need
 no adapter, but [a step](doc/src/release-script.md).
 
@@ -651,7 +651,7 @@ can't answer, so say there what setting is missing. If the name belongs to an ac
 
 What somebody can do on the page is up to trib: `push` lets them promote, and `read` lets them look
 unless the repository is public. `adapter/people.go` has the fields, and `adapter.People` answers
-them in Go. The [README](README.md#signing-in-with-github) says how to set it up for GitHub.
+them in Go. [Signing in with GitHub](doc/src/monitoring.md#signing-in-with-github) says how to set it up.
 
 ## Manifest
 

@@ -14,15 +14,15 @@ uv run --locked mkdocs build --strict
 ```
 
 `mise run test:docs` does the same, but leaves out the output of `trib help`. It is TRIB's `docs`
-check, which runs when a page, `README.md`, `ADAPTERS.md` or `EVENTS.md` changes.
+check, which runs when a page, `ADAPTERS.md` or `EVENTS.md` changes.
 
-Edit the [homepage](src/index.md), [product tour](src/why.md),
-[quickstart](src/quickstart.md), [team adoption guide](src/adopt.md) and the [release](src/releasing.md)
-[pages](src/release-script.md) in `src/`.
-The build reads [README.md](../README.md), [ADAPTERS.md](../ADAPTERS.md) and [EVENTS.md](../EVENTS.md)
-and runs `go run ./apps/trib help` from the repository root. If you change a
-section boundary or a cross-page link, update `pages.py` too. Keep the navigation
-and the sections for `llms.txt` together in `mkdocs.yml`.
+Each page is a file in `src/`, apart from three. The build adds [ADAPTERS.md](../ADAPTERS.md) and
+[EVENTS.md](../EVENTS.md) as `adapters.md` and `events.md`, and the output of `go run ./apps/trib help`
+as `cli.md`. A new page also needs a line in the navigation and in the sections for `llms.txt`,
+which are both in `mkdocs.yml`.
+
+The [README](../README.md) only introduces TRIB and links here. Describe a feature on its page
+in `src/`. A test fails when the README gets long or links to a heading that is gone.
 
 ## Publishing
 

@@ -1,7 +1,7 @@
 # Events
 
 TRIB records what it observes on a target branch. Use the events to follow a change,
-explain a retry or find out what reached production. See [Seeing what's happening](README.md#seeing-whats-happening)
+explain a retry or find out what reached production. See [Seeing what's happening](doc/src/monitoring.md#seeing-whats-happening)
 for the page and commands.
 
 ## Follow one change
@@ -162,7 +162,7 @@ A run that lands its work has `work-landed` or `hotfix-landed` instead of `run-e
 
 ## Pull requests
 
-These need an [adapter for the forge](README.md#asking-for-a-persons-approval).
+These need an [adapter for the forge](doc/src/landing.md#asking-for-a-persons-approval).
 
 | Kind | When | Fields |
 |---|---|---|
@@ -247,8 +247,8 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `check` | text | The check's name in `trib.yaml`. |
 | `checks` | list of text | Several of those. Mostly the ones that failed. |
 | `files` | list of text | The files that work conflicts in, for the reason `conflict`. Events of older versions of trib only have them in `why`. |
-| `tests` | list of text | The tests that failed in a check, if it [reports them](README.md#naming-the-tests-that-failed). |
-| `muted` | list of text | The tests that failed in a check that passed, because they are [muted](README.md#muting-a-test-that-fails-at-random). |
+| `tests` | list of text | The tests that failed in a check, if it [reports them](doc/src/setup.md#naming-the-tests-that-failed). |
+| `muted` | list of text | The tests that failed in a check that passed, because they are [muted](doc/src/setup.md#muting-a-test-that-fails-at-random). |
 | `evidence` | text | The commit that proves a skipped check. Without it, the check passed on the same files, but no commit says so yet. |
 | `why` | text | The reason, in words for people. Don't let a program depend on the wording. |
 | `reason` | text | The same in one word, for programs, see [below](#reasons). |
