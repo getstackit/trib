@@ -514,9 +514,9 @@ func (w *world) rightly(v Verdict) {
 	tree := strings.Fields(w.setUp(p.repo.Dir, "merge-tree", "--write-tree", "--no-messages", m[2], string(v.Request)))[0]
 	for _, check := range v.Checks {
 		if p.read(tree).fails(check) == "" {
-			if (w.workers.Max > 0 || m[1] == hotfixBranch("production")) && w.ended(v.Time) {
-				// It failed in the outage, and what it was compared with passed after it, having
-				// waited for a worker or for another check. Only running everything again would tell.
+			if m[1] == hotfixBranch("production") && w.ended(v.Time) {
+				// It failed in the outage, and what it was compared with passed after it. Hotfixes
+				// don't get another try after that.
 				w.count("handed back because an outage ended")
 				continue
 			}

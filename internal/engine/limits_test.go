@@ -154,7 +154,7 @@ func TestWorkIsHandedBackIfItCanNotBeTriedOnceMore(t *testing.T) {
 	if r := a.request("bad"); !strings.Contains(r.Why, "couldn't try that once more: test: no worker") || len(r.Checks) != 1 {
 		t.Errorf("returned = %+v", r)
 	}
-	if n := ran.Load(); n != 1+probeTries {
+	if n := ran.Load(); n != 1+2*probeTries { // on main, and then on the work
 		t.Errorf("ran %d times:\n%s", n, b.out)
 	}
 }
