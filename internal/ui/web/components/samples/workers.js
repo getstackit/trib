@@ -15,10 +15,11 @@ export const crew = n => ({ wanted: n, workers: Array.from({ length: n }, (_, i)
 }) });
 
 export const onDemand = () => ({ on_demand: [
-  { name: "cloud", installed: true, jobs: [job("package", "production", "f".repeat(40), 15)],
+  { name: "cloud", installed: true, jobs: [job("package", "production", "f".repeat(40), 15, { step: "Build archives", url: "https://example.com/build" })],
+    queued: [job("Install on Mac", "production", "f".repeat(40), 9, { url: "https://example.com/mac" })],
     done: [{ ...job("integration", "fast", "e".repeat(40), 360), seconds: 73, state: "passed" },
       { ...job("package", "production", "e".repeat(40), 540), seconds: 35, state: "failed", unanswered: true }] },
-  { name: "mac", installed: true, done: [{ ...job("install", "preview", "f".repeat(40), 150), seconds: 42, state: "failed" }] },
+  { name: "mac", observed: true, done: [{ ...job("install", "preview", "f".repeat(40), 150), seconds: 42, state: "failed" }] },
   { name: "windows", installed: false }] });
 
 export const pooled = more => snapshot((d, { queue }) => { queue.worker.pool = pool(more); });

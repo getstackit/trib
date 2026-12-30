@@ -30,7 +30,9 @@ export function released(data, more) {
   const release = (n, hours, to, from, more) => ({ id: `p${n}`, commit: to.sha, title: to.title, from: from?.sha ?? "", by: "ann on the page", state: "done", time: minutes(hours * 60 + 3), accepted: minutes(hours * 60 + 2), ended: minutes(hours * 60), changes: [], removed: [], ...more });
   return { stage: "production", older: 31, releases: [
     release(7, 3, b, fix, { runs: true, rollout: { parts: ["package", "release"], done: 2, given: { package_version: "2026.12.1", package_digest: "18ff03a7".repeat(8), release_url: "https://deploy.example.com/7" } }, changes: [change(b, 0), change(c, 1, { had: true }), change(d, 2, { gone: `reverted in ${b.sha.slice(0, 8)}` })] }),
-    release(6, 5, b, fix, { state: "failed", why: "page is crashed", changes: [change(b, 0), change(c, 1)] }),
+    release(6, 5, b, fix, { state: "failed", with: { version: "v1.5.0" }, url: "https://example.com/run", why: "Install failed",
+      jobs: [{ name: "Install", worker: "cloud", state: "failed", step: "Verify download", url: "https://example.com/job" },
+        { name: "Publish", worker: "cloud", state: "skipped" }], changes: [change(b, 0), change(c, 1)] }),
     release(5, 27, fix, e, { hotfix: true, changes: [change(fix, 1)] }),
     release(4, 28, e, d, { removed: [change(d, 1)] }),
     release(3, 29, d, e, { with: { version: "v1.4.0" }, url: "https://code.example.com/shop/v1.4.0", changes: [change(d, 0)] }),

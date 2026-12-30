@@ -21,6 +21,7 @@ export default {
     ["Current version", review(states.current)],
     ["To decide, with missing evidence", review(quiet)],
     ["Asking once more", review(quiet, {}, "sure")],
+    ["Publishing a version", review(states.publishing, { look: [], changes: [] })],
     ["A version to choose", review(states.versioned)],
     ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
     ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],

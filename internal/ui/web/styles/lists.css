@@ -17,6 +17,8 @@ h2 + .part, #happened > .part:first-child { padding-top: var(--beside); }
 .piece { overflow-wrap: anywhere; }
 .piece.bad .by { color: var(--bad); }
 .piece > :not(summary) { margin-left: var(--indent); }
+.piece > .jobs { margin-left: 0; }
+.versions > .jobs { margin-left: calc(-1 * var(--indent)); }
 .piece > :last-child:not(summary) { margin-bottom: var(--between); }
 .group-of > :is(.piece, .line) { margin-left: 0; }
 .dot.draft, .dot.held, .dot.closed { background: none; }

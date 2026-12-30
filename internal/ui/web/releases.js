@@ -1,5 +1,6 @@
 // Shows what went to an environment, a line for each promotion, and what each one changed there.
 // It comes from releases.json.
+import { deploymentJobs } from "./deployment.js";
 import { resource } from "./request.js";
 import { below } from "./address.js";
 import { more } from "./lists.js";
@@ -18,7 +19,7 @@ export const stageOf = (data, show) => show.startsWith("releases ") ? data.stage
 // newsOf changes when there is something new to ask for.
 const newsOf = (stage, data) => {
   const e = data.stages.find(s => s.name === stage).environment, p = e.promotions?.[0];
-  return JSON.stringify([stage, most, e.running, p?.id, p?.state]);
+  return JSON.stringify([stage, most, e.running, p?.id, p?.state, p?.why, p?.url, p?.jobs]);
 };
 
 // follow gets the list, and again once something was promoted.
@@ -64,8 +65,8 @@ export const gave = r => [...parts(r.with), ...parts(r.rollout?.given)]
 
 // page leads to what came of what they said, such as the release of that version.
 function page(r) {
-  if (r.state !== "done" || !r.with || !/^https:\/\//.test(r.url ?? "")) return null;
-  const a = el("a", "", "Open it");
+  if (!r.with || !/^https:\/\//.test(r.url ?? "")) return null;
+  const a = el("a", "", r.state === "done" ? "Open it" : "View deployment");
   a.href = r.url;
   return a;
 }
@@ -83,6 +84,7 @@ function release(r) {
     el("p", "detail", `${short(r.commit)}${r.from ? `, instead of ${short(r.from)}` : ""}${r.by ? ` · promoted by ${r.by}` : ""}`),
     gave(r) ? el("p", "detail", `With ${gave(r)}`, page(r) ? " · " : null, page(r)) : null,
     r.why ? el("p", "why", `${r.why}.`.replace(/[.]{2}$/, ".")) : null,
+    deploymentJobs(r),
     r.unknown ? el("p", "detail", `trib can’t say what it changed: ${r.unknown}.`) : null,
     ...part(over && !r.removed.length ? "" : words.brought, r.changes), ...part(words.removed, r.removed),
     r.unknown || r.from === r.commit ? null : !r.from ? null : opens(`${r.from}..${r.commit}`, "View all code"));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 class Node {
-  constructor() { Object.assign(this, { className: "", dataset: {}, children: [] }); }
+  constructor() { Object.assign(this, { className: "", style: { setProperty() {} }, dataset: {}, children: [] }); }
   setAttribute(name, value) { this[name] = value; }
   append(...some) { this.children.push(...some); }
   get textContent() { return this.children.map(c => c.textContent ?? c).join(""); }
@@ -61,4 +61,28 @@ test("workers show their type in the list and details", () => {
   assert.match(text(view(d)), /Connected.*node.*On demand.*cloud/);
   assert.match(text(viewOne(d, "node")), /Connected · linux\/amd64/);
   assert.match(text(viewOne(d, "on-demand/cloud")), /On demand · Adapter installed/);
+});
+
+test("deployments contribute jobs to both worker views without adding connected places", () => {
+  const pool = { workers: [], on_demand: [{ name: "cloud", observed: true,
+    jobs: [{ ...job("Programs", "release", 12), step: "Build archives", url: "https://example.com/build" }],
+    queued: [job("Install", "release", 7)] }] };
+  const d = { ...data, commits: [], queue: { worker: { pool } } };
+  for (const nodes of [view(d), viewOne(d, "on-demand/cloud")]) {
+    const text = nodes.filter(Boolean).map(n => n.textContent).join(" ");
+    assert.match(text, /1 running · 1 queued.*Programs for release.*Build archives.*Install for release.*queued/);
+    assert.equal(/places busy|Adapter missing/.test(text), false);
+  }
+});
+
+test("deployment jobs link to their logs and stop counting time when a promotion ends", async () => {
+  const { deploymentJobs, jobLink } = await import("../web/deployment.js");
+  assert.equal(jobLink("Install", "https://example.com/job").href, "https://example.com/job");
+  assert.equal(jobLink("Install", "javascript:alert(1)"), null);
+  const jobs = [{ name: "Build", state: "passed", started: ago(50), ended: ago(40) },
+    { name: "Install", state: "running", step: "Verify", started: ago(27) }];
+  assert.match(deploymentJobs({ jobs }).textContent, /Buildpassed10sInstallrunning · Verify27s/);
+  const ended = deploymentJobs({ jobs, ended: ago(10) }).textContent;
+  assert.match(ended, /last seen running/);
+  assert.equal(/27s/.test(ended), false);
 });
