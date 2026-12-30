@@ -20,14 +20,15 @@ something fails. What is particular to this repository:
 
 If trib lacks something that you need, don't work around it. Build it if it is small, or say what is missing.
 
-Read these when you need them:
+The docs are in this checkout, so read them here and not on the docs site. Where the skill links to `…/trib/stages/index.md`, open
+`doc/src/stages.md`. Adapters and events are in [ADAPTERS.md](ADAPTERS.md) and [EVENTS.md](EVENTS.md). Read these when you need them:
 
 - [Developing TRIB](doc/src/development.md) has the tools and tests.
 - [Changing how the page looks](doc/src/development.md#changing-how-the-page-looks), before you touch `internal/ui`.
 
 ## Write documents
 
-- **Explain things on the docs site,** in [`doc/src`](doc/README.md), and only once. In files for agents, such as this one and the skill, link to
-  the page. Keep only what an agent has to know before it would look anything up.
+- **Explain things in [`doc/src`](doc/README.md),** and only once. In files for agents, such as this one and the skill, link to
+  the page: to its file here, and to the docs site only in the skill, which other projects copy. Keep only what an agent has to know before it would look anything up.
 - Every line has to tell readers something that they need to do or decide. Leave out how trib works inside, and what the page shows by itself.
 - If a check can enforce a rule, write the check and not the rule.
