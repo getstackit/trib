@@ -99,6 +99,19 @@ func TestAddressesOfTheDocsSiteWork(t *testing.T) {
 	}
 }
 
+// Whoever reads these has the pages beside them, at the same version.
+func TestAgentsHereReadTheFiles(t *testing.T) {
+	for _, file := range []string{"../AGENTS.md", "../CLAUDE.md"} {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if address := onSite.FindString(string(text)); address != "" {
+			t.Errorf("%s has the address %s. Link to the file in doc/src", file, address)
+		}
+	}
+}
+
 func withoutCode(t *testing.T, file string) string {
 	t.Helper()
 	text, err := os.ReadFile(file)
