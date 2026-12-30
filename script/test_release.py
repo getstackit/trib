@@ -30,6 +30,10 @@ class ReleaseTest(unittest.TestCase):
         (self.dist / "checksums.txt").write_text("".join(sums))
         return path
 
+    def test_notes_are_published(self):
+        config = Path(".goreleaser.yaml").read_text()
+        self.assertNotRegex(config, r"(?m)^changelog:", "it can keep out what --release-notes passes")
+
     def test_formula(self):
         for version in ["1.2.3", "1.2.3-SNAPSHOT-abcdef"]:
             self.build(version)

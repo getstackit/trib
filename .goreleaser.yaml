@@ -72,9 +72,7 @@ archives:
 checksum:
   name_template: checksums.txt
 
-# The promotion hook adds the changes after the release is confirmed.
-changelog:
-  disable: true
+# With `changelog: disable`, GoReleaser also ignores the notes that release.yml passes with --release-notes.
 release:
   github:
     owner: getstackit
