@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -69,6 +70,25 @@ class SetupTest(unittest.TestCase):
                     run.return_value.returncode = 0
                     setup(command, cache)
                     self.assertEqual((run.call_count, popen.call_count), (waits, beside))
+
+
+class GuardTest(unittest.TestCase):
+    def test_once_for_each_clone_in_the_cloud(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            trib = root / "trib"
+            trib.write_text(f'#!/bin/sh\necho "$*" >> {root}/calls\n')
+            trib.chmod(0o755)
+            script = Path(__file__).resolve().with_name("trib")
+            code = ("import importlib.machinery, importlib.util, pathlib, sys; sys.dont_write_bytecode = True; "
+                    "loader = importlib.machinery.SourceFileLoader('launcher', sys.argv[1]); "
+                    "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('launcher', loader)); "
+                    "loader.exec_module(m); m.guard(pathlib.Path(sys.argv[2]))")
+            for remote in ("", "true", "true"):
+                env = dict(os.environ, CLAUDE_CODE_REMOTE=remote)
+                subprocess.run([sys.executable, "-c", code, script, root], cwd=root, env=env, check=True)
+            self.assertEqual((root / "calls").read_text(), "guard -run script/trib on\n")
 
 
 class GoCacheTest(unittest.TestCase):

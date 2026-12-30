@@ -39,6 +39,16 @@ def setup(command, cache):
         print("script/cloud-setup failed, so checks may lack their tools", file=sys.stderr)
 
 
+def guard(directory):
+    """Have git refuse a push to main, and name the checks that a commit has no pass for."""
+    if os.environ.get("CLAUDE_CODE_REMOTE") != "true":
+        return
+    # Once for each clone, so that somebody can turn it off again.
+    if subprocess.run(["git", "config", "--local", "trib.guarded"], stdout=subprocess.DEVNULL).returncode:
+        if not subprocess.run([directory / "trib", "guard", "-run", "script/trib", "on"], stdout=subprocess.DEVNULL).returncode:
+            subprocess.run(["git", "config", "--local", "trib.guarded", "true"])
+
+
 def main():
     tag = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "refs/tags/confidence/fast^{commit}"],
                          stdout=subprocess.PIPE, text=True)
@@ -64,6 +74,7 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("check", "commit", "run"):
         subprocess.run([sys.executable, Path(__file__).with_name("trim-go-cache")])
     os.environ["PATH"] = os.pathsep.join([str(directory), os.environ["PATH"]])
+    guard(directory)
     os.execv(directory / "trib", [str(directory / "trib"), *sys.argv[1:]])
 
 

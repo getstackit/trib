@@ -63,3 +63,37 @@ func TestPageListsItsExamples(t *testing.T) {
 		}
 	}
 }
+
+// A new file of styles, or a new view, does nothing until another file names it.
+func TestPageUsesItsFiles(t *testing.T) {
+	texts := map[string]string{}
+	for _, dir := range []string{"../web", "../host"} {
+		err := filepath.WalkDir(dir, func(name string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.Contains(name, "/vendor/") {
+				return err
+			}
+			if ext := path.Ext(name); ext == ".js" || ext == ".css" || ext == ".html" {
+				text, err := os.ReadFile(name)
+				texts[name] = string(text)
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name := range texts {
+		base := path.Base(name)
+		if path.Ext(name) == ".html" || strings.Contains(name, "/examples/") {
+			continue // pages, and what TestPageListsItsExamples looks for
+		}
+		used := false
+		for other, text := range texts {
+			used = used || other != name && strings.Contains(text, base)
+		}
+		if !used {
+			t.Errorf("no other file names %s", name)
+		}
+	}
+}

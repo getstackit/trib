@@ -4,3 +4,4 @@ junit.xml
 junit-adapters.xml
 /internal/ui/viewer/node_modules/
 /dist/
+__pycache__/

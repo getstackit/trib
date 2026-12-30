@@ -22,7 +22,7 @@ as `cli.md`. A new page also needs a line in the navigation and in the sections 
 which are both in `mkdocs.yml`.
 
 The [README](../README.md) only introduces TRIB and links here. Describe a feature on its page
-in `src/`. A test fails when the README gets long or links to a heading that is gone.
+in `src/`. Tests fail when a page gets too long, a setting or variable isn't on any page, or a link leads nowhere.
 
 ## Publishing
 
