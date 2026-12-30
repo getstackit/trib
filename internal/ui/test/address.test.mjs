@@ -17,6 +17,7 @@ test("the path says what people look at", () => {
     [{ show: "tests" }, "tests"],
     [{ show: "stage production" }, "stages/production"],
     [{ show: "releases production" }, "releases/production"],
+    [{ show: "rollback production" }, "rollback/production"],
     [{ show: "worker rep 1/b?" }, "workers/rep%201/b%3F"],
     [{ show: "promote", stage: "production" }, "promote/production"],
     [{ show: "line", find: "a b", by: "author", me: "Ann" }, "queued?find=a+b&by=author&me=Ann"],

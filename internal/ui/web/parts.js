@@ -1,6 +1,6 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
-import { more, runLink } from "./lists.js";
+import { more, rollbackButton, runLink } from "./lists.js";
 import { messageOf } from "./message.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { checksOf } from "./parts/checks.js";
@@ -45,12 +45,11 @@ export function candidates(o, nested = false) {
 }
 
 export function offered(o) {
-  const other = promotes(el("button", "fold", "Other versions"), o, o.runs, "other");
   const waiting = !o.from.length && !o.news && !o.caution;
   const note = o.current ? `${short(o.runs)} · Up to date` : waiting ? o.rest : "";
   const title = el("h2", "", o.stage, note ? el("span", "detail", note) : null);
   return el("section", "offer",
-    el("div", "top", title, el("div", "acts", other)),
+    el("div", "top", title, o.runs ? el("div", "acts", rollbackButton(o.stage)) : null),
     o.caution ? el("p", "caution", o.caution) : null,
     o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
     ...candidates(o),
@@ -62,14 +61,14 @@ const shortOf = (f, stage) => f.hotfix ? { title: f.title, by: `to ${stage} · $
   : { title: stage, by: `${short(f.commit)} · ${f.note}` };
 
 // offeredShort is a line for each thing that can be promoted, with its button, or one that says
-// why nothing can and leads to the other versions.
+// why nothing can and leads to what runs there.
 export function offeredShort(o) {
   if (o.current) return el("section", "offer", promotes(line("button", { sign: dot("runs"), title: o.stage,
     by: `${short(o.runs)} · Up to date`, end: chevron(), loud: true }), o, o.runs, "other"));
   return el("section", "offer",
     o.caution ? el("p", "caution", o.caution) : null,
     ...o.from.map(f => line("div", { sign: dot(f.hotfix ? "hotfix" : "landed"), ...shortOf(f, o.stage), end: promotion(o, f), loud: true })),
-    o.from.length ? null : promotes(line("button", { sign: dot(o.moving ? "ready" : o.bad ? "trouble" : "closed"), title: o.stage, by: o.news || o.rest || "Other versions", end: chevron(), loud: true }), o, o.runs, "other"),
+    o.from.length ? null : promotes(line("button", { sign: dot(o.moving ? "ready" : o.bad ? "trouble" : "closed"), title: o.stage, by: o.news || o.rest || (o.runs ? `Runs ${short(o.runs)}` : ""), end: chevron(), loud: true }), o, o.runs, "other"),
     o.from.length && o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
     o.from.length && o.rest ? el("p", "detail newer", o.rest) : null);
 }

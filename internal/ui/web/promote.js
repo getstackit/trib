@@ -3,7 +3,9 @@
 import { deploymentJobs, going, last, underWay, waiting } from "./deployment.js";
 import { held, lacking } from "./offers.js";
 import { below } from "./address.js";
-import { more, releasesButton } from "./lists.js";
+import { more, releasesButton, rollbackButton } from "./lists.js";
+import { promotes } from "./parts.js";
+import { canGoBack } from "./rollback.js";
 import { opens } from "./parts/commit.js";
 import { icon, mark } from "./parts/icon.js";
 import { line } from "./parts/line.js";
@@ -189,8 +191,7 @@ function passed(data, m, current) {
 export function view(data) {
   const m = looking.manifest, stage = data.stages.find(s => s.name === looking.stage), e = stage?.environment;
   const current = m && m.from === m.to.sha && e?.running === m.from;
-  const kind = m?.back ? "rollback" : m?.verification === "hotfix" ? "hotfix" : "release";
-  const title = el("h2", "", current ? `Versions for ${m.stage}` : `Review ${kind} to ${looking.stage}`);
+  const title = el("h2", "", current ? `Running on ${m.stage}` : m?.back ? `Roll back ${m.stage}` : `Review ${m?.verification === "hotfix" ? "hotfix" : "release"} to ${looking.stage}`);
   title.tabIndex = -1;
   title.dataset.key = "release-title";
   const error = looking.error ? el("p", "why", looking.error) : null;
@@ -216,45 +217,37 @@ export function view(data) {
     ...busy ? [finding(moving ? "running" : "alert", busy, " ", follow)] : []];
   const verdict = [known.length ? el("ul", "findings", ...known) : null,
     p?.commit === m.to.sha && !waiting(data, m.stage) ? deploymentJobs(p) : null,
-    error, decide(data, m),
-    later ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null].filter(Boolean);
+    error, m.back && !m.refused && !moving ? el("p", "detail", `The changes stay on ${data.branch.replace(/^origin\//, "")}, so the next release brings back what isn’t reverted there.`) : null, decide(data, m),
+    later && !m.back ? el("p", "detail", `What is newer isn’t ready for ${m.stage}: ${later}.`) : null].filter(Boolean);
   const count = plural(m.changes.length, "change");
-  return [title, picker(data, m, e), replaced(m, e, current),
+  return [title, el("p", "candidate", m.to.title), replaced(m, e, current),
     verdict.length ? el("div", "verdict", ...verdict) : null,
     ...(told.length ? [el("h3", "part", "About this hotfix"), ...told.map(f => answersOf(f, told.length > 1))] : []),
     ...(m.changes.length ? [el("div", "brings", el("h3", "part", m.back ? `Takes away ${count}` : count), el("span", "detail", stats(m)),
-      m.from && m.from !== m.to.sha ? opens(`${m.from}..${m.to.sha}`, "View all code") : null), ...m.changes.map(c => change(c))] : [])];
+      m.from && m.from !== m.to.sha ? opens(`${m.from}..${m.to.sha}`, "View all code") : null), ...m.changes.map(c => change(c))] : []),
+    others(m, e)];
 }
 
-// picker says which version this is about, and leads to the others.
-function picker(data, m, e) {
-  // A preview can name a commit outside the most recent choices.
-  const candidates = m.choices ?? [];
-  const options = candidates.some(c => c.sha === m.to.sha) ? candidates : [{ ...m.to, verification: m.verification }, ...candidates];
-  const option = c => {
-    // Most are verified, so only the others say what they are. Hotfixes have a heading.
-    const status = ["verified", "hotfix", undefined].includes(c.verification) ? "" : ` · ${c.verification}`;
-    const o = el("option", "", `${c.sha === e?.running ? "Current · " : ""}${short(c.sha)}${status} · ${c.title}`);
-    o.value = c.sha;
-    if (c.sha === m.to.sha) o.setAttribute("selected", "");
-    return o;
-  };
-  // Hotfixes are on a branch of their own, so they are apart from the others.
-  const choice = el("select", "", ...[["Hotfixes", true], [data.branch.replace(/^origin\//, ""), false]].map(([name, fix]) => {
-    const group = el("optgroup", "", ...options.filter(c => (c.verification === "hotfix") === fix).map(option));
-    group.label = name;
-    return group.children.length ? group : null;
+// others leads to earlier versions that are ready too, for when the newest has something that has to
+// wait. That is rare, so they are folded. What is older than what runs there is for going back.
+function others(m, e) {
+  if (m.back || m.from === m.to.sha) return null;
+  const between = new Set(m.changes.map(c => c.sha));
+  const found = (m.choices ?? []).filter(c => c.sha !== m.to.sha && c.verification === "verified" && (between.has(c.sha) || c.sha === e?.ready && !e.refused));
+  if (!found.length) return null;
+  const d = more(`others ${m.stage}`, "Release another version instead", ...found.map(c => {
+    const b = promotes(el("button", "go", "Review"), m, c.sha, `other ${c.sha}`);
+    b.setAttribute("aria-label", `Review ${short(c.sha)} instead`);
+    return line("div", { title: c.title, by: short(c.sha), loud: true, end: b }, "candidate-row");
   }));
-  choice.id = "choice";
-  choice.dataset.do = "choose";
-  choice.dataset.key = "choice";
-  choice.setAttribute("aria-label", "Commit to promote");
-  return el("span", "pick field", choice, icon("down"));
+  d.className = "others";
+  return d;
 }
 
-// replaced says what runs there before this, and leads to what ran there earlier.
+// replaced says which commit this is and what ran there before it, and leads to more of those.
 function replaced(m, e, current) {
   const done = e?.promotions?.find(p => p.state === "done" && p.ended && p.commit === m.from), when = done ? `eployed ${age(since(done.ended))} ago` : "";
-  const says = current ? when && `D${when}` : m.from ? `Replaces ${short(m.from)}${when ? `, d${when}` : ""}` : "";
-  return el("div", "version-info", says ? el("span", "detail", says) : null, releasesButton(m.stage));
+  const says = current ? when && `d${when}` : m.from ? `replaces ${short(m.from)}${when ? `, d${when}` : ""}` : "";
+  return el("div", "version-info", el("span", "detail", [short(m.to.sha), says].filter(Boolean).join(" · ")),
+    m.back ? rollbackButton(m.stage, "Choose another version") : releasesButton(m.stage), current && canGoBack({ environment: e }) ? rollbackButton(m.stage) : null);
 }

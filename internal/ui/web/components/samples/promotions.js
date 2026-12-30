@@ -23,6 +23,14 @@ export function manifest(data, more) {
     choices: [{ ...to, verification: "verified" }, { ...data.commits[start + 1], verification: "verified" }], ...current, ...more };
 }
 
+// reviewed is that for a commit that somebody picked, which can be older than what runs there.
+export function reviewed(data, commit) {
+  const { running } = data.stages.find(s => s.name === "production").environment, at = data.commits.findIndex(c => c.sha.startsWith(commit)), now = data.commits.findIndex(c => c.sha === running);
+  const m = manifest(data);
+  if (!commit || at < 0 || at === now) return m;
+  return { ...m, to: data.commits[at], ...at > now ? { back: true, look: [], changes: m.changes.slice(0, 2).map((c, i) => ({ ...c, ...data.commits[now + i] })), files: 3, added: 71, cut: 6 } : { changes: m.changes.filter(c => data.commits.findIndex(o => o.sha === c.sha) >= at) } };
+}
+
 // released is what went to production: a hotfix and its way back, a failed try, and routine ones.
 export function released(data, more) {
   const [a, b, c, d, e, f] = data.commits, fix = { ...a, sha: "e".repeat(40), title: "Stop login from looping", author: "kim" };
@@ -37,5 +45,7 @@ export function released(data, more) {
     release(4, 28, e, d, { removed: [change(d, 1)] }),
     release(3, 29, d, e, { with: { version: "v1.4.0" }, url: "https://code.example.com/shop/v1.4.0", changes: [change(d, 0)] }),
     release(2, 80, e, e),
-    release(1, 81, e, f, { unknown: `${f.sha.slice(0, 8)} isn't in this repository any more` })], ...more };
+    release(1, 81, e, f, { unknown: `${f.sha.slice(0, 8)} isn't in this repository any more` }),
+    // What ran before the version that most samples have in production.
+    ...data.commits.slice(6, 9).filter((_, i) => i !== 1).map((o, i, all) => release(-i, 100 + 26 * i, o, all[i + 1] ?? o, { changes: [change(o, i)] }))], ...more };
 }

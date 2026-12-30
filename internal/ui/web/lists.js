@@ -19,11 +19,16 @@ export function more(key, label, ...content) {
 }
 
 // releasesButton opens what went to a stage's environment so far.
-export function releasesButton(stage) {
-  const b = el("button", "fold", "Release history");
+export const releasesButton = stage => leadsTo("releases", stage, "Release history");
+
+// rollbackButton opens what ran there before, to go back to.
+export const rollbackButton = (stage, label = "Roll back") => leadsTo("rollback", stage, label);
+
+function leadsTo(view, stage, label) {
+  const b = el("button", "fold", label);
   b.type = "button";
-  b.dataset.show = `releases ${stage}`;
-  b.dataset.key = `releases of ${stage}`;
+  b.dataset.show = `${view} ${stage}`;
+  b.dataset.key = `${view} of ${stage}`;
   return b;
 }
 
