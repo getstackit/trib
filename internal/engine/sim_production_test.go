@@ -463,7 +463,9 @@ func (c *client) bring(w *work) {
 				c.fail("%v", err)
 			}
 			c.must("add", "--all")
-			c.must("commit", "--quiet", "--no-edit")
+			// The earlier landing may have been quarantined. The resolution
+			// restores the fix here, so save below can have nothing left to commit.
+			c.must("commit", "--quiet", "-m", w.title("Restore "+w.id))
 		}
 	} else {
 		c.count("hotfixes made again for main")
