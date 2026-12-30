@@ -123,12 +123,6 @@ checks:
     if age > datetime.timedelta(minutes=3):
         sys.exit("The watcher has not reported in three minutes")
     PYTHON
-  # One production-watcher rehearsal before the first Homebrew release.
-  release-rehearsal:
-    runs_on: github
-    run: script/check-release --snapshot
-    files: ["!doc"]  # Include the license in the archives.
-    limit: 20m
   # A fresh runner checks the public downloads and formula after publication.
   release-downloads:
     runs_on: github
@@ -139,7 +133,7 @@ stages:
   - name: fast
     checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, page]
   - name: soak
-    checks: [soak, races, release-rehearsal]
+    checks: [soak, races]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page]
