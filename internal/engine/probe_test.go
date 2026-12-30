@@ -359,7 +359,7 @@ func TestAProbeGetsTheNextFreeWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.startProbe(t.Context(), &probe{commit: head, check: checks[0]})
+	l.startProbe(t.Context(), &probe{commit: head, check: checks[0]}, nil)
 	defer func() { l.dropProbes(); l.searches.wg.Wait() }()
 	eventually(t, "it waits, as urgent", func() bool {
 		p.mu.Lock()
@@ -386,5 +386,34 @@ func TestSlowCheckRecoversDuringConfirmation(t *testing.T) {
 		if a.returned() != "" {
 			t.Fatalf("returned good work: %s", b.out)
 		}
+	}, a, b)
+}
+
+func TestAnOutageThatEndsAfterTheSecondFailureIsNotTheWorksFault(t *testing.T) {
+	a, b := healing(t, `checks:
+  a: echo a
+  b: echo b
+stages: [{name: fast, checks: [a, b]}]
+`)
+	onFakeClock(t, func(t *testing.T) {
+		if err := b.run(); err != nil {
+			t.Fatal(err)
+		}
+		main := a.remoteMain()
+		var failures atomic.Int32
+		b.backend = hookBackend{b.backend, func(_ context.Context, job Job, _ io.Writer) (Result, error) {
+			// The outage is over as soon as the work has failed twice.
+			down := job.Check == "a" && failures.Load() < 2
+			if down && job.Commit != main {
+				failures.Add(1)
+			}
+			return Result{outcome: outcomeOf(!down)}, nil
+		}}
+		a.work("one", "one", "")
+		a.handOver()
+		stop := b.watch()
+		inTheEnd(t, "the work lands", func() bool { return strings.Contains(a.files(), "one") })
+		stop()
+		unharmed(t, b)
 	}, a, b)
 }

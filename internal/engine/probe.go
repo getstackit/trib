@@ -21,6 +21,7 @@ type probe struct {
 
 	why    string     // what is added to why the work failed, while it waits
 	second *secondTry // if it starts with trying the work once more
+	last   *secondTry // if it ends with that, set before done is closed
 
 	done chan struct{} // closed once the rest is known
 	stop *Stop
@@ -90,8 +91,9 @@ func (h checkHistory) sharedFailure(checks []plannedCheck) bool {
 // if there is nothing to find out. before are those that the branch fails without it too.
 //
 // One check is enough. If it passes where it did before, the work fails it by itself,
-// whatever is behind the other failures. If it doesn't, nothing can land.
-func (l *lander) suspectEnvironment(ctx context.Context, head string, failed []plannedCheck, before []string) (*probe, error) {
+// whatever is behind the other failures. If it doesn't, nothing can land. If it passes, last
+// has the final word, unless that is nil.
+func (l *lander) suspectEnvironment(ctx context.Context, head string, failed []plannedCheck, before []string, last func(context.Context, *probe)) (*probe, error) {
 	var passed, others []plannedCheck
 	for _, c := range failed {
 		if slices.Contains(before, c.name) {
@@ -102,7 +104,7 @@ func (l *lander) suspectEnvironment(ctx context.Context, head string, failed []p
 	}
 	if len(passed) > 0 {
 		return l.startProbe(ctx, &probe{commit: head, check: quickest(passed),
-			retrySharedFailure: len(before) == 0 && l.history.sharedFailure(failed)}), nil
+			retrySharedFailure: len(before) == 0 && l.history.sharedFailure(failed)}, last), nil
 	}
 	if len(others) == 0 {
 		return nil, nil
@@ -119,13 +121,38 @@ func (l *lander) suspectEnvironment(ctx context.Context, head string, failed []p
 		return nil, err
 	}
 	l.examined = head
-	return l.startProbe(ctx, &probe{commit: good, check: quickest(others), head: head}), nil
+	return l.startProbe(ctx, &probe{commit: good, check: quickest(others), head: head}, nil), nil
 }
 
-func (l *lander) startProbe(ctx context.Context, p *probe) *probe {
+func (l *lander) startProbe(ctx context.Context, p *probe, last func(context.Context, *probe)) *probe {
 	p.why = makingSure
 	side := l.independentChecks(apart(l.backend))
-	return l.beside(ctx, p, func(ctx context.Context) { l.look(ctx, side, p) })
+	return l.beside(ctx, p, func(ctx context.Context) {
+		l.look(ctx, side, p)
+		if last != nil && p.err == nil && p.stop == nil && !p.recovered {
+			last(ctx, p)
+		}
+	})
+}
+
+// lastTry runs work once more that failed twice before its check passed on the branch. An
+// outage may have ended in between, and then the work isn't to blame.
+func (l *lander) lastTry(tip string, checks []plannedCheck, f *failure) func(context.Context, *probe) {
+	checks = slices.Clone(checks)
+	for i := range checks {
+		checks[i].beside = true
+	}
+	side := l.parallelChecks(apart(l.backend))
+	side.grace = l.grace
+	return func(ctx context.Context, p *probe) {
+		var again *failure
+		p.err = l.insist(ctx, p, func() (err error) {
+			_, again, err = side.confirm(ctx, tip, checks, f, nil)
+			return err
+		})
+		p.last = &secondTry{trib: side, f: again}
+		p.last.others = again != nil && slices.ContainsFunc(again.checks, func(c plannedCheck) bool { return c.name != f.checks[0].name })
+	}
 }
 
 // look runs the check where it passed before. Whoever made the work waits for only that, so
@@ -288,6 +315,7 @@ func (l *lander) settle() (*Stop, error) {
 		if !answered {
 			continue // withdrawn while the probe was still writing its result
 		}
+		p.second = cmp.Or(p.last, p.second)
 		if p.second != nil {
 			l.learned = append(l.learned, p.second.trib)
 			if p.second.f == nil && p.err == nil {
@@ -298,7 +326,7 @@ func (l *lander) settle() (*Stop, error) {
 				continue
 			}
 			if p.second.others {
-				fmt.Fprintf(l.out, "%s failed the second time, so that work is tried again\n", strings.Join(names(p.second.f.checks), ", "))
+				fmt.Fprintf(l.out, "%s failed when it was tried again, so that work is tried again\n", strings.Join(names(p.second.f.checks), ", "))
 				continue
 			}
 			if f := p.second.f; f != nil {

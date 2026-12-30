@@ -180,17 +180,20 @@ func TestAMutedFailureIsNotTriedAgain(t *testing.T) {
 // through, main would break here.
 func TestSimulatedMutes(t *testing.T) {
 	t.Parallel()
-	w := simulate(t, simOptions{seed: 23, clients: 2, works: 5, mutes: 2, flaky: 40, bugs: 50})
-	for _, wrong := range w.wrong {
-		t.Error(wrong)
-	}
-	for _, what := range []string{"mutes", "muted failures let through", "reports that were cut off"} {
-		if w.seen[what] == 0 {
-			t.Errorf("no %s in %v", what, w.seen)
+	missing := []string{"mutes", "muted failures let through", "reports that were cut off"}
+	// Whether all of it happens is up to the seed, and any change to what trib does changes that.
+	for seed := uint64(23); len(missing) > 0 && seed < 33; seed++ {
+		w := simulate(t, simOptions{seed: seed, clients: 2, works: 5, mutes: 2, flaky: 40, bugs: 50})
+		for _, wrong := range w.wrong {
+			t.Errorf("seed %d: %s", seed, wrong)
 		}
+		if t.Failed() {
+			t.Fatal(strings.Join(w.log, "\n"))
+		}
+		missing = slices.DeleteFunc(missing, func(what string) bool { return w.seen[what] > 0 })
 	}
-	if t.Failed() {
-		t.Log(strings.Join(w.log, "\n"))
+	if len(missing) > 0 {
+		t.Errorf("no simulation had %s", strings.Join(missing, ", "))
 	}
 }
 
