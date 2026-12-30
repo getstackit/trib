@@ -8,15 +8,15 @@
 /* What is known about a version, and the decision that rests on it. */
 .verdict { margin-top: var(--between); padding: var(--between) var(--around) var(--around); background: var(--surface); border-radius: var(--soft); }
 .findings { display: grid; gap: var(--near); font-size: var(--text); }
-.finding { display: flex; gap: var(--beside); overflow-wrap: anywhere; }
-.finding > .mark { flex: none; display: inline-flex; align-items: center; height: calc(1.45 * var(--text)); color: var(--quiet); }
-.finding.alert > .mark { color: var(--late); }
-.finding.failed > .mark { color: var(--bad); }
-.finding.running > .mark { color: var(--water); }
-.finding > div { flex: 1; }
-#list .finding summary { min-height: calc(1.45 * var(--text)); }
-.finding details > :last-child { margin-bottom: var(--between); }
-.finding p { overflow-wrap: anywhere; }
+.known { display: flex; gap: var(--beside); overflow-wrap: anywhere; }
+.known > .mark { flex: none; display: inline-flex; align-items: center; height: calc(1.45 * var(--text)); color: var(--quiet); }
+.known.alert > .mark { color: var(--late); }
+.known.failed > .mark { color: var(--bad); }
+.known.running > .mark { color: var(--water); }
+.known > div { flex: 1; }
+#list .known summary { min-height: calc(1.45 * var(--text)); }
+.known details > :last-child { margin-bottom: var(--between); }
+.known p { overflow-wrap: anywhere; }
 .proved { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--near) var(--around); margin: var(--near) 0; color: var(--quiet); font-size: var(--small); }
 .proved dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--beside) var(--around); margin-top: var(--around); }

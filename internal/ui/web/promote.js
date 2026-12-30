@@ -158,7 +158,7 @@ function missingProof(m, gaps) {
 }
 
 // finding is one thing to know before deciding, with a sign for whether it is good.
-const finding = (sign, ...content) => el("li", `finding ${sign}`, mark(sign), el("div", "", ...content));
+const finding = (sign, ...content) => el("li", `known ${sign}`, mark(sign), el("div", "", ...content));
 
 // refusal says why a version can't go there, if it can't.
 function refusal(data, m, stage) {
