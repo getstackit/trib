@@ -77,6 +77,14 @@ run = "go test -vet=off ./doc"
 description = "Check that trib.yaml gives each check the files that its Go packages need"
 run = "go test -vet=off ./internal/integration/inputs"
 
+[tasks."test:projects"]
+description = "Check that this version can read trib.yaml of the other projects that production serves"
+# go run would hide the exit status that asks trib to try again later.
+run = '''
+bin=$(mktemp) && trap 'rm -f "$bin"' EXIT
+go build -o "$bin" ./internal/integration/readable && "$bin" https://github.com/getstackit/stackit.git
+'''
+
 [tasks."test:docs"]
 description = "Build the docs site and fail on what is broken, such as a link that leads nowhere"
 dir = "doc"

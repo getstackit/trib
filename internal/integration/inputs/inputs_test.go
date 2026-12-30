@@ -25,6 +25,7 @@ const root = "../../.."
 var packagesOf = map[string][]string{
 	"format":          nil,
 	"docs":            nil,
+	"other-projects":  {"./internal/integration/readable"},
 	"inputs":          {"./internal/integration/inputs"},
 	"static-analysis": {"./..."},
 	"test":            {"./internal/engine"},

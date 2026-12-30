@@ -95,6 +95,11 @@ checks:
     url=https://staging-page-staging.up.railway.app
     curl -fsS --max-time 20 --retry 3 "$url/health" &&
     test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' "$url/status.json")" = 401
+  # Production's watcher serves these too. One that can't read a project's trib.yaml stops all of
+  # its work, as when a setting got a new name. Keep the old name until the project has the new one.
+  other-projects:
+    mise: test:projects
+    files: [go.mod, go.sum, mise.toml, internal/config, internal/integration/readable]
   production-page: |
     url=https://trib.up.railway.app
     curl -fsS --max-time 20 --retry 3 "$url/health" &&
@@ -136,7 +141,7 @@ stages:
     checks: [soak, races]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
-    checks: [staging-page]
+    checks: [staging-page, other-projects]
     # Railway holds what trib's GitHub App pushed until a person approves it, so trib deploys here.
     deploy: railway
     automatic: true
