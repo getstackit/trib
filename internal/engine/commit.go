@@ -177,14 +177,15 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	if len(s.config.Skipped) > 0 {
 		fmt.Fprintln(t.out, saySkipped("this version of trib", s.config.Skipped))
 	}
-	s.stage.Checks = slices.DeleteFunc(s.stage.Checks, func(name string) bool {
+	stage := s.stage
+	stage.Checks = slices.DeleteFunc(slices.Clone(stage.Checks), func(name string) bool {
 		if worker := s.config.Checks[name].RunsOn; worker != "" {
 			fmt.Fprintf(out, "  defer %s runs on %s at landing\n", name, worker)
 			return true
 		}
 		return false
 	})
-	if usesMise(s.config, s.stage) {
+	if usesMise(s.config, stage) {
 		folders := s.config.MiseFolders()
 		tools, batchErr := t.repo.commands().TreeFiles(ctx, s.tree, cfg.ToolFiles(folders))
 		files := func(name string) string {
@@ -201,13 +202,13 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	// Nothing is reported from here, but the last report that was fetched says which
 	// checks have to run from nothing.
 	t.live = &reporter{wake: make(chan struct{}, 1)}
-	t.live.open(t.repo, s.stage.Name, false)
+	t.live.open(t.repo, stage.Name, false)
 	// Checks whose files haven't changed since they last passed have nothing to add.
 	found, timings, err := t.evidenceBeyond(s.head, cmp.Or(s.target, "main"))
 	if err != nil {
 		return nil, err
 	}
-	checks, err := t.planChecks(s.config, s.stage, candidate, found)
+	checks, err := t.planChecks(s.config, stage, candidate, found)
 	if err != nil {
 		return nil, err
 	}
