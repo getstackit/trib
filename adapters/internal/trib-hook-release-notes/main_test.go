@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -78,5 +80,36 @@ func TestPreviewGroupsReleaseChanges(t *testing.T) {
 		if err := preview(strings.NewReader(bad), &out); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+// The promotion review has the newest 200 changes. After publication the hook
+// can see the entire history, including changes left out of the review.
+func TestLargeReleaseMatchesPreview(t *testing.T) {
+	r := release{From: "aaaa", Commit: "bbbb"}
+	for n := range 671 {
+		r.Changes = append(r.Changes, change{SHA: fmt.Sprintf("%040x", n), Title: fmt.Sprintf("Change %03d", n), Branch: "feat/example"})
+	}
+	r.Changes[0].Gone = "reverted"
+	r.Changes[1].Title = "fix: keep `quoted` text\n## No new heading"
+	r.Changes[2].Branch = "breaking/api"
+	data, err := json.Marshal(map[string]any{
+		"stage": "release", "from": r.From, "to": change{SHA: r.Commit}, "changes": r.Changes[:200],
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var draft strings.Builder
+	if err := preview(bytes.NewReader(data), &draft); err != nil {
+		t.Fatal(err)
+	}
+	got := summary("https://github.com/getstackit/trib", r)
+	if strings.TrimSpace(draft.String()) != got {
+		t.Fatalf("the preview and release differ:\n%s\n%s", draft.String(), got)
+	}
+	if strings.Count(got, "/commit/") != 20 || !strings.Contains(got, "Change 020") ||
+		strings.Contains(got, "Change 021") || strings.Contains(got, "Change 000") ||
+		!strings.Contains(got, "### Breaking changes") || !strings.Contains(got, "keep ’quoted’ text ## No new heading") {
+		t.Fatal(got)
 	}
 }
