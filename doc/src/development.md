@@ -94,6 +94,10 @@ one unrelated main advance and fresh markers. Fast has one watcher and two attem
 nightly two of each. Rewriting withdraws work until resubmission. Only the final tree must pass. Progress assumes a watcher
 keeps scanning, eventually stops abandoning viable steps and fairly chooses passing batches. Broken work can wait.
 
+Takeover starts two watchers with one request and at most one repair. Soak adds a replacement. Nightly allows two
+interruptions instead of one. Progress needs a surviving watcher, weakly fair scheduling, eventual Git availability
+and timeouts after silence. Only an active newer report owner excludes older writers.
+
 ## Trying the queue under load
 
 `go run ./load` copies the repository, and lets made-up agents land work there with a real `trib watch`. It prints how long they waited,
