@@ -27,6 +27,6 @@ export default {
   hotfixLanded: () => snapshot((d, { production, at }) => { fix(d, production, [{ live: true, in: at(2), how: "merged" }]); d.commits[2].hotfixes = ["a".repeat(40)]; }),
   lacks: () => snapshot((d, { production, at }) => {
     fix(d, production, [{ live: true }], { merge: { state: "checking" } });
-    Object.assign(production.environment, { ready: at(0), newer: 5 });
+    Object.assign(production.environment, { ready: at(0), newer: 5, refused: "it lacks a hotfix", missingHotfix: production.environment.hotfix.fixes[0].sha });
   }),
 };

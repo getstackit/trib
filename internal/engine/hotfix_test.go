@@ -118,7 +118,7 @@ func TestHotfixGoesFromProductionToMain(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	// Whoever looks hears of it before what the promotion would bring.
-	if e := a.stage("production").Environment; e.Ready != second || !strings.Contains(e.Refused, "it lacks the hotfix "+short(fix)) {
+	if e := a.stage("production").Environment; e.Ready != second || e.MissingHotfix != fix || !strings.Contains(e.Refused, "it lacks the hotfix "+short(fix)) {
 		t.Errorf("status has %+v", e)
 	}
 	if draft := a.preview(second); !strings.Contains(draft.Refused, "it lacks the hotfix") || len(draft.Changes) == 0 || !strings.Contains(strings.Join(draft.Look, "\n"), "It takes away the hotfix "+short(fix)) {
@@ -126,7 +126,7 @@ func TestHotfixGoesFromProductionToMain(t *testing.T) {
 	}
 	staging.running.Store(merged)
 	eventually(t, "staging passes with it", func() bool { return a.shared("confidence/staging") == merged })
-	if e := a.stage("production").Environment; e.Ready != merged || e.Refused != "" {
+	if e := a.stage("production").Environment; e.Ready != merged || e.Refused != "" || e.MissingHotfix != "" || !e.IncludesHotfixes {
 		t.Errorf("status has %+v", e)
 	}
 	a.refuse("refs/trib/promote/asked/*")

@@ -22,15 +22,15 @@ export function held(data, s) {
 // lacking says why the newest commit that passed can't replace what a stage runs, because that
 // has a hotfix which the commit lacks, and what to wait for. It says nothing if it can.
 export function lacking(data, s) {
-  const e = s.environment, main = data.branch.replace(/^origin\//, ""), place = sha => data.commits.findIndex(c => c.sha === sha), ready = place(e?.ready);
-  // A commit that isn't in the report is older than all that are.
-  const older = (a, b) => b < 0 || a >= 0 && a < b;
-  const fix = e?.ready && e.hotfix?.fixes.find(f => f.live && !(f.in && (f.in === e.ready || older(ready, place(f.in)))));
-  // Trib says so too, for reasons that this doesn't know.
-  if (!fix) return e?.ready && e.refused ? { why: `${short(e.ready)} passed ${e.after}, but ${e.refused}.`, wait: "" } : null;
+  const e = s.environment, main = data.branch.replace(/^origin\//, "");
+  if (!e?.ready || !e.refused) return null;
+  const fix = e.hotfix?.fixes.find(f => f.live && f.sha === e.missingHotfix);
+  if (!fix) return { why: `${short(e.ready)} passed ${e.after}, but ${e.refused}.`, wait: "" };
   const why = `${short(e.ready)} passed ${e.after}, but it doesn’t have the hotfix “${fix.title}” that ${s.name} runs. Promoting it would take that out again.`;
   if (!fix.in) return { why, wait: e.hotfix.merge?.state === "returned" ? `The hotfix has to get into ${main} first, and trib couldn’t merge it.` : `Wait until the hotfix is in ${main} and has passed ${e.after}.` };
-  const at = place(fix.in), next = data.stages.find(o => o.behind > at), lane = next && lanesOf(data).find(l => l.key === `next ${next.name}` && l.to <= at);
+  const at = data.commits.findIndex(c => c.sha === fix.in);
+  if (at < 0) return { why, wait: `Wait for ${short(fix.in)}, which has it.` };
+  const next = data.stages.find(o => o.behind > at), lane = next && lanesOf(data).find(l => l.key === `next ${next.name}` && l.to <= at);
   return { why, wait: `Wait for ${short(data.commits[lane ? lane.to : at].sha)}, which has it${lane ? ` (${lane.note})` : next ? ` and still has to pass ${next.name}` : ""}.` };
 }
 
@@ -45,7 +45,7 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
       note: [fixes.length > 1 ? `the newest of ${fixes.length}` : "", `goes on top of what ${s.name} runs`, skipped(fixes)].filter(Boolean).join(" · ") });
     const lacks = busy ? null : lacking(data, s);
     if (e.ready && !busy && !lacks) {
-      const has = fixes.length && fixes.every(f => f.in && ready >= 0 && place(f.in) >= ready);
+      const has = fixes.length && e.includesHotfixes;
       from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready),
         note: [e.newer ? plural(e.newer) : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
     }

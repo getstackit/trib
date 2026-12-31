@@ -308,9 +308,11 @@ func (v stagePasses) verdict(line []string, commit string) Verification {
 }
 
 type promotionDecision struct {
-	line         []string // first-parent history used for both the decision and preview
-	verification Verification
-	refused      string
+	line             []string // first-parent history used for both the decision and preview
+	verification     Verification
+	refused          string
+	missingHotfix    string
+	includesHotfixes bool
 }
 
 // Status, preview and the watcher apply the same rules. The watcher checks
@@ -320,17 +322,14 @@ func (t *Trib) checkPromotion(ref, stage, from, to string, passes stagePasses) (
 	if err != nil {
 		return promotionDecision{}, err
 	}
-	fix, why, err := t.refuseHotfixes(line, ref, stage, from, to)
-	if err != nil {
+	d := promotionDecision{line: line, verification: passes.verdict(line, to)}
+	if err := t.checkHotfixes(&d, ref, stage, from, to); err != nil {
 		return promotionDecision{}, err
 	}
-	if fix {
-		return promotionDecision{line, VerificationHotfix, why}, nil
+	if d.verification != VerificationHotfix && d.refused == "" {
+		d.refused = passes.refusal(line, to, ref)
 	}
-	if why == "" {
-		why = passes.refusal(line, to, ref)
-	}
-	return promotionDecision{line, passes.verdict(line, to), why}, nil
+	return d, nil
 }
 
 // refusal says why a commit can't go to a stage, if it can't. The line is where the branch

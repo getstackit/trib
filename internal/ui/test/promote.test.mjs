@@ -25,7 +25,7 @@ test("the branch and a hotfix can both be promoted, each by its own commit", () 
 
 test("the branch says that it has the hotfix, if that landed there before", () => {
   const passed = [{ name: "soak", state: "passed" }];
-  const [o] = offers(report({ hotfix: { fixes: [fix({ in: at(2), checks: passed })] } }));
+  const [o] = offers(report({ includesHotfixes: true, hotfix: { fixes: [fix({ in: at(2), checks: passed })] } }));
   assert.match(o.from[0].note, /skipped soak, which passed since/);
   assert.match(o.from[1].note, /has the hotfix too/);
 });
@@ -74,12 +74,17 @@ test("a refused request leaves deployment progress and the promotion decision in
 });
 
 test("the branch isn't offered while it lacks a hotfix that is live, and it says what to wait for", () => {
-  const live = { running: "f".repeat(40), hotfix: { base: at(3), fixes: [fix({ live: true, in: at(0) })] } };
+  const live = { missingHotfix: fix().sha, refused: "it lacks a hotfix", running: "f".repeat(40), hotfix: { base: at(3), fixes: [fix({ live: true, in: at(0) })] } };
   const [lacks] = offers(report(live));
   assert.deepEqual(lacks.from, []);
   assert.match(lacks.rest, /^b{8} passed staging, but it doesn’t have the hotfix “Stop login from looping” that production runs\. .* Wait for a{8}, which has it and still has to pass staging\.$/);
   live.hotfix.fixes[0].in = undefined;
   assert.match(offers(report(live))[0].rest, /Wait until the hotfix is in main and has passed staging/);
+  live.hotfix.fixes[0].in = "9".repeat(40);
+  assert.match(offers(report(live))[0].rest, /Wait for 99999999/);
+  delete live.refused;
+  delete live.missingHotfix;
+  assert.deepEqual(offers(report(live))[0].from.map(f => f.name), ["main"]);
   for (const place of [1, 2]) {
     live.hotfix.fixes[0].in = at(place);
     assert.deepEqual(offers(report(live))[0].from.map(f => f.name), ["main"]);

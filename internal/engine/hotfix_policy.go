@@ -208,30 +208,32 @@ func (t *Trib) unproven(ref, stage, commit string) (string, error) {
 	return "", nil
 }
 
-// refuseHotfixes says why a commit can't go to a stage because of hotfixes, if so: it is one
-// that can't go there, or it lacks one that is there. It returns fix if the commit is a hotfix.
-func (t *Trib) refuseHotfixes(line []string, ref, stage, from, to string) (fix bool, why string, err error) {
+// checkHotfixes records the exact missing fix while the full history is available.
+func (t *Trib) checkHotfixes(d *promotionDecision, ref, stage, from, to string) error {
+	line := d.line
 	branch := t.repo.at(hotfixBranch(stage))
 	tip, err := t.repo.ref(branch)
 	if err != nil {
-		return false, "", err
+		return err
 	}
 	at := slices.Index(line, to)
 	if at < 0 {
 		if tip == "" {
-			return false, "", nil
+			return nil
 		}
 		if _, own, err := t.repo.offMainline(tip, line); err != nil || !slices.Contains(own, to) {
-			return false, "", err
+			return err
 		}
+		d.verification = VerificationHotfix
 		// Going back to an earlier one is fine too.
 		if related, err := t.related(from, to); err != nil {
-			return true, "", err
+			return err
 		} else if !related {
-			return true, fmt.Sprintf("%s runs %s now, which %s isn't on top of", stage, short(from), short(to)), nil
+			d.refused = fmt.Sprintf("%s runs %s now, which %s isn't on top of", stage, short(from), short(to))
+			return nil
 		}
-		why, err = t.unproven(ref, stage, to)
-		return true, why, err
+		d.refused, err = t.unproven(ref, stage, to)
+		return err
 	}
 	seen := map[string]bool{}
 	for _, tip := range []string{tip, from} {
@@ -240,7 +242,7 @@ func (t *Trib) refuseHotfixes(line []string, ref, stage, from, to string) (fix b
 		}
 		base, own, err := t.repo.offMainline(tip, line)
 		if err != nil {
-			return false, "", err
+			return err
 		}
 		if len(own) == 0 || slices.Index(line, base) <= at {
 			continue // going back takes them away on purpose
@@ -251,18 +253,21 @@ func (t *Trib) refuseHotfixes(line []string, ref, stage, from, to string) (fix b
 			}
 			seen[fix] = true
 			if in, _, err := t.repo.mended(fix, base, to); err != nil {
-				return false, "", err
+				return err
 			} else if in == "" {
 				about, err := t.repo.history(fix, 0, 1)
 				if err != nil {
-					return false, "", err
+					return err
 				}
-				return false, fmt.Sprintf("it lacks the hotfix %s (%s). Promote a newer commit that has it, or land something with the trailer %s: %s that takes its place",
-					short(fix), about[0].Title, hotfixTrailer, short(fix)), nil
+				d.missingHotfix = fix
+				d.refused = fmt.Sprintf("it lacks the hotfix %s (%s). Promote a newer commit that has it, or land something with the trailer %s: %s that takes its place",
+					short(fix), about[0].Title, hotfixTrailer, short(fix))
+				return nil
 			}
 		}
 	}
-	return false, "", nil
+	d.includesHotfixes = len(seen) > 0
+	return nil
 }
 
 // related says whether one of two commits leads to the other.
