@@ -1,9 +1,9 @@
 {
   "docs": [],
   "events-doc": ["./doc"],
-  "formal": [],
-  "formal-conformance": ["./internal/engine"],
-  "formal-soak": [],
+  "formal": ["./script/internal/formal"],
+  "formal-conformance": ["./script/internal/formal", "./internal/engine"],
+  "formal-soak": ["./script/internal/formal"],
   "format": [],
   "inputs": ["./internal/integration/inputs"],
   "other-projects": ["./internal/integration/readable"],

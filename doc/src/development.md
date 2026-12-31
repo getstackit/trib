@@ -79,7 +79,7 @@ if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 ## Checking protocols with TLA+
 
 Run `script/formal` for `formal`, `script/formal --stage soak` for `formal-soak` or `--stage nightly` for progress
-checks. Python 3 and mise download Java and checksum TLC. `script/formal Landing --examples` requires a successful
+checks. The runner installs Java through mise and verifies the TLC download. `script/formal Landing --examples` requires a successful
 execution and the expected violation for each weakened guard.
 
 Read from State 1. Each heading names the action producing that state. Compare saved and remote refs. In `partial`,

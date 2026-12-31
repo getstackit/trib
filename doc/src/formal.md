@@ -51,7 +51,7 @@ whether that decision reaches other watchers.
 For Deployment, compare the confidence tag and archived passes from a second clone. A change before confirmation
 must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
 
-When extending replay in `script/formal`, keep operations separate where Go allows an interruption. Reject a
+When extending replay in `script/internal/formal`, keep operations separate where Go allows an interruption. Reject a
 schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,
 fast bounds and mutations in the inputs to `formal-conformance`.
 
