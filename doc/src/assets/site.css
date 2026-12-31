@@ -15,6 +15,18 @@ body[data-md-color-scheme="slate"][data-md-color-primary] {
 .md-header { background: #10233d; box-shadow: none; }
 .md-typeset h1 { color: inherit; font-weight: 660; }
 .md-typeset pre > code { border-radius: .35rem; }
+/* Command names are links in the index and flags in the reference tables. */
+.md-typeset:has(#find-a-command, h2[id^="trib-"]) table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: .72rem;
+}
+.md-typeset:has(#find-a-command, h2[id^="trib-"]) table code { font-size: .94em; }
+.md-typeset:has(#find-a-command) td a { display: inline-block; padding: .1rem .2rem; }
+.md-typeset:has(h2[id^="trib-"]) pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .intro, .topics { display: grid; align-items: start; gap: 2rem; }
 .intro > *, .topics > * { min-width: 0; }
 .intro {
@@ -122,7 +134,14 @@ body[data-md-color-scheme="slate"][data-md-color-primary] {
 .md-typeset .session code span { color: inherit; }
 .md-typeset .session code .go { color: #b3c6de; }
 .md-typeset .session code .gp { color: #4ad9d9; }
+.md-typeset:has(#why-trib) pre > code, .session pre > code { white-space: pre-wrap; }
 .session .md-clipboard, .session .md-code__nav { display: none; }
+/* The embedded SVG follows the reader's choice on this site. */
+[data-md-color-scheme="default"] img[src$="/landing.svg"] { color-scheme: light; }
+[data-md-color-scheme="slate"] img[src$="/landing.svg"] { color-scheme: dark; }
+@media (max-width: 38rem) {
+  .md-typeset img[src$="/landing.svg"] { width: 100%; aspect-ratio: 440 / 996; }
+}
 /* pages.py puts the dark picture beside the light one. */
 .md-typeset a[href$="-dark.png"],
 [data-md-color-scheme="slate"] .md-typeset a:has(+ a[href$="-dark.png"]) { display: none; }

@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { dayOf, gave, stageOf, sums } = await import("../web/releases.js");
+const fetch = globalThis.fetch, requests = [];
+globalThis.fetch = async url => {
+  requests.push(url);
+  return Response.json({ stage: "production", releases: [] });
+};
+const { dayOf, follow, gave, stageOf, sums } = await import("../web/releases.js");
+const { follow: followRollback } = await import("../web/rollback.js");
+globalThis.fetch = fetch;
 
 const release = more => ({ state: "done", changes: [], removed: [], ...more });
 
@@ -34,6 +41,30 @@ test("only a stage with an environment has releases", () => {
   assert.equal(stageOf(data, "releases fast"), "");
   assert.equal(stageOf(data, "releases gone"), "");
   assert.equal(stageOf(data, "stage production"), "");
+});
+
+test("release and rollback history refresh when the deployment behind a refusal changes", async () => {
+  const deployment = { id: "deployment", commit: "a", state: "deploying", why: "building" };
+  const environment = { running: "b", promotions: [deployment] };
+  const data = { stages: [{ name: "production", environment }] };
+  const refresh = update => update("production", data, () => {});
+  await refresh(follow);
+  await refresh(followRollback);
+  assert.equal(requests.length, 2);
+
+  environment.promotions.unshift({ id: "refusal", state: "refused" });
+  await refresh(follow);
+  await refresh(followRollback);
+  assert.equal(requests.length, 2);
+
+  deployment.why = "publishing";
+  await refresh(follow);
+  assert.equal(requests.length, 3);
+
+  deployment.state = "done";
+  await refresh(follow);
+  await refresh(followRollback);
+  assert.equal(requests.length, 5);
 });
 
 test("a release says which package it had", () => {

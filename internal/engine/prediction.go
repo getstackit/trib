@@ -19,19 +19,20 @@ type prediction struct {
 	Ahead              int // queued changes to this check's inputs
 }
 
+func (r Repo) previewMerge(ctx context.Context, base, work string) string {
+	tree, err := r.commands().Run(ctx, "merge-tree", "--write-tree", "--no-messages", base, work)
+	if err != nil || !isID(tree) {
+		return ""
+	}
+	return tree
+}
+
 // predict uses the same fetched requests as the conflict warning. Try the
 // staged commit last, first on the target alone, then after each request.
 // Use only Git's clean merges, without asking a settler to resolve conflicts.
 func (t *Trib) predict(ctx context.Context, s *staged, target string, q *Queue, head, branch string) map[string]prediction {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	merge := func(base, work string) string {
-		tree, err := t.repo.commands().Run(ctx, "merge-tree", "--write-tree", "--no-messages", base, work)
-		if err != nil || !isID(tree) {
-			return ""
-		}
-		return tree
-	}
 	out := map[string]prediction{}
 	for _, name := range s.stage.Checks {
 		out[name] = prediction{}
@@ -74,7 +75,7 @@ func (t *Trib) predict(ctx context.Context, s *staged, target string, q *Queue, 
 		s.preview = tree
 		return ctx.Err() == nil
 	}
-	if !record(merge(target, head), false) {
+	if !record(t.repo.previewMerge(ctx, target, head), false) {
 		return nil
 	}
 	base := target
@@ -82,12 +83,12 @@ func (t *Trib) predict(ctx context.Context, s *staged, target string, q *Queue, 
 		if r.Branch == branch || isHotfixBranch(r.Branch) || (r.State != QueueStateWaiting && r.State != QueueStateChecking) {
 			continue
 		}
-		tree := merge(base, r.SHA)
+		tree := t.repo.previewMerge(ctx, base, r.SHA)
 		if tree == "" {
 			return nil
 		}
 		next, err := t.repo.commitTree(ctx, "trib: predicted landing\n", tree, base, r.SHA)
-		if err != nil || !record(merge(next, head), true) {
+		if err != nil || !record(t.repo.previewMerge(ctx, next, head), true) {
 			return nil
 		}
 		base = next

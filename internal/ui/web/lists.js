@@ -5,7 +5,7 @@ import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { view } from "./view.js";
 import { closedOf, holder, linkOf, others, sizeOf, standing } from "./work.js";
-import { age, el, isWeb, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
+import { age, clock, el, isWeb, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
 
 // A list shows this many at first.
 const atFirst = 12;
@@ -96,6 +96,15 @@ export const sessionName = a => a.session ? `${a.name} · ${a.session}` : `${a.n
 // announced has nothing yet, and the branch of closed work can be gone.
 const codeOf = p => !p.sha || p.commits === 0 || p.state === "closed" ? null : opens(p.below ? `${p.on}..${p.name}` : p.name);
 
+// The owner can be someone other than the author. Availability comes
+// from the same snapshot as the claim, independent of the browser clock.
+function repairOf(p) {
+  if (p.state !== "back" || !p.repair) return "";
+  const { available, owner, until } = p.repair;
+  if (available) return until ? "claim expired, available to fix" : "available to fix";
+  return `repair reserved for ${owner} until ${clock(until)}`;
+}
+
 // work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
 // where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
 // its checks, for a list that says how they are doing.
@@ -104,9 +113,11 @@ export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
   track.type = "button";
   track.dataset.track = p.name;
   track.dataset.key = `track ${p.name}`;
+  const repair = repairOf(p), summary = step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · ");
   const d = more(`${elsewhere ? "step" : "piece"} ${p.name}`, line("summary", {
-    sign: step ? el("span", "step", `${step}`) : dot(`${p.state}${p.dormant ? " dormant" : ""}${p.trouble ? " trouble" : ""}`), title: p.title, by: step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · "),
-    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(p.trouble || p.mends || p.first || step) }),
+    sign: step ? el("span", "step", `${step}`) : dot(`${p.state}${p.dormant ? " dormant" : ""}${p.trouble ? " trouble" : ""}`), title: p.title,
+    by: repair ? [summary, el("span", "detail", summary ? " · " : "", repair)] : summary,
+    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(p.trouble || p.mends || p.first || step || repair) }),
     el("p", "detail", ...p.url ? [commit(p.sha, p.url), " · "] : [], `${p.name} · ${p.author} · ${progress(p)}`),
     p.person && p.person !== p.author ? el("p", "detail", `For ${p.person}`) : null,
     ...(p.agents ?? []).map(a => el("p", "detail", sessionName(a))),
@@ -259,7 +270,7 @@ export function grouped(pieces, by) {
 const indexed = new WeakMap();
 function searchText(p) {
   if (indexed.has(p)) return indexed.get(p);
-  const all = [p.title, p.name, p.author, p.person, p.on, p.blockedBy, p.next,
+  const all = [p.title, p.name, p.author, p.person, p.on, p.blockedBy, p.next, p.repair?.available ? "" : p.repair?.owner,
     ...(p.agents ?? []).flatMap(a => [a.name, a.session]),
     ...((p.stack?.members ?? []).flatMap(m => [m.branch, m.title, m.sha, `#${m.pr}`])), ...Object.values(p.evidence ?? {}), ...(p.passed ?? []), ...(p.unproven ?? []), p.pull ? `#${p.pull.number}` : "", ...(p.folders ?? []).map(folderName)].join(" ").toLowerCase();
   indexed.set(p, all);

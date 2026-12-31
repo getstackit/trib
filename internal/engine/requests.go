@@ -297,17 +297,7 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 		}
 		trailers = append(trailers, trailer)
 	}
-	title := strings.Join(strings.Fields(m.title), " ")
-	for _, proof := range t.localProofs(m.head, target) {
-		trailers = append(trailers, proof+"\n")
-	}
-	message := fmt.Sprintf("%s\n\n%s\n%s", title, submittedNow(), strings.Join(trailers, ""))
-	by := t.by
-	if m.notice != nil {
-		by = m.notice.by
-		by.add(t.by)
-	}
-	id, err := t.repo.emptyCommit(ctx, m.head, by.message(message))
+	id, err := t.requestCommit(ctx, target, m, trailers...)
 	if err != nil {
 		return err
 	}
@@ -323,7 +313,7 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 	if a := m.notice; a != nil && strings.HasPrefix(a.ref, "refs/heads/") {
 		// Where only branches can be pushed, they often can't be deleted either. A drop
 		// hides the notice too.
-		dropped, err := t.repo.emptyCommit(ctx, m.head, fmt.Sprintf("%s\n\n%s: %s\n", title, dropTrailer, m.branch))
+		dropped, err := t.repo.emptyCommit(ctx, m.head, fmt.Sprintf("%s\n\n%s: %s\n", strings.Join(strings.Fields(m.title), " "), dropTrailer, m.branch))
 		if err != nil {
 			return err
 		}
@@ -351,6 +341,20 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 		failures = append(failures, err)
 	}
 	return errors.Join(failures...)
+}
+
+func (t *Trib) requestCommit(ctx context.Context, target string, m marker, trailers ...string) (string, error) {
+	title := strings.Join(strings.Fields(m.title), " ")
+	for _, proof := range t.localProofs(m.head, target) {
+		trailers = append(trailers, proof+"\n")
+	}
+	message := fmt.Sprintf("%s\n\n%s\n%s", title, submittedNow(), strings.Join(trailers, ""))
+	by := t.by
+	if m.notice != nil {
+		by = m.notice.by
+		by.add(t.by)
+	}
+	return t.repo.emptyCommit(ctx, m.head, by.message(message))
 }
 
 func (r Repo) emptyCommit(ctx context.Context, head, message string) (string, error) {

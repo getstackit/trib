@@ -1,0 +1,21 @@
+{
+  "docs": [],
+  "events-doc": ["./doc"],
+  "formal": [],
+  "formal-conformance": ["./internal/engine"],
+  "formal-soak": [],
+  "format": [],
+  "inputs": ["./internal/integration/inputs"],
+  "other-projects": ["./internal/integration/readable"],
+  "page": ["./internal/ui/design"],
+  "quickstart": ["./internal/integration/quickstart"],
+  "races": ["./internal/engine"],
+  "soak": ["./internal/engine"],
+  "static-analysis": ["./..."],
+  "test": ["./internal/engine"],
+  "test-2": ["./internal/engine"],
+  "test-3": ["./internal/engine"],
+  "test-4": ["./internal/engine"],
+  "test-adapters": ["./adapters/..."],
+  "test-packages": ["./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs", "!./internal/integration/quickstart"]
+}

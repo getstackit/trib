@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,7 +16,7 @@ import (
 
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var addr, only, people string
-	var asJSON, follow, hosted bool
+	var asJSON, compact, follow, hosted bool
 	var last int
 	var filter eventFilter
 	var since time.Duration
@@ -40,6 +41,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	case "status", "conflicts", "explain", "times":
 		flags.BoolVar(&asJSON, "json", false, "")
 		if flags.Name() == "explain" {
+			flags.BoolVar(&compact, "compact", false, "")
 			flags.StringVar(&only, "only", "", "")
 		}
 	}
@@ -74,6 +76,9 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		explanation, err := t.Explain(ctx, repo.ref, only)
 		if err != nil {
 			return err
+		}
+		if compact {
+			return json.NewEncoder(os.Stdout).Encode(explanation.Cards())
 		}
 		return writeExplanation(os.Stdout, explanation, only, asJSON)
 	case "events":

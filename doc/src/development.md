@@ -61,9 +61,9 @@ The tests measure contrast, gaps, colors, and what is cut off or touches. These 
 
 ## Simulating many clients
 
-The simulator has made-up clients share a repository with a real `trib watch`. They conflict, break things, rewrite queued work and
-disappear, while networks, workers and deployments fail. In the end nothing may be lost, landed twice or blamed wrongly, and main and
-production may never have had something broken because of trib. The clock jumps ahead, so an hour takes seconds.
+Simulated clients share a repository with a real `trib watch`. They conflict, rewrite queued work and disappear while
+networks, workers and deployments fail. The simulator checks for lost or duplicate work, misplaced blame and breakage
+on main or production caused by trib. Its clock runs an hour in seconds.
 
 ```
 go test ./internal/engine -run TestSimulation -v                # a few, as part of the tests
@@ -72,8 +72,8 @@ go test ./internal/engine -run TestSimulation -sim.seed 7       # one, and all t
 go test ./internal/engine -run '^TestCombinedSimulation$' -v    # stacks that land together
 ```
 
-A failure prints the command that repeats it. With workers or a production it can take a few tries, since things that happen at the same moment
-can change places. `-sim.report /tmp/seeds.jsonl` records what each seed covered and cost.
+Repeat a failure with the command it prints. With workers or production, simultaneous events can change order, so retry
+if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
@@ -170,8 +170,8 @@ Add `--duration 1m --seed 2` for a shorter run. It runs code from those commits,
 ## Releasing trib
 
 1. Put what people have to know before they update in `RELEASES.md`, under a heading such as `## 0.3.0`.
-2. `trib promote release` says whether the commit in production can be released. It must have landed work that it had to check itself, so
-   that can wait on a quiet day.
+2. `trib promote release` says whether the commit in production can be released. Wait until the production watcher lands work it had to
+   check itself. That counts for a newer candidate too if only ignored files changed.
 3. On the page, open **Releases**, choose **Review release** and enter the version. That tags the commit, and GitHub builds the
    images, the binaries and the Homebrew formula. trib then checks the downloads.
 4. If a job fails, run it again on GitHub, and then promote the same version and commit once more. **Never move the tag.**
