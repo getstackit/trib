@@ -134,6 +134,7 @@ body[data-md-color-scheme="slate"][data-md-color-primary] {
 .md-typeset .session code span { color: inherit; }
 .md-typeset .session code .go { color: #b3c6de; }
 .md-typeset .session code .gp { color: #4ad9d9; }
+.md-typeset:has(#why-trib) pre > code, .session pre > code { white-space: pre-wrap; }
 .session .md-clipboard, .session .md-code__nav { display: none; }
 /* The embedded SVG follows the reader's choice on this site. */
 [data-md-color-scheme="default"] img[src$="/landing.svg"] { color-scheme: light; }

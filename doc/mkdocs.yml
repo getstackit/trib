@@ -77,7 +77,7 @@ plugins:
       full_output: llms-full.txt
       sections:
         Get started:
-          - why.md: What it saves, what it needs and whom it trusts
+          - why.md: How passing branches can break main, which checks to repeat and when to use a queue
           - quickstart.md: Try one check in a new local repository
           - adopt.md: Move an existing repository over step by step, beside its CI
           - setup.md: Write trib.yaml, turn on the queue, use mise, report and mute tests

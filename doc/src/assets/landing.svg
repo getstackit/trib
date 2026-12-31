@@ -70,7 +70,7 @@
     <rect x="2" y="2" width="410" height="156" rx="14" class="panel"/>
     <text x="22" y="30" class="label">GIT + PULL REQUEST</text>
     <text x="22" y="59" class="code">git add web/cart.ts</text>
-    <text x="22" y="84" class="code">git commit -m "Round totals"</text>
+    <text x="22" y="84" class="code">git commit -m "Show stock in cart"</text>
     <text x="22" y="109" class="code">git push -u origin cart</text>
     <text x="22" y="139" class="note">Open a PR, wait for CI, then merge.</text>
 
@@ -80,7 +80,7 @@
       <text x="488" y="30" class="label blue">WITH TRIB</text>
       <text x="488" y="59" class="code">git add web/cart.ts</text>
       <rect x="480" y="65" width="386" height="50" rx="6" fill="var(--wash)"/>
-      <text x="488" y="84" class="code blue">trib commit -m "Round totals"</text>
+      <text x="488" y="84" class="code blue">trib commit -m "Show stock in cart"</text>
       <text x="488" y="109" class="code blue">trib land</text>
       <text x="488" y="139" class="note">Hand it over and start the next branch.</text>
     </g>
