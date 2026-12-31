@@ -31,6 +31,10 @@ Run `script/formal Quarantine --examples` and look for the Go command after the 
 inserts a push between preparing a restoration and publishing it. Check that the competing commit remains on main.
 The fixture gets the order of operations from TLC and the expected commits from its own Git history.
 
+For the partial fetch in acd706604, run `script/formal --counterexamples Landing`. The watcher reads branches before
+submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
+advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
+
 When extending replay in `script/formal`, keep operations separate where Go allows an interruption. Reject a
 schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,
 fast bounds and mutations in the inputs to `formal-conformance`.

@@ -58,10 +58,10 @@ def run(tlc, model, stage, case, quiet=False):
         Path(tmp, f"{model}.cfg").write_text(config)
         if model in REPLAYS and stage == "fast":
             tlc = [*tlc, "-dumpTrace", "json", "error.json"]
-        return check(tlc, tmp, model, expected, quiet=quiet)
+        return check(tlc, tmp, model, expected, quiet=quiet, mutation=fault)
 
 
-def check(tlc, tmp, model, expected=None, quiet=False):
+def check(tlc, tmp, model, expected=None, quiet=False, mutation=None):
     start = time.monotonic()
     result = subprocess.run([*tlc, model], cwd=tmp, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
@@ -81,6 +81,8 @@ def check(tlc, tmp, model, expected=None, quiet=False):
     trace = Path(tmp, "error.json")
     if model in REPLAYS and result.returncode == 12 and trace.exists():
         for fault, invariant in mutations(model):
+            if ok and mutation != fault:
+                continue
             if f"Invariant {invariant} is violated." in out:
                 try:
                     edges = linear_edges(json.loads(trace.read_text()))
@@ -89,6 +91,7 @@ def check(tlc, tmp, model, expected=None, quiet=False):
                     sys.exit(f"Cannot replay {model} in Go: {error}")
                 if not quiet or not ok:
                     replay_command(model, [schedule])
+                break
     if not ok:
         sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
     return schedule
@@ -284,7 +287,50 @@ def quarantine_case(edges, invariant, fault):
     return dict(Fault=fault, Actions=actions)
 
 
-REPLAYS = {"Disproof": disproof_case, "Quarantine": quarantine_case}
+def landing_case(edges, invariant, fault):
+    """Fetch each observation separately. Intercept the actual Git push for replacement."""
+    steps = []
+    for before, action, _ in edges:
+        name = action["name"]
+        if name in ("Prepare", "Submit"):
+            steps.append(name + {1: "A", 2: "Again", 3: "B"}[action["context"]["i"]])
+        elif name in ("Scan", "Check", "Cleanup"):
+            steps.append(before[1]["workers"][0]["pc"])
+        else:
+            steps.append(name)
+
+    # The fast traces have a single request at the decision. The B lease
+    # read is empty when replacing A and needs no separate Git operation.
+    actions = []
+    fetch = {"idle": "ReadMain", "branch": "ReadBranches", "readA": "ReadMarkers"}
+    scan = steps.index("markers")
+    for step in steps[:scan]:
+        if step not in (*fetch, "PrepareA", "SubmitA", "PrepareAgain",
+                        "PrepareB", "SubmitB", "External", "Rewrite"):
+            raise ValueError(f"unsupported Landing observation {step}")
+        actions.append(fetch.get(step, step))
+    if (steps.count("PrepareA") + steps.count("PrepareB") != 1
+            or actions[-1:] != ["ReadMarkers"]):
+        raise ValueError("expected a single-request scan")
+    tail = steps[scan+1:]
+    if tail == ["confirm", "delete"]:
+        actions.append("Clean")
+    elif tail == ["confirm", "SubmitAgain", "delete"]:
+        actions.append("ReplaceDuringClean")
+    elif tail == ["check", "guard", "leases", "leaseB", "Push"]:
+        actions.extend(["Check", "Publish"])
+    elif tail == ["check", "guard", "leases", "SubmitAgain", "leaseB", "Push"]:
+        actions.extend(["Check", "ReplaceDuringPublish"])
+    else:
+        raise ValueError(f"cannot interrupt the watcher at {tail}")
+    # Both cleanup races violate NoSilentLoss. Distinguish them even for
+    # failures of the unmodified model, where no fault was selected.
+    if invariant == "NoSilentLoss":
+        fault = {"Clean": "partial", "ReplaceDuringClean": "cleanup"}[actions[-1]]
+    return dict(Fault=fault, Actions=actions)
+
+
+REPLAYS = {"Disproof": disproof_case, "Quarantine": quarantine_case, "Landing": landing_case}
 
 
 def replay_command(model, cases):
