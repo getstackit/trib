@@ -61,9 +61,9 @@ The tests measure contrast, gaps, colors, and what is cut off or touches. These 
 
 ## Simulating many clients
 
-The simulator has made-up clients share a repository with a real `trib watch`. They conflict, break things, rewrite queued work and
-disappear, while networks, workers and deployments fail. In the end nothing may be lost, landed twice or blamed wrongly, and main and
-production may never have had something broken because of trib. The clock jumps ahead, so an hour takes seconds.
+Simulated clients share a repository with a real `trib watch`. They conflict, rewrite queued work and disappear while
+networks, workers and deployments fail. The simulator checks for lost or duplicate work, misplaced blame and breakage
+on main or production caused by trib. Its clock runs an hour in seconds.
 
 ```
 go test ./internal/engine -run TestSimulation -v                # a few, as part of the tests
@@ -72,8 +72,8 @@ go test ./internal/engine -run TestSimulation -sim.seed 7       # one, and all t
 go test ./internal/engine -run '^TestCombinedSimulation$' -v    # stacks that land together
 ```
 
-A failure prints the command that repeats it. With workers or a production it can take a few tries, since things that happen at the same moment
-can change places. `-sim.report /tmp/seeds.jsonl` records what each seed covered and cost.
+Repeat a failure with the command it prints. With workers or production, simultaneous events can change order, so retry
+if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
@@ -81,6 +81,8 @@ Run `script/formal` for all fast models or `script/formal Landing --stage soak` 
 download Java and checksum the TLC jar on first use. Use `--stage nightly` for progress checks.
 `script/formal Landing --examples` asks TLC to reach a successful execution and then break each named guard in turn.
 It succeeds only for the expected violations.
+
+`script/formal --trace` matches the simulator’s main and marker pushes against Landing, then rejects a split transaction.
 
 Read a counterexample from State 1. Each heading names the action that produced the state below it. Compare the watcher's
 saved values with the remote refs. For example, in `partial` it sees a missing branch, then a new marker, then deletes it
