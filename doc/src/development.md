@@ -97,8 +97,9 @@ Run `script/formal --trace`. Add `Quarantine`, `Deployment` or `Rollout` for one
 two-client landing run or `--stage nightly` for 16 landing, four deployment and four quarantine seeds.
 Find the failing `index` and `cursor` in the observations.
 
-Run `script/formal --counterexamples` to replay TLC schedules in Go. Add `Landing`, `Quarantine`, `Rollout`,
-`Takeover`, `Evidence` or `Disproof` to isolate a model. Copy the printed `go test` command to rerun a failure without TLC. Soak runs both directions automatically.
+Run `script/formal --counterexamples` to replay the fast mutations of all seven models in Go. Add a model
+name to focus on one, for example `script/formal --counterexamples Deployment`. Copy the printed `go test`
+command to rerun a schedule without TLC. Soak runs both directions in `formal-conformance`.
 
 When changing a protocol or fixing a race, [choose a model and update its checks](formal.md).
 That page lists the bounds and assumptions for each model.
