@@ -154,8 +154,9 @@ var refLocks sync.Map
 
 func (r Repo) lockRefs() (unlock func()) {
 	lock, _ := refLocks.LoadOrStore(r.Dir, new(sync.Mutex))
-	lock.(*sync.Mutex).Lock()
-	return lock.(*sync.Mutex).Unlock
+	mu := lock.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 func fetchArgs(branch string, specs []string) []string {

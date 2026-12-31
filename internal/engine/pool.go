@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/engine/scheduler"
 	"github.com/getstackit/trib/internal/held"
 )
@@ -50,7 +52,18 @@ type Pool struct {
 	batches   int                    // how many batches of work are tried at once
 
 	builds builds
-	demand map[string]*destination // guarded by mu
+	demand map[string]*destination
+}
+
+func _() {
+	var p Pool
+	constrain.GuardedBy(&p.waiting, &p.mu)
+	constrain.GuardedBy(&p.running, &p.mu)
+	constrain.GuardedBy(&p.workers, &p.mu)
+	constrain.GuardedBy(&p.questions, &p.mu)
+	constrain.GuardedBy(&p.since, &p.mu)
+	constrain.GuardedBy(&p.warm, &p.mu)
+	constrain.GuardedBy(&p.demand, &p.mu)
 }
 
 // An attemptID belongs to one assignment. Retrying a task gives it a new ID.
@@ -208,6 +221,7 @@ func (p *Pool) lose(id attemptID, blame bool, why string) {
 // retry puts a job back after its worker went away, unless it did that too often.
 // Workers heard from again do not count, as only the connection went away.
 func (p *Pool) retry(t *task, blame bool, why string) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	held.Must(&p.mu)
 	if t.ctx.Err() != nil {
 		return
@@ -243,6 +257,7 @@ func (p *Pool) retry(t *task, blame bool, why string) {
 
 // again puts a job back that a worker had no room for after all, so it never started.
 func (p *Pool) again(t *task, why string) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	held.Must(&p.mu)
 	if t.ctx.Err() != nil {
 		return
@@ -255,6 +270,7 @@ func (p *Pool) again(t *task, why string) {
 
 // back has a job wait again that a worker had, for a reason that people get to see.
 func (p *Pool) back(t *task, worker, why string) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	held.Must(&p.mu)
 	if t.preview {
 		t.ended <- outcome{err: context.Canceled}

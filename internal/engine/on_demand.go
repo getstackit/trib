@@ -4,7 +4,10 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
+
+	"miren.dev/proof/constrain"
 )
 
 // OnDemandWorker is a destination for single-use workers. Its jobs don't
@@ -59,8 +62,8 @@ func (p *Pool) destinations(c *Config) {
 	}
 }
 
-// Called with p.mu held.
 func (p *Pool) destination(name string) *destination {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	if p.demand == nil {
 		p.demand = make(map[string]*destination)
 	}
@@ -98,6 +101,7 @@ func (p *Pool) dispatch(j Job) func(bool, error) {
 }
 
 func (p *Pool) onDemandStatus() (out []OnDemandWorker) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	for name, d := range p.demand {
 		w := OnDemandWorker{Name: name, Installed: d.installed, Done: slices.Clone(d.done)}
 		for _, job := range d.runs {

@@ -13,7 +13,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
+
+	"miren.dev/proof/constrain"
 
 	cfg "github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/held"
@@ -105,6 +108,7 @@ func (p *Pool) ask(ctx context.Context, limit time.Duration, tool string, input 
 
 // enquire gives a question to a worker that waits for something to do.
 func (p *Pool) enquire(id attemptID, q *enquiry, w *poolWorker) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	held.Must(&p.mu)
 	q.worker = w.Name
 	w.asks <- id
@@ -113,6 +117,7 @@ func (p *Pool) enquire(id attemptID, q *enquiry, w *poolWorker) {
 
 // question finds one for a worker, whether or not that has room for checks.
 func (p *Pool) question(w *poolWorker) (found bool) {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	held.Must(&p.mu)
 	for id, q := range p.questions {
 		if q.worker == "" && !w.closing && w.merges(q.Merge) {

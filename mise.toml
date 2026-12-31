@@ -33,6 +33,10 @@ fi
 description = "Run go vet on every package"
 run = "script/with-engine both go vet ./..."
 
+[tasks.proof]
+description = "Check worker pool lock contracts in the production engine"
+run = "go tool proofvet -test=false -contract -locks ./internal/engine"
+
 [tasks.lint]
 description = "Lint the full tree, including in checkouts without Git history"
 run = "script/lint --all"

@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
+
+	"miren.dev/proof/constrain"
 )
 
 // poolWorker is a worker as the pool sees it. The pool counts what runs there, so that a job
@@ -66,6 +69,7 @@ func (w *poolWorker) room(kind StageName) bool {
 func (w *poolWorker) load() int { return w.busy + total(w.Elsewhere) }
 
 func (p *Pool) served(job Job) bool {
+	constrain.Holds(func() *sync.Mutex { return &p.mu })
 	for _, w := range p.workers {
 		if _, ok := w.lane(job.Kind); ok && w.trusted(job) && p.open(w) {
 			return true

@@ -33,6 +33,12 @@ use the cache.
 
 If you suspect the code that reads Git's files without starting Git, compare with `TRIB_DIRECT_READS=off trib status`.
 
+## Checking worker pool locks
+
+Run `mise run proof` after changing the worker pool. It checks the production engine for calls that need the pool lock
+and access to fields guarded by it. The pilot is optional. To exercise callers in tests too, run
+`go test -tags proofcheck ./internal/engine`. Review any new assumptions with `go tool proofreport ./internal/engine`.
+
 ## Changing how the page looks
 
 `trib serve` shows each part of the page with made-up data at `/components/`, and the whole page at
