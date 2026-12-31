@@ -3,6 +3,7 @@
 import { dot, drawFlow } from "./flow.js";
 import { inOrder, layout, reach } from "./geometry.js";
 import { checksText } from "./parts/checks.js";
+import { line } from "./parts/line.js";
 import { sign } from "./groups.js";
 import { lanesOf } from "./lanes.js";
 import { matcher } from "./lists.js";
@@ -45,6 +46,16 @@ function head(c) {
   node.dataset.key = `lane ${c.key || c.name}`;
   node.setAttribute("aria-pressed", String(c.key !== "" && view.open.has(c.key)));
   Object.assign(node.style, { left: `${c.left}px`, width: `${c.width}px` });
+  return node;
+}
+
+// nameOf is a line for a lane that is too narrow for its name, such as on a phone.
+function nameOf(c) {
+  const node = line("button", { sign: sign(c.number ?? "+", c.color), title: c.name });
+  node.type = "button";
+  node.dataset.lane = c.key;
+  node.dataset.key = `name ${c.key || c.name}`;
+  node.setAttribute("aria-pressed", String(c.key !== "" && view.open.has(c.key)));
   return node;
 }
 
@@ -131,8 +142,14 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
     // Reserve the second row before measuring the top of the water.
     header.classList.toggle("grouped", Boolean(lanes?.length));
   }
-  const plan = layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
-  if (heads) put(heads, plan.columns.map(head));
+  const place = () => layout(flow.clientWidth, empty ? [] : upper, { top: bands.offsetTop, lanes });
+  let plan = place();
+  if (heads) {
+    const top = bands.offsetTop;
+    put(heads, plan.columns.map(head));
+    put(heads.previousElementSibling, plan.columns.filter(c => !named(c)).map(nameOf));
+    if (bands.offsetTop !== top) plan = place();
+  }
   bands.style.paddingBottom = `${plan.tail}px`;
   bands.classList.toggle("empty", empty);
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));

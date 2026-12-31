@@ -1,14 +1,14 @@
 // @ts-check
 // Work out what belongs on the page without touching its DOM, its address
 // or the previous selection. Time-dependent labels are refreshed by the clock.
+import { asksOf } from "./asks.js";
 import { groupsFor, openedOf } from "./groups.js";
-import { strandedFixes } from "./hotfixes.js";
 import { matcher } from "./lists.js";
 import { logOf, shows } from "./log.js";
 import { offers } from "./offers.js";
 import { follow } from "./view.js";
 import * as views from "./views.js";
-import { needs, piecesOf, upperOf } from "./work.js";
+import { piecesOf, upperOf } from "./work.js";
 
 // The subset of a complete status used for selection. A loading or error
 // response without stages is handled before a model is made.
@@ -60,10 +60,8 @@ export function model(data, selection, measured, mobile, away) {
       && !data.commits.some(c => view.show === `commit ${c.sha}`)
       && !data.stages.some(s => view.show === `stage ${s.name}`)) view.show = "main";
 
-  const stranded = strandedFixes(data), branches = new Set(stranded.map(f => f.branch));
-  const wanted = [...stranded, ...needs(data, pieces.filter(p => !branches.has(p.name)))];
   const matches = upper.length ? matcher(view.find) : null;
   const looked = views.lookedAt(view.show, upper, Boolean(matches));
-  return { data, view, measured, mobile, pieces, upper, by, sorted, group, log, wanted,
+  return { data, view, measured, mobile, pieces, upper, by, sorted, group, log, wanted: asksOf(data, pieces),
     matches, looked, about: pickedOf(view, matches, pieces), releases: offers(data) };
 }

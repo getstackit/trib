@@ -349,6 +349,7 @@ $("work").addEventListener("click", e => {
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
   if (panel.overlay()) panel.toggle(besides);
   if (!again) show(to.show, name);
+  if (to.open && navigation.toggle(to.open, true)) draw();
   if (to.show === "environments") $("close").focus({ preventScroll: true });
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();

@@ -9,7 +9,7 @@ import { el, isWeb } from "./words.js";
 const place = `inbox ${root.pathname}`;
 
 // idOf is what somebody opened: the work, what is asked about it, and since when.
-export const idOf = n => [n.key, n.pull?.state, n.piece?.at].filter(Boolean).join(" ");
+export const idOf = n => [n.key, n.asks, n.pull?.state, n.piece?.at].filter(Boolean).join(" ");
 
 function opened() {
   try {
@@ -45,9 +45,14 @@ function leads(n, node) {
   node.dataset.read = idOf(n);
   if (n.piece) node.dataset.work = n.piece.name;
   if (away(n)) node.href = n.pull.url;
-  else {
+  else if (n.promote) {
+    node.type = "button";
+    node.dataset.promote = n.promote;
+    node.dataset.commit = n.commit;
+  } else {
     node.type = "button";
     node.dataset.show = n.pull ? "review" : n.to;
+    if (n.open) node.dataset.open = n.open;
     if (n.piece) node.dataset.piece = n.piece.name;
   }
   return node;
@@ -56,12 +61,12 @@ function leads(n, node) {
 function ask(n, fresh) {
   const end = leads(n, el(away(n) ? "a" : "button", "go", n.pull ? `Review #${n.pull.number}` : n.action || "View details", away(n) ? icon("leaves") : null));
   const by = reason(n.why, n.note);
-  return line("li", { sign: dot(n.pull ? "review" : "trouble"), title: fresh ? [n.title, el("span", "unseen", ", new")] : n.title, by, end, loud: true }, fresh ? "new" : "");
+  return line("li", { sign: dot(n.look), title: fresh ? [n.title, el("span", "unseen", ", new")] : n.title, by, end, loud: true }, fresh ? "new" : "");
 }
 
 export function inbox(wanted, fresh = newOf(wanted)) {
   const head = el("h2", "", "Inbox", wanted.length ? el("span", "number", ` ${wanted.length}`) : null);
-  if (!wanted.length) return [head, el("p", "none", "No work waits for a review or a fix.")];
+  if (!wanted.length) return [head, el("p", "none", "Nothing needs anybody right now.")];
   const all = el("button", "fold", "Mark all as read");
   all.type = "button";
   all.dataset.do = all.dataset.key = "read";

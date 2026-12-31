@@ -1,12 +1,12 @@
 // Draws the first page: what needs somebody in any project, and how work goes through each.
 // Every line leads to the place on a project's own page that says the rest.
+import { asksOf } from "./page/asks.js";
 import { gateOf, headline, troubled } from "./page/rows.js";
 import { chevron, dot, line, reason } from "./page/parts/line.js";
-import { offers } from "./page/offers.js";
 import { underWay } from "./page/deployment.js";
-import { needs, piecesOf, stretches } from "./page/work.js";
+import { piecesOf, stretches } from "./page/work.js";
 import { age, el, isWeb, personOf, plural, short, since } from "./page/words.js";
-import { names } from "./page/names.js";
+import { names, places } from "./page/names.js";
 
 const hash = sha => sha.slice(0, 12);
 export const at = (project, path = "") => `p/${encodeURIComponent(project)}/${path}`;
@@ -18,30 +18,20 @@ function leads(href, parts) {
   return a;
 }
 
-// doing says what somebody has to do about what is broken, or what trib does as long as that is nothing.
-function doing({ facts, text }) {
-  if (!facts) return text;
-  const you = facts.at(-1), trib = facts.find(f => f.about === "Trib");
-  return you.first === "Nothing to do yet." && trib ? trib.text.startsWith("is testing them") ? "trib is looking for the cause" : `trib ${trib.text}` : you.first ?? you.text;
-}
+// placeOf is where on a project's page somebody can do something about it, or the pull request itself.
+const placeOf = (project, n) => n.promote ? at(project, `promote/${encodeURIComponent(n.promote)}/${hash(n.commit)}`)
+  : n.pull && isWeb(n.pull.url) ? n.pull.url : at(project, n.kind === "work" ? "needs" : n.to === "environments" ? places.environments : "");
 
 // asked lists all that waits for somebody, in every project: what is broken, then what has to be
 // approved or picked up, then what can be promoted.
 export function asked(projects) {
-  const broken = [], waiting = [], ready = [];
+  const stopped = [], all = [];
   for (const { name, problem, state } of projects) {
-    if (problem && problem !== "starting") broken.push({ title: `${name} isn’t running`, by: problem, look: "trouble", to: at(name) });
-    if (!state?.stages) continue;
-    const h = headline(state), pieces = piecesOf(state);
-    if (h.bad) broken.push({ title: h.title, by: [name, doing(h)].filter(Boolean).join(" · "), look: "trouble", to: at(name) });
-    for (const n of needs(state, pieces)) if (n.key !== "flaky") {
-      const url = n.pull && isWeb(n.pull.url) ? n.pull.url : "";
-      waiting.push({ title: n.title, by: reason(n.why, name, n.note), look: n.pull ? "review" : "trouble", to: url || at(name, "needs"), press: url ? `Review #${n.pull.number}` : "" });
-    }
-    for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.title, by: `${name} · to ${o.stage} · ${f.hotfix ? "hotfix" : f.note}`,
-      look: f.hotfix ? "hotfix" : "landed", to: at(name, `promote/${encodeURIComponent(o.stage)}/${hash(f.commit)}`), press: f.hotfix ? "Review hotfix" : "Review release" });
+    if (problem && problem !== "starting") stopped.push({ title: `${name} isn’t running`, by: problem, look: "trouble", to: at(name) });
+    if (state?.stages) for (const n of asksOf(state)) if (n.key !== "flaky")
+      all.push({ kind: n.kind, title: n.title, by: reason(n.why, name, n.note), look: n.look, to: placeOf(name, n), press: n.promote ? n.action : n.pull && isWeb(n.pull.url) ? `Review #${n.pull.number}` : "" });
   }
-  return [...broken, ...waiting, ...ready];
+  return [...stopped, ...["broken", "work", "ready"].flatMap(kind => all.filter(n => n.kind === kind))];
 }
 
 export const ask = n => el("li", "", leads(n.to, { sign: dot(n.look), title: n.title, by: n.by, end: n.press ? el("span", "go", n.press) : chevron(), loud: true }));

@@ -1,10 +1,10 @@
 import { idOf as askedOf, linkTo, newOf } from "../../inbox.js";
-import { needs, piecesOf } from "../../work.js";
+import { asksOf } from "../../asks.js";
 import { states } from "../samples.js";
 import { own } from "./tools.js";
 
 const inboxLink = (data, opened = () => []) => () => own("#inbox", n => {
-  const d = data(), wanted = needs(d, piecesOf(d));
+  const d = data(), wanted = asksOf(d);
   n.append(...linkTo(wanted, newOf(wanted, opened(wanted).map(askedOf))).filter(Boolean));
 });
 
@@ -15,6 +15,6 @@ export default {
   examples: [
     ["Something new", inboxLink(states.busy)],
     ["All of it was opened", inboxLink(states.busy, all => all)],
-    ["Empty", inboxLink(states.healthy)],
+    ["Empty", inboxLink(states.proven)],
   ],
 };
