@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 RUN install -m 755 deploy/start /out/trib-start
 
 FROM debian:trixie-slim AS base
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client procps tini && rm -rf /var/lib/apt/lists/*
 # https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
 RUN echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > /etc/ssh/ssh_known_hosts
 # Checks run as this user, who can read the repository even though root owns it.
@@ -25,7 +25,7 @@ ENTRYPOINT ["tini", "--", "trib-start"]
 # and they stay for the next ones. A project that needs more builds its own image from this one.
 FROM base AS worker
 RUN apt-get update && apt-get install -y --no-install-recommends \
-	build-essential curl git-lfs gnupg jq libssl-dev pkg-config procps python3 unzip xz-utils zip \
+	build-essential curl git-lfs gnupg jq libssl-dev pkg-config python3 unzip xz-utils zip \
 	&& rm -rf /var/lib/apt/lists/*
 COPY --from=jdxcode/mise:2026.12.16 /usr/local/bin/mise /usr/local/bin/mise
 # A worker runs what the project says anyway, so there is nothing to gain from asking first.
