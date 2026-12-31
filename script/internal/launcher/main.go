@@ -20,6 +20,13 @@ import (
 
 func main() {
 	log.SetFlags(0)
+	if slices.Equal(os.Args[1:], []string{"--trim-go-cache"}) {
+		trimIfConfigured()
+		return
+	}
+	if len(os.Args) < 3 {
+		log.Fatal("run script/trib or script/trim-go-cache")
+	}
 	cache, setup, args := os.Args[1], os.Args[2], os.Args[3:]
 	dir, err := prepare(filepath.Join(cache, "bin"))
 	if err != nil {
@@ -40,9 +47,7 @@ func main() {
 		}
 	}
 	if checks {
-		if err := trimCache(); err != nil {
-			log.Printf("Could not trim Go build cache: %v", err)
-		}
+		trimIfConfigured()
 	}
 	os.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	bin := filepath.Join(dir, "trib")
@@ -150,6 +155,12 @@ func build(cache, version string) error {
 		}
 	}
 	return os.Rename(out, filepath.Join(cache, version))
+}
+
+func trimIfConfigured() {
+	if err := trimCache(); err != nil {
+		log.Printf("Could not trim Go build cache: %v", err)
+	}
 }
 
 func trimCache() error {
