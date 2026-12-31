@@ -48,6 +48,10 @@ func (t *Trib) HealStack(ctx context.Context, target, top string, preview bool) 
 	if rep.returned(base.id) == nil || base.head == head {
 		return fmt.Errorf("commit a fix on the handed-back parent %s before using -heal", parent)
 	}
+	var queue Queue
+	if err = t.repo.repairs(target, &queue, time.Now()); err != nil {
+		return err
+	}
 	work, err := t.repo.work(ref, head)
 	if err != nil {
 		return err
@@ -80,6 +84,13 @@ func (t *Trib) HealStack(ctx context.Context, target, top string, preview bool) 
 		if err != nil {
 			return err
 		}
+		// ownRequest already matched the original author and agent. A
+		// repair claim can stop a rewrite but can never authorize one.
+		claim := queue.repairs.Entries[m.id]
+		if claim.Owner != "" && claim.Owner != repairOwner(t.by, m.as) && time.Now().Before(claim.Until) {
+			return fmt.Errorf("%s is repairing %s until %s", claim.Owner, b.Name, claim.Until.Format(time.RFC3339))
+		}
+		delete(queue.repairs.Entries, m.id)
 		if m.head != b.Before || rep.Stacks.locked(Request{Branch: b.Name}) != "" {
 			return fmt.Errorf("%s changed or is locked, restack by hand", b.Name)
 		}
@@ -102,7 +113,11 @@ func (t *Trib) HealStack(ctx context.Context, target, top string, preview bool) 
 		if _, _, stuck := t.warnOfConflicts(ctx, target, ref, b.After, b.Name); stuck {
 			return ErrConflicts
 		}
-		fmt.Fprintf(t.out, "%s  %s → %s\n", b.Name, short(b.Before), short(b.After))
+		if preview && i > 0 {
+			fmt.Fprintf(t.out, "%s  %s → restack on %s\n", b.Name, short(b.Before), branches[i-1].Name)
+		} else {
+			fmt.Fprintf(t.out, "%s  %s → %s\n", b.Name, short(b.Before), short(b.After))
+		}
 		m.head = b.After
 		id, err := t.requestCommit(ctx, target, m, placeTrailer+": "+m.when.Format(time.RFC3339)+"\n")
 		if err != nil {
@@ -130,7 +145,13 @@ func (t *Trib) HealStack(ctx context.Context, target, top string, preview bool) 
 		fmt.Fprintln(t.out, "would replace these branches and requests together. New commits need approval again where required")
 		return nil
 	}
-	if err = t.repo.commands().Push(ctx, remoteName, remote); err != nil {
+	// Serialize the handover with pickup in other clones, even if
+	// nobody had claimed the repairs when we started.
+	update, err := t.repo.repairUpdate(ctx, target, queue.repairs)
+	if err != nil {
+		return err
+	}
+	if err = t.repo.commands().Push(ctx, remoteName, append(remote, update)); err != nil {
 		return fmt.Errorf("couldn't confirm the stack push. Check trib reconcile before retrying: %w", err)
 	}
 	// Another worktree may have picked a branch up during the push.

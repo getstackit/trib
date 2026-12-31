@@ -11,6 +11,7 @@ import (
 // simulate someone else pushing between the initial fetch and the atomic push.
 func TestHealRejectsConcurrentChanges(t *testing.T) {
 	a, b := stackedOn(t, "repair")
+	a.by = agent("codex", "original")
 	a.onTop("parent", "origin/main", "broken")
 	a.handOver()
 	b.mustTick()
@@ -37,15 +38,48 @@ func TestHealRejectsConcurrentChanges(t *testing.T) {
 			t.Fatal("partially replaced the stack")
 		}
 	}
+	release := RepairOptions{Branch: "parent", Release: true, Duration: RepairTime}
+	if _, err := a.ChangeRepair(t.Context(), "main", release); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.ChangeRepair(t.Context(), "main", RepairOptions{By: "other/elsewhere", Next: true, Duration: RepairTime}); err != nil {
+		t.Fatal(err)
+	}
+	reject("other/elsewhere is repairing")
 	old := a.by
 	a.by = Makers{Agents: []Agent{{Name: "other", Session: "elsewhere"}}}
 	reject("another author")
 	a.by = old
+	release.By = "other/elsewhere"
+	if _, err := b.ChangeRepair(t.Context(), "main", release); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChangeRepair(t.Context(), "main", RepairOptions{Branch: "parent", Duration: RepairTime}); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(t.TempDir(), "busy")
 	a.git("worktree", "add", "-q", dir, "child")
 	reject("checked out")
 	a.git("worktree", "remove", dir)
-	install(t, "trib-stacks-repair", strings.Replace(adapterThat("restack", response, ""), "in=$(cat)", "in=$(cat)\ngit push -q origin parent:refs/heads/child --force-with-lease || exit 1", 1))
+	race := func(ref, commit string) {
+		script := "in=$(cat)\ngit push -q origin " + commit + ":" + ref + " --force-with-lease || exit 1"
+		install(t, "trib-stacks-repair", strings.Replace(adapterThat("restack", response, ""), "in=$(cat)", script, 1))
+	}
+	// A renewal that wins the race must prevent the old plan from consuming it.
+	q, err := a.repairQueue(t.Context(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	update, err := a.repo.repairUpdate(t.Context(), "main", q.repairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	race(update.Ref.String(), update.Target())
+	reject("couldn't confirm the stack push")
+	if a.atRemote(update.Ref.String()) != update.Target() {
+		t.Fatal("overwrote concurrent claim")
+	}
+	race("refs/heads/child", "parent")
 	reject("couldn't confirm the stack push")
 	if a.atRemote("refs/heads/child") != a.git("rev-parse", "parent") {
 		t.Fatal("overwrote concurrent change")
