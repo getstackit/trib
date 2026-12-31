@@ -98,7 +98,7 @@ two-client landing run or `--stage nightly` for 16 landing, four deployment and 
 Find the failing `index` and `cursor` in the observations.
 
 Run `script/formal --counterexamples` to replay TLC schedules in Go. Add `Landing`, `Quarantine`, `Rollout`,
-`Evidence` or `Disproof` to isolate a model. Copy the printed `go test` command to rerun a failure without TLC. Soak runs both directions automatically.
+`Takeover`, `Evidence` or `Disproof` to isolate a model. Copy the printed `go test` command to rerun a failure without TLC. Soak runs both directions automatically.
 
 When changing a protocol or fixing a race, [choose a model and update its checks](formal.md).
 That page lists the bounds and assumptions for each model.

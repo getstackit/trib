@@ -398,7 +398,43 @@ def evidence_case(edges, invariant, fault):
     return dict(Fault=fault, Actions=actions)
 
 
+def takeover_case(edges, invariant, fault):
+    """The old watcher plans a repair. The new watcher claims the queue."""
+    steps = []
+    for before, action, after in edges:
+        old, new = before[1]["local"], after[1]["local"]
+        if len(old) != 2 or len(new) != 2:
+            raise ValueError("expected two takeover watchers")
+        changed = [i for i in range(2) if old[i] != new[i]]
+        if len(changed) != 1:
+            raise ValueError("ambiguous takeover actor")
+        i, = changed
+        name = action["name"]
+        kind = (new if name == "Plan" else old)[i].get("kind")
+        if name != "Recover" and kind != ("repair", "claim")[i]:
+            raise ValueError(f"unsupported takeover operation {kind}")
+        steps.append(name + str(i+1))
+
+    actions = []
+    # The only interruption we can reproduce inside a publication is
+    # the second watcher reading the old log just before the repair push.
+    groups = {("Plan1",): "PlanRepair", ("Read1",): "ReadOld", ("Read2",): "ReadNew",
+              ("Allow2", "Publish2", "Recover2"): "ClaimAndRestore",
+              ("Allow1", "Publish1"): "Repair", ("Allow2", "Publish2"): "Claim",
+              ("Allow1", "Read2", "Publish1"): "ReadDuringRepair"}
+    while steps:
+        for group, action in groups.items():
+            if tuple(steps[:len(group)]) == group:
+                actions.append(action)
+                del steps[:len(group)]
+                break
+        else:
+            raise ValueError(f"cannot interrupt takeover at {steps}")
+    return dict(Fault=fault, Actions=actions)
+
+
 REPLAYS = {
+    "Takeover": takeover_case,
     "Evidence": evidence_case,
     "Disproof": disproof_case,
     "Quarantine": quarantine_case,

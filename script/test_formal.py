@@ -57,6 +57,16 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "two rollout workers"):
             formal["rollout_case"]([change], "Once", "identical")
 
+    def test_interruption_inside_claim(self):
+        def step(name, actor):
+            state = [{"kind": "repair"}, {"kind": "claim"}]
+            changed = [dict(v, pc="next") if i == actor else v for i, v in enumerate(state)]
+            return edge(name, {"local": state}, {"local": changed})
+
+        steps = [step("Allow", 1), step("Read", 0), step("Publish", 1)]
+        with self.assertRaisesRegex(ValueError, "cannot interrupt takeover"):
+            formal["takeover_case"](steps, "LinearLog", "lease")
+
     def test_ambiguous_watcher(self):
         both = edge("Next", workers("idle", "idle"), workers("ready", "ready"))
         with self.assertRaisesRegex(ValueError, "ambiguous worker"):
