@@ -74,13 +74,14 @@ type Event struct {
 	// Known has what the events that are gone said about the refs, where the log was cut short.
 	Known *knownWork `json:"known,omitempty"`
 
-	lease  *reportLease // publish only against the report we read
-	about  string       // the ref of a report, if that changed
-	now    []byte       // new report, or a disposable first heartbeat alongside claims
-	part   string       // the report it belongs to. It isn't written down once a newer writer has that
-	must   bool         // nothing alongside may get there in that case either
-	claims string       // what this writer wants to speak for
-	once   int64        // tells it from all others of this process, so that it isn't written down twice
+	prior  *invalidations // disproofs known before this pending change
+	lease  *reportLease   // publish only against the report we read
+	about  string         // the ref of a report, if that changed
+	now    []byte         // new report, or a disposable first heartbeat alongside claims
+	part   string         // the report it belongs to. It isn't written down once a newer writer has that
+	must   bool           // nothing alongside may get there in that case either
+	claims string         // what this writer wants to speak for
+	once   int64          // tells it from all others of this process, so that it isn't written down twice
 }
 
 // The kinds of events. EVENTS.md says when each is written, and with what. More can come, so readers have to put up with ones they don't know.

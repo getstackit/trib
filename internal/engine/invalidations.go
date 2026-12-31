@@ -77,5 +77,40 @@ func (r *reporter) invalidations(before []Disproof) []Event {
 		return nil
 	}
 	r.migrate = false
-	return changing(nil, invalidationName(r.stage), data)
+	events := changing(nil, invalidationName(r.stage), data)
+	events[0].prior = &invalidations{Disproved: before}
+	return events
+}
+
+// After quietAfter an older watcher may publish again. Its clean pass
+// can retire only a disproof it saw. Reconcile against the leased log
+// parent on every attempt, including a new failure for the same key.
+func (e *Event) keepDisproofs(current any) error {
+	if current == nil {
+		return nil
+	}
+	data, err := json.Marshal(current)
+	if err != nil {
+		return err
+	}
+	var saved, next invalidations
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	if saved.Disproved == nil {
+		return fmt.Errorf("missing disproofs for %s", e.about)
+	}
+	if err := json.Unmarshal(e.now, &next); err != nil {
+		return err
+	}
+	unseen := slices.DeleteFunc(saved.Disproved, func(d Disproof) bool {
+		return slices.ContainsFunc(e.prior.Disproved, func(old Disproof) bool {
+			return old.Key == d.Key && old.Commit == d.Commit && old.Check == d.Check && old.Time.Equal(d.Time)
+		})
+	})
+	if len(unseen) > 0 {
+		next.Disproved = disproving(next.Disproved, unseen)
+		e.now, err = json.Marshal(next)
+	}
+	return err
 }
