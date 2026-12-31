@@ -5,8 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
-	"strings"
 
 	"github.com/getstackit/trib/adapters/ci"
 	"github.com/getstackit/trib/internal/git"
@@ -15,6 +13,7 @@ import (
 
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	dry := flags.Bool("dry-run", false, "")
+	local := flags.Bool("local", false, "")
 	shared := flags.Bool("shared", false, "")
 	split := flags.String("split-mise", "", "")
 	var groups []string
@@ -25,7 +24,7 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	top, err := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel").Output()
+	root, err := git.Repository{Dir: "."}.TopLevel(ctx)
 	if err != nil {
 		return fmt.Errorf("trib init has to run in a git repository with a working copy: %w", err)
 	}
@@ -39,12 +38,22 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		}
 		sources = []setup.Source{setup.SplitMise(*split)}
 	}
+	repo := git.Repository{Dir: root}
+	if *local {
+		if *shared {
+			return fmt.Errorf("choose -local or -shared")
+		}
+		common, err := repo.Run(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil {
+			return err
+		}
+		return setup.DraftLocal(root, common, os.Stdout, *dry, sources...)
+	}
 	if *shared {
 		sources = append([]setup.Source{setup.Shared}, sources...)
 	}
-	root := strings.TrimSuffix(string(top), "\n")
 	if err := setup.DraftProject(root, os.Stdout, *dry, sources...); err != nil {
 		return err
 	}
-	return hookAdvice(ctx, git.Repository{Dir: root}, os.Stdout)
+	return hookAdvice(ctx, repo, os.Stdout)
 }

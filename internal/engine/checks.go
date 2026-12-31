@@ -41,7 +41,8 @@ type checkRun struct {
 	onPass    func(plannedCheck, Result) // only fresh passes, under the result lock
 	// base is the commit below the staged files, to find out whether what fails with them
 	// also does without. It is empty if there is nothing to compare with.
-	base string
+	base    string
+	private *Config // use the same private checks on the commit below
 	// grace is how long the other checks still get after one has failed, or as long as the
 	// run took until then, if that is more. So whoever has to mend it hears about whatever
 	// fails about as quickly. Zero lets every check finish.

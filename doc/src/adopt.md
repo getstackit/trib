@@ -9,6 +9,22 @@ pull requests:
 | Submit from a clone | Commit as usual, then run `trib land` | The queue runs what has no pass on the proposed merge |
 | Submit from GitHub | Open a pull request and get approval. They don't need TRIB | The same |
 
+## Try checks on your own
+
+If the project has no `trib.yaml`, try its checks without adding files to the project:
+
+```sh
+trib init -local
+# Review the commands in the file it names.
+trib check
+```
+
+Use `trib commit -m "…"` on staged changes. With private checks, TRIB keeps passes out of commit messages and
+doesn't announce your branch. Push and open pull requests as usual. Leave `trib land` for a shared queue.
+
+All worktrees of this clone use the same private file. Delete it to stop, or copy it to `trib.yaml` at the project
+root and propose it for review. Once staged, the project's file takes precedence.
+
 ## 1. Try your existing checks
 
 [Install the CLI](setup.md#install-the-cli) on your machine and on the one that will run the watcher. Then look at a draft on a new branch:

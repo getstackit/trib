@@ -8,6 +8,7 @@ Preview the checks TRIB can infer from your project and the files it would add f
 trib init -dry-run
 ```
 
+Use [`trib init -local`](../adopt.md#try-checks-on-your-own) for private checks in this clone.
 Run `trib init` to write missing files. Review [the configuration](../setup.md#configure-your-project) before
 committing it. To choose [mise tasks](../setup.md#projects-using-mise) yourself, use `-mise` or `-split-mise`.
 

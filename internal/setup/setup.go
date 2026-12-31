@@ -73,6 +73,71 @@ func Init(root string, out io.Writer, sources ...Source) error {
 	return DraftProject(root, out, false, sources...)
 }
 
+func (d *Draft) discover(files fs.FS, out io.Writer, name string, sources []Source) error {
+	for _, source := range sources {
+		if err := source(files, d); err != nil {
+			return err
+		}
+	}
+	if len(d.Checks) == 0 {
+		if err := d.tools(files); err != nil {
+			return err
+		}
+	}
+	if len(d.Checks) == 0 {
+		d.explain(out)
+		return fmt.Errorf("%w: write a %s yourself, such as\n\n%s", ErrNothing, name, example)
+	}
+	return nil
+}
+
+// DraftLocal writes only the checks, in the Git directory common to all worktrees.
+func DraftLocal(root, common string, out io.Writer, dry bool, sources ...Source) error {
+	top, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer top.Close()
+	if _, err := top.Lstat(config.File); err == nil {
+		fmt.Fprintf(out, "%s is there already. Stage it to use the project's checks with trib check\n", config.File)
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	dir, err := os.OpenRoot(common)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	name := filepath.Join("trib", config.File)
+	path := filepath.Join(common, name)
+	if _, err := dir.Lstat(name); err == nil {
+		fmt.Fprintf(out, "%s is there already, so it stays as it is\n", path)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	} else {
+		var d Draft
+		if err := d.discover(top.FS(), out, path, sources); err != nil {
+			return err
+		}
+		data, err := d.file()
+		if err != nil {
+			return err
+		}
+		d.explain(out)
+		if dry {
+			fmt.Fprintf(out, "would create %s\n%s", path, data)
+			return nil
+		}
+		if err := create(dir, name, data); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "wrote %s with %s\n", path, count(len(d.Checks), "check"))
+	}
+	fmt.Fprintln(out, "Review the commands, then run trib check. With these checks, trib commit keeps passes out of the commit message.")
+	return nil
+}
+
 // DraftProject previews the files Init would create when dry is true.
 func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error {
 	top, err := os.OpenRoot(root)
@@ -97,19 +162,8 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	} else {
-		for _, source := range sources {
-			if err := source(top.FS(), &d); err != nil {
-				return err
-			}
-		}
-		if len(d.Checks) == 0 {
-			if err := d.tools(top.FS()); err != nil {
-				return err
-			}
-		}
-		if len(d.Checks) == 0 {
-			d.explain(out)
-			return fmt.Errorf("%w: write a %s yourself, such as\n\n%s", ErrNothing, config.File, example)
+		if err := d.discover(top.FS(), out, config.File, sources); err != nil {
+			return err
 		}
 		own := slices.Clone(d.Checks)
 		if d.Shared {

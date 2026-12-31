@@ -54,9 +54,13 @@ func (t checkRun) failsWithout(ctx context.Context, c plannedCheck, tests *Tests
 
 // onBase returns the check as the commit below has it, or nil if that asks something else.
 func (t checkRun) onBase(c plannedCheck) (*plannedCheck, error) {
-	config, err := t.repo.config(t.base)
-	if err != nil {
-		return nil, err
+	config := t.private
+	if config == nil {
+		var err error
+		config, err = t.repo.config(t.base)
+		if err != nil {
+			return nil, err
+		}
 	}
 	stage, err := config.Stage(c.kind)
 	if err != nil || !slices.Contains(stage.Checks, c.name) {
@@ -96,6 +100,10 @@ func (t *Trib) excuse(s *staged, f *failure) {
 				fmt.Fprintf(t.out, ". An earlier commit of this branch may be, or %s, or this machine", s.target)
 			}
 		}
+	}
+	if s.private != "" {
+		fmt.Fprintln(t.out, ". Mend that first")
+		return
 	}
 	fmt.Fprintln(t.out, ". Mend that first, or commit with git commit, and trib land has the checks run again elsewhere")
 }

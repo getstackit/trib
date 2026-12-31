@@ -77,6 +77,8 @@ var commands = []command{
                                          or its tools run, and add the skill for coding
                                          agents; it commits nothing
       -dry-run                           preview files without writing them
+      -local                             draft checks for trib check and trib commit
+                                         in this clone, shared by its worktrees
       -shared                            for a project that joins a running trib: its
                                          workers have none of the project's tools, no
                                          database and little memory
