@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -50,12 +51,16 @@ def run(tlc, model, stage, case):
     if fault == "witness":
         config += "INVARIANT NoSuccessYet\n"
     print(f"{model} {stage} {fault}", flush=True)
-    start = time.monotonic()
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(ROOT / f"{model}.tla", tmp)
         Path(tmp, f"{model}.cfg").write_text(config)
-        result = subprocess.run([*tlc, model], cwd=tmp, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True)
+        check(tlc, tmp, model, expected)
+
+
+def check(tlc, tmp, model, expected=None):
+    start = time.monotonic()
+    result = subprocess.run([*tlc, model], cwd=tmp, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
     out = result.stdout
     if expected:
         ok = result.returncode == 12 and f"Invariant {expected} is violated." in out
@@ -72,13 +77,38 @@ def run(tlc, model, stage, case):
         sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
 
 
+def replay(tlc):
+    with tempfile.TemporaryDirectory() as tmp:
+        for src in [ROOT / "Landing.tla", ROOT / "trace/Replay.tla", ROOT / "trace/Replay.cfg"]:
+            shutil.copy(src, tmp)
+        path = Path(tmp, "trace.json")
+        subprocess.run(["go", "test", "./internal/engine", "-count=1", "-run",
+                        "^TestSimulationLandingTrace$", "-sim.trace", str(path)],
+                       cwd=ROOT.parent, check=True)
+        trace = json.loads(path.read_text())
+        print("Looking for an execution matching", trace, flush=True)
+        check(tlc, tmp, "Replay", "Unmatched")
+
+        # Splitting a landing across pushes must make it impossible.
+        i = next(i for i, tx in enumerate(trace) if "main" in tx)
+        trace[i:i+1] = [["main"], [ref for ref in trace[i] if ref != "main"]]
+        path.write_text(json.dumps(trace))
+        print("Rejecting split transaction", trace, flush=True)
+        check(tlc, tmp, "Replay")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     models = sorted(p.stem for p in ROOT.glob("*.tla"))
     parser.add_argument("model", nargs="?", choices=models)
     parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
     parser.add_argument("--examples", action="store_true", help="show success and regression traces")
+    parser.add_argument("--trace", action="store_true", help="match a Go simulation against Landing")
     args = parser.parse_args()
+    if args.trace:
+        if args.model or args.examples or args.stage != "fast":
+            parser.error("use --trace on its own")
+        return replay(tools())
     tlc = tools()
     for model in [args.model] if args.model else models:
         cases = [("none", None)]

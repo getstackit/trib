@@ -82,6 +82,8 @@ download Java and checksum the TLC jar on first use. Use `--stage nightly` for p
 `script/formal Landing --examples` asks TLC to reach a successful execution and then break each named guard in turn.
 It succeeds only for the expected violations.
 
+`script/formal --trace` matches the simulator’s main and marker pushes against Landing, then rejects a split transaction.
+
 Read a counterexample from State 1. Each heading names the action that produced the state below it. Compare the watcher's
 saved values with the remote refs. For example, in `partial` it sees a missing branch, then a new marker, then deletes it
 without confirming the branch (acd706604). Rerun the same command for the trace. Reproduce suspected bugs in Go.
