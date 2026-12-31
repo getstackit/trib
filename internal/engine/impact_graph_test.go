@@ -193,3 +193,35 @@ echo '{"checks":[
 		}
 	}
 }
+
+func TestImpactGraphEdges(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", `checks:
+  web: {run: make, files: [app, gen]}
+  all: make
+stages: [{name: fast, checks: [web, all]}]
+`)
+	for _, file := range []string{"app", "gen", "schema", "other"} {
+		a.write(file, "base")
+	}
+	a.git("commit", "-qm", "base")
+	a, _ = shareFixture(t, a)
+	install(t, "trib-graph-paths", `#!/bin/sh
+case $(cat) in
+*'"supports_nodes":true'*) ;;
+*) exit 1 ;;
+esac
+echo '{"checks":[{"name":"web","files":["app"],"source_patterns":["app"]},{"name":"all","files":["app"],"covers_changes":true}],
+ "nodes":[{"path":"gen","depends_on":["app","schema"]},{"path":"app","depends_on":["gen","gen"]},{"path":"unused","depends_on":["other"]}]}'
+`)
+	for _, file := range []string{"schema", "other"} {
+		p, err := a.ImpactWithDriver(t.Context(), "main", []string{file}, "paths")
+		if err != nil || len(p.Graph.Checks) != 2 {
+			t.Fatalf("graph: %+v %v", p, err)
+		}
+		web, all := p.Graph.Checks[0], p.Graph.Checks[1]
+		if !slices.Equal(web.Transitive, []string{"gen", "schema"}) || !slices.Equal(web.Missing, []string{"schema"}) || len(web.SourcePatterns) > 0 || (len(all.Outside) > 0) != (file == "other") {
+			t.Fatalf("%s: %+v", file, p.Graph)
+		}
+	}
+}

@@ -20,13 +20,14 @@ type GraphCheck struct {
 	Name           string   `json:"name"`
 	Packages       []string `json:"packages"`
 	SourcePatterns []string `json:"source_patterns,omitempty"`
+	Transitive     []string `json:"transitive,omitempty"`
 	Missing        []string `json:"missing,omitempty"`
 	Outside        []string `json:"outside,omitempty"`
 	Problem        string   `json:"problem,omitempty"`
 }
 
 func graphRequest(config *Config, tree string, files []string, planned bool) adapter.GraphRequest {
-	q := adapter.GraphRequest{Version: adapter.Version, Ask: "graph", Tree: tree, Planned: planned, Files: files}
+	q := adapter.GraphRequest{Version: adapter.Version, Ask: "graph", SupportsNodes: true, Tree: tree, Planned: planned, Files: files}
 	stage := config.Stages[0]
 	for _, name := range stage.Checks {
 		q.Checks = append(q.Checks, adapter.GraphCheck{Name: name, Run: config.Used(stage, name).Run})
@@ -66,6 +67,8 @@ func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config
 		}
 		byName[c.Name] = c
 	}
+	edges := graphEdges{}
+	edges.add(answer.Nodes)
 	advice := &GraphAdvice{Driver: driver}
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
@@ -108,12 +111,16 @@ func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config
 			selected[got.tree] = files
 		}
 		files := selected[got.tree]
-		needed := map[string]bool{}
-		for _, file := range deps.Files {
-			if !needed[file] && !files[file] {
+		needed, extra := edges.inputs(deps.Files)
+		item.Transitive = extra
+		if len(extra) > 0 {
+			// The driver's suggested globs may omit inputs found via an edge.
+			item.SourcePatterns = nil
+		}
+		for file := range needed {
+			if !files[file] {
 				item.Missing = append(item.Missing, file)
 			}
-			needed[file] = true
 		}
 		slices.Sort(item.Missing)
 		// Never suggest narrowing on incomplete information or deletions.

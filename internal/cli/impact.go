@@ -141,6 +141,9 @@ func writeGraph(w io.Writer, g *engine.GraphAdvice) {
 	}
 	for _, c := range g.Checks {
 		fmt.Fprintf(w, "  %s  %s\n", c.Name, strings.Join(c.Packages, " "))
+		if len(c.Transitive) > 0 {
+			fmt.Fprintf(w, "    Also needs %s, including %q\n", plural(len(c.Transitive), "transitive input"), c.Transitive[0])
+		}
 		switch {
 		case c.Problem != "":
 			fmt.Fprintf(w, "    Cannot compare inputs (%s)\n", c.Problem)

@@ -74,7 +74,7 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 		}
 		g := graphRequest(config, tree, []string{}, false)
 		questions = append(questions, question{"graph", map[string]any{
-			"tree": g.Tree, "files": g.Files, "planned": g.Planned, "checks": g.Checks,
+			"tree": g.Tree, "files": g.Files, "planned": g.Planned, "checks": g.Checks, "supports_nodes": g.SupportsNodes,
 		}, func() adapter.Answer { return &adapter.GraphAnswer{} }})
 	case "merge":
 		questions = append(questions, question{"merge", map[string]any{"files": []adapter.ConflictFile{
