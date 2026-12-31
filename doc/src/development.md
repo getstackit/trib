@@ -75,6 +75,25 @@ go test ./internal/engine -run '^TestCombinedSimulation$' -v    # stacks that la
 A failure prints the command that repeats it. With workers or a production it can take a few tries, since things that happen at the same moment
 can change places. `-sim.report /tmp/seeds.jsonl` records what each seed covered and cost.
 
+## Checking protocols with TLA+
+
+Run `script/formal` for all fast models or `script/formal Landing --stage soak` for one larger run. Python 3 and mise
+download Java and checksum the TLC jar on first use. Use `--stage nightly` for progress checks.
+`script/formal Landing --examples` asks TLC to reach a successful execution and then break each named guard in turn.
+It succeeds only for the expected violations.
+
+Read a counterexample from State 1. Each heading names the action that produced the state below it. Compare the watcher's
+saved values with the remote refs. For example, in `partial` it sees a missing branch, then a new marker, then deletes it
+without confirming the branch (acd706604). Rerun the same command for the trace. Reproduce suspected bugs in Go.
+
+Add a predicate to `formal/Landing.tla` and name it under `INVARIANTS` in `Landing.cfg`. Give a guard a fault name and
+pair it with the expected invariant in `Landing.mutations`. Keep the mapping to Go beside the actions.
+
+TLC exhausts the model within its bounds. The simulations exercise Go. Landing covers ordinary requests for two tips,
+one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A, soak two watchers and one attempt,
+nightly two of each. Rewriting withdraws work until resubmission. Only the final tree must pass. Progress assumes a watcher
+keeps scanning, eventually stops abandoning viable steps and fairly chooses passing batches. Broken work can wait.
+
 ## Trying the queue under load
 
 `go run ./load` copies the repository, and lets made-up agents land work there with a real `trib watch`. It prints how long they waited,
