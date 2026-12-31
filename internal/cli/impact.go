@@ -1,0 +1,147 @@
+package cli
+
+import (
+	"bufio"
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/getstackit/trib/internal/engine"
+)
+
+func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
+	repo := repositoryFlags(flags)
+	graph := flags.Bool("graph", false, "")
+	asJSON := flags.Bool("json", false, "")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	t, err := repo.open()
+	if err != nil {
+		return err
+	}
+	preview := t.Impact
+	if *graph {
+		preview = t.ImpactWithGraph
+	}
+	p, err := preview(ctx, repo.ref, flags.Args())
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(os.Stdout, p)
+	}
+	return writeImpact(os.Stdout, p)
+}
+
+func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
+	w := bufio.NewWriter(out)
+	kind := "committed and staged"
+	if p.Planned {
+		kind = "planned"
+	}
+	fmt.Fprintf(w, "%s against %s at %s\n", plural(len(p.Files), kind+" file"), p.Target, short(p.Base))
+	if p.Restack != "" {
+		fmt.Fprintf(w, "Restack on %s before landing.\n", p.Restack)
+	}
+	for _, o := range p.Overlaps {
+		if o.Unrelated {
+			fmt.Fprintf(w, "Can't compare %s, which shares no history.\n", o.Branch)
+		}
+		for _, file := range o.Conflicts {
+			fmt.Fprintf(w, "Conflict with %s (%s) in %q\n", o.Branch, o.State, file)
+		}
+		for _, file := range o.Shared {
+			fmt.Fprintf(w, "Also changed by %s (%s) in %q\n", o.Branch, o.State, file)
+		}
+	}
+	for _, risk := range p.AtRisk {
+		fmt.Fprintf(w, "Queued %s could lose passes for %s\n", risk.Branch, strings.Join(risk.Checks, ", "))
+	}
+	if p.Uncompared > 0 {
+		fmt.Fprintf(w, "Could not compare passes for %s.\n", plural(p.Uncompared, "queued request"))
+	}
+	for _, file := range p.Approval {
+		fmt.Fprintf(w, "Needs review for %q\n", file)
+	}
+	if p.ReviewPulls {
+		fmt.Fprintln(w, "Open pull requests need approval for the submitted commits.")
+	}
+	fmt.Fprintf(w, "\n%s checks\n", p.Stage)
+	var affected, reuse int
+	var cost float64
+	var unknown bool
+	for _, c := range p.Checks {
+		if c.Affected {
+			affected++
+		}
+		if p.Planned && !c.Affected {
+			continue
+		}
+		what := "affected"
+		if !p.Planned {
+			switch {
+			case c.Reuse != "":
+				reuse++
+				what = "pass from " + short(c.Reuse)
+				if c.Reuse == "local" {
+					what = "local pass"
+				}
+			case c.RunsOn != "":
+				what = "deferred to " + c.RunsOn
+			default:
+				what = "needs a run"
+			}
+		}
+		if c.Reuse == "" {
+			if c.TypicalSeconds > 0 {
+				what += ", typically " + seconds(c.TypicalSeconds)
+				cost += c.TypicalSeconds
+			} else {
+				unknown = true
+			}
+		}
+		if !p.Planned && c.Affected {
+			what += ", inputs changed"
+		}
+		fmt.Fprintf(w, "  %s  %s\n", c.Name, what)
+	}
+	fmt.Fprintf(w, "%d of %s affected", affected, plural(len(p.Checks), "check"))
+	if !p.Planned {
+		fmt.Fprintf(w, ", %d with evidence", reuse)
+	}
+	if !unknown && cost > 0 {
+		fmt.Fprintf(w, ", about %s of check time before parallelism", seconds(cost))
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "The queue may rerun checks after merging.")
+	if p.Graph != nil {
+		writeGraph(w, p.Graph)
+	}
+	return w.Flush()
+}
+
+func writeGraph(w io.Writer, g *engine.GraphAdvice) {
+	fmt.Fprintln(w, "\nGo imports (advice only, checks unchanged)")
+	if g.Problem != "" {
+		fmt.Fprintln(w, g.Problem)
+		return
+	}
+	for _, c := range g.Checks {
+		fmt.Fprintf(w, "  %s  %s\n", c.Name, strings.Join(c.Packages, " "))
+		switch {
+		case c.Problem != "":
+			fmt.Fprintf(w, "    Cannot compare inputs (%s)\n", c.Problem)
+		case len(c.Missing) > 0:
+			fmt.Fprintf(w, "    Check inputs omit %s, including %q\n", plural(len(c.Missing), "Go source"), c.Missing[0])
+		case len(c.Outside) > 0:
+			fmt.Fprintf(w, "    Review %s outside imports, including %q\n", plural(len(c.Outside), "changed file"), c.Outside[0])
+		default:
+			fmt.Fprintln(w, "    All known Go sources included.")
+		}
+	}
+	fmt.Fprintln(w, "Use -json for Go source patterns. Keep module files, scripts, embedded assets and files read at runtime.")
+}

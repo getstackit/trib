@@ -20,29 +20,6 @@ import (
 
 const root = "../../.."
 
-// packagesOf says which packages a check builds and tests. A check with files of its own has to
-// be here, even if it has none.
-var packagesOf = map[string][]string{
-	"format":          nil,
-	"formal":          nil,
-	"formal-soak":     nil,
-	"docs":            nil,
-	"other-projects":  {"./internal/integration/readable"},
-	"inputs":          {"./internal/integration/inputs"},
-	"static-analysis": {"./..."},
-	"test":            {"./internal/engine"},
-	"test-2":          {"./internal/engine"},
-	"test-3":          {"./internal/engine"},
-	"test-4":          {"./internal/engine"},
-	"races":           {"./internal/engine"},
-	"soak":            {"./internal/engine"},
-	"test-adapters":   {"./adapters/..."},
-	"events-doc":      {"./doc"},
-	"quickstart":      {"./internal/integration/quickstart"},
-	"page":            {"./internal/ui/design"},
-	"test-packages":   {"./...", "!./internal/engine", "!./adapters/...", "!./doc", "!./internal/integration/inputs", "!./internal/integration/quickstart"},
-}
-
 type goPackage struct {
 	ImportPath, Dir, ForTest                             string
 	Standard                                             bool
@@ -88,12 +65,15 @@ func named(t *testing.T, patterns []string) []string {
 			with = append(with, p)
 		}
 	}
+	if len(with) == 0 {
+		t.Fatalf("trib.go.json needs a package to include in %q", patterns)
+	}
 	var names, no []string
-	for _, p := range list(t, with...) {
+	for _, p := range list(t, append([]string{"--"}, with...)...) {
 		names = append(names, p.ImportPath)
 	}
 	if len(without) > 0 {
-		for _, p := range list(t, without...) {
+		for _, p := range list(t, append([]string{"--"}, without...)...) {
 			no = append(no, p.ImportPath)
 		}
 	}
@@ -137,14 +117,30 @@ func TestChecksGetTheFilesTheyNeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	data, err = os.ReadFile(filepath.Join(root, "trib.go.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packagesOf map[string][]string
+	if err := json.Unmarshal(data, &packagesOf); err != nil {
+		t.Fatalf("trib.go.json: %v", err)
+	}
+	for name, packages := range packagesOf {
+		if _, ok := c.Checks[name]; !ok {
+			t.Errorf("trib.go.json names unknown check %q", name)
+		}
+		if packages == nil {
+			t.Errorf("trib.go.json needs an array for %s, with [] for no Go packages", name)
+		}
+	}
 	tested := map[string]bool{} // files of tests that some check runs
 	for name, check := range c.Checks {
-		packages, known := packagesOf[string(name)]
+		packages, known := packagesOf[name]
 		if len(check.Files) == 0 {
 			continue
 		}
 		if !known {
-			t.Errorf("%s has files of its own; say in packagesOf here which Go packages it needs, or that it needs none", name)
+			t.Errorf("%s has files of its own. List its Go packages in trib.go.json or use [] for none", name)
 			continue
 		}
 		if len(packages) == 0 {
@@ -161,7 +157,7 @@ func TestChecksGetTheFilesTheyNeed(t *testing.T) {
 			files, patterns, embedded := p.GoFiles, p.EmbedPatterns, p.EmbedFiles
 			if slices.Contains(names, p.ImportPath) { // the others are only imported, without their tests
 				tests := slices.Concat(p.TestGoFiles, p.XTestGoFiles)
-				if string(name) != "static-analysis" && !slices.ContainsFunc(tests, func(f string) bool { return !gets(path.Join(dir, f)) }) {
+				if name != "static-analysis" && !slices.ContainsFunc(tests, func(f string) bool { return !gets(path.Join(dir, f)) }) {
 					for _, f := range tests {
 						tested[path.Join(dir, f)] = true
 					}

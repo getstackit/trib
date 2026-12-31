@@ -1,7 +1,7 @@
 // The page of releases. A stage with an environment is called a channel here, because it is somewhere
 // that a version goes out to, which needn’t run it. Only those get a row. Stages between them are requirements for the next
 // destination. The watcher decides which commit qualifies, even after a rollback.
-import { deploymentJobs, last, waiting } from "./deployment.js";
+import { deploymentJobs, lastDeployment, waiting } from "./deployment.js";
 import { runsHotfix } from "./hotfixes.js";
 import { more, releasesButton, rollbackButton } from "./lists.js";
 import { checksOf } from "./parts/checks.js";
@@ -62,7 +62,8 @@ function destination(data, { stage: s, requires, offer: o }) {
       e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Review restoring ${short(e.strays[0].wants)}`), o, e.strays[0].wants, "back") : null,
       ...(e.held ?? []).map(waits),
       o.news ? el("p", "why", o.news) : null,
-      o.news && !waiting(data, s.name) ? deploymentJobs(last(e)) : null,
+      o.news && !waiting(data, s.name) ? deploymentJobs(lastDeployment(e)) : null,
+      o.refused ? el("p", "why", o.refused) : null,
       o.caution ? el("p", "caution", o.caution) : null,
       ...candidates(o, true),
       o.rest ? el("p", "detail", o.rest) : null,

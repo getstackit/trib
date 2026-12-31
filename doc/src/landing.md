@@ -22,10 +22,9 @@ landed on main as 3f2a9c1e, 14s after it was handed over
 
 `trib reconcile` shows how the commits on your branch are doing. Name several branches to see them together.
 
-**What trib does with it.** It merges the work into the newest main, runs the checks that have no evidence for the result, and
-pushes the merge. Up to 64 branches are tested together, and each gets a merge of its own. If a check fails, trib tries smaller
-groups until it knows which one to hand back. A check has to fail twice for that. Only the end result is tested, so a commit in
-between can be broken.
+trib merges up to 64 branches with the newest main, runs checks that lack evidence and pushes one merge per branch.
+Only the end result is tested, so intermediate commits can be broken. If a check fails, trib tries smaller groups.
+It hands work back after a second failure.
 
 **If it comes back,** fix the branch and run `trib land` again. It keeps its place in line. To try the same commits once more,
 use `trib land -again`. [Recover from failures](recovery.md) has the rest.
@@ -151,14 +150,23 @@ What is landing at that second may still land.
 
 ### Landing each branch separately
 
-Run `trib land` on each branch, from the bottom up, or `trib land -with-below` on the top one. trib tests them together, each
-gets a merge of its own, and a child never lands without its parent. If a parent comes back, fix it, restack what is on top and
-hand over what changed. `trib status` says what each branch waits for.
+Run `trib land` from the bottom up, or `trib land -with-below` on top. A child never lands without its parent, but can
+repair it in the same batch. `trib status` shows dependencies. After a rewrite, trib needs a [stack adapter](adapters.md).
 
-If a child repairs its parent, both can land in one run, since only the end result is tested.
+### Restacking after a failure
 
-trib goes by Git's history to know what builds on what. After a rewrite it needs an [adapter for stacks](adapters.md), such as
-`stacks: stackit`.
+If a parent comes back, fix it, restack and hand over what changed. With `stacks: stackit`, Stackit and
+`trib-stacks-stackit` installed, commit the fix on the parent and run these **before pushing**.
+
+```sh
+trib land -heal top -dry-run
+trib land -heal top
+```
+
+Replace `top` with the highest child. This rewrites that chain locally and on origin and requeues it together.
+Only use it for branches you handed over from the same Git identity and agent session. Leave the children unchanged
+and out of other worktrees. Wait for anyone who [claimed a repair](recovery.md) to release it.
+Resolve conflicts by hand. Get fresh approvals where required.
 
 ### Landing a stack together
 

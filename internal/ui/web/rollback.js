@@ -2,7 +2,7 @@
 // a release starts from what is ready. Picking one leads to its review, which says what that takes away.
 import { resource } from "./request.js";
 import { below } from "./address.js";
-import { underWay } from "./deployment.js";
+import { lastDeployment, underWay } from "./deployment.js";
 import { releasesButton } from "./lists.js";
 import { dot, line } from "./parts/line.js";
 import { promotes } from "./parts.js";
@@ -45,7 +45,8 @@ export function follow(stage, data, changed) {
   if (stage !== showing) most = atFirst;
   showing = stage;
   const e = stageAt(data, stage).environment;
-  return answer.load(JSON.stringify([stage, asks(), e.running, e.promotions?.[0]?.state]), below(`releases.json?${new URLSearchParams({ stage, most: asks() })}`), changed, stage);
+  const p = lastDeployment(e);
+  return answer.load(JSON.stringify([stage, asks(), e.running, p?.id, p?.commit, p?.state, p?.ended]), below(`releases.json?${new URLSearchParams({ stage, most: asks() })}`), changed, stage);
 }
 
 export function act(changed) {

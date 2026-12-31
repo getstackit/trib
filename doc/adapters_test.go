@@ -26,6 +26,7 @@ var contract = map[string][2]any{
 	"promotion": {&adapter.PromotionRequest{}, &adapter.PromotionAnswer{}},
 	"workers":   {&adapter.WorkersRequest{}, &adapter.WorkersAnswer{}},
 	"exec":      {&adapter.ExecRequest{}, &adapter.ExecAnswer{}},
+	"fix":       {&adapter.FixRequest{}, &adapter.FixAnswer{}},
 	"secret":    {&adapter.SecretRequest{}, &adapter.SecretAnswer{}},
 }
 

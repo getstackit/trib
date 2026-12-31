@@ -24,6 +24,7 @@ const (
 
 // Request is work that was handed over and hasn't landed.
 type Request struct {
+	Repair    *Repair       `json:"repair,omitempty"`
 	Stack     *StackSummary `json:"stack,omitempty"`
 	Combines  bool          `json:"combines,omitempty"` // this is one pull request with a whole stack
 	OnSource  string        `json:"onSource,omitempty"`
@@ -122,6 +123,7 @@ type Queue struct {
 	// Together is the most that lands on one run of the checks.
 	Together int `json:"together"`
 
+	repairs  *repairBook
 	unlanded *unlanded
 }
 

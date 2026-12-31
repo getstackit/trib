@@ -144,10 +144,13 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 			over = true
 			a = adapter.ExecAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
 			a.Queue, a.Setup, a.Seconds = between(j.Created, j.Started), between(j.Started, check.Started), between(check.Started, check.Completed)
-			if !a.Passed && len(q.Secrets) == 0 {
-				// The watcher handles uncertainty differently for a step:
-				// only a check can run again automatically.
-				a.Untold = b.copyLog(ctx, at, j) == untold
+			if !a.Passed {
+				status := b.readLog(ctx, at, j, len(q.Secrets) == 0)
+				if status == 0 {
+					return a, fmt.Errorf("GitHub didn't report the command's exit status, see %s", run.URL)
+				}
+				// Only checks can run again automatically after exit 75.
+				a.Untold = status == untold
 			}
 			return a, nil
 		case j.Status == completed:
@@ -162,7 +165,7 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}
 				stop()
 				if len(q.Secrets) == 0 {
-					b.copyLog(ctx, at, j)
+					b.readLog(ctx, at, j, true)
 				}
 				return a, ctx.Err()
 			}
@@ -222,28 +225,39 @@ func (b build) cancel(ctx context.Context, at string) {
 	}
 }
 
-// copyLog passes on what the check printed, and returns its exit status, or 0 if that isn't there.
+// readLog finds the command's exit status, or returns 0 if it is unknown.
+func (b build) readLog(ctx context.Context, at string, j job, forward bool) int {
+	log, err := b.jobLog(ctx, at, j)
+	if err != nil {
+		if forward {
+			fmt.Fprintf(b.log, "GitHub has no log of it yet: %v\n", err)
+		}
+		return 0
+	}
+	said, status := output(log)
+	if forward {
+		if extra := len(said) - mostLog; extra > 0 {
+			said = "...\n" + said[extra:]
+		}
+		io.WriteString(b.log, strings.ToValidUTF8(said, "?"))
+	}
+	return status
+}
+
 // GitHub only has the log once the whole job is over.
-func (b build) copyLog(ctx context.Context, at string, j job) (status int) {
-	text, err := "", error(nil)
+func (b build) jobLog(ctx context.Context, at string, j job) (string, error) {
 	for asked := time.Now(); ; {
-		var now job
-		if now, err = b.job(ctx, at); err == nil && now.Status == completed {
-			if text, err = b.Text(ctx, fmt.Sprintf("/actions/jobs/%d/logs", j.ID)); err == nil {
-				break
+		now, err := b.job(ctx, at)
+		if err == nil && now.Status == completed {
+			var log string
+			if log, err = b.Text(ctx, fmt.Sprintf("/actions/jobs/%d/logs", j.ID)); err == nil {
+				return log, nil
 			}
 		}
 		if time.Since(asked) > b.trouble || sleep(ctx, b.every) != nil {
-			fmt.Fprintf(b.log, "GitHub has no log of it yet: %v\n", cmp.Or(err, errors.New("the job goes on")))
-			return 0
+			return "", cmp.Or(err, errors.New("the job goes on"))
 		}
 	}
-	said, status := output(text)
-	if extra := len(said) - mostLog; extra > 0 {
-		said = "...\n" + said[extra:]
-	}
-	io.WriteString(b.log, strings.ToValidUTF8(said, "?"))
-	return status
 }
 
 var (
@@ -255,12 +269,15 @@ var (
 func output(log string) (said string, status int) {
 	said = stamp.ReplaceAllString(strings.ReplaceAll(log, "\r\n", "\n"), "")
 	// The log also has the commands of a step, so only the line by itself counts.
-	if _, after, ok := strings.Cut(said, "\n"+mark+"\n"); ok {
+	_, after, started := strings.Cut("\n"+said, "\n"+mark+"\n")
+	if started {
 		said = after
 	}
 	if at := exit.FindStringSubmatchIndex(said); at != nil {
-		if at[2] >= 0 {
-			status, _ = strconv.Atoi(said[at[2]:at[3]])
+		if started && at[2] >= 0 {
+			if code, err := strconv.Atoi(said[at[2]:at[3]]); err == nil {
+				status = code
+			}
 		}
 		said = said[:at[0]]
 	}

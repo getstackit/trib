@@ -18,10 +18,12 @@ export default {
     ["Nothing is ready", offer(states.nothingReady)],
     ["It lacks a hotfix", offer(states.lacks)],
     ["Deploying", offer(states.deploying)],
+    ["A request is refused during a deployment", offer(states.deployRefused)],
     ["Deploying failed", offer(states.deployFailed)],
     ["On a phone, up to date", offer(states.current, offeredShort)],
     ["On a phone, ready", offer(states.hotfixReady, offeredShort)],
     ["On a phone, nothing is ready", offer(states.nothingReady, offeredShort)],
     ["On a phone, deploying failed", offer(states.deployFailed, offeredShort)],
+    ["On a phone, a request is refused during a deployment", offer(states.deployRefused, offeredShort)],
   ],
 };

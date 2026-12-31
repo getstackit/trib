@@ -553,4 +553,11 @@ func TestTrimmingRefusalsKeepsTheDeployment(t *testing.T) {
 	if got := rep.active(); got == nil || got.ID != "original" || len(rep.Past) >= keepPromotions {
 		t.Fatalf("active %+v after trimming to %d", got, len(rep.Past))
 	}
+	e := EnvironmentSnapshot{Promotions: rep.snapshotPromotions()}
+	if last := e.LastDeployment(); last == nil || last.ID != "original" || e.Promotions[0].State != PromotionStateRefused {
+		t.Fatalf("snapshot lost the last deployment or refusal: %+v", e.Promotions)
+	}
+	if len(e.Promotions) != recentPromotions+1 || rep.Past[recentPromotions].State != PromotionStateRefused {
+		t.Fatal("snapshot modified the report or kept too many promotions")
+	}
 }

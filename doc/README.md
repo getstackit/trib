@@ -16,10 +16,13 @@ uv run --locked mkdocs build --strict
 `mise run test:docs` does the same, but leaves out the output of `trib help`. It is TRIB's `docs`
 check, which runs when a page, `ADAPTERS.md` or `EVENTS.md` changes.
 
-Each page is a file in `src/`, apart from three. The build adds [ADAPTERS.md](../ADAPTERS.md) and
-[EVENTS.md](../EVENTS.md) as `adapters.md` and `events.md`, and the output of `go run ./apps/trib help`
-as `cli.md`. A new page also needs a line in the navigation and in the sections for `llms.txt`, where agents choose by its description,
-which are both in `mkdocs.yml`.
+Pages live in `src/`. The build adds [ADAPTERS.md](../ADAPTERS.md) and [EVENTS.md](../EVENTS.md) as `adapters.md`
+and `events.md`. For a new command, add a `## trib name` section with an example to the relevant page in
+[src/cli](src/cli) and link it from [the command index](src/cli.md). The full build fills in the syntax and
+options from the command's help.
+
+A new page needs a line in the navigation and in the sections for `llms.txt`, where agents choose by its description,
+both in `mkdocs.yml`.
 
 The [README](../README.md) only introduces TRIB and links here. Describe a feature on its page
 in `src/`. Tests fail when a page gets too long, a setting or variable isn't on any page, or a link leads nowhere.

@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" preserveAspectRatio="xMinYMin meet" width="880" height="480" role="img" aria-labelledby="title desc">
+  <title id="title">From a checked commit to main</title>
+  <desc id="desc">Each agent runs trib commit to check its work and trib land to queue it.
+    TRIB tests the branches together on the latest main. The web and API checks still count, so only checkout runs.
+    Each branch gets its own merge. If the batch fails, TRIB tries smaller groups and returns the failing branch with steps to reproduce the failure.</desc>
+  <style>
+    :root {
+      --ink: #10233d;
+      --muted: #4b6078;
+      --line: #cad6e3;
+      --panel: #f5f8fc;
+      --paper: #fff;
+      --blue: #105aaf;
+      --wash: #e8f3ff;
+      --green: #08734e;
+      --pass: #e5f8ee;
+      --red: #b52d36;
+      --fail: #fff1f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: #edf4ff;
+        --muted: #b0c0d6;
+        --line: #42536a;
+        --panel: #192536;
+        --paper: #101c2c;
+        --blue: #86c1ff;
+        --wash: #142f51;
+        --green: #6de1ab;
+        --pass: #10362e;
+        --red: #ff9b9b;
+        --fail: #391f2a;
+      }
+    }
+    text { font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--ink); }
+    .label { font-size: 14px; font-weight: 700; letter-spacing: 1.3px; fill: var(--muted); }
+    .code { font: 600 16px ui-monospace, monospace; }
+    .note { fill: var(--muted); font-size: 15px; }
+    .blue { fill: var(--blue); }
+    .green { fill: var(--green); }
+    .red { fill: var(--red); }
+    .panel { fill: var(--panel); stroke: var(--line); }
+    .wire { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    /* The docs give the image a taller viewport on phones. */
+    .portrait { display: none; }
+    @media (max-aspect-ratio: 1/1) {
+      :root { width: 440px; height: 996px; max-width: 100%; }
+      #flow { transform: scale(2) translateX(13px); }
+      .wide { display: none; }
+      .portrait { display: inline; }
+      #trib { transform: translate(-466px, 174px); }
+      #agents { transform: translateY(170px); }
+      #api { transform: translate(216px, -92px); }
+      #queue { transform: translate(-231px, 345px); }
+      #landed { transform: translate(-678px, 600px); }
+      #returned { transform: translate(216px, 402px); }
+      #failure { transform: translate(-240px, 377px); }
+    }
+  </style>
+  <defs>
+    <g id="branch" class="wire" stroke="var(--blue)">
+      <path d="M4 6V18M4 15C4 10 16 14 16 6"/>
+      <circle cx="4" cy="4" r="2.5"/><circle cx="16" cy="4" r="2.5"/><circle cx="4" cy="20" r="2.5"/>
+    </g>
+    <path id="tick" d="M0 0l5 5 9-11" class="wire" stroke="var(--green)" style="stroke-width: 2.5"/>
+  </defs>
+
+  <g id="flow">
+    <!-- The same staged change in two workflows -->
+    <rect x="2" y="2" width="410" height="156" rx="14" class="panel"/>
+    <text x="22" y="30" class="label">GIT + PULL REQUEST</text>
+    <text x="22" y="59" class="code">git add web/cart.ts</text>
+    <text x="22" y="84" class="code">git commit -m "Show stock in cart"</text>
+    <text x="22" y="109" class="code">git push -u origin cart</text>
+    <text x="22" y="139" class="note">Open a PR, wait for CI, then merge.</text>
+
+    <path d="M424 80h31m-8-7 8 7-8 7" class="wide wire" stroke="var(--blue)"/>
+    <g id="trib">
+      <rect x="468" y="2" width="410" height="156" rx="14" class="panel"/>
+      <text x="488" y="30" class="label blue">WITH TRIB</text>
+      <text x="488" y="59" class="code">git add web/cart.ts</text>
+      <rect x="480" y="65" width="386" height="50" rx="6" fill="var(--wash)"/>
+      <text x="488" y="84" class="code blue">trib commit -m "Show stock in cart"</text>
+      <text x="488" y="109" class="code blue">trib land</text>
+      <text x="488" y="139" class="note">Hand it over and start the next branch.</text>
+    </g>
+    <!-- Two branches, one round of checks -->
+    <g id="agents">
+      <text x="4" y="199" class="label">TWO AGENTS</text>
+      <rect x="2" y="216" width="194" height="76" rx="12" class="panel"/>
+      <use href="#branch" x="20" y="231"/>
+      <text x="52" y="249" class="code">cart</text>
+      <text x="20" y="275" class="note">Changes web/</text>
+      <g id="api">
+        <rect x="2" y="308" width="194" height="76" rx="12" class="panel"/>
+        <use href="#branch" x="20" y="323"/>
+        <text x="52" y="341" class="code">stock-api</text>
+        <text x="20" y="367" class="note">Changes api/</text>
+      </g>
+    </g>
+    <path d="M196 254C233 254 211 300 247 300H259m-8-7 8 7-8 7M196 346C233 346 211 300 247 300"
+          class="wide wire" stroke="var(--blue)"/>
+
+    <g id="queue">
+      <text x="270" y="199" class="label blue">MERGE QUEUE</text>
+      <rect x="268" y="216" width="340" height="168" rx="12" fill="var(--wash)" stroke="var(--blue)"/>
+      <text x="286" y="245" style="font-weight: 700">Both branches on the latest main</text>
+      <rect x="280" y="259" width="316" height="113" rx="7" fill="var(--paper)"/>
+      <use href="#tick" x="296" y="280"/>
+      <use href="#tick" x="296" y="315"/>
+      <text x="324" y="285">Web tests</text>
+      <text x="324" y="320">API tests</text>
+      <text x="579" y="285" text-anchor="end" class="green">Reused</text>
+      <text x="579" y="320" text-anchor="end" class="green">Reused</text>
+      <path d="M281 333h314" stroke="var(--line)"/>
+      <path d="M298 345v14l12-7Z" class="blue"/>
+      <text x="324" y="357">Checkout</text>
+      <text x="579" y="357" text-anchor="end" class="blue" style="font-weight: 700">Run once</text>
+    </g>
+    <path d="M608 300h63m-8-7 8 7-8 7" class="wide wire" stroke="var(--green)"/>
+    <g id="landed">
+      <text x="682" y="199" class="label green">IF IT PASSES</text>
+      <rect x="680" y="216" width="198" height="168" rx="12" fill="var(--pass)" stroke="var(--green)"/>
+      <g text-anchor="middle">
+        <text x="779" y="250" class="code green">origin/main</text>
+        <g class="wire" stroke="var(--green)" style="fill: var(--paper)">
+          <path d="M710 304h137m-110-28c19 0 9 28 31 28m22-28c19 0 9 28 31 28" fill="none"/>
+          <circle cx="737" cy="276" r="5"/><circle cx="790" cy="276" r="5"/>
+          <circle cx="768" cy="304" r="7"/><circle cx="821" cy="304" r="7"/>
+        </g>
+        <text x="779" y="342">One merge</text>
+        <text x="779" y="364">per branch</text>
+      </g>
+    </g>
+    <!-- Return only the failing branch -->
+    <path d="M438 384v46q0 14-14 14H209" class="wide wire" stroke="var(--red)" stroke-dasharray="5 5"/>
+    <path d="M217 437l-8 7 8 7" class="wide wire" stroke="var(--red)"/>
+    <g id="returned">
+      <rect x="2" y="414" width="194" height="60" rx="12" fill="var(--fail)" stroke="var(--red)"/>
+      <text x="99" y="439" class="code red" text-anchor="middle">trib explain</text>
+      <text x="99" y="461" text-anchor="middle" class="note">Steps to reproduce</text>
+    </g>
+    <g id="failure">
+      <text x="458" y="422" class="label red">IF IT FAILS</text>
+      <g class="wide">
+        <text x="458" y="446">TRIB tests smaller groups, lands what passes</text>
+        <text x="458" y="468">and hands back the branch that failed.</text>
+      </g>
+      <text x="458" y="525" class="portrait">
+        <tspan x="458">TRIB tests smaller</tspan>
+        <tspan x="458" dy="22">groups, lands what</tspan>
+        <tspan x="458" dy="22">passes and hands back</tspan>
+        <tspan x="458" dy="22">the branch that failed.</tspan>
+      </text>
+    </g>
+
+    <g class="portrait wire">
+      <path stroke="var(--blue)" d="M99 462v12q0 12 12 12h192q12 0 12-12v-12M207 486v28m-7-8 7 8 7-8"/>
+      <path stroke="var(--green)" d="M103 729v41m-7-8 7 8 7-8"/>
+      <path stroke="var(--red)" d="M315 729v41" stroke-dasharray="5 5"/>
+      <path stroke="var(--red)" d="M308 762l7 8 7-8"/>
+    </g>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 // Shows what a promotion would change and lets a person decide. What it shows comes from
 // manifest.json, and is about one commit, whatever becomes ready in the meantime.
-import { deploymentJobs, going, last, underWay, waiting } from "./deployment.js";
+import { deploymentJobs, going, lastDeployment, refusalNews, underWay, waiting } from "./deployment.js";
 import { held, lacking } from "./offers.js";
 import { below } from "./address.js";
 import { more, releasesButton, rollbackButton } from "./lists.js";
@@ -103,13 +103,13 @@ function decide(data, m) {
   const e = now(data), stage = data.stages.find(s => s.name === m.stage), to = short(m.to.sha);
   const moving = e && underWay(data, stage);
   // It got there, whoever asked for it, and what this says it would change is about before that.
-  if (e && !moving && e.running === m.to.sha && (m.from !== m.to.sha || looking.sent === m.to.sha) && last(e)?.state !== "failed") return el("p", "", `${m.stage} runs ${to} now${{ passed: ", and it passed there", failed: ", but its checks fail there" }[stage.state] ?? ", and trib is checking it"}.`);
+  if (e && !moving && e.running === m.to.sha && (m.from !== m.to.sha || looking.sent === m.to.sha) && lastDeployment(e)?.state !== "failed") return el("p", "", `${m.stage} runs ${to} now${{ passed: ", and it passed there", failed: ", but its checks fail there" }[stage.state] ?? ", and trib is checking it"}.`);
   if (moving) return going(data, stage) ? null : el("p", "detail", "Asked trib watch to do it.");
   if (!e || m.refused) return null;
   if (m.from !== (e.running ?? "")) return el("div", "decide", el("p", "why", `${m.stage} runs something else since you opened this.`), press("Look again", "again", "fold"));
-  if (looking.sent && !going(data, stage)) return el("p", "detail", "Asked trib watch to do it.");
+  if (looking.sent && !going(data, stage) && !refusalNews(e)) return el("p", "detail", "Asked trib watch to do it.");
   const again = m.from === m.to.sha && e.strays?.length; // part of it runs something else
-  if (m.from === m.to.sha && last(e)?.state !== "failed" && !again) return null;
+  if (m.from === m.to.sha && lastDeployment(e)?.state !== "failed" && !again) return null;
   if (!e.deploys) return el("p", "detail", `Deploy ${to} your usual way, and trib checks it there.`);
   if (document.documentElement.dataset.looks !== undefined) return el("p", "detail", "You can look at this. Only people who can push to the repository can promote it.");
   const names = m.asks ?? e.asks ?? [];
@@ -205,16 +205,17 @@ export function view(data) {
   const told = attested(m), look = m.look.filter(l => l !== summary && !good.some(g => l === g || l.startsWith(`${g} — `))
     && !told.some(f => f.attested.answers.some(a => l.startsWith(`${a.question} Answer by `))));
   const busy = stage ? going(data, stage) : "", later = e ? held(data, stage) : "";
-  const p = last(e), moving = e && underWay(data, stage);
+  const p = lastDeployment(e), moving = e && underWay(data, stage);
   let follow = null;
   if (busy && !waiting(data, m.stage) && /^https:\/\//.test(p?.url ?? "")) {
     follow = el("a", "", "Follow the deployment");
     follow.href = p.url;
     follow.append(" ", icon("leaves"));
   }
-  const refused = refusal(data, m, stage);
+  const refused = refusal(data, m, stage), requestRefused = refusalNews(e);
   const known = [...refused ? [refused] : [], ...passed(data, m, current), ...look.map(l => finding("alert", l)), ...gaps.length ? [finding("alert", missingProof(m, gaps))] : [],
-    ...busy ? [finding(moving ? "running" : "alert", busy, " ", follow)] : []];
+    ...busy ? [finding(moving ? "running" : "alert", busy, " ", follow)] : [],
+    ...requestRefused ? [finding("alert", requestRefused)] : []];
   const verdict = [known.length ? el("ul", "findings", ...known) : null,
     p?.commit === m.to.sha && !waiting(data, m.stage) ? deploymentJobs(p) : null,
     error, m.back && !m.refused && !moving ? el("p", "detail", `The changes stay on ${data.branch.replace(/^origin\//, "")}, so the next release brings back what isn’t reverted there.`) : null, decide(data, m),

@@ -115,7 +115,8 @@ func (r Risk) holds(settings *Config, branch string) (why string, reason Reason)
 // commit, and again when its reviews changed.
 // trib doesn't judge the answer. It only waits for it for a moment, unless it is required.
 type risks struct {
-	done    bell // rings when there is an answer
+	hook    string // the hook that owns this state
+	done    bell   // rings when there is an answer
 	began   time.Time
 	about   map[string]string    // the commits that it is being asked about, with what it is told of reviews
 	found   chan riskAnswer      // where that answer comes
@@ -209,13 +210,18 @@ func (l *lander) stageFor(config *Config, head string, work []Request) (Stage, e
 
 // askRisk takes in what the hook said, and asks it about what is new in line.
 func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests []Request) error {
-	name := ""
+	var hook config.Hook
 	if c, err := l.repo.config(head); err == nil {
-		name, l.risk.must = c.Hooks[config.RiskHook].Use, c.Hooks[config.RiskHook].Required
+		hook = c.Hooks[config.RiskHook]
 	}
 	r := &l.risk
-	if name == "" {
+	if r.hook != hook.Use {
 		r.drop()
+		*r = risks{hook: hook.Use, done: r.done}
+	}
+	r.must = hook.Required
+	name := r.hook
+	if name == "" {
 		l.report.Risks = nil
 		return nil
 	}
@@ -256,7 +262,8 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 		if problem != "" && problem != r.said && ctx.Err() == nil {
 			fmt.Fprintf(l.out, "can't tell how risky work is, so %s: %s\n", map[bool]string{true: "it waits", false: "it is tested as usual"}[r.must], problem)
 		}
-		r.said, r.about, r.found = problem, nil, nil
+		r.said = problem
+		r.drop()
 	default:
 	}
 	l.report.Risks = known

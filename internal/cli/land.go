@@ -13,10 +13,11 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	var resume int
 	flags.IntVar(&resume, "resume", 0, "")
 	var stack, preview, abort bool
-	var title, hotfix string
+	var title, hotfix, heal string
 	var again, below bool
 	var answers messages
 	wait := waitFlags(flags)
+	flags.StringVar(&heal, "heal", "", "")
 	flags.BoolVar(&stack, "stack", false, "")
 	flags.BoolVar(&preview, "dry-run", false, "")
 	flags.BoolVar(&abort, "abort", false, "")
@@ -29,12 +30,18 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	resumeSet := false
+	resumeSet, healSet := false, false
 	flags.Visit(func(f *flag.Flag) {
+		if f.Name == "heal" {
+			healSet = true
+		}
 		if f.Name == "resume" {
 			resumeSet = true
 		}
 	})
+	if healSet && (heal == "" || stack || again || below || abort || hotfix != "" || title != "" || resumeSet || wait.Timeout != 0) {
+		return errors.New("use land -heal TOP with only -ref, -dry-run or -no-wait")
+	}
 	if resumeSet && (!stack || resume <= 0 || preview || abort || wait.NoWait || title != "") {
 		return errors.New("use land --stack --resume PR with a positive PR number and optionally -ref or -wait")
 	}
@@ -44,7 +51,7 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if len(answers) > 0 && hotfix == "" {
 		return errors.New("-answer is for a hotfix, with -hotfix and its stage")
 	}
-	if (preview || abort) && !stack || preview && abort {
+	if (preview || abort) && !stack && !healSet || preview && abort {
 		return errors.New("use --dry-run or --abort with land --stack")
 	}
 	if err := validateWait(wait); err != nil {
@@ -61,6 +68,9 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		return err
 	}
 	t.NewsFrom(os.Getenv(engine.PageVariable), os.Getenv(engine.NewsTokenVariable))
+	if healSet {
+		return t.HealStack(ctx, repo.ref, heal, preview)
+	}
 	if resumeSet {
 		return t.ResumeStack(ctx, repo.ref, resume, *wait)
 	}
