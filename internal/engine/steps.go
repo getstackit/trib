@@ -136,7 +136,8 @@ func (r Repo) steps() (steps, error) {
 
 // id tells the checks of one attempt to commit from those of another.
 func (s *staged) id(clean bool) string {
-	sum := sha256.Sum256(fmt.Appendf(nil, "%s %s %s %t %v", s.tree, s.head, s.stage.Name, clean, s.stage.Checks))
+	data := fmt.Appendf(nil, "%s %s %s %t %v", s.tree, s.head, s.stage.Name, clean, s.stage.Checks)
+	sum := sha256.Sum256(append(data, s.private...))
 	return fmt.Sprintf("%x", sum[:8])
 }
 
@@ -267,6 +268,9 @@ func (t *Trib) CommitInSteps(ctx context.Context, opts CommitOptions, gitArgs []
 	s, err := t.staging(opts)
 	if err != nil {
 		return err
+	}
+	if s.private != "" {
+		opts.Target, opts.Shadow = "", false
 	}
 	at, err := t.repo.steps()
 	if err != nil {

@@ -204,3 +204,41 @@ func TestCommitProgressOutcomes(t *testing.T) {
 		t.Fatalf("legacy failure: %v, %v", entry, err)
 	}
 }
+
+func TestPrivateChecksChangeOutsideTheIndex(t *testing.T) {
+	f := newFixture(t)
+	f.git("rm", "trib.yaml")
+	f.git("commit", "-qm", "No shared checks")
+	f.write("file", "staged")
+	path, err := f.repo.ownFile("trib.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	draft := func(command string) *staged {
+		t.Helper()
+		text := "checks:\n  mine: " + command + "\nstages:\n  - {name: fast, checks: [mine]}\n"
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := f.staging(CommitOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	before := draft("exit 0")
+	after := draft("test ! -e file")
+	if before.id(false) == after.id(false) {
+		t.Fatal("would reuse the first check's result")
+	}
+	if err := f.commitStaged(before, nil, []string{"-m", "changed"}); err == nil || !strings.Contains(err.Error(), "private checks changed") {
+		t.Fatalf("commit with old checks: %v", err)
+	}
+	err = f.Commit(t.Context(), CommitOptions{}, []string{"-m", "changed"})
+	if !errors.Is(err, ErrChecksFailed) || !strings.Contains(f.out.String(), "passes without your change") {
+		t.Fatalf("comparison with HEAD: %v\n%s", err, f.out)
+	}
+}

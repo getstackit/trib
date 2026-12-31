@@ -50,10 +50,36 @@ type staged struct {
 	preview    string // final tree calculated during conflict warnings
 	predict    string // one check enabled in this clone
 	config     *Config
+	private    string // contents of the clone's config, outside the staged tree
 	stage      Stage
 	skip       []string
 	why        string
 	target     string // the branch that it is for, if known
+}
+
+// Only staged checks can fall back to a private draft. A broken project
+// file is an error, and the watcher always reads the committed file.
+func (r Repo) stagedConfig(tree string) (*Config, string, error) {
+	project, err := r.config(tree)
+	if !errors.Is(err, errNoConfig) {
+		return project, "", err
+	}
+	path, pathErr := r.ownFile(cfg.File)
+	if pathErr != nil {
+		return nil, "", pathErr
+	}
+	data, readErr := os.ReadFile(path)
+	if os.IsNotExist(readErr) {
+		return nil, "", fmt.Errorf("%w, or try trib init -local for private checks", err)
+	}
+	if readErr != nil {
+		return nil, "", readErr
+	}
+	private, parseErr := cfg.Parse(data)
+	if parseErr != nil {
+		return nil, "", fmt.Errorf("%s: %w", path, parseErr)
+	}
+	return private, string(data), nil
 }
 
 func (t *Trib) staging(opts CommitOptions) (*staged, error) {
@@ -79,7 +105,7 @@ func (t *Trib) staging(opts CommitOptions) (*staged, error) {
 			return nil, errors.New("nothing staged to commit")
 		}
 	}
-	config, err := t.repo.config(tree)
+	config, private, err := t.repo.stagedConfig(tree)
 	if err != nil {
 		return nil, err
 	}
@@ -103,12 +129,20 @@ func (t *Trib) staging(opts CommitOptions) (*staged, error) {
 	stage.Checks = slices.DeleteFunc(slices.Clone(stage.Checks), func(c string) bool {
 		return slices.Contains(skip, c) || len(opts.Only) > 0 && !slices.Contains(opts.Only, c)
 	})
-	for _, name := range opts.Only {
+	if private != "" {
+		opts.Target = ""
+	}
+	for _, name := range stage.Checks {
 		if worker := config.Checks[name].RunsOn; worker != "" {
-			return nil, fmt.Errorf("%s runs on %s at landing", name, worker)
+			if private != "" {
+				return nil, fmt.Errorf("%s needs a worker, so it can't run as a private check", name)
+			}
+			if len(opts.Only) > 0 {
+				return nil, fmt.Errorf("%s runs on %s at landing", name, worker)
+			}
 		}
 	}
-	return &staged{tree: tree, head: head, config: config, stage: stage, skip: skip, why: why, target: opts.Target}, nil
+	return &staged{tree: tree, head: head, config: config, private: private, stage: stage, skip: skip, why: why, target: opts.Target}, nil
 }
 
 // Commit runs a stage's checks against the staged files and, if they pass,
@@ -204,9 +238,13 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	t.live = &reporter{wake: make(chan struct{}, 1)}
 	t.live.open(t.repo, stage.Name, false)
 	// Checks whose files haven't changed since they last passed have nothing to add.
-	found, timings, err := t.evidenceBeyond(s.head, cmp.Or(s.target, "main"))
-	if err != nil {
-		return nil, err
+	var found passes
+	var timings []Timing
+	if s.private == "" {
+		found, timings, err = t.evidenceBeyond(s.head, cmp.Or(s.target, "main"))
+		if err != nil {
+			return nil, err
+		}
 	}
 	checks, err := t.planChecks(s.config, stage, candidate, found)
 	if err != nil {
@@ -219,6 +257,9 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 		}
 	}
 	run := checkRun{Trib: t, persist: true, onFailure: onFailure, base: s.head}
+	if s.private != "" {
+		run.private = s.config
+	}
 	var trial predictedCheck
 	if s.predict != "" {
 		trial.watch(ctx, &run, s, found, timings)
@@ -230,7 +271,7 @@ func (engine *Trib) checkStaged(ctx context.Context, s *staged, out io.Writer, o
 	}
 	if f, ok := errors.AsType[*failure](err); ok {
 		t.excuse(s, f)
-	} else if u := untold(err); u != nil {
+	} else if u := untold(err); u != nil && s.private == "" {
 		return nil, fmt.Errorf("%w\nnothing was committed, and nothing says that your change is wrong. Run the same command again once that is over, or commit with git commit, and trib land has the checks run elsewhere", u)
 	}
 	return trailers, err
@@ -248,6 +289,16 @@ func (t *Trib) commitStaged(s *staged, trailers, gitArgs []string) error {
 		return errors.New("staged files changed while the checks ran, so nothing was committed")
 	}
 	args := append([]string{"commit"}, gitArgs...)
+	if s.private != "" {
+		_, current, err := t.repo.stagedConfig(s.tree)
+		if err != nil {
+			return err
+		}
+		if current != s.private {
+			return errors.New("private checks changed while they ran, so nothing was committed. Run trib commit again")
+		}
+		return t.gitCommit(s.tree, args)
+	}
 	if len(s.skip) > 0 {
 		args = append(args, "--trailer", skipTrailer+": "+strings.Join(s.skip, ", "), "--trailer", reasonTrailer+": "+s.why)
 	}
@@ -261,8 +312,12 @@ func (t *Trib) commitStaged(s *staged, trailers, gitArgs []string) error {
 			args = append(args, "--trailer", tr)
 		}
 	}
+	return t.gitCommit(s.tree, args)
+}
+
+func (t *Trib) gitCommit(tree string, args []string) error {
 	// The guard can skip its own checks without suppressing other Git hooks.
-	summary, err := t.repo.commands().RunEnv(context.Background(), []string{"TRIB_COMMIT_TREE=" + s.tree}, "", args...)
+	summary, err := t.repo.commands().RunEnv(context.Background(), []string{"TRIB_COMMIT_TREE=" + tree}, "", args...)
 	if err != nil {
 		return err
 	}

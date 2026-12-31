@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -257,13 +258,15 @@ func (r Repo) pushTag(ctx context.Context, name, commit, old string) error {
 	return r.commands().Push(ctx, remoteName, tx)
 }
 
+var errNoConfig = errors.New("there is no " + config.File)
+
 func (r Repo) config(tree string) (*Config, error) {
 	data, err := r.git("cat-file", "blob", tree+":"+config.File)
 	if err != nil {
 		// A project that was just added to a watcher has none yet, which is no fault of git.
 		if has, lsErr := r.git("ls-tree", "--full-tree", "--name-only", tree, "--", config.File); lsErr == nil && has == "" {
-			return nil, fmt.Errorf("there is no %s in %s, so trib can't check or land anything: add one, trib init drafts it",
-				config.File, strings.TrimPrefix(tree, "refs/remotes/"))
+			return nil, fmt.Errorf("%w in %s, so trib can't check or land anything: add one, trib init drafts it",
+				errNoConfig, strings.TrimPrefix(tree, "refs/remotes/"))
 		}
 		return nil, fmt.Errorf("reading %s: %w", config.File, err)
 	}
