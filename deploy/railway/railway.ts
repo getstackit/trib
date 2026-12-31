@@ -7,24 +7,23 @@ export default defineRailway(() => {
   const data = volume("trib-data");
   const host = service("Host", {
     source: image(`ghcr.io/getstackit/trib:${version}`),
-    start: "tini -- trib-start host",
+    // Railway omits literal variable values when generating a template.
+    start: "tini -s -- trib-start host -workers :7338",
+    deploy: { drainingSeconds: 35 },
     replicas: 1,
     healthcheck: "/health",
     volumeMounts: { "/data": data },
     env: {
-      PORT: "8080",
       TRIB_PASSWORD: { generator: "${{secret(40)}}" },
       TRIB_WORK_PASSWORD: { generator: "${{secret(40)}}" },
-      TRIB_WORKERS: ":7338",
-      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "35",
     },
   });
   const worker = service("Worker", {
     source: image(`ghcr.io/getstackit/trib-worker:${version}`),
+    start: "tini -s -- trib-start work -most 2",
     env: {
       TRIB_WATCHER: "http://${{Host.RAILWAY_PRIVATE_DOMAIN}}:7338",
       TRIB_WORK_PASSWORD: host.env.TRIB_WORK_PASSWORD,
-      TRIB_MOST: "2",
     },
   });
   return project("TRIB", { resources: [host, worker, data] });
