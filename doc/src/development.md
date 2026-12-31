@@ -1,46 +1,46 @@
 # Developing TRIB
 
-[AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) has the workflow, for people and agents.
+See [AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) for the workflow.
 
 ## Setting up
 
-Install [mise](https://mise.jdx.dev) and run `mise trust` and `mise install` in the checkout. In a cloud container that can't download
-mise, run `script/cloud-setup`.
+Install [mise](https://mise.jdx.dev), then run `mise trust` and `mise install`. In cloud containers without access to mise, run `script/cloud-setup`.
 
-Use `script/trib` in place of `trib`. It needs Python 3, and builds the last version that passed, so a broken change can't approve itself.
-If it can't find that, run `git fetch origin tag confidence/fast --force`.
+Use `script/trib` (Python 3) to run the last passing version. If missing, run `git fetch origin tag confidence/fast --force`.
 
-`mise tasks` lists all tasks. The ones you need most:
-
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
+| `mise tasks` | List tasks |
 | `mise run check` | Check your working tree |
-| `mise run lint:changed` | Lint what changed since `origin/main` |
-| `mise run test:engine:2` | Run one of the four parts of the engine tests |
-| `script/profile-engine` | Time all four together, and show the longest tests |
-| `mise run soak` | Run simulations for 75 seconds |
+| `mise run lint:changed` | Lint changes since `origin/main` |
+| `mise run test:engine:2` | Run engine shard 2 of 4 |
+| `script/profile-engine` | Time all shards and identify slow tests |
+| `mise run soak` | Simulate for 75 seconds |
 
-| Folder | What is in it |
+| Folder | Contents |
 | --- | --- |
-| `internal/cli` | The commands |
-| `internal/engine` | Checking, landing and the state of a repository |
-| `internal/server` | The web server |
-| `internal/ui` | The page in `web`, the list of projects in `host`, forms in `templates` |
+| `internal/cli` | Commands |
+| `internal/engine` | Checks, landing and repository state |
+| `internal/server` | Web server |
+| `internal/ui` | Dashboard in `web`, projects in `host`, forms in `templates` |
 | `doc` | [This site](https://github.com/getstackit/trib/blob/main/doc/README.md) |
 
-If Go's build cache gets too large, `git config --local trib.goCacheGiB 15` has `script/trib` trim it. That also affects other projects that
-use the cache.
+To trim Go's shared build cache, run `git config --local trib.goCacheGiB 15`. This affects all projects sharing it.
 
 If you suspect the code that reads Git's files without starting Git, compare with `TRIB_DIRECT_READS=off trib status`.
 
+## Checking worker pool locks
+
+Run `mise run proof` after changing the worker pool. It checks the production engine for calls that need the pool lock
+and access to fields guarded by it. The pilot is optional. To exercise callers in tests too, run
+`go test -tags proofcheck ./internal/engine`. Review any new assumptions with `go tool proofreport ./internal/engine`.
+
 ## Changing how the page looks
 
-`trib serve` shows each part of the page with made-up data at `/components/`, and the whole page at
-`/components/whole.html?state=busy`. The page of `trib host` is at `/page/components/projects.html?state=busy`. Look at what you
-changed there in light, dark and at phone width.
+`trib serve` previews components at `/components/`, the dashboard at `/components/whole.html?state=busy` and the project list at
+`/page/components/projects.html?state=busy`. Check light and dark modes and phone widths. Append `?check` to see rule violations.
 
-`script/trib check page` runs the page's tests on what is staged, and `script/trib commit` reuses that. `node --test
-internal/ui/test/*.test.mjs` is quicker, for what the page works out. Add `?check` to an address to see what breaks a rule there.
+Run `script/trib check page` on staged changes for a reusable pass. For quick JavaScript tests, run `node --test internal/ui/test/*.test.mjs`.
 
 | To add | Put it in |
 | --- | --- |
