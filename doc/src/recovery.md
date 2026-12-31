@@ -26,7 +26,26 @@ HANDED BACK: 97a3c1d2 add a report (Ann), from add-a-report
 Without `-only` it covers everything that is broken now. `-json` is for tools: `breaks` is empty if all is well. On the page,
 the same is under **Handed back**.
 
+To hand a failure to an agent, use `trib explain -compact -only add-a-report`. It prints a JSON array, empty if nothing
+matches. Each object has `version: 1` and fits in 2 KiB. Match returned work by `request`, since the same commit can come back
+twice. `owner`, `agent` and `session` identify who made it when known. If `truncated` is true, use `-json` in place of
+`-compact` for the full account. Review reproduction commands before running them.
+
 [![TestStock got 3 instead of 4 on stock/api. A separate branch conflicts in checkout/basket.go.](assets/demos/failure.png)](assets/demos/failure.png)
+
+## Sharing repairs
+
+Run `trib failures` to see who is fixing work that came back. Each handover gets its own claim. The submitter has the
+first 30 minutes, identified by agent and session if known, otherwise by person or Git name. Use a distinct `-by` name
+if you share a login. Claims are public and rely on everyone using their own name and keeping their clocks in sync.
+
+- `trib claim -next` takes one available check failure or merge conflict. Exit 1 means there was no match.
+- `trib claim -for 1h feature/login` takes a particular repair or renews your claim for up to 24 hours.
+- `trib release feature/login` lets someone else take it now. Use the same `-by` name if you gave one.
+
+Add `-json` for the request and its `repair` fields. Check the request ID before starting a fix. After a network error,
+look at `trib failures` again before making changes. Expiry leaves all work in place. A claim coordinates who investigates.
+It grants no permission to rewrite a branch or skip review. Hand a fix over with `trib land` as usual.
 
 ## A check broke on main
 

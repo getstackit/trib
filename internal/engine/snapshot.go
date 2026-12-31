@@ -157,6 +157,11 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		if s.Queue, err = t.repo.queueDetails(branch, head); err != nil {
 			return nil, err
 		}
+		// Repair coordination is optional. A damaged claim report must never
+		// prevent the watcher from inspecting the queue or publishing status.
+		if err := t.repo.repairs(branch, s.Queue, s.Taken); err != nil {
+			s.Queue.repairs = nil
+		}
 		if lines, err = t.hotfixLines(ref, config, s.Queue); err != nil {
 			return nil, err
 		}

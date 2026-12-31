@@ -156,7 +156,7 @@ repair it in the same batch. `trib status` shows dependencies. After a rewrite, 
 ### Restacking after a failure
 
 If a parent comes back, fix it, restack and hand over what changed. With `stacks: stackit`, Stackit and
-`trib-stacks-stackit` installed, commit the fix on the parent and **before pushing** run:
+`trib-stacks-stackit` installed, commit the fix on the parent and run these **before pushing**.
 
 ```sh
 trib land -heal top -dry-run
@@ -165,7 +165,8 @@ trib land -heal top
 
 Replace `top` with the highest child. This rewrites that chain locally and on origin and requeues it together.
 Only use it for branches you handed over from the same Git identity and agent session. Leave the children unchanged
-and unchecked out. Resolve conflicts by hand. Get fresh approvals where required.
+and out of other worktrees. Wait for anyone who [claimed a repair](recovery.md) to release it.
+Resolve conflicts by hand. Get fresh approvals where required.
 
 ### Landing a stack together
 
