@@ -19,6 +19,7 @@ type simulationTrace struct {
 	Seed    uint64
 	Initial string
 	Pushes  []tracePush
+	Reuse   []reuseTrace
 }
 
 type tracePush struct {
@@ -119,7 +120,10 @@ func TestSimulationLandingTrace(t *testing.T) {
 		}
 		traces = append(traces, tr)
 	}
-	data, err := json.Marshal(traces)
+	data, err := json.Marshal(struct {
+		Simulations []simulationTrace
+		Requests    []reuseTrace
+	}{traces, requestReuse(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

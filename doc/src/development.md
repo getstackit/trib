@@ -92,7 +92,8 @@ with the expected invariant in `Landing.mutations`. Map actions to Go beside the
 TLC exhausts bounded models. Soak's `formal-conformance` runs `script/formal --trace` on five two-client simulations
 (16 with `--stage nightly`). TLC matches successful pushes against Landing and each landing with ownership claims
 against Takeover, inferring local steps. It must reject corrupted traces. Replay a failure with the printed command,
-such as `script/formal --trace --seed 3`.
+such as `script/formal --trace --seed 3`. Evidence replay checks commit-backed stage skips and a two-clone request
+through disproof, restart and a fresh pass. Match a failing `index` to the printed observation.
 
 Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
 soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final

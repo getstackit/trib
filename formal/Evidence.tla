@@ -30,10 +30,11 @@ Deliver ==
 Rebatch ==
     /\ target = Original /\ target' \in Targets
     /\ UNCHANGED <<source,on,anywhere,worker,proof,plan,muted,clean,blocked,due,outcome>>
-Restart ==
-    /\ worker = "linux" /\ worker' = "mac" /\ plan' = "none"
+RestartOn(place) ==
+    /\ worker = "linux" /\ worker' = place /\ plan' = "none"
     /\ proof' = IF source = "preview" THEN "lost" ELSE proof
     /\ UNCHANGED <<source,on,anywhere,target,muted,clean,blocked,due,outcome>>
+Restart == RestartOn("mac")
 Expire ==
     /\ muted = TRUE /\ muted' = FALSE
     /\ UNCHANGED <<source,on,anywhere,worker,target,proof,plan,clean,blocked,due,outcome>>
