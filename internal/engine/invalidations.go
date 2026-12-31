@@ -74,6 +74,7 @@ func evidenceReport(repo Repo, stage string, events *recorder) (Report, bool, er
 // opening the stage. Consult the log again only after such a replay.
 // A failure discovered here is binding even if our local checks passed.
 func (r *reporter) refreshDisproofs(repo Repo) {
+	constrain.Holds(func() *sync.Mutex { return &r.mu })
 	if r.unreadable || r.events == nil || r.events.log.writer == nil {
 		return
 	}

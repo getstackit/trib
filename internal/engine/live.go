@@ -117,6 +117,7 @@ func _() {
 	constrain.GuardedBy(&r.stage, &r.mu)
 	constrain.GuardedBy(&r.shared, &r.mu)
 	constrain.GuardedBy(&r.report, &r.mu)
+	constrain.GuardedBy(&r.replayed, &r.mu)
 	constrain.GuardedBy(&r.migrate, &r.mu)
 	constrain.GuardedBy(&r.unreadable, &r.mu)
 }
