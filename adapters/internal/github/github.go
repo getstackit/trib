@@ -241,7 +241,7 @@ func (r Repo) Send(ctx context.Context, method, path string, what, into any) err
 		return err
 	}
 	if body = bytes.TrimSpace(body); len(body) == 0 || bytes.Equal(body, []byte("null")) {
-		return fmt.Errorf("missing JSON in GitHub's answer to %s %s", method, path)
+		return errors.New("missing JSON in GitHub's answer")
 	}
 	if err := json.Unmarshal(body, into); err != nil {
 		return fmt.Errorf("reading what GitHub answered: %w", err)

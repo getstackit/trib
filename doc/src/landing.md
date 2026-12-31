@@ -191,8 +191,7 @@ clone for that preparation. To stop an existing request from another submission,
 
 ## Asking for a person's approval
 
-By default any branch that somebody hands over can land. With an adapter for your forge, trib holds work until a person approved
-its pull request:
+Use a [forge adapter](adapters.md#forge) to require pull request approval. GitHub needs a login.
 
 ```yaml
 adapters:
@@ -200,19 +199,13 @@ adapters:
 approval: [deploy, "db/migrations"]   # optional
 ```
 
-The [adapter](adapters.md#forge) needs a login for GitHub. This then holds:
+- **An open pull request needs approval** for its current commits. Get another approval after each push, even for a merge from main.
+- **Work without a pull request can land** unless it changes `trib.yaml` or a path in `approval` on main. `["**"]` covers every path.
+- **Closing a pull request stops its work** and anything based on its commits until it reopens.
+- **Stacked work needs the approvals below it.** A stacked pull request must target main before landing.
+- **If trib can't reach GitHub,** newer work waits. If you can't replace the token soon, remove `forge` from `trib.yaml` with a push to main.
 
-- **An open pull request needs an approval**, for exactly the commits that land. New commits need another one,
-  also if they only merge main in.
-- **Work without a pull request just lands**, unless it changes a file in `approval` or `trib.yaml` itself. `["**"]` means
-  everything. The list on main counts, not the one on the branch.
-- **Closing a pull request stops the work**, also what includes its commits, until it is reopened.
-- **Work on top of another pull request** waits for that approval too. A stacked pull request has to go into main by the time it
-  lands.
-- **If trib can't reach GitHub,** newer work waits. If the token can't be replaced soon, take `forge` out of `trib.yaml` with a
-  push to main, since that change would wait in the queue too.
-
-For other rules, such as two people or a certain team, use the [hook `risk`](hooks.md#saying-how-risky-work-is).
+Use the [hook `risk`](hooks.md#saying-how-risky-work-is) for rules such as two approvers or a specific team.
 
 [![TRIB shows the four search branches and the two changes waiting on review #32](assets/demos/review.png)](assets/demos/review.png)
 
@@ -224,30 +217,30 @@ Trib-Pull: 32 by=kim approved=ann url=https://github.com/acme/shop/pull/32
 
 ### Submitting from GitHub
 
-An approval alone doesn't hand work over. Somebody runs `trib land`, or writes a comment on the pull request:
+Run `trib land` or submit with a pull request comment.
 
 | Comment | What it does |
 |---|---|
-| `/trib land` | Approves these commits and queues them. The author can say it too |
-| `/trib cancel` | Takes the work out of the queue, whoever queued it |
-| `/trib retry` | Queues the same commits again after they were handed back |
+| `/trib land` | Approves and queues these commits, even when the author asks |
+| `/trib cancel` | Withdraws any submission of the work |
+| `/trib retry` | Requeues the commits that were handed back |
 
-Only people who can push count. `@trib-bot land` works as well, but notifies whoever has that name on GitHub. Set
-`TRIB_ADAPTER_GITHUB_BOT` on the watcher to use a name of your own.
+After a push, wait for the watcher to see the commit before commenting to land or retry. A GitHub review of the commit also works.
 
-To have the watcher queue approved pull requests by itself, set `TRIB_ADAPTER_GITHUB_SUBMIT` there to `approved`, or to `label` for
-those with the label `trib:land`. This goes for every project of that watcher, and for pull requests from the same repository
-into the landing branch that aren't drafts or in a GitHub stack.
+Only people who can push count. `@trib-bot land` also works and notifies that GitHub account. Set `TRIB_ADAPTER_GITHUB_BOT` on the watcher to change the name.
 
-If approved work isn't queued, `trib status` and the page say why.
+Set `TRIB_ADAPTER_GITHUB_SUBMIT` on the watcher to `approved` for automatic submission, or to `label` to require `trib:land`. This applies
+to every project on that watcher and covers approved, non-draft pull requests from the same repository into the landing branch outside GitHub stacks.
+
+Use `trib status` or the page to see why approved work is still waiting to be queued.
 
 ### Showing it on GitHub
 
-`trib watch -land -forge-status https://your-dashboard.example` puts a check called `trib` on each pull request, which says where it
-stands. In the image, set `TRIB_FORGE_STATUS`. Everybody who sees the repository sees that address.
+Run `trib watch -land -forge-status https://your-dashboard.example` to show a `trib` check on each pull request. Set `TRIB_FORGE_STATUS`
+in the image. Anyone who can see the repository sees the address.
 
-It needs a GitHub App with write access to `checks`, or a login that may write commit statuses. It is only green once the work has
-landed, so a rule on `main` that requires it needs an exception for trib's own push.
+Use a GitHub App that can write `checks` or a login that can write commit statuses. The check goes green after landing. If `main` requires it,
+exempt trib's push.
 
 ## Tuning the queue
 

@@ -158,14 +158,16 @@ in place of `branch` and `plan`. Answer with the plan that it was made with, eve
 - **`closed`** can have the newest pull request of branches without an open one, with its `head`, when it `ended`, and whether it was
   `merged`. trib doesn't land that `head` unless it was.
 
-**To have the forge queue work,** which a project should have to opt into, use these on an open pull request of the same repository. Only
-count people who may change it:
+When a project opts in, use these on open pull requests from its repository. Count only people who may change it.
 
 | Field | When to give it |
 |---|---|
 | `submit` | `true` to queue exactly this `head` once it is approved. Leaving it out later withdraws it |
 | `cancelled` | When somebody last asked to take it out. Leave out `submit` until somebody approves it or asks again after that |
-| `again` | When somebody last asked to land or retry it. trib then tries a `head` that it handed back once more |
+| `again` | Last request to land or retry `head` if trib handed it back |
+
+Match land and retry commands to `head`. For time-only commands, look up the branch in `observed`. Require a matching `commit` and a time
+from `since` through `observed_at`.
 
 ### News from the forge
 
