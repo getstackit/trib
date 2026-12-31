@@ -52,7 +52,7 @@ const (
 
 func TestDeploy(t *testing.T) {
 	runs := func(status, conclusion string) string {
-		data, _ := json.Marshal(map[string]any{"workflow_runs": []map[string]string{{"name": "Release", "status": status, "conclusion": conclusion, "html_url": "https://x/run"}}})
+		data, _ := json.Marshal(map[string]any{"workflow_runs": []map[string]string{{"head_sha": "c1", "name": "Release", "status": status, "conclusion": conclusion, "html_url": "https://x/run"}}})
 		return string(data)
 	}
 	for name, c := range map[string]struct {
@@ -122,7 +122,7 @@ func TestStableRelease(t *testing.T) {
 }
 
 func TestStableWaitsForDistribution(t *testing.T) {
-	for _, runs := range []string{"forbidden", "{}", `{"workflow_runs":[{"name":"Release","status":"in_progress"}]}`} {
+	for _, runs := range []string{"forbidden", "{}", `{"workflow_runs":[{"head_sha":"c1","name":"Release","status":"in_progress"}]}`} {
 		_, repo := start(t, map[string]string{"/git/ref/tags/v1.4.0": ours, "/git/tags/tag1": peeled, "/releases/tags/v1.4.0": out, "/actions/runs": runs})
 		got, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": "1.4.0"}})
 		if err != nil || got.State != adapter.Deploying {
@@ -135,7 +135,7 @@ func TestWorkflowProgress(t *testing.T) {
 	const base = "/actions/runs"
 	answers := map[string]string{
 		"/git/ref/tags/v1.4.0": ours, "/git/tags/tag1": peeled,
-		base: `{"workflow_runs":[{"id":12,"name":"Publish","status":"in_progress","html_url":"https://example/run"}]}`,
+		base: `{"workflow_runs":[{"head_sha":"c1","id":12,"name":"Publish","status":"in_progress","html_url":"https://example/run"}]}`,
 		base + "/12/jobs": `{"jobs":[
 			{"name":"Build","status":"completed","conclusion":"success","started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:00:20Z"},
 			{"name":"Linux","status":"in_progress","html_url":"https://example/linux","steps":[{"name":"Setup","status":"completed"},{"name":"Install","status":"in_progress"}]},
@@ -158,15 +158,50 @@ func TestWorkflowProgress(t *testing.T) {
 	if a = ask(); a.State != adapter.Deploying || !strings.Contains(a.Why, "Publish") || len(a.Jobs) != 0 {
 		t.Fatal(a)
 	}
-	answers[base] = `{"workflow_runs":[{"id":12,"name":"Publish","status":"completed","conclusion":"failure","html_url":"https://example/run"}]}`
+	answers[base] = `{"workflow_runs":[{"head_sha":"c1","id":12,"name":"Publish","status":"completed","conclusion":"failure","html_url":"https://example/run"}]}`
 	answers[base+"/12/jobs"] = `{"jobs":[{"name":"Mac","status":"completed","conclusion":"failure","steps":[{"name":"Install","conclusion":"failure"}]}]}`
 	if a = ask(); a.State != adapter.Failed || !strings.Contains(a.Why, "Mac / Install") || len(a.Jobs) != 1 || a.Jobs[0].State != "failed" {
 		t.Fatal(a)
 	}
-	answers[base] = `{"workflow_runs":[{"id":12,"name":"Publish","status":"completed","conclusion":"success"}]}`
+	answers[base] = `{"workflow_runs":[{"head_sha":"c1","id":12,"name":"Publish","status":"completed","conclusion":"success"}]}`
 	answers[base+"/12/jobs"] = `{"jobs":[{"name":"Mac","status":"completed","conclusion":"success"}]}`
 	answers["/releases/tags/v1.4.0"] = out
 	if a = ask(); a.State != adapter.Deployed || a.URL != "https://x/v1.4.0" || len(a.Jobs) != 1 || a.Jobs[0].State != "passed" {
 		t.Fatal(a)
+	}
+}
+
+func TestLatestVersionBeforeTagging(t *testing.T) {
+	for _, last := range []string{"2.0.0", "1.4.0", "unversioned", ""} {
+		h, repo := start(t, map[string]string{"/releases/latest": `{"tag_name":"` + last + `"}`, "/actions/runs": "{}"})
+		a, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": "1.4.0"}})
+		if err != nil || a.State != adapter.Failed || len(h.sent) != 0 {
+			t.Fatalf("latest %q: %+v, %v, sent %v", last, a, err, h.sent)
+		}
+	}
+	for _, last := range []string{"", "1.3.0"} {
+		answers := map[string]string{"/actions/runs": "{}"}
+		if last != "" {
+			answers["/releases/latest"] = `{"tag_name":"` + last + `"}`
+		}
+		h, repo := start(t, answers)
+		a, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": "1.4.0"}})
+		if err != nil || a.State != adapter.Deploying || len(h.sent) != 2 {
+			t.Fatalf("latest %q: %+v, %v, sent %v", last, a, err, h.sent)
+		}
+	}
+}
+
+func TestDistributionMatchesReleaseCommit(t *testing.T) {
+	for _, tc := range []struct{ runs, want string }{
+		{`{"head_sha":"other","status":"completed","conclusion":"success"}`, adapter.Deploying},
+		{`{"status":"completed","conclusion":"success"}`, adapter.Deploying},
+		{`{"head_sha":"other","status":"completed","conclusion":"failure"},{"head_sha":"c1","status":"completed","conclusion":"success"}`, adapter.Deployed},
+	} {
+		_, repo := start(t, map[string]string{"/git/ref/tags/v1.4.0": ours, "/git/tags/tag1": peeled, "/releases/tags/v1.4.0": out, "/actions/runs": `{"workflow_runs":[` + tc.runs + `]}`})
+		got, err := deploy(t.Context(), repo, adapter.DeployRequest{Commit: "c1", With: map[string]string{"stable_version": "1.4.0"}})
+		if err != nil || got.State != tc.want {
+			t.Fatalf("%s: %+v, %v", tc.runs, got, err)
+		}
 	}
 }
