@@ -159,8 +159,8 @@ Add `--duration 1m --seed 2` for a shorter run. It runs code from those commits,
 ## Releasing trib
 
 1. Put what people have to know before they update in `RELEASES.md`, under a heading such as `## 0.3.0`.
-2. `trib promote release` says whether the commit in production can be released. It must have landed work that it had to check itself, so
-   that can wait on a quiet day.
+2. `trib promote release` says whether the commit in production can be released. Wait until the production watcher lands work it had to
+   check itself. That counts for a newer candidate too if only ignored files changed.
 3. On the page, open **Releases**, choose **Review release** and enter the version. That tags the commit, and GitHub builds the
    images, the binaries and the Homebrew formula. trib then checks the downloads.
 4. If a job fails, run it again on GitHub, and then promote the same version and commit once more. **Never move the tag.**
