@@ -21,7 +21,7 @@ var answers = map[string]string{
   {"number": 9, "title": "Fork", "head": {"ref": "work", "repo": {"full_name": "someone/fork"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
   {"number": 8, "title": "Elsewhere", "head": {"ref": "work", "repo": {"full_name": "o/r"}}, "base": {"ref": "release", "repo": {"full_name": "o/r"}}},
   {"number": 7, "title": "Work", "html_url": "https://github.com/o/r/pull/7", "user": {"login": "ann", "type": "User"},
-   "head": {"ref": "work", "repo": {"full_name": "o/r"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
+   "head": {"ref": "work", "sha":"c7", "repo": {"full_name": "o/r"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
   {"number": 6, "title": "Mine", "draft": true, "user": {"login": "ann", "type": "User"},
    "head": {"ref": "mine", "sha":"c5", "repo": {"full_name": "o/r"}}, "base": {"ref": "work", "repo": {"full_name": "o/r"}}}
 ]`,
@@ -70,7 +70,7 @@ func TestPulls(t *testing.T) {
 	}
 	want := adapter.PullsAnswer{Pulls: []adapter.Pull{
 		{Head: "c5", Branch: "mine", Into: "work", Number: 6, Title: "Mine", Author: "ann", Draft: true, Reviews: []adapter.Review{{By: "ann", Says: "approved", Commit: "c5"}}},
-		{Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Author: "ann", Reviews: []adapter.Review{
+		{Head: "c7", Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Author: "ann", Reviews: []adapter.Review{
 			{By: "bo", Says: "approved", Commit: "c2"}, {By: "ann", Says: "approved", Time: time.Date(2026, 12, 23, 21, 58, 13, 0, time.UTC)}}},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -165,6 +165,7 @@ func TestApproves(t *testing.T) {
 		"/approve": true, "/approve\nthanks": true, "/Approved": true, "approve": true, "Approved!\r\n": true, " approved ": true,
 		"": false, "not approved yet": false, "approved once the tests pass": false, "approved?": false,
 		"> approved\n\nwhy?": false, "please /approve": false, "/approver": false, "unapproved": false, "disapprove": false,
+		"<!--\n/approve\n-->": false, "    /approve": false, "\tapproved": false,
 	} {
 		if got := approves(text); got != want {
 			t.Errorf("%q: got %v", text, got)

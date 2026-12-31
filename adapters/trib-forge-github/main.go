@@ -22,6 +22,8 @@ import (
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/adapters/internal/github"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 // atOnce is how many requests to GitHub run at the same time.
@@ -50,13 +52,23 @@ type comment struct {
 // the button, which would leave a person whose agents work under their own name without
 // any way to approve. Without the slash there can't be anything else in the text, because
 // "approved once the tests pass" isn't an approval.
-func approves(text string) bool {
-	words := strings.Fields(strings.ToLower(text))
+func approves(body string) bool {
+	words := strings.Fields(body)
 	if len(words) == 0 {
 		return false
 	}
-	word := strings.TrimRight(words[0], ".!")
-	return word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
+	word := strings.TrimRight(strings.ToLower(words[0]), ".!")
+	approval := word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
+	if !approval {
+		return false
+	}
+	source := []byte(body)
+	first := commentParser.Parse(text.NewReader(source)).FirstChild()
+	if first == nil || first.Kind() != ast.KindParagraph {
+		return false
+	}
+	plain, ok := first.FirstChild().(*ast.Text)
+	return ok && !plain.IsRaw() && strings.HasPrefix(string(plain.Segment.Value(source)), strings.TrimRight(words[0], ".!"))
 }
 
 func main() { adapter.ForgeWithObstacles(pulls, news, status, obstacles) }
@@ -140,7 +152,7 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		if p.User != nil {
 			author = p.User.Login
 		}
-		asked := whatWasAsked(heard[i], bot, mayPush)
+		asked := whatWasAsked(heard[i], bot, mayPush, p.Head.SHA, req.Observed[p.Head.Ref], req.ObservedAt)
 		submit := mode == "approved" || mode == "label" && slices.ContainsFunc(p.Labels, func(l struct{ Name string }) bool { return l.Name == "trib:land" })
 		submit = (submit || asked.land) && !asked.stop
 		a.Pulls = append(a.Pulls, adapter.Pull{Submit: submit, Cancelled: asked.cancel, Again: asked.again, Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Author: author, Draft: p.Draft, Stacked: p.Stack != nil,

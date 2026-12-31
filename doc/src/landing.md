@@ -231,6 +231,9 @@ An approval alone doesn't hand work over. Somebody runs `trib land`, or writes a
 | `/trib cancel` | Takes the work out of the queue, whoever queued it |
 | `/trib retry` | Queues the same commits again after they were handed back |
 
+After you push, wait for the watcher to see the new commit before commenting to land or retry it. You can also write the command in a
+GitHub review of that commit.
+
 Only people who can push count. `@trib-bot land` works as well, but notifies whoever has that name on GitHub. Set
 `TRIB_ADAPTER_GITHUB_BOT` on the watcher to use a name of your own.
 

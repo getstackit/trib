@@ -31,8 +31,9 @@ type Pulls struct {
 
 // seenWork is what is on a branch, and since when trib knows that.
 type seenWork struct {
-	Commit string    `json:"commit"`
-	Since  time.Time `json:"since"`
+	Commit    string    `json:"commit"`
+	Since     time.Time `json:"since"` // reviews can carry over a handoff with the same tree
+	HeadSince time.Time `json:"head_since,omitzero"`
 }
 
 // Pull is the pull request of a branch, and what trib makes of its reviews.
@@ -97,8 +98,14 @@ func (l *lander) learnPulls(ctx context.Context, config *Config, u *unlanded, re
 		var answer adapter.PullsAnswer
 		var err error
 		if len(u.tips) > 0 {
+			branches := u.branches()
+			observed := make(map[string]adapter.ObservedHead, len(branches))
+			for _, branch := range branches {
+				s := l.seen[branch]
+				observed[branch] = adapter.ObservedHead{Commit: s.Commit, Since: s.HeadSince}
+			}
 			err = l.repo.askAdapter(ctx, "trib-forge-"+name, adapter.PullsRequest{Version: adapter.Version, Ask: "pulls",
-				Remote: remoteName, Target: l.branch, Branches: u.branches()}, &answer)
+				Remote: remoteName, Target: l.branch, Branches: branches, ObservedAt: now, Observed: observed}, &answer)
 		}
 		if ctx.Err() != nil {
 			return nil
@@ -169,6 +176,9 @@ func (l *lander) see(u *unlanded, now time.Time) error {
 	seen := map[string]seenWork{}
 	for branch, tip := range u.tips {
 		s, ok := l.seen[branch]
+		if s.Commit != tip || s.HeadSince.IsZero() {
+			s.HeadSince = now
+		}
 		if ok && s.Commit != tip {
 			same, err := l.repo.sameWork(tip)
 			if err != nil {
