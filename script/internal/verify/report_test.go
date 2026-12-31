@@ -3,6 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"flag"
+	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -70,5 +74,26 @@ func TestSamples(t *testing.T) {
 	}
 	if err := r.samples("cpu: test\n" + strings.Repeat(line, 5)); err != nil || r.CPU != "cpu: test" || len(r.Benchmarks["BenchmarkEvents/replay-2"]) != 5 {
 		t.Fatal(r, err)
+	}
+}
+
+func TestDirectory(t *testing.T) {
+	for _, args := range [][]string{{"out", "--revision", "tip"}, {"--revision", "tip", "out"}, {"--help"}, {"out", "extra"}} {
+		flags := flag.NewFlagSet("run", flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		revision := flags.String("revision", "HEAD", "")
+		dir, err := directory(flags, args)
+		switch {
+		case args[0] == "--help":
+			if !errors.Is(err, flag.ErrHelp) {
+				t.Fatal(err)
+			}
+		case len(args) == 2:
+			if err == nil {
+				t.Fatal("accepted extra argument")
+			}
+		case err != nil || filepath.Base(dir) != "out" || *revision != "tip":
+			t.Fatal(dir, *revision, err)
+		}
 	}
 }

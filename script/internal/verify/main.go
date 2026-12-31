@@ -20,40 +20,58 @@ import (
 
 func main() {
 	log.SetFlags(0)
-	if len(os.Args) < 3 {
-		log.Fatal("usage: script/verify run|review DIRECTORY [flags]")
+	const usage = "usage: script/verify run|review DIRECTORY [flags]"
+	if len(os.Args) < 2 {
+		log.Fatal(usage)
 	}
-	dir, err := filepath.Abs(os.Args[2])
+	command := os.Args[1]
+	if command == "--help" || command == "-h" {
+		fmt.Println(usage)
+		return
+	}
+	flags := flag.NewFlagSet("script/verify "+command, flag.ExitOnError)
+	flags.Usage = func() { fmt.Fprintln(os.Stderr, usage); flags.PrintDefaults() }
+	var run func(string) error
+	switch command {
+	case "run":
+		revision := flags.String("revision", "HEAD", "trusted local commit to execute")
+		baseline := flags.String("git-baseline", "", "trusted local revision for the fixed Git comparison")
+		duration := flags.Duration("duration", 10*time.Minute, "simulation time")
+		today, _ := strconv.ParseUint(time.Now().UTC().Format("20060102")+"000", 10, 64)
+		seed := flags.Uint64("seed", today, "first simulation seed")
+		run = func(dir string) error { return measure(dir, *revision, *baseline, *duration, *seed) }
+	case "review":
+		stage := flags.String("stage", "production", "stage to preview")
+		baseline := flags.String("baseline", "", "earlier report directory")
+		run = func(dir string) error { return preview(dir, *baseline, *stage) }
+	default:
+		log.Fatal(usage)
+	}
+	dir, err := directory(flags, os.Args[2:])
 	if err != nil {
 		log.Fatal(err)
 	}
-	switch os.Args[1] {
-	case "run":
-		revision := flag.String("revision", "HEAD", "trusted local commit to execute")
-		baseline := flag.String("git-baseline", "", "trusted local revision for the fixed Git comparison")
-		duration := flag.Duration("duration", 10*time.Minute, "simulation time")
-		today, _ := strconv.ParseUint(time.Now().UTC().Format("20060102")+"000", 10, 64)
-		seed := flag.Uint64("seed", today, "first simulation seed")
-		parse()
-		err = measure(dir, *revision, *baseline, *duration, *seed)
-	case "review":
-		stage := flag.String("stage", "production", "stage to preview")
-		baseline := flag.String("baseline", "", "earlier report directory")
-		parse()
-		err = preview(dir, *baseline, *stage)
-	default:
-		log.Fatal("expected run or review")
-	}
-	if err != nil {
+	if err := run(dir); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func parse() {
-	flag.CommandLine.Parse(os.Args[3:])
-	if flag.NArg() != 0 {
-		log.Fatalf("unexpected arguments: %v", flag.Args())
+// Retain both argument orders used by the scripts and workflow.
+func directory(flags *flag.FlagSet, args []string) (string, error) {
+	if err := flags.Parse(args); err != nil {
+		return "", err
 	}
+	if flags.NArg() == 0 || flags.Arg(0) == "" {
+		return "", errors.New("expected a report directory")
+	}
+	dir := flags.Arg(0)
+	if err := flags.Parse(flags.Args()[1:]); err != nil {
+		return "", err
+	}
+	if flags.NArg() != 0 {
+		return "", fmt.Errorf("unexpected arguments: %v", flags.Args())
+	}
+	return filepath.Abs(dir)
 }
 
 func capture(name string, args ...string) (string, error) {
