@@ -459,3 +459,17 @@ from the user that runs checks.
   `TRIB_ADAPTER_LOGIN_` then, which no other program gets.
 - `password_file` names a variable that tells the project's other adapters which file has the password, and `env` has more variables for them.
   All begin with `TRIB_ADAPTER_`.
+
+## Fixers
+
+An operator runs `trib fix team` to send an available repair to `trib-fix-team`.
+See [Writing a fixer](doc/src/agents.md#writing-a-fixer).
+
+```json
+{"version":1,"ask":"fix","target":"main","branch":"catalog","commit":"abc123","request":"abc456",
+ "owner":"fix/team/def","until":"2026-12-25T01:00:00Z","card":{"version":1,"kind":"handed-back","why":"test failed"}}
+```
+
+```json
+{"accepted":true}
+```

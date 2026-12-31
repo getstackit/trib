@@ -79,6 +79,9 @@ func RequestBranchPrefix(target string) string { return RequestBranches + url.Pa
 // TestsOf escapes slashes, like RequestPrefix.
 func TestsOf(target string) string { return Tests + url.PathEscape(target) }
 
+// FixBranch records the repairs sent to agents, including uncertain starts.
+func FixBranch(target string) string { return RequestBranches + "@fixes/" + url.PathEscape(target) }
+
 // RepairBranch is the shared list of claims for handed-back work.
 func RepairBranch(target string) string {
 	return RequestBranches + "@repairs/" + url.PathEscape(target)
