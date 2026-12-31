@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -97,6 +98,12 @@ func TestProductionCheckedAnEquivalentRelease(t *testing.T) {
 	docs := git("rev-parse", "HEAD")
 	git("update-ref", ref, docs)
 	check(docs, adapter.PromotionPending, watcher)
+	cleanReport(t, git, "fast", docs, docs, docs, "[]")
+	check(docs, adapter.PromotionPending, watcher)
+	cleanReport(t, git, "fast", watcher, docs, docs, "[]")
+	check(docs, adapter.PromotionPassed, watcher)
+	git("update-ref", "-d", "refs/trib/live/fast")
+	git("restore", "--staged", "report.json")
 
 	// The checked landing itself can be the ignored change under review.
 	git("switch", "-qc", "notes")
@@ -127,4 +134,57 @@ func TestProductionCheckedAnEquivalentRelease(t *testing.T) {
 	commit("trib.yaml", policy)
 	req.Config = git("rev-parse", "HEAD:trib.yaml")
 	check(candidate, adapter.PromotionPending, candidate)
+}
+
+func cleanReport(t *testing.T, git func(...string) string, stage, build, commit, passed, failed string) {
+	t.Helper()
+	data := fmt.Sprintf(`{"clean":{"verified_by":%q,"commit":%q,"passed":%q,"failed":%s}}`, build, commit, passed, failed)
+	if err := os.WriteFile("report.json", []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "report.json")
+	id := git("commit-tree", git("write-tree"), "-m", "clean verification")
+	git("update-ref", "refs/trib/live/"+stage, id)
+}
+
+func TestSeparateProof(t *testing.T) {
+	git := repository(t)
+	git("commit", "--allow-empty", "-qm", "candidate")
+	build := git("rev-parse", "HEAD")
+	const ref = "refs/remotes/origin/main"
+	git("update-ref", ref, build)
+	req := adapter.PromotionRequest{Version: adapter.Version, Event: "promotion", Branch: "main", Commit: build}
+	check := func(want adapter.PromotionVerdict, landing, verification string) {
+		t.Helper()
+		a, err := review(t.Context(), req)
+		if err != nil || a.Verdict() != want || !strings.Contains(a.Reason, "Landing "+landing) || !strings.Contains(a.Reason, "Fresh verification "+verification) {
+			t.Fatalf("want %s, landing %s and verification %s, got %+v, %v", want, landing, verification, a, err)
+		}
+	}
+	check(adapter.PromotionPending, "pending", "pending")
+	cleanReport(t, git, "fast", build, build, build, "[]")
+	check(adapter.PromotionPending, "pending", "passed")
+	git("commit", "--allow-empty", "-qm", "work")
+	side := git("rev-parse", "HEAD")
+	land := func(trailer string) string {
+		t.Helper()
+		id := git("commit-tree", "HEAD^{tree}", "-p", ref, "-p", side, "-m", "Land work\n\nTrib-Landed: work trib="+build+" "+trailer)
+		git("update-ref", ref, id)
+		return id
+	}
+	land("checked=bad")
+	check(adapter.PromotionPending, "pending", "passed")
+	tip := land("checked=0")
+	check(adapter.PromotionPassed, "passed", "passed in fast")
+	// Neither another build, a side branch, nor a retained pass on an older
+	// commit proves that this watcher ran a successful clean verification.
+	for _, c := range []struct{ watcher, commit, passed, failed string }{
+		{side, tip, tip, "[]"}, {"", tip, tip, "[]"}, {build, side, side, "[]"},
+		{build, tip, build, "[]"}, {build, tip, tip, `["test"]`}, {build, "", "", "[]"},
+	} {
+		cleanReport(t, git, "fast", c.watcher, c.commit, c.passed, c.failed)
+		check(adapter.PromotionPending, "passed", "pending")
+	}
+	cleanReport(t, git, "soak", build, tip, tip, "[]")
+	check(adapter.PromotionPassed, "passed", "passed in soak")
 }

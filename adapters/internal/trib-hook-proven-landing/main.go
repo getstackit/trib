@@ -41,29 +41,50 @@ func review(ctx context.Context, req adapter.PromotionRequest) (adapter.Promotio
 		return adapter.PromotionAnswer{}, errors.New("expected a promotion request with a branch and full commit ID")
 	}
 	repo := git.Repository{}
-	proven, err := checkedLanding(ctx, repo, req.Branch, req.Commit)
+	proof, err := proofFor(ctx, repo, req.Branch, req.Commit)
 	if err != nil {
 		return adapter.PromotionAnswer{}, err
 	}
-	if proven {
-		return adapter.PromotionAnswer{Passed: new(true), Reason: "Landed work it had to check"}, nil
-	}
-	build, err := equivalentProduction(ctx, repo, req)
-	if err != nil {
-		return adapter.PromotionAnswer{}, err
-	}
-	if build != "" {
-		proven, err = checkedLanding(ctx, repo, req.Branch, build)
+	if !proof.complete() {
+		build, err := equivalentProduction(ctx, repo, req)
 		if err != nil {
 			return adapter.PromotionAnswer{}, err
 		}
-		if proven {
-			return adapter.PromotionAnswer{Passed: new(true), Reason: fmt.Sprintf("Production %.8s landed work it had to check. Only ignored files changed since.", build)}, nil
+		if build != "" {
+			// Both observations must come from one build, even for ignored changes.
+			proof, err = proofFor(ctx, repo, req.Branch, build)
+			if err != nil {
+				return adapter.PromotionAnswer{}, err
+			}
 		}
-	} else {
-		build = req.Commit
 	}
-	return adapter.PromotionAnswer{Pending: true, Reason: fmt.Sprintf("Waiting for %.8s to land work it had to check", build)}, nil
+	return proof.answer(req.Commit), nil
+}
+
+type releaseProof struct {
+	build    string
+	landed   bool
+	verified string
+}
+
+func (p releaseProof) complete() bool { return p.landed && p.verified != "" }
+
+func (p releaseProof) answer(candidate string) adapter.PromotionAnswer {
+	landing, verification := "Landing pending", "Fresh verification pending"
+	if p.landed {
+		landing = "Landing passed"
+	}
+	if p.verified != "" {
+		verification = "Fresh verification passed " + p.verified
+	}
+	reason := fmt.Sprintf("%s on %.8s · %s", landing, p.build, verification)
+	if candidate != p.build {
+		reason += " · Only ignored files changed since"
+	}
+	if p.complete() {
+		return adapter.PromotionAnswer{Passed: new(true), Reason: reason}
+	}
+	return adapter.PromotionAnswer{Pending: true, Reason: reason}
 }
 
 // Production's confidence tag can advance past the running watcher without
@@ -102,13 +123,14 @@ func equivalentProduction(ctx context.Context, repo git.Repository, req adapter.
 	return build, nil
 }
 
-func checkedLanding(ctx context.Context, repo git.Repository, branch, watcher string) (bool, error) {
+func proofFor(ctx context.Context, repo git.Repository, branch, watcher string) (releaseProof, error) {
+	proof := releaseProof{build: watcher}
 	// Use the branch the watcher fetched. Its checkout can be many landings behind.
 	out, err := repo.Run(ctx, "log", "--first-parent", "--merges", "--fixed-strings",
 		"--grep=trib="+watcher, "-z", "--format=%ce%n%(trailers:key=Trib-Landed,valueonly)",
 		"--end-of-options", watcher+"..refs/remotes/origin/"+branch, "--")
 	if err != nil {
-		return false, err
+		return proof, err
 	}
 	for entry := range strings.SplitSeq(out, "\x00") {
 		committer, trailers, _ := strings.Cut(entry, "\n")
@@ -119,10 +141,59 @@ func checkedLanding(ctx context.Context, repo git.Repository, branch, watcher st
 		// means the watcher reused all the evidence or recovered old checks.
 		for line := range strings.Lines(trailers) {
 			build, checked := protocol.LandingChecks(strings.Fields(line))
-			if build == watcher && checked > 0 {
-				return true, nil
+			if build == watcher {
+				proof.landed = true
+				if checked > 0 {
+					proof.verified = "during landing"
+					return proof, nil
+				}
 			}
 		}
 	}
-	return false, nil
+	proof.verified, err = cleanVerification(ctx, repo, branch, watcher)
+	return proof, err
+}
+
+// Only a complete clean run can stand in for running checks during landing.
+// The heartbeat may already describe a different watcher when a report arrives.
+func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher string) (string, error) {
+	const fast, soak = protocol.Live + "fast", protocol.Live + "soak"
+	refs, err := repo.Run(ctx, "for-each-ref", "--format=%(refname) %(objectname)", fast, soak)
+	if err != nil {
+		return "", err
+	}
+	for line := range strings.Lines(refs) {
+		ref, id, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if ref != fast && ref != soak {
+			continue
+		}
+		data, err := repo.Blob(ctx, id+":report.json")
+		if err != nil {
+			return "", err
+		}
+		var report struct {
+			Clean struct {
+				VerifiedBy string   `json:"verified_by"`
+				Commit     string   `json:"commit"`
+				Passed     string   `json:"passed"`
+				Failed     []string `json:"failed"`
+			} `json:"clean"`
+		}
+		if err := json.Unmarshal([]byte(data), &report); err != nil {
+			return "", err
+		}
+		c := report.Clean
+		if c.VerifiedBy != watcher || !git.IsID(c.Commit) || c.Commit != c.Passed || len(c.Failed) != 0 {
+			continue
+		}
+		// Stage refs are shared. Exclude checks of unrelated work.
+		history, err := repo.Run(ctx, "rev-list", "--first-parent", "--end-of-options", "refs/remotes/origin/"+branch, "--")
+		if err != nil {
+			return "", err
+		}
+		if slices.Contains(strings.Fields(history), c.Commit) {
+			return fmt.Sprintf("in %s on %.8s", strings.TrimPrefix(ref, protocol.Live), c.Commit), nil
+		}
+	}
+	return "", nil
 }
