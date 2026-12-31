@@ -55,7 +55,7 @@ and how long the checks take.
 ## Turn on the merge queue
 
 Run this in a clone that may push to `main`, and leave it running. The remote has to be called `origin` and support
-atomic pushes.
+atomic pushes. From your development checkout, [add `-managed`](cli/services.md#trib-watch) for a separate watcher repository.
 
 ```sh
 trib watch -land

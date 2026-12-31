@@ -192,6 +192,8 @@ var commands = []command{
 	{"watch", `  trib watch [-every 10s]                keep doing that as new commits arrive;
                                          takes the same flags as run; without
                                          -stage, it follows every stage
+      -managed                           create and reuse a separate watcher repository
+                                         for this clone's origin
       -forge-status https://...          say on each pull request where it stands, with a
                                          link to the dashboard at this address
       -land                              also land the work handed over by trib

@@ -22,8 +22,10 @@ trib watch -every 30s
 ```
 
 **To enable landing**, first [check who can push and where checks run](../setup.md#turn-on-the-merge-queue).
-Run `trib watch -land` in a dedicated clone that can push to `origin`. It also [deletes landed branches](../landing.md#branches-that-landed)
-by default. Use `trib status` in another clone to confirm that the watcher is reporting.
+Run `trib watch -managed -land` in your checkout to have TRIB create and reuse a separate repository for the watcher.
+It shares the watcher across this clone's worktrees. Keep the command running. If you already have a dedicated clone,
+use `trib watch -land` there. Both need permission to push to `origin` and
+[delete landed branches](../landing.md#branches-that-landed) by default. Use `trib status` in another clone to confirm that the watcher is reporting.
 
 For [parallel batches](../landing.md#tuning-the-queue), `-ahead` needs both `-land` and `-workers`.
 Read [how automatic recovery works](../recovery.md#a-check-broke-on-main) before enabling `-revert` or `-quarantine`.

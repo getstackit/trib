@@ -16,7 +16,7 @@ import (
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var statusURL string
 	var stage, checkUser, workers, page, scale, scaleWith string
-	var ahead, landing, reverting, quarantining, clean bool
+	var ahead, landing, reverting, quarantining, clean, managed bool
 	var drain, every, cleanEvery time.Duration
 	aheadMin := engine.DefaultAheadMin
 	splitConcurrency, batch := 1, engine.DefaultBatch
@@ -31,6 +31,7 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		flags.DurationVar(&every, "every", 10*time.Second, "")
 		flags.DurationVar(&cleanEvery, "clean-every", time.Hour, "")
 		flags.BoolVar(&landing, "land", false, "")
+		flags.BoolVar(&managed, "managed", false, "")
 		flags.BoolVar(&reverting, "revert", false, "")
 		flags.BoolVar(&quarantining, "quarantine", false, "")
 		flags.StringVar(&checkUser, "check-user", "", "")
@@ -85,7 +86,19 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	}
 
 	out := serviceOutput(flags.Name())
-	t, err := engine.Open(".", out, engine.Options{
+	dir := "."
+	if managed {
+		if repo.local {
+			return errors.New("-managed needs origin, so it can't go with -local")
+		}
+		watcher, lock, err := managedWatcher(ctx, dir)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		dir = watcher
+	}
+	t, err := engine.Open(dir, out, engine.Options{
 		BudgetLocal: flags.Name() != "watch", Jobs: jobs, SplitConcurrency: splitConcurrency, Batch: batch, Ahead: ahead, AheadMin: aheadMin, CheckUser: checkUser, Local: repo.local, Revert: reverting,
 		Quarantine: quarantining, Clean: clean, CleanEvery: cleanEvery, Drain: drain,
 	})
