@@ -12,6 +12,11 @@ export default {
     Object.assign(production.environment, { after: "performance", ready: at(2), newer: 3 });
     d.stages = [fast, soak, dev, qa, back(uat, 2, at(2)), back(performance, 2, at(2)), production];
   }),
+  releaseProof: (passed = false) => snapshot((d, { production, at }) => {
+    const name = "proven-landing", state = passed ? "passed" : "pending";
+    const reason = `Landing passed on ${at(0).slice(0, 8)} · Fresh verification ${passed ? "passed in fast" : "pending"}`;
+    Object.assign(production.environment, { ready: at(0), hooks: [{ name, state, reason }], refused: passed ? "" : `${name} ${state} — ${reason}` });
+  }),
   drift: () => snapshot((d, { production, staging, at }) => {
     Object.assign(staging, { state: "stuck", checks: [], error: "The version endpoint didn’t answer." });
     Object.assign(staging.environment, { running: at(3), behind: 3, ready: at(0), newer: 3, promotions: [] });

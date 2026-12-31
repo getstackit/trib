@@ -30,3 +30,15 @@ test("the production row offers both the hotfix and the branch", () => {
   const [production] = destinations(states.hotfixReady());
   assert.deepEqual(production.offer.from.map(f => f.name), ["hotfix", "main"]);
 });
+
+test("Releases shows each condition once, and only offers a candidate after the watcher approves", () => {
+  for (const passed of [false, true]) {
+    const [production] = destinations(states.releaseProof(passed));
+    assert.equal(production.offer.from.length, passed ? 1 : 0);
+    const [status, landing, verification] = production.notes;
+    assert.match(status, passed ? /proven-landing passed/ : /proven-landing pending/);
+    assert.equal(status.includes("Landing passed"), false);
+    assert.match(landing, /^Landing passed on /);
+    assert.equal(verification, passed ? "Fresh verification passed in fast" : "Fresh verification pending");
+  }
+});
