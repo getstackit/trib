@@ -46,6 +46,8 @@ still find them, so use `-check-user` too.
 - **Give lists even if they are empty.** `{"pulls": []}` says that there are none, and `{}` is no answer. Neither is a word that trib
   doesn't know in `says`, `state` or `kind`.
 - **Ignore fields that you don't know.** Refuse another `version`, and any `ask` that you can't answer.
+- **Keep stdout and stderr within 64 MiB each.** Exceeding either limit invalidates the answer. On cancellation or timeout,
+  trib sends SIGTERM to the process group. Exit within one second, or 15 for [on-demand workers](#on-demand-workers).
 - **Be quick.** Work waits while trib asks, and it gives up after 30 seconds unless a seam below says otherwise.
 
 This says whether an adapter keeps to these rules, but not whether its answers are true. Set its variables first. It doesn't deploy or

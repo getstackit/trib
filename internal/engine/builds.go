@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/getstackit/trib/adapter"
@@ -165,26 +164,19 @@ func (p *Pool) buildOnce(ctx context.Context, job Job, fresh bool, out io.Writer
 // runBuild is runAdapter for one that runs for as long as a check does. Its standard error is
 // the check's output, and it gets the time to stop what it started elsewhere.
 func (r Repo) runBuild(ctx context.Context, limit time.Duration, program string, input []byte, log io.Writer) ([]byte, error) {
-	limited, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
-	cmd := exec.CommandContext(limited, program)
-	cmd.Dir, cmd.Env = r.Dir, append(cleanEnv(), adapterEnv()...)
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	cmd.WaitDelay = buildStop
-	var answer bytes.Buffer
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(input), &answer, log
-	err := runProgram(cmd)
+	command := adapterexec.Command{Program: program, Dir: r.Dir, Env: append(cleanEnv(), adapterEnv()...), Limit: limit, Grace: buildStop, Log: log}
+	answer, failure := command.Run(ctx, input, runProgram)
 	switch {
-	case err == nil:
-		return answer.Bytes(), nil
+	case failure == nil:
+		return answer, nil
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
-	case limited.Err() != nil:
+	case failure.TimedOut:
 		return nil, fmt.Errorf("%s didn't answer within %s", program, limit)
-	case errors.Is(err, exec.ErrNotFound):
+	case errors.Is(failure.Err, exec.ErrNotFound):
 		return nil, fmt.Errorf("%s %w", program, errNotInstalled)
 	}
-	return nil, fmt.Errorf("%s: %w", program, err)
+	return nil, fmt.Errorf("%s: %w", program, failure.Err)
 }
 
 // sweepBuilds removes what a trib watch left on the remote that was killed. The names say when
