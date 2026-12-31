@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
+	"github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/setup"
@@ -18,6 +20,7 @@ import (
 
 func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	g := setup.Guard{Out: os.Stdout}
+	flags.BoolVar(&g.CommitOnly, "commit-only", false, "")
 	flags.BoolVar(&g.Share, "share", false, "")
 	flags.BoolVar(&g.Checks, "checks", false, "")
 	flags.StringVar(&g.Only, "only", "", "")
@@ -25,6 +28,9 @@ func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 	flags.StringVar(&g.Program, "run", "trib", "")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if g.CommitOnly && g.Share {
+		return errors.New("choose -commit-only or -share")
 	}
 	do := flags.Arg(0)
 	if do == "commit-msg" {
@@ -46,8 +52,18 @@ func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 		if tree == os.Getenv("TRIB_COMMIT_TREE") {
 			return nil
 		}
-		if has, err := repo.Run(ctx, "ls-tree", "--name-only", tree, "--", "trib.yaml"); err != nil || has == "" {
+		if has, err := repo.Run(ctx, "ls-tree", "--name-only", tree, "--", config.File); err != nil {
 			return err
+		} else if has == "" {
+			common, err := repo.Run(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir")
+			if err != nil {
+				return err
+			}
+			if _, err := os.Stat(filepath.Join(common, "trib", config.File)); os.IsNotExist(err) {
+				return nil
+			} else if err != nil {
+				return err
+			}
 		}
 		if _, err := repo.Run(ctx, "rev-parse", "--verify", "HEAD"); err != nil {
 			return nil

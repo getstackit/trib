@@ -391,6 +391,7 @@ var commands = []command{
                                          refuses a push to main, and one says which checks
                                          a commit has no pass for
       -ref main                          the branch that work lands on; flags go first
+      -commit-only                       change just the pre-commit hook, leaving pushes alone
       -checks                            check staged files in pre-commit instead of warning
       -share                             check and share local passes in commit messages
       -only fmt,lint                     check just these names in pre-commit
