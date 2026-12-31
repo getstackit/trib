@@ -5,6 +5,7 @@ See [AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) for the 
 ## Setting up
 
 Install [mise](https://mise.jdx.dev), then run `mise trust` and `mise install`. In cloud containers without access to mise, run `script/cloud-setup`.
+Put `script/cloud-setup --warm` in the environment's setup script, so that sessions start with trib, the tools and Go's cache in place.
 
 Use `script/trib` to run the last passing version. If missing, run `git fetch origin tag confidence/fast --force`.
 

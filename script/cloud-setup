@@ -3,6 +3,10 @@
 # golangci-lint and uv in mise.toml. Those containers often can't reach mise.run or the files of
 # GitHub releases, so all of it comes from npm, Go's module proxy and PyPI. What is there already
 # is kept. script/trib runs this in Claude's cloud sessions.
+#
+# With --warm, for a cloud environment's setup script, it also builds trib and runs the slowest
+# checks to compile, so that sessions start with that in Go's cache. The environment is only
+# cached if all of it takes less than 5 minutes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,6 +18,26 @@ flock 9 # script/trib start may be at it already
 pinned() { sed -n "/^\[tools\]/,/^\$/s/^$1 = \"\(.*\)\"\$/\1/p" mise.toml; }
 has() { mise where "$1" >/dev/null 2>&1; }
 
+go=$(pinned go)
+lint=$(pinned golangci-lint)
+uv=$(sed -n 's/^tools = {uv = "\(.*\)"}$/\1/p' mise.toml) # only the docs' task has it
+lintdir="$cache/golangci-lint-${lint:?}"
+uvdir="$cache/uv-${uv:?}"
+
+# Compiling golangci-lint takes by far the longest, so the rest goes on beside it.
+building='' fetching=''
+if ! has "golangci-lint@$lint"; then
+  echo "building golangci-lint $lint" >&2
+  # Go lists some 200 downloads, which only matter if it fails.
+  GOTOOLCHAIN="go${go:?}" GOBIN="$lintdir/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$lint" 9>&- 2>"$cache/golangci-lint.log" &
+  building=$!
+fi
+if ! has "uv@$uv"; then
+  echo "setting up uv $uv" >&2
+  python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore --target "$uvdir" --upgrade "uv==$uv" 9>&- >&2 &
+  fetching=$!
+fi
+
 if ! command -v mise >/dev/null; then
   # The same version as in deploy/Dockerfile.
   version=$(sed -n 's/.*jdxcode\/mise:\([^ ]*\).*/\1/p' deploy/Dockerfile)
@@ -22,26 +46,23 @@ if ! command -v mise >/dev/null; then
   hash -r
 fi
 mise trust --quiet mise.toml
-
-go=$(pinned go)
 if ! has "go@${go:?}"; then
   echo "setting up go $go" >&2
   # Go gets another version of itself if this isn't the one.
   mise link --quiet "go@$go" "$(GOTOOLCHAIN="go$go" go env GOROOT)"
 fi
-lint=$(pinned golangci-lint)
-if ! has "golangci-lint@${lint:?}"; then
-  echo "building golangci-lint $lint" >&2
-  dir="$cache/golangci-lint-$lint"
-  # Go lists some 200 downloads, which only matter if it fails.
-  GOTOOLCHAIN="go$go" GOBIN="$dir/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$lint" 9>&- 2>"$cache/golangci-lint.log" ||
-    { tail -n 20 "$cache/golangci-lint.log" >&2; exit 1; }
-  mise link --quiet "golangci-lint@$lint" "$dir"
+if [ -n "$fetching" ]; then
+  wait "$fetching"
+  mise link --quiet "uv@$uv" "$uvdir"
 fi
-uv=$(sed -n 's/^tools = {uv = "\(.*\)"}$/\1/p' mise.toml) # only the docs' task has it
-if ! has "uv@${uv:?}"; then
-  echo "setting up uv $uv" >&2
-  dir="$cache/uv-$uv"
-  python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore --target "$dir" --upgrade "uv==$uv" >&2
-  mise link --quiet "uv@$uv" "$dir"
+if [ -n "$building" ]; then
+  wait "$building" || { tail -n 20 "$cache/golangci-lint.log" >&2; exit 1; }
+  mise link --quiet "golangci-lint@$lint" "$lintdir"
+fi
+
+if [ "${1:-}" = --warm ]; then
+  # Without CLAUDE_CODE_REMOTE, script/trib leaves this script and the clone's settings alone.
+  env -u CLAUDE_CODE_REMOTE script/trib version >&2
+  # Only the cache matters. A failure here is for whoever works on it, not for each new session.
+  for task in vet lint proof; do mise run "$task" >&2 || true; done
 fi
