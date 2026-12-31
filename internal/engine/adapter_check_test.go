@@ -87,6 +87,41 @@ func TestCheckAdapter(t *testing.T) {
 	}
 }
 
+func TestCheckAdapterCannotCountACrashAsARefusal(t *testing.T) {
+	a := newFixture(t)
+	for _, name := range []string{"quiet", "loud"} {
+		a.out.Reset()
+		install(t, "trib-exec-"+name, `#!/bin/sh
+cat >/dev/null
+case "$0" in *loud) echo crashed >&2;; esac
+kill -TERM $$
+`)
+		err := a.CheckAdapter(t.Context(), "exec", name, "main", "")
+		if err == nil || errors.Is(err, ErrAdapter) || strings.Contains(a.out.String(), "is refused") {
+			t.Errorf("%s: %v\n%s", name, err, a.out)
+		}
+	}
+}
+
+func TestInterruptedForgeProbesAreInconclusive(t *testing.T) {
+	a, _ := twoMachines(t)
+	a.onTop("work", "origin/main", "one")
+	for name, condition := range map[string]string{
+		"version":  `case $in in *'"version":1073741824'*) kill -TERM $$;; esac`,
+		"field":    `case $in in *new-in-trib*) kill -TERM $$;; esac`,
+		"settings": `test -n "$TRIB_ADAPTER_SECRET" || kill -TERM $$`,
+		"news":     `case $in in *'"ask":"news"'*) kill -TERM $$;; esac`,
+	} {
+		a.out.Reset()
+		script := adapterThat("pulls", `{"pulls":[]}`, `{"refused":true}`)
+		install(t, "trib-forge-interrupt-"+name, strings.Replace(script, "in=$(cat)", "in=$(cat)\n"+condition, 1))
+		err := a.CheckAdapter(t.Context(), "forge", "interrupt-"+name, "main", "")
+		if err == nil || errors.Is(err, ErrAdapter) || !strings.Contains(a.out.String(), "signal: terminated") {
+			t.Errorf("%s: %v\n%s", name, err, a.out)
+		}
+	}
+}
+
 // Asking for a worker count could actually start or stop workers.
 func TestCheckAdapterLeavesWorkersAlone(t *testing.T) {
 	a := newFixture(t)
