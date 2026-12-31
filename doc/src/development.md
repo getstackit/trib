@@ -96,23 +96,8 @@ alone or `--seed 3` for one two-client run. Find the failing `index` and `cursor
 `script/formal --counterexamples` replays three Disproof mutations in Go.
 Supported fast Disproof failures print a standalone `go test` command.
 
-TLC exhausts bounded models. Counts below follow fast, soak, nightly order. Progress assumes fair scheduling
-and eventual availability.
-
-- **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
-  withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
-- **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
-  Only an active newer report owner excludes older writers. Progress needs a survivor and timeouts after silence.
-- **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
-  legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
-- **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
-  Validity depends on the latest observed log.
-- **Deployment** has 3/3/4 commits and 1/2/2 verifiers. A later repair cannot qualify a skipped commit for
-  rollback. Progress needs stable staging on the latest passing commit. Environment observations can age before publication.
-- **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
-  once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
-- **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
-  repeatable failures and conflict-free replay. Reproduce the second-repair crash with `script/formal Quarantine --examples`.
+When changing a protocol or fixing a race, [choose a model and update its checks](formal.md).
+That page lists the bounds and assumptions for each model.
 
 ## Trying the queue under load
 

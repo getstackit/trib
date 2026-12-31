@@ -1,0 +1,49 @@
+# Maintaining formal verification
+
+When you change a protocol, check which promises depend on the change. Look at what another watcher can
+read between writes, what survives a crash and what happens if Git accepts a push but loses the reply.
+Use the [development commands](development.md#checking-protocols-with-tla) to check your change.
+
+## Changing a guarantee
+
+1. Find the model below. If none covers the risk, start with the smallest model that can reproduce the race.
+   Name the Go operations beside the actions in `formal/`. Split reads and writes wherever another actor can intervene.
+2. State what must always hold as an invariant. For progress, say which actors must keep running and which services
+   must recover. Include an execution that reaches the outcome you want.
+3. Remove one protection with a named fault. Check that TLC finds the expected violation.
+   If a check fails unexpectedly, compare the trace with Go before changing either the model or the guarantee.
+4. Extend a deterministic Go simulation or focused test to observe the same decision. Compare independent observations
+   such as a request and its published result. In `formal/trace/`, reuse the model's actions and make sure a corrupted
+   observation fails. Document which steps the replay infers.
+5. Measure reachable states and runtime. Keep small bounds in fast, expand them in soak and check progress nightly.
+   Include new trace dependencies in `formal-conformance` in `trib.yaml`.
+
+## Fixing a race
+
+Keep the failing schedule as a Go regression test. When a model covers the race, keep a mutation that brings
+the bug back. For example, after a second quarantine, losing the queue report used to lose undecided work
+from the first. Compare `TestRestartImmediatelyAfterSecondQuarantine` with the `late` fault in `Quarantine.tla`
+and the [fix](https://github.com/getstackit/trib/commit/5762f069a).
+
+## Choosing a model
+
+TLC explores the reachable states within the bounds below. A replay checks only the observed schedules.
+Neither establishes correctness of the whole Go implementation.
+
+TLC exhausts bounded models. Counts below follow fast, soak, nightly order. Progress assumes fair scheduling
+and eventual availability.
+
+- **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
+  withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
+- **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
+  Only an active newer report owner excludes older writers. Progress needs a survivor and timeouts after silence.
+- **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
+  legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
+- **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
+  Validity depends on the latest observed log.
+- **Deployment** has 3/3/4 commits and 1/2/2 verifiers. A later repair cannot qualify a skipped commit for
+  rollback. Progress needs stable staging on the latest passing commit. Environment observations can age before publication.
+- **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
+  once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
+- **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
+  repeatable failures and conflict-free replay. Reproduce the second-repair crash with `script/formal Quarantine --examples`.
