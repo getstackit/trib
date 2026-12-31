@@ -8,6 +8,8 @@ export default {
   code: "environments.js",
   examples: [
     ["Four channels", () => listed(environments.view(states.environments()))],
+    ["Waiting for fresh verification", () => listed(environments.view(states.releaseProof()))],
+    ["Both requirements passed", () => listed(environments.view(states.releaseProof(true)))],
     ["Publishing a version", () => listed(environments.view(states.publishing()))],
     ["Requirements", () => listed(opened("details", environments.view(states.environments())))],
     ["Deployment in progress", () => listed(environments.view(states.deploying()))],

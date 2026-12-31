@@ -21,8 +21,25 @@ export function destinations(data) {
     const end = data.stages.indexOf(stage, start);
     const requires = data.stages.slice(start, end);
     start = end; // the preceding environment has to pass too
-    return { stage, requires, offer: choices[i] };
+    return { stage, requires, offer: choices[i], notes: promotionNotes(stage.environment, choices[i]) };
   }).reverse();
+}
+
+// Keep the watcher's verdict. A hook can give several reasons, including
+// requirements already met while another one still holds up the candidate.
+function promotionNotes(e, offer) {
+  const notes = offer.rest ? [offer.rest] : [];
+  if (!e.ready || offer.moving) return notes;
+  for (const h of e.hooks ?? []) {
+    if (h.advisory || !h.reason) continue;
+    const status = `${h.name} ${h.state}`;
+    if (e.refused === `${status} — ${h.reason}` && offer.rest.includes(e.refused)) {
+      notes[0] = offer.rest.replace(e.refused, status);
+    } else if (h.state !== "passed") continue;
+    else notes.push(`${status} for ${short(e.ready)}`);
+    notes.push(...h.reason.split(" · "));
+  }
+  return notes;
 }
 
 const states = { passed: "Passed", checking: "Checking", waiting: "Waiting", failed: "Failed", stuck: "Can’t check", quiet: "Gone quiet" };
@@ -45,7 +62,7 @@ function waits(h) {
   return el("p", "why", `A deployment of ${short(h.commit)} for ${h.service}, which trib didn’t start, waits for a person’s approval. `, see);
 }
 
-function destination(data, { stage: s, requires, offer: o }) {
+function destination(data, { stage: s, requires, offer: o, notes }) {
   const e = s.environment;
   const live = e.running ? `${s.state === "stuck" ? "Last seen" : runsHotfix(s) ? "Running hotfix" : "Running"} ${short(e.running)}` : "Running version unknown";
   const tagged = s.tagged && s.tagged !== e.running ? `Newest pass ${short(s.tagged)}` : "";
@@ -66,7 +83,7 @@ function destination(data, { stage: s, requires, offer: o }) {
       o.refused ? el("p", "why", o.refused) : null,
       o.caution ? el("p", "caution", o.caution) : null,
       ...candidates(o, true),
-      o.rest ? el("p", "detail", o.rest) : null,
+      ...notes.map(note => el("p", "detail", note)),
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, canGoBack(s) ? rollbackButton(s.name) : null)));
 }
 
