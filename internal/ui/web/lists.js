@@ -3,6 +3,7 @@ import { checksOf, checksText } from "./parts/checks.js";
 import { commit, opens } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
+import { pullsShort } from "./parts/pull.js";
 import { view } from "./view.js";
 import { closedOf, holder, linkOf, others, sizeOf, standing } from "./work.js";
 import { age, clock, el, isWeb, length, placeName, personOf, pieceIs, plural, short, since } from "./words.js";
@@ -270,19 +271,22 @@ export function grouped(pieces, by) {
 const indexed = new WeakMap();
 function searchText(p) {
   if (indexed.has(p)) return indexed.get(p);
-  const all = [p.title, p.name, p.author, p.person, p.on, p.blockedBy, p.next, p.repair?.available ? "" : p.repair?.owner,
+  const all = [p.title, p.name, p.branch, p.author, ...(p.pulls ?? []).map(l => `#${l.number}`), p.person, p.on, p.blockedBy, p.next, p.repair?.available ? "" : p.repair?.owner,
     ...(p.agents ?? []).flatMap(a => [a.name, a.session]),
     ...((p.stack?.members ?? []).flatMap(m => [m.branch, m.title, m.sha, `#${m.pr}`])), ...Object.values(p.evidence ?? {}), ...(p.passed ?? []), ...(p.unproven ?? []), p.pull ? `#${p.pull.number}` : "", ...(p.folders ?? []).map(folderName)].join(" ").toLowerCase();
   indexed.set(p, all);
   return all;
 }
 
+// Only the start of a hash counts, as "add" or "fee" could be anywhere in one.
+const isHash = word => /^[0-9a-f]{7,40}$/.test(word);
+
 // matcher returns what tells whether work matches a search, or null without one.
 export function matcher(text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   return words.length ? p => {
     const all = searchText(p);
-    return words.every(w => all.includes(w));
+    return words.every(w => all.includes(w) || isHash(w) && p.sha?.startsWith(w));
   } : null;
 }
 
@@ -296,11 +300,22 @@ export function overview(upper, pieces) {
     of.length ? more("closed", plural(of.length, "closed pull request"), ...lines("closed", of)) : null];
 }
 
-export function listMatches(stretches, matches, by) {
-  const found = stretches.map(s => ({ ...s, pieces: s.pieces.filter(matches) })).filter(s => s.pieces.length);
-  const count = found.reduce((n, s) => n + s.pieces.length, 0);
+// landedLine leads to a commit in the history, and says who made it and how far it got.
+function landedLine({ sha, title, time, where, ...c }) {
+  const b = line("button", { sign: dot("landed"), title, by: [personOf(c), pullsShort(c), where].filter(Boolean).join(" · "), time: age(since(time)).replace("under ", "<") });
+  b.type = "button";
+  b.dataset.show = b.dataset.key = `commit ${sha}`;
+  return b;
+}
+
+// listMatches lists the work on its way that a search finds, and then what has landed.
+export function listMatches(stretches, landed, matches, by) {
+  const found = stretches.map(s => ({ ...s, pieces: s.pieces.filter(matches) })).filter(s => s.pieces.length), commits = landed.filter(matches);
+  const count = found.reduce((n, s) => n + s.pieces.length, commits.length);
   const title = el("h2", "", count === 1 ? "1 match" : `${count} matches`);
-  if (!count) return [title, none("Nothing that is on its way matches. Try part of a title, a name, an agent session or a folder.")];
-  if (by) return [title, ...grouped(found.flatMap(s => s.pieces), by)];
-  return [title, ...found.flatMap(s => [heading(s.name), ...lines(`found ${s.key}`, s.pieces)])];
+  if (!count) return [title, none("Try part of a title, a name, a pull request, an agent session or a folder.")];
+  const later = commits.slice(atFirst);
+  return [title, ...by ? grouped(found.flatMap(s => s.pieces), by) : found.flatMap(s => [heading(s.name), ...lines(`found ${s.key}`, s.pieces)]),
+    ...commits.length ? [heading("Landed"), ...commits.slice(0, atFirst).map(landedLine)] : [],
+    later.length ? more("rest landed", `Show ${later.length} more`, ...later.map(landedLine)) : null].filter(Boolean);
 }

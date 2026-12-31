@@ -87,4 +87,4 @@ A name that isn't a step is [a program that you install](adapters/promotion.md) 
 - **An adapter has 30 minutes.** Only a step can [have more](release-script.md#wait-for-something).
 - **Adapters and installed hooks can read each other's secrets,** since they run where `trib watch` runs. Steps on
   [workers](monitoring.md#running-checks-on-other-machines) have secrets of their own.
-- **Stages are one line for the whole repository.** Two apps in one repository can't have releases of their own.
+- **Apps in one repository share the first stage.** Give each [stages of its own](stages.md) after it. A promotion still lists the changes to all of them.

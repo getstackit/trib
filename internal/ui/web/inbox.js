@@ -61,7 +61,7 @@ function ask(n, fresh) {
 
 export function inbox(wanted, fresh = newOf(wanted)) {
   const head = el("h2", "", "Inbox", wanted.length ? el("span", "number", ` ${wanted.length}`) : null);
-  if (!wanted.length) return [head, el("p", "none", "Nothing needs anybody right now.")];
+  if (!wanted.length) return [head, el("p", "none", "No work waits for a review or a fix.")];
   const all = el("button", "fold", "Mark all as read");
   all.type = "button";
   all.dataset.do = all.dataset.key = "read";

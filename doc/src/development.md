@@ -50,6 +50,7 @@ Run `script/trib check page` on staged changes for a reusable pass. For quick Ja
 | A state of a part | `components/examples/`, with data in `components/samples/`. No test notices a state without an example |
 | A view, such as what is behind a dial | `views/`, and a line in `views.js` |
 | Other styles | A file in `styles/`, with what a phone or a wide screen needs. In `page.css`, a later file wins |
+| What people come to the page for | `components/journeys/`, with the words that answer them |
 | A choice | A plain `<select>` in a `pick`. What opens above the page has the class `pop` |
 
 The tests measure contrast, gaps, colors, and what is cut off or touches. These need your eye:

@@ -53,7 +53,7 @@ export function gateOf(data) {
 
 // blame says what is known about a stage that failed: since when it is broken, what trib does
 // about that and what is left for people. Goes is what goes on or doesn't meanwhile.
-function blame(s, title, goes, unharmed) {
+function blame(s, title, goes, unharmed, ...shown) {
   const o = outage(s), all = s.searches ?? [], open = all.filter(q => !q.answer), found = all.filter(q => q.answer);
   const lasts = o ? `for ${age(since(o.began))}` : "", among = Math.max(0, ...open.map(q => q.among));
   const sure = found.filter(q => q.culprit), left = sure.filter(q => !q.fix || q.fix.startsWith("not ")), names = [...new Set(left.map(q => short(q.culprit)))];
@@ -64,7 +64,7 @@ function blame(s, title, goes, unharmed) {
     { about: "Broken", text: [lasts, among > 1 ? `since one of ${plural(among)}` : ""].filter(Boolean).join(", ") || "since the last check" },
     { about: "Trib", text: open.length ? among > 1 ? "is testing them to find which one" : "is finding out what broke it" : found.length ? `says ${found.map(q => `${found.length > 1 ? `${q.check}: ` : ""}${q.answer}${q.fix ? `, ${q.fix}` : ""}`).join("\n")}`
       : retried ? o.commit === s.target ? "is trying again, in case it was a fluke" : "is checking what came after it" : "doesn’t know yet what broke it" },
-    { about: "You", first: you.first, text: [you.text, unharmed].filter(Boolean).join(" ") }] };
+    { about: "You", first: you.first, text: [you.text, unharmed].filter(Boolean).join(" ") }], show: printed(s, ...shown) };
 }
 
 // recheck says what to do about checks that had passed, and failed when they ran once more in a
@@ -84,8 +84,8 @@ function recheck(s, goes) {
 
 // outputOf is the end of what a stage's checks printed when they failed, as far as trib knows.
 export const outputOf = s => s.clean?.failed?.length ? s.clean.output : s.state === "failed" ? outage(s)?.output : "";
-// printed leads to that.
-const printed = s => outputOf(s) ? { label: `What ${s.clean?.failed?.length ? list(s.clean.failed) : list(failing(s)) || s.name} printed`, to: `stage ${s.name}` } : null;
+// printed leads to that, in the history of the stage unless it is shown elsewhere.
+const printed = (s, to = `stage ${s.name}`, open) => outputOf(s) ? { label: `What ${s.clean?.failed?.length ? list(s.clean.failed) : list(failing(s)) || s.name} printed`, to, ...open && { open } } : null;
 
 // pause says what a person has paused. Nothing is wrong then, so it isn't bad.
 function pause(q) {
@@ -123,10 +123,10 @@ export function headline(data) {
   if (q?.error) return say("Nothing can land", true, q.error);
   const quiet = data.stages.find(s => s.state === "quiet");
   if (quiet) return say(`${quiet.name} has gone quiet partway through a check`, true, why(quiet));
-  if (gate?.state === "failed") return blame(gate, `${list(failing(gate)) || gate.name} failed on ${name}`, "Nothing lands until then.", unharmed);
+  if (gate?.state === "failed") return blame(gate, `${list(failing(gate)) || gate.name} failed on ${name}`, "Nothing lands until then.", unharmed, "main", "now output");
   if (gate && outage(gate) && gate.behind) return blame(gate, `${list(outage(gate).checks)} failed on ${name}`, "", unharmed);
   const later = data.stages.find(s => s.state === "failed" && s.name !== gate?.name);
-  if (later) return { ...blame(later, later.environment ? `${later.name} is failing ${list(failing(later))}` : `${list(failing(later))} failed on ${name}`, "Work still lands.", unharmed), show: printed(later) };
+  if (later) return blame(later, later.environment ? `${later.name} is failing ${list(failing(later))}` : `${list(failing(later))} failed on ${name}`, "Work still lands.", unharmed);
   const unclean = data.stages.find(s => s.clean?.failed?.length);
   if (unclean) return recheck(unclean, unclean.name === gate?.name ? "Until then, work has to pass in a fresh checkout to land." : "Work still lands.");
   const paused = pause(q);

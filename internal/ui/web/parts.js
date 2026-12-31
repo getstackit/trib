@@ -1,5 +1,6 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
+import { runsIn } from "./hotfixes.js";
 import { more, rollbackButton, runLink } from "./lists.js";
 import { messageOf } from "./message.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
@@ -97,7 +98,7 @@ const linkTo = data => sha => commitURL(data.queue?.forge?.commit_url, sha);
 function about(data, c, shown, said, stages = []) {
   const says = messageOf(c.sha), checks = Array.isArray(says) ? new Set(says.flatMap(m => m.evidence ?? [])).size : 0;
   return [el("div", "told",
-  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown.time ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", said].filter(Boolean).join(" · "),
+  el("p", "detail", commitLink(c.sha, linkTo(data)(c.sha)), [` · ${c.author}`, clock(c.time) === shown.time ? "" : clock(c.time), c.waited != null ? `landed in ${length(c.waited)}` : "", c.together > 1 ? `with ${c.together - 1} more` : "", stages.length ? "" : runsIn(data, data.commits.findIndex(o => o.sha === c.sha)), said].filter(Boolean).join(" · "),
     checks && !stages.some(s => s.checks?.some(k => k.evidence)) ? [" · ", proven(`evidence for ${plural(checks, "check")}`)] : null),
   el("div", "acts", opens(c.sha), c.run ? runLink(c.run, c.sha) : null)), ...pullsOf(c), says ? message(says, shown.title) : null];
 }

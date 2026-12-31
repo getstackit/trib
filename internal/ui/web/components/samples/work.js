@@ -19,7 +19,7 @@ const stack = () => [
   request("search/box", "Add a search box to the header", "ann", "held", { on: "search/index", why: "pull request #32 waits for an approval", reason: "needs-approval", aboutPull: 32, pull: pull(32, "Add a search box to the header", "review"), since: minutes(40) }),
   request("search/filters", "Filter results by size and color", "ann", "held", { on: "search/box", why: "pull request #33 waits for an approval", reason: "needs-approval", aboutPull: 33, pull: pull(33, "Filter results by size and color", "review"), since: minutes(38) })];
 
-export const failed = more => request("stock/api", "Read stock from the new API", "lee", "returned", { why: "test failed", checks: ["test"], output: "--- FAIL: TestStock (0.31s)\n    stock_test.go:42: got 3, want 4", since: minutes(12), ...more });
+export const failed = more => request("stock/api", "Read stock from the new API", "lee", "returned", { why: "test failed", checks: ["test"], output: "--- FAIL: TestStock (0.31s)\n    stock_test.go:42: got 3, want 4", next: "Run trib explain -only stock/api, fix the branch and resubmit it.", since: minutes(12), ...more });
 const conflict = more => request("cart/rows", "Draw the basket as a table", "sam", "returned", { why: "conflicts with main at 0001ab12 in checkout/basket.go", since: minutes(260), ...more });
 
 export const repairs = () => snapshot((d, { queue }) => {

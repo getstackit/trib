@@ -45,6 +45,12 @@ test("find a person's work by tool and partial session ID", () => {
   assert.deepEqual([shared, own, {}].filter(matcher("ann Codex ad-a")), [shared]);
 });
 
+test("find what landed by pull request or the start of its hash, but not by letters inside that", () => {
+  const landed = { title: "Cache the price list", sha: "0addfee0".repeat(5), author: "sam", pulls: [{ number: 28 }] };
+  assert.deepEqual(["#28", "0addfee0", "price sam"].map(text => [landed].filter(matcher(text)).length), [1, 1, 1]);
+  assert.deepEqual(["add", "addfee0"].map(text => [landed].filter(matcher(text)).length), [0, 0]);
+});
+
 const { landing, piecesOf, stretches } = await import("../web/work.js");
 const { states } = await import("../web/components/samples.js");
 const { clock, placeHeading } = await import("../web/words.js");

@@ -85,8 +85,8 @@ func TestPageUsesItsFiles(t *testing.T) {
 	}
 	for name := range texts {
 		base := path.Base(name)
-		if path.Ext(name) == ".html" || strings.Contains(name, "/examples/") {
-			continue // pages, and what TestPageListsItsExamples looks for
+		if path.Ext(name) == ".html" || strings.Contains(name, "/examples/") || strings.Contains(name, "/journeys/") {
+			continue // pages, and what TestPageListsItsExamples and TestPageDesign look for
 		}
 		used := false
 		for other, text := range texts {

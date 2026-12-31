@@ -38,7 +38,7 @@ export function asked(projects) {
       const url = n.pull && isWeb(n.pull.url) ? n.pull.url : "";
       waiting.push({ title: n.title, by: reason(n.why, name, n.note), look: n.pull ? "review" : "trouble", to: url || at(name, "needs"), press: url ? `Review #${n.pull.number}` : "" });
     }
-    for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.newer ? `${plural(f.newer)} to review` : f.title, by: `${name} · to ${o.stage} · ${f.passed ?? "hotfix"}`,
+    for (const o of offers(state)) for (const f of o.from) ready.push({ title: f.title, by: `${name} · to ${o.stage} · ${f.hotfix ? "hotfix" : f.note}`,
       look: f.hotfix ? "hotfix" : "landed", to: at(name, `promote/${encodeURIComponent(o.stage)}/${hash(f.commit)}`), press: f.hotfix ? "Review hotfix" : "Review release" });
   }
   return [...broken, ...waiting, ...ready];

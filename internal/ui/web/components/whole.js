@@ -1,9 +1,10 @@
 // Shows the whole page in one of the states of samples.js, such as whole.html?state=busy&away. It
 // is the page itself, only what it asks trib serve for is made up. With at=releases/production it is
-// at that address.
+// at that address, and with journey=reviewer it is in the state that this one of journeys/ needs.
 import { calmFaults, faultsOf, filled, pageFaults, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
 import { matching } from "../related.js";
+import { journey, walked } from "./journeys.js";
 import { checkHeartbeats, connect } from "./live.js";
 import { pressed } from "./taps.js";
 import { code, events, file, landedBefore, messages, missed, released, reviewed, states, tested, workload } from "./samples.js";
@@ -11,6 +12,9 @@ import { code, events, file, landedBefore, messages, missed, released, reviewed,
 const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
 addEventListener("unhandledrejection", e => broken.push(`Broken: ${e.reason}`));
+const trip = await journey(asked);
+if (trip) asked.set("state", trip.state);
+if (trip?.away) asked.set("away", "");
 
 const html = await (await fetch("../index.html")).text(), page = new DOMParser().parseFromString(html, "text/html");
 for (const image of page.images) image.setAttribute("src", new URL(image.getAttribute("src"), new URL("../", location)));
@@ -65,7 +69,7 @@ if (benchmark) {
   report([...broken, ...faults]);
 } else if (asked.has("check")) {
   await drawn();
-  const faults = asked.has("press") ? await pressed() : [...faultsOf(document.body), ...filled(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
+  const faults = trip ? await walked(trip) : asked.has("press") ? await pressed() : [...faultsOf(document.body), ...filled(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
   if (asked.get("state") === "healthy" && !asked.has("by")) {
     if (document.querySelector("#state h2")) faults.push("The healthy page has a redundant headline");
     if (document.getElementById("by").getClientRects().length || document.getElementById("bands").innerText !== "Queue empty")
