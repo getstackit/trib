@@ -318,3 +318,17 @@ func TestMutedFailureCannotRestoreDisprovedEvidence(t *testing.T) {
 		t.Fatalf("reported a recovery from muted evidence: %+v %v", flakes, err)
 	}
 }
+
+func TestPageMuteMatchesOnlyTheSelectedGroup(t *testing.T) {
+	all := []Mute{{Check: "ci", Name: "retry"}, {Check: "ci", Group: "other", Name: "retry"}}
+	ask := MuteAsk{Check: "ci", Name: "retry"}
+	if got := mutable(all, TestBook{}, ask.options()); !slices.Equal(got, all[:1]) {
+		t.Fatalf("page selected %v", got)
+	}
+	if ask.options().about(all[1]) {
+		t.Fatal("unmuting an ungrouped test would also unmute the other group")
+	}
+	if got := mutable(all, TestBook{}, MuteOptions{Check: "ci", Test: "retry"}); !slices.Equal(got, all) {
+		t.Fatalf("CLI selected %v", got)
+	}
+}

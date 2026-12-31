@@ -84,11 +84,11 @@ func (d *muteDesk) decide(t *engine.Trib, branch string, tell func()) http.Handl
 			return
 		}
 		known := slices.ContainsFunc(tests.Muted, func(n engine.TestNews) bool {
-			return a.About(engine.MuteAsk{Check: n.Mute.Check, Group: n.Mute.Group, Name: n.Mute.Name})
+			return a.ID() == n.Mute.ID()
 		})
 		if !known && !a.Off {
 			known = slices.ContainsFunc(tests.Random, func(n engine.TestNews) bool {
-				return a.About(engine.MuteAsk{Check: n.Check, Group: n.Group, Name: n.Name})
+				return a.ID() == n.ID()
 			})
 		}
 		if !known {
