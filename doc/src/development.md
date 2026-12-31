@@ -98,6 +98,12 @@ Takeover starts two watchers with one request and at most one repair. Soak adds 
 interruptions instead of one. Progress needs a surviving watcher, weakly fair scheduling, eventual Git availability
 and timeouts after silence. Only an active newer report owner excludes older writers.
 
+Evidence varies one, two or three inputs among files, command and parameters, with two platforms and one restart.
+It trusts pass producers, declared dependencies, legacy platformless passes and distinct keys. Reuse needs stable
+compatible inputs and fair scheduling, including an unmuted fresh pass after disproof. Disproof races two publishers
+and a restarting reader over two keys, adding repeated failure in soak and a third key nightly. Check validity at the
+watcher's latest observed log. An unseen failure cannot recall a completed decision.
+
 ## Trying the queue under load
 
 `go run ./load` copies the repository, and lets made-up agents land work there with a real `trib watch`. It prints how long they waited,
