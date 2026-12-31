@@ -146,6 +146,18 @@ var commands = []command{
       -why "reason"                      show this with it
       -undo                              let it wait its turn again
 `, prioritizeCommand},
+	{"failures", `  trib failures [-ref main] [-json]      show handed-back work and who has it
+`, repairCommand},
+	{"claim", `  trib claim [-ref main] [-json] branch  take or renew a repair
+      -next                              take an available check failure or conflict
+                                         instead of naming a branch
+      -by name                           identify this person or agent session
+      -for 30m                           how long to keep it, at most 24h
+`, repairCommand},
+	{"release", `  trib release [-ref main] [-json] branch
+                                         give up your claim on a repair
+      -by name                           the name used to claim it
+`, repairCommand},
 	{"pause", `  trib pause [-ref main]                 land nothing until trib resume, only if a person
                                          asked for that; work can still be handed over,
                                          checks that run finish, and hotfixes go through
