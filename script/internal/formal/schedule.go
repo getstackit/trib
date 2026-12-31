@@ -103,6 +103,8 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 		err = s.deployment(edges)
 	case "Takeover":
 		err = s.takeover(edges)
+	case "Hotfix":
+		err = s.hotfix(edges)
 	default:
 		err = fmt.Errorf("unknown model %s", model)
 	}
@@ -434,6 +436,35 @@ func (s *schedule) takeover(edges []edge) error {
 		{"Plan1", "PlanRepair"}, {"Read1", "ReadOld"}, {"Read2", "ReadNew"},
 		{"Allow2 Publish2 Recover2", "ClaimAndRestore"}, {"Allow1 Publish1", "Repair"},
 		{"Allow2 Publish2", "Claim"}, {"Allow1 Read2 Publish1", "ReadDuringRepair"},
+	})
+}
+
+func (s *schedule) hotfix(edges []edge) error {
+	var steps []string
+	var began any
+	for _, e := range edges {
+		switch e.name {
+		case "Ask":
+			ask, _ := e.after["asked"].(object)
+			if ask["from"] != float64(0) || ask["target"] != float64(1) {
+				return errors.New("expected a promotion from the first version to the second")
+			}
+		case "Begin":
+			// It only reads the tag, so it may as well have begun later if that is the same.
+			began = e.before["tag"]
+			continue
+		case "ReadPromotions":
+			if began == nil || began != e.before["tag"] {
+				return errors.New("the environment changed during the checks")
+			}
+			steps = append(steps, "Begin")
+		}
+		steps = append(steps, e.name)
+	}
+	// Both tasks can only be interrupted once they are about to push.
+	return s.grouped(steps, []group{
+		{"Begin ReadPromotions ReadTag", "Check"}, {"Land", "Land"}, {"Ask", "Ask"},
+		{"ReadReport Review", "Consider"}, {"Answer", "Answer"}, {"Deploy", "Deploy"}, {"Finish", "Finish"},
 	})
 }
 

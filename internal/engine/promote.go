@@ -125,6 +125,9 @@ type PromotionReport struct {
 	Strays []Stray `json:"strays,omitempty"`
 	// Held are deployments that something else started and that wait for a person.
 	Held []HeldDeployment `json:"held,omitempty"`
+	// Hotfix is the last one that landed. Landing one changes this report, so of a hotfix and
+	// a promotion at the same time, the second always finds out about the first.
+	Hotfix string `json:"hotfix,omitempty"`
 }
 
 // HeldDeployment is one that the cloud doesn't carry out until a person approves it there.
@@ -711,6 +714,13 @@ func promotionPart(stage string) string {
 	return strings.TrimPrefix(protocol.Done, protocol.Root) + stage
 }
 
+// promotionEvent replaces the exact report that somebody read, or nothing.
+func promotionEvent(stage string, report []byte, lease *reportLease) Event {
+	e := changing(nil, promotionPart(stage), report)[0]
+	e.must, e.lease = true, lease
+	return e
+}
+
 // A newer watcher can also have an older copy of the report. Neither one may
 // undo an accepted request or a running step it hasn't seen. Keep the lease
 // across retries of the event push, and advance it only on success.
@@ -720,9 +730,7 @@ func (p *promoter) report(ctx context.Context, stage Stage, rep *PromotionReport
 		return err
 	}
 	lease := reportLease{old: rep.revision}
-	events := changing(nil, promotionPart(stage.Name), data)
-	events[0].must, events[0].lease = true, &lease
-	err = p.events.flush(ctx, nil, events...)
+	err = p.events.flush(ctx, nil, promotionEvent(stage.Name, data, &lease))
 	if err == nil {
 		rep.revision = lease.next
 	}

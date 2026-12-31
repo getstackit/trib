@@ -1054,7 +1054,7 @@ func explain(branch, head string, failed []plannedCheck, before []string) string
 
 // share writes down what a report changes, together with what is alongside. If it must, a
 // report that is no longer for this trib watch to write keeps that from getting there.
-func (l *lander) share(ctx context.Context, report string, with git.Transaction, must bool) error {
+func (l *lander) share(ctx context.Context, report string, with git.Transaction, must bool, also ...Event) error {
 	if l.events == nil {
 		l.events = newRecorder(l.repo, l.branch)
 	}
@@ -1083,7 +1083,7 @@ func (l *lander) share(ctx context.Context, report string, with git.Transaction,
 			events[i].must = must
 		}
 	}
-	if err := l.events.flush(ctx, with, events...); err != nil {
+	if err := l.events.flush(ctx, with, append(events, also...)...); err != nil {
 		return err
 	}
 	l.published = report

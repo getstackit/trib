@@ -68,6 +68,13 @@ func TestUnsupportedInterruptions(t *testing.T) {
 	deployment[0].before = object{"fast": []any{float64(0), float64(2)}}
 	deployment[2].after = object{"prod": float64(2)}
 	refuse("Deployment", "cannot interrupt", deployment)
+	hotfix := steps("Begin ReadPromotions Ask ReadTag Land")
+	hotfix[0].before, hotfix[1].before = object{"tag": float64(0)}, object{"tag": float64(0)}
+	refuse("Hotfix", "from the first version", hotfix)
+	hotfix[2].after = object{"asked": object{"from": float64(0), "target": float64(1)}}
+	refuse("Hotfix", "cannot interrupt", hotfix)
+	hotfix[1].before = object{"tag": float64(1)}
+	refuse("Hotfix", "changed during the checks", hotfix)
 	refuse("Rollout", "two rollout workers", []edge{{name: "Next", before: workers("idle", "idle"), after: workers("ready")}})
 	refuse("Rollout", "ambiguous worker", []edge{{name: "Next", before: workers("idle", "idle"), after: workers("ready", "ready")}})
 	refuse("Rollout", "inside rollOut", []edge{

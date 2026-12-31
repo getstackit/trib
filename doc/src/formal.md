@@ -56,6 +56,9 @@ For Deployment, compare the confidence tag and archived passes from a second clo
 tag must advance while checks wait for the deployment to finish. A change before confirmation
 must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
 
+For Hotfix, check where the fix is once both tasks are done: in line, on its branch or on main. A schedule stops the
+hotfixer and the promoter only where they push. In `late`, the tag has to move before the promotion ends.
+
 When extending replay in `script/internal/formal`, keep operations separate where Go allows an interruption. Reject a
 schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,
 fast bounds and mutations in the inputs to `formal-conformance`.
@@ -83,6 +86,9 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   and polling to continue. Changes after the adapter reads the history fall outside this decision.
 - **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
   once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
+- **Hotfix** has one hotfix, 3/4/4 commits after the first on main, 2/3/3 promotions and 1/1/2 interruptions. It assumes that
+  only trib deploys and that a promotion which ended has no later effect. Going back on purpose may drop the hotfix. Progress needs
+  deployments to finish and main to accept the merge.
 - **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
   repeatable failures and conflict-free replay. `script/formal --trace Quarantine` compares commit trailers, the queue
   published with each repair and the actual files. It infers local checks between pushes. Reproduce the historical crash

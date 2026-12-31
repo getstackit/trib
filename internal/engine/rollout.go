@@ -383,6 +383,12 @@ func (p *promoter) keep(ctx context.Context, stage Stage, rep *PromotionReport, 
 		now.Rollout = &saved
 	}
 	rep.Past[i] = now
+	if was.State != PromotionStateDone && now.State == PromotionStateDone {
+		// Once this is over, hotfixes go on top of what the tag says.
+		if err := p.nowRuns(ctx, stage, now.Commit, true); err != nil {
+			return err
+		}
+	}
 	if err := p.report(ctx, stage, rep); err != nil {
 		return err
 	}
