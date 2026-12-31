@@ -1,0 +1,108 @@
+package engine
+
+import (
+	"encoding/json"
+	"flag"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/getstackit/trib/internal/protocol"
+)
+
+var disproofCases = flag.String("sim.disproof", "", "Disproof counterexample schedules from script/formal")
+
+type disproofCase struct {
+	Fault   string
+	Actions []string
+	Failure int
+	Needed  []int
+}
+
+// Use the order of actions and the outstanding obligations in the TLC
+// trace. Never import the mutant's saved state or its (wrong) decision.
+func TestDisproofCounterexamples(t *testing.T) {
+	if *disproofCases == "" {
+		t.Skip("run with script/formal --counterexamples")
+	}
+	var cases []disproofCase
+	if err := json.Unmarshal([]byte(*disproofCases), &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("invalid Disproof schedules: %v", err)
+	}
+	for _, schedule := range cases {
+		t.Run(schedule.Fault, func(t *testing.T) {
+			a, b := twoMachines(t)
+			onFakeClock(t, func(t *testing.T) { schedule.replay(t, a, b) }, a, b)
+		})
+	}
+}
+
+func (s disproofCase) replay(t *testing.T, a, b *fixture) {
+	const stage = "fast"
+	ctx := t.Context()
+	keys := map[int]EvidenceKey{1: "first", 2: "second"}
+	fail := func(w *Trib, k int) {
+		if w == nil || keys[k] == "" {
+			t.Fatalf("cannot publish failure %d", k)
+		}
+		w.live.cleaned(CleanCheck{}, Timing{}, nil, []Disproof{{Key: keys[k], Time: time.Now()}})
+	}
+	// Disproof.Init starts with the first failure already published.
+	old := traceWatcher(t, a, stage)
+	fail(old, 1)
+	flushTrace(t, old)
+	time.Sleep(time.Second)
+	var next, reader *Trib
+	for i, action := range s.Actions {
+		t.Logf("%d %s", i+1, action)
+		switch action {
+		case "Claim":
+			next = traceWatcher(t, b, stage)
+		case "Fail":
+			fail(next, s.Failure)
+		case "Stage/Publish":
+			if next == nil {
+				t.Fatal("publication without a claim")
+			}
+			flushTrace(t, next)
+		case "Fresh":
+			old.live.trust(plannedCheck{key: keys[1]})
+		case "Timeout":
+			time.Sleep(quietAfter + time.Second)
+		case "Prepare/Retire":
+			flushTrace(t, old)
+		case "ReplaceProgress":
+			if err := a.repo.publish(ctx, protocol.Live+stage, asJSON(t, Report{Target: "new"}), true); err != nil {
+				t.Fatal(err)
+			}
+		case "Restart/ReadProgress":
+			reader = traceWatcher(t, b, stage)
+		case "Replan":
+			reader = old
+		default:
+			t.Fatalf("unsupported Disproof action %q", action)
+		}
+	}
+	// Recorded concerns the actual invalidation ref. Refreshed and
+	// Survives concern what a watcher will trust without an extra sync.
+	var saved invalidations
+	if s.Fault == "snapshot" {
+		if _, _, err := b.sync(ctx, "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.repo.readReport(protocol.Disproved+stage, &saved); err != nil {
+			t.Fatal(err)
+		}
+	} else if reader == nil {
+		t.Fatal("no watcher read the disproofs")
+	}
+	for _, k := range []int{1, 2} {
+		blocked := disprovedBy(saved.Disproved, keys[k])
+		if s.Fault != "snapshot" {
+			blocked = reader.disproved(stage, keys[k])
+		}
+		if want := slices.Contains(s.Needed, k); blocked != want {
+			t.Errorf("key %d blocked = %t, want %t after %v", k, blocked, want, s.Actions)
+		}
+	}
+}

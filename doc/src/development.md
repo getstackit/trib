@@ -77,23 +77,23 @@ if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
-Run `script/formal` for the fast `formal` check or `script/formal --stage soak` for `formal-soak`.
-Name one model with `script/formal Landing`. Use `--stage nightly` for progress checks.
-Python 3 and mise download Java and checksum TLC on first use.
-`script/formal Landing --examples` requires a successful execution and the expected violation for each weakened guard.
+Run `script/formal` for `formal`, `script/formal --stage soak` for `formal-soak` or `--stage nightly` for progress
+checks. Python 3 and mise download Java and checksum TLC. `script/formal Landing --examples` requires a successful
+execution and the expected violation for each weakened guard.
 
 Read from State 1. Each heading names the action producing that state. Compare saved and remote refs. In `partial`,
 a watcher sees a missing branch, then a new marker, then deletes it without confirming the branch (acd706604).
-Rerun the command for the trace. Reproduce suspected bugs in Go.
 
 Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.cfg` and pair a guard's fault name
 with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
 TLC exhausts bounded models. Soak's `formal-conformance` runs `script/formal --trace` on five two-client simulations
-(16 with `--stage nightly`). TLC matches successful pushes against Landing and each landing with ownership claims
-against Takeover, inferring local steps. It must reject corrupted traces. Replay a failure with the printed command,
-such as `script/formal --trace --seed 3`. Evidence replay checks commit-backed stage skips and a two-clone request
-through disproof, restart and a fresh pass. Match a failing `index` to the printed observation.
+(16 with `--stage nightly`). TLC matches pushes and ownership claims against Landing and Takeover, inferring local steps.
+Evidence checks stage skips and request recovery after restart. For mismatches, find the printed `index` and rerun
+the seed, for example `script/formal --trace --seed 3`.
+
+The suite also runs `script/formal --counterexamples`. It replays three Disproof mutation schedules against Go
+using two clones and a simulated clock. Copy the printed `go test` command to reproduce them without TLC.
 
 Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
 soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
