@@ -20,6 +20,7 @@ New to TRIB? [Try one check without a remote](quickstart.md).
 | Verify commits and land branches | [`run`](cli/services.md#trib-run) [`watch`](cli/services.md#trib-watch) [`work`](cli/services.md#trib-work) |
 | Run a server | [`serve`](cli/services.md#trib-serve) [`host`](cli/services.md#trib-host) [`profile`](cli/services.md#trib-profile) |
 | Ship a change | [`promote`](cli/releases.md#trib-promote) [`releases`](cli/releases.md#trib-releases) [`hotfix`](cli/releases.md#trib-hotfix) |
+<!-- more commands -->
 
 ## Read the syntax
 
