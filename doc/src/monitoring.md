@@ -436,8 +436,7 @@ rule protects main, let the app bypass it before you turn landing on. Without an
 
 - Keep `/data`. The workers' passwords come from a secret in it.
 - Everybody with the password can change all projects.
-- On Railway, use the start command `tini -- trib-start host`, a volume at `/data`, a public domain for port 8080, and `PORT=8080`. Half a
-  gigabyte of memory is enough.
+- [Run the host and worker on Railway](railway.md).
 
 ### One watcher for all projects
 

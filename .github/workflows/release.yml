@@ -57,6 +57,7 @@ jobs:
           docker buildx build -f deploy/images/Dockerfile --target trib --build-arg VERSION="$VERSION" -t trib --load .
           docker buildx build -f deploy/images/Dockerfile --target worker -t trib-worker --load .
       - run: deploy/images/smoke trib trib-worker
+      - run: deploy/images/smoke-host trib trib-worker
       - name: Publish
         if: needs.commit.outputs.version
         env:

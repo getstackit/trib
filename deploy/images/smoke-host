@@ -1,0 +1,72 @@
+#!/bin/sh
+# Start a worker before a project exists. It should check that project's main
+# as its own user and do so again after replacing the host with the same volume.
+set -eu
+host=$1 worker=$2
+name=trib-pair-$$
+dir=$(mktemp -d)
+cleanup() {
+	if [ "$?" != 0 ]; then
+		docker logs "$name-host" >&2 || true
+		docker logs "$name-worker" >&2 || true
+	fi
+	docker exec "$name-host" chmod -R a+rwX /project.git >/dev/null 2>&1 || true
+	docker rm -f "$name-host" "$name-worker" >/dev/null 2>&1 || true
+	docker volume rm "$name" >/dev/null || true
+	docker network rm "$name" >/dev/null || true
+	rm -rf "$dir"
+}
+trap cleanup EXIT
+git init -q --bare -b main "$dir/project.git"
+git clone -q "$dir/project.git" "$dir/work" 2>/dev/null
+cd "$dir/work"
+push() {
+	git -c user.name=smoke -c user.email=smoke@example.invalid commit -qm "Try trib" --allow-empty
+	git push -q origin HEAD:main
+}
+push
+docker network create "$name" >/dev/null
+docker volume create "$name" >/dev/null
+secret() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
+page=$(secret)
+pool=$(secret)
+dashboard() { curl -fsS --retry 8 --retry-connrefused --retry-delay 1 -u "trib:$page" "$@"; }
+start() {
+	docker run -d --name "$name-host" --network "$name" --network-alias host -p 127.0.0.1::8080 \
+		-v "$dir/project.git:/project.git" -v "$name:/data" -e TRIB_PASSWORD="$page" \
+		-e TRIB_WORKERS=:7338 -e TRIB_WORK_PASSWORD="$pool" "$host" host >/dev/null
+	url=http://$(docker port "$name-host" 8080/tcp)
+	dashboard "$url/health"
+}
+start
+docker run -d --name "$name-worker" --network "$name" -e TRIB_WATCHER=http://host:7338 \
+	-e TRIB_WORK_PASSWORD="$pool" "$worker" >/dev/null
+dashboard -X PUT -d '{"url":"/project.git"}' "$url/projects/shop"
+cat >trib.yaml <<'END'
+checks:
+  account: test "$(id -un)" = checks-shop && test -z "$TRIB_WORK_PASSWORD$TRIB_PASSWORD"
+stages:
+  - name: fast
+    checks: [account]
+END
+git add trib.yaml
+push
+passed() {
+	for _ in $(seq 75); do
+		if git ls-remote "$dir/project.git" refs/tags/confidence/fast | grep -q "^$(git rev-parse HEAD)"; then
+			dashboard "$url/projects.json" | grep -q '"landing":false'
+			echo "checked main with landing off"
+			return
+		fi
+		sleep 1
+	done
+	return 1
+}
+passed
+docker stop "$name-host" >/dev/null
+docker rm "$name-host" >/dev/null
+start
+touch after-restart
+git add after-restart
+push
+passed

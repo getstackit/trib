@@ -23,6 +23,9 @@ lands what passes and sends back failures with steps to reproduce them.
 
 ## Get started
 
+[![Deploy on Railway](https://railway.com/button.svg)](doc/src/railway.md)
+[Set up a GitHub repository on Railway](doc/src/railway.md) with landing off.
+
 Use Linux or macOS with Git 2.38 or newer.
 
 ```sh
