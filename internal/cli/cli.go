@@ -228,6 +228,8 @@ var commands = []command{
       -most 5                            how many at once in all
       -most-of one=1,two=2               how many at once of these projects, if there are
                                          several; no limit of their own for the others
+      -alone one,two                     never run checks of these projects while those of
+                                         another one run here
       -check-user name                   as for trib watch
       -with "mise exec --"               run each check through this command, which gives
                                          it the tools that the project asks for

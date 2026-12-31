@@ -108,7 +108,7 @@ watch)
 	TRIB_PASSWORD="${TRIB_PASSWORD:-}" "$@" ;;
 work)
 	set -- trib work -check-user checks -for "$TRIB_WATCHER" \
-		${TRIB_TAKE:+-take "$TRIB_TAKE"} ${TRIB_MOST:+-most "$TRIB_MOST"} ${TRIB_MOST_OF:+-most-of "$TRIB_MOST_OF"} ${TRIB_WITH:+-with "$TRIB_WITH"} "$@"
+		${TRIB_TAKE:+-take "$TRIB_TAKE"} ${TRIB_MOST:+-most "$TRIB_MOST"} ${TRIB_MOST_OF:+-most-of "$TRIB_MOST_OF"} ${TRIB_ALONE:+-alone "$TRIB_ALONE"} ${TRIB_WITH:+-with "$TRIB_WITH"} "$@"
 	# The variables that an image's tools need, by name, such as RUSTUP_HOME.
 	for name in ${TRIB_ENV:-}; do
 		set -- "$name=$(printenv "$name")" "$@"

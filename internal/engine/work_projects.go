@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -93,12 +94,13 @@ func (c *crew) run(ctx, closing context.Context) {
 // otherwise do nothing without a word.
 func (c *crew) unknown(names []string) {
 	var missing []string
-	for name := range c.bench.mostOf {
+	for _, name := range slices.Concat(slices.Collect(maps.Keys(c.bench.mostOf)), slices.Collect(maps.Keys(c.bench.alone))) {
 		if !slices.Contains(names, name) {
 			missing = append(missing, name)
 		}
 	}
 	slices.Sort(missing)
+	missing = slices.Compact(missing)
 	all := strings.Join(missing, ", ")
 	if all != "" && all != c.missed {
 		c.logger.Warn("Limits for unknown projects", "event", "worker.projects.unknown", "worker", c.offer.Name, "projects", missing,

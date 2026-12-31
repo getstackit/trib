@@ -461,6 +461,9 @@ order. What comes after `--` goes to each `trib watch`.
   them yourself.
 - **Keep one project from filling the workers** with `trib work -most-of one=1`, or `TRIB_MOST_OF`. Each worker then runs at most one check
   of that project at a time, even if it has nothing else to do.
+- **Keep a private project apart** with `trib work -alone one`, or `TRIB_ALONE`, on all workers. Its checks then never run beside another
+  project's, which could reach a test database on a local port. A worker lets what runs there end first and starts nothing else until the
+  private project's check is done, so have enough workers for both.
 - What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, only goes to the project in `-deploys one`, or
   `TRIB_DEPLOYS`. `-share TRIB_ADAPTER_GITHUB_` gives what begins like that to all.
 - With `-people github`, people see the projects whose repositories they can push to, or can read if they are private. Install the

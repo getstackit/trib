@@ -66,6 +66,7 @@ var errNobody = errors.New("nobody waits for this any more")
 // Sharing says what the projects on a worker may take of it.
 type Sharing struct {
 	MostOf map[string]int // how many jobs of a project at once, for those with a limit of their own
+	Alone  []string       // projects whose jobs never run beside those of another one
 }
 
 // Work runs jobs for the trib watch at an address, or for all projects of a trib host. It takes no more once closing is cancelled,
@@ -104,7 +105,10 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 		linef("worker %s: %d logical CPUs, GOMAXPROCS=%d, cpu.max=%q\nworking for %s, takes %s",
 			w.offer.Name, runtime.NumCPU(), runtime.GOMAXPROCS(0), cpuMax, w.base, w.offer))
 	bench := newBench(take, most)
-	bench.mostOf = sharing.MostOf
+	bench.mostOf, bench.alone = sharing.MostOf, map[string]bool{}
+	for _, project := range sharing.Alone {
+		bench.alone[project] = true
+	}
 	c := &crew{workshop: w, bench: bench, every: projectsEvery, at: map[string]context.CancelFunc{}}
 	c.run(ctx, closing)
 	return nil
