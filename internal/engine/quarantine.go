@@ -191,16 +191,22 @@ func (l *lander) quarantine(ctx context.Context, head string, waiting int) (busy
 	if err != nil {
 		return false, err
 	}
+	// The commit only names the new range. Publish every undecided
+	// suspect with it so a restart before the next poll loses none.
+	before := l.report.Quarantine
+	next := &Quarantine{Commit: commit, Base: base, Suspects: suspects}
+	if before.open() {
+		next.Suspects = append(before.undecided(), suspects...)
+	}
+	l.report.Quarantine = next
 	if moved, err := l.push(ctx, head, commit); err != nil || moved {
+		l.report.Quarantine = before
 		return true, err
 	}
 	fmt.Fprintf(l.out, "%s is broken with %s; quarantined in %s\n", l.branch, why, short(commit))
 	l.live.respond("quarantine", why)
 	l.live.quarantined(commit, "", nil, len(suspects))
-	if f := l.report.Quarantine; f.open() {
-		suspects = append(f.undecided(), suspects...) // still one quarantine, but with more to decide about
-	}
-	l.openQuarantine(&Quarantine{Commit: commit, Base: base, Suspects: suspects})
+	l.openQuarantine(next)
 	return true, nil
 }
 
