@@ -10,7 +10,7 @@ anyone else, including those who open pull requests from forks.
 | **Signs in to the page** with GitHub | Promote if they can push to the repository. In a private one, others who can read it only look. |
 | **Has the page's token for news or metrics** | Hear that something happened, or read the figures, and nothing else. |
 | **Has a worker's password** | Read that project's repository, and say that a check passed. On `trib host` each project has its own. |
-| **A check**, so any code that somebody hands over | Read the repository and use the network. A check can use credentials explicitly granted to it in `TRIB_SECRETS_FILE`. Treat anyone who can change the code it runs as having those credentials. With `-check-user` it can't read trib's keys and passwords. Without that, it can read whatever trib itself can. |
+| **A check**, so any code that somebody hands over | Read the repository and use the network. A check can use credentials explicitly granted to it in `TRIB_SECRETS_FILE`. Treat anyone who can change the code it runs as having those credentials. With `-check-user` it can't read trib's keys and passwords, and on a worker that has several projects it can't reach the files or programs of another one's checks. Without that, it can read whatever trib itself can. |
 | **An adapter or a hook** | It runs as trib does. Adapters see every `TRIB_ADAPTER_` variable, so also each other's tokens. |
 | **A step from the repository** | It runs on a worker as a check does, and gets the secrets it names, subject to any project and step rules in `TRIB_SECRETS_FILE`. So whoever can land a change to one can use its secrets. Take only `release` on the worker that has them, or the code of other checks runs beside them. |
 | **A step that decides about a promotion** | The newest commit on the branch says which it is and what it does, and not the commit that wants to go out. So whoever can land work can change it, but a hotfix can't. |
@@ -32,6 +32,7 @@ here and a test too.
 | Learn from the page why something is wrong | `TestPageSaysItsVersionWithoutAPassword` |
 | Learn which projects a `trib host` has, or how they are | `TestStrangersDontLearnAboutProjects` |
 | Get into one project with the password of another | `TestOneProjectsPasswordDoesntOpenAnother` |
+| Read or change files of another project through a check, on a worker with `-check-user` | `TestAProjectsChecksCantReachAnothers` |
 | Take jobs from `trib watch`, or answer them | `TestWorkersNeedThePassword` |
 | Pass for the forge | `TestNewsThatIsNotFromGitHub`, `TestAConnectionGetsIntoAPrivateRepository` |
 | Approve a pull request without write access | `TestPulls` |

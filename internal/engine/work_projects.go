@@ -120,8 +120,8 @@ func (c *crew) projects(ctx context.Context) ([]string, error) {
 	return nil, fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(said)))
 }
 
-// shop is where this worker does the jobs of a project. Each has a repository of its own, so
-// what one project's checks leave there is out of the way of another's.
+// shop is where this worker does the jobs of a project. Each has a repository of its own and,
+// with -check-user, a user of its own, so that its checks can't reach another project's files.
 func (c *crew) shop(name string) (*workshop, error) {
 	w := &workshop{Trib: c.Trib, client: c.client, callFor: c.callFor, beat: c.beat, speak: c.speak, password: c.password,
 		base: c.base, offer: c.offer, bench: c.bench}
@@ -143,6 +143,16 @@ func (c *crew) shop(name string) (*workshop, error) {
 	repo := Repo{Dir: dir}
 	own := *c.backend.(*Local)
 	own.project = name
+	if own.as != nil {
+		as, err := own.as.forProject(name)
+		if err != nil {
+			return nil, err
+		}
+		if err := as.closeTo(dir); err != nil {
+			return nil, err
+		}
+		own.as = as
+	}
 	w.offer.Secrets = own.policy.names(name)
 	w.offer.CheckSecrets = own.policy.checkNames(name)
 	own.repo, own.trees, own.first = repo, new(sync.Mutex), newDemand()

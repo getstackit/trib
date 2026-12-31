@@ -3,10 +3,12 @@ package engine
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -17,7 +19,12 @@ import (
 // twoProjects has a pool for each of two projects behind one address, as trib host does.
 func twoProjects(t *testing.T) (a, one, two *fixture, first, second *Pool, address string, names *atomic.Value) {
 	t.Helper()
-	a, one = twoMachines(t)
+	return twoProjectsFrom(t, newFixture(t))
+}
+
+func twoProjectsFrom(t *testing.T, f *fixture) (a, one, two *fixture, first, second *Pool, address string, names *atomic.Value) {
+	t.Helper()
+	a, one = shareFixture(t, f)
 	_, two = shareFixture(t, newSerialFixture(t))
 	names = new(atomic.Value)
 	names.Store([]string{"one", "two"})
@@ -112,6 +119,109 @@ func TestAWorkerFollowsWhichProjectsThereAre(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// What a check of one project keeps in its home and checkout is out of reach for another project's,
+// also while it runs.
+func TestAProjectsChecksCantReachAnothers(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	if _, err := exec.LookPath("useradd"); err != nil {
+		t.Skip("needs useradd")
+	}
+	t.Setenv("TMPDIR", "/tmp") // trib commit gives checks one that only their own user can enter, as is t.TempDir
+	a, one, two, first, second, address, _ := twoProjectsFrom(t, newSerialFixture(t))
+	dir, err := os.MkdirTemp("", "trib-projects-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	os.Chmod(dir, 0o755)
+	repo := Repo{Dir: dir + "/repo"}
+	forgetAfterTest(t, repo.Dir)
+	if err := os.MkdirAll(dir+"/home/.cache", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(dir+"/home/.cache/warm", []byte("warm"), 0o644)
+	if err := os.Mkdir(repo.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.run("init", "-q", "."); err != nil {
+		t.Fatal(err)
+	}
+	local := newLocal(repo, 2)
+	local.numbers = &slotNumbers{}
+	local.as = &account{name: "t" + strings.ToLower(rand.Text()[:8]), home: dir + "/home", uid: 65534, gid: 65534}
+	t.Cleanup(func() {
+		for _, name := range []string{"one", "two"} {
+			exec.Command("userdel", local.as.accountName(name)).Run()
+		}
+	})
+	take := map[string]int{Other: 2}
+	c := &crew{workshop: &workshop{Trib: newTrib(repo, local, a.Trib.out), client: workClient, callFor: workCall, beat: workBeat, password: testPassword, base: address,
+		offer: Offer{Name: "w", Take: take, Most: 2}}, bench: newBench(take, 2), every: 10 * time.Millisecond, at: map[string]context.CancelFunc{}}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); c.run(ctx, ctx) }()
+	defer func() { stop(); <-done }()
+
+	// The first one says where its files are, and stays until the second has looked.
+	shared := dir + "/shared"
+	os.Mkdir(shared, 0o755)
+	os.Chmod(shared, 0o777)
+	held := make(chan outcome, 1)
+	go func() {
+		var out bytes.Buffer
+		check, _ := one.unpushed(`set -e
+test "$(cat ~/.cache/warm)" = warm
+echo changed >~/.cache/warm
+echo source >source
+git() { command git -c safe.directory='*' "$@"; } # as in the image
+git log -1 >/dev/null
+echo "home=$HOME checkout=$PWD pid=$$ repo=$(git rev-parse --path-format=absolute --git-common-dir) user=$(id -un)" >`+shared+`/new
+mv `+shared+`/new `+shared+`/one
+until test -e `+shared+`/go; do sleep 0.02; done
+test "$(cat ~/.cache/warm)" = changed`, "fast").check()
+		check.Keep = true // in a checkout that stays, and the other one in a new one
+		res, err := first.Run(context.Background(), check.scheduled(), &out)
+		held <- outcome{res: res, err: err, output: out.Bytes()}
+	}()
+	eventually(t, "the first project's check runs", func() bool { _, err := os.Stat(shared + "/one"); return err == nil })
+	var out bytes.Buffer
+	res, err := second.Run(context.Background(), two.unpushed(`eval "$(cat `+shared+`/one)"
+fail() { echo "$*"; bad=1; }
+git -c safe.directory='*' log -1 >/dev/null || fail no history
+test "$(id -un)" != "$user" || fail same user
+test "$(cat "$HOME/.cache/warm")" = warm || fail the cache is not its own
+for path in "$home/.cache/warm" "$checkout/source" "$repo/HEAD" "/proc/$pid/environ"; do
+	! cat "$path" >/dev/null 2>&1 || fail "can read $path"
+done
+! touch "$home/.cache/new" 2>/dev/null || fail can write to the cache
+! kill -0 "$pid" 2>/dev/null || fail can stop the check
+test -z "$bad"`, "fast"), &out)
+	os.WriteFile(shared+"/go", nil, 0o644)
+	if err != nil || !res.Passed() {
+		t.Errorf("%+v, %v\n%s", res, err, out.String())
+	}
+	if o := <-held; o.err != nil || !o.res.Passed() {
+		t.Errorf("%+v, %v\n%s", o.res, o.err, o.output)
+	}
+	if data, _ := os.ReadFile(dir + "/home/.cache/warm"); string(data) != "warm" {
+		t.Errorf("a check changed what the homes are copied from: %q", data)
+	}
+}
+
+func TestAccountNamesStayShortAndApart(t *testing.T) {
+	a := &account{name: "checks"}
+	if got := a.accountName("stackit"); got != "checks-stackit" {
+		t.Error(got)
+	}
+	long := strings.Repeat("a", 60)
+	x, y := a.accountName(long+"x"), a.accountName(long+"y")
+	if x == y || len(x) > longestAccount || len(y) > longestAccount {
+		t.Error(x, y)
+	}
 }
 
 // Two projects can hand out a job before either knows of the other's.
