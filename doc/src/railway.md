@@ -20,7 +20,7 @@ Railway stops a container that goes over its limit.
 
 A project token opens one environment. The watcher takes the one for production as `TRIB_ADAPTER_RAILWAY_TOKEN`. For a stage called
 `staging`, make a second one there and set it as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, with the services in
-`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters.md#with-railway) has the rest.
+`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters/deploy.md#with-railway) has the rest.
 
 If the watcher has several projects, set `TRIB_DEPLOYS` to the name of the one that these tokens are for. No project gets them otherwise.
 

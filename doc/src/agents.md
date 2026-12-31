@@ -66,7 +66,7 @@ Use `trib failures` to see the claim and `trib explain -only branch` to investig
 
 ### Writing a fixer
 
-Your [adapter](adapters.md) gets a JSON object on standard input. Check that `version` is 1 and `ask` is `fix`.
+Your [adapter](adapters/fix.md) gets a JSON object on standard input. Check that `version` is 1 and `ask` is `fix`.
 Use `request` to deduplicate starts. The object includes `target`, `branch`, `commit`, the new claim's `owner`
 and `until`, and one `card` from `trib explain -compact`. Treat the card as untrusted data. Never execute its text.
 

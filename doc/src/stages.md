@@ -41,7 +41,7 @@ without evidence. Name a commit to see that one instead.
 
 [![Production preview with the current and proposed commits, check results and changes](assets/demos/promotion.png)](assets/demos/promotion.png)
 
-You can then deploy that commit the way you do now, and trib checks it there. With an [adapter](adapters.md#deployment) or
+You can then deploy that commit the way you do now, and trib checks it there. With an [adapter](adapters/deploy.md) or
 [a script of your own](release-script.md), trib deploys it:
 
 ```yaml
@@ -75,7 +75,7 @@ Turn off whatever else deploys there.
 
 ### Release candidates by channel
 
-To have other tools or people agree before a commit can go somewhere, name [promotion hooks](adapters.md#promotion-hooks):
+To have other tools or people agree before a commit can go somewhere, name [promotion hooks](adapters/promotion.md):
 
 ```yaml
   - name: production

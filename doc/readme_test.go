@@ -16,13 +16,13 @@ func TestDocumentsStayShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commands, err := filepath.Glob("src/cli/*.md")
+	subpages, err := filepath.Glob("src/*/*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, commands...)
+	files = append(files, subpages...)
 	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 500, "../CLAUDE.md": 50, "src/monitoring.md": 4000,
-		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 900}
+		"../ADAPTERS.md": 900, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 900}
 	for _, file := range files {
 		if limits[file] == 0 {
 			limits[file] = 2100
@@ -73,7 +73,7 @@ func TestLinksInDocumentsOnGitHub(t *testing.T) {
 // Agents in other projects have copies of the skill, and trib's help, with these addresses.
 func TestAddressesOfTheDocsSiteWork(t *testing.T) {
 	found := 0
-	for _, file := range []string{"../skills/trib/SKILL.md", "../internal/cli/cli.go", "../README.md", "../RELEASES.md"} {
+	for _, file := range []string{"../skills/trib/SKILL.md", "../internal/cli/cli.go", "../README.md", "../RELEASES.md", "../ADAPTERS.md"} {
 		text, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

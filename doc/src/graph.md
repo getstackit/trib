@@ -24,7 +24,7 @@ If the driver fails, the preview shows the error and keeps the regular check res
 
 ## Writing a driver
 
-Follow the [adapter contract and example](adapters.md#graph). Any language works. In Go, use `adapter.Graph`.
+Follow the [adapter contract and example](adapters/graph.md). Any language works. In Go, use `adapter.Graph`.
 Keep your graph in whatever form your build system uses. Return the files each check depends on, including
 transitive dependencies.
 

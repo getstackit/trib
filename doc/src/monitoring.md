@@ -93,7 +93,7 @@ It takes a GitHub App of your own:
 Whoever opens the page once every 30 days stays signed in. trib asks GitHub every 5 minutes what they may do, and before each promotion.
 `TRIB_PASSWORD` is still needed, for programs. Changing it signs everybody out.
 
-For another way to sign in, [write an adapter](adapters.md#people).
+For another way to sign in, [write an adapter](adapters/people.md).
 
 ### GitHub Enterprise
 
@@ -309,7 +309,7 @@ first, but a slow check that runs isn't stopped for it at once, so leave room. I
 **Stopping one.** On SIGTERM it finishes what it runs, so allow time for that: on Railway, set the draining time to 600 seconds. If it
 stops at once or goes quiet for 30 seconds, another worker gets its checks. One that did that to two workers counts as failed.
 
-**As many as there is work for.** An [adapter](adapters.md#workers) can start and stop workers:
+**As many as there is work for.** An [adapter](adapters/workers.md) can start and stop workers:
 
 ```sh
 export TRIB_ADAPTER_LOCAL_WORKER='trib work -for http://localhost:7338 -take fast=2'

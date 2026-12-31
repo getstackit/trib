@@ -31,12 +31,37 @@ var contract = map[string][2]any{
 	"secret":    {&adapter.SecretRequest{}, &adapter.SecretAnswer{}},
 }
 
-// People write adapters from the examples in ADAPTERS.md, so these can't have fields that trib
-// doesn't know. A block that has no "ask" answers the one before it.
+func adapterPages(t *testing.T) []string {
+	t.Helper()
+	pages, err := filepath.Glob("src/adapters/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pages
+}
+
+func TestAdapterGuidesLinked(t *testing.T) {
+	index := withoutCode(t, "../ADAPTERS.md")
+	for _, page := range adapterPages(t) {
+		if !strings.Contains(index, "](doc/"+filepath.ToSlash(page)+")") {
+			t.Errorf("link to %s from ADAPTERS.md", page)
+		}
+	}
+}
+
+// A block with no "ask" answers the preceding question on the same page.
 func TestAdapterExamplesFitTheContract(t *testing.T) {
-	last, found := "", 0
+	var page, last string
+	found := 0
 	for _, e := range examples(t) {
-		if !strings.HasPrefix(e.file, "ADAPTERS.md:") || e.language != "json" || strings.HasPrefix(e.before, untested) {
+		file, _, _ := strings.Cut(e.file, ":")
+		if file != "ADAPTERS.md" && !strings.HasPrefix(file, "src/adapters/") {
+			continue
+		}
+		if file != page {
+			page, last = file, ""
+		}
+		if e.language != "json" || strings.HasPrefix(e.before, untested) {
 			continue
 		}
 		found++
@@ -47,6 +72,9 @@ func TestAdapterExamplesFitTheContract(t *testing.T) {
 		side := 1
 		if ask := about.Ask + about.Event; ask != "" {
 			last, side = ask, 0
+		} else if last == "" {
+			t.Errorf("%s: show the request before its answer", e.file)
+			continue
 		}
 		types, ok := contract[last]
 		if !ok {
@@ -68,10 +96,7 @@ var asked = regexp.MustCompile(`(?:\bon\(|os\.Stdout, )"([a-z-]+)"`)
 
 // Whoever writes an adapter has to find each question that trib can ask.
 func TestQuestionsToAdaptersAreDocumented(t *testing.T) {
-	text, err := os.ReadFile("../ADAPTERS.md")
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := readDocuments(t, append(adapterPages(t), "../ADAPTERS.md"))
 	files, err := filepath.Glob("../adapter/*.go")
 	if err != nil {
 		t.Fatal(err)
@@ -84,8 +109,8 @@ func TestQuestionsToAdaptersAreDocumented(t *testing.T) {
 		}
 		for _, m := range asked.FindAllStringSubmatch(string(code), -1) {
 			found++
-			if !regexp.MustCompile(`"ask": ?"` + m[1] + `"|\| .` + m[1] + `. \|`).Match(text) {
-				t.Errorf("ADAPTERS.md doesn't have the question %q from %s", m[1], filepath.Base(file))
+			if !regexp.MustCompile(`"ask": ?"` + m[1] + `"|\| .` + m[1] + `. \|`).MatchString(text) {
+				t.Errorf("adapter guides lack the question %q from %s", m[1], filepath.Base(file))
 			}
 		}
 	}

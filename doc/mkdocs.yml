@@ -41,9 +41,22 @@ nav:
       - Setup and integrations: cli/setup.md
       - Verification and servers: cli/services.md
       - Promotions and releases: cli/releases.md
+  - Adapters:
+      - Overview: adapters.md
+      - Graph: adapters/graph.md
+      - Stacks: adapters/stacks.md
+      - Forge: adapters/forge.md
+      - Merging: adapters/merge.md
+      - Deployment: adapters/deploy.md
+      - Promotion hooks: adapters/promotion.md
+      - Workers: adapters/workers.md
+      - On-demand workers: adapters/exec.md
+      - Secrets: adapters/secrets.md
+      - People: adapters/people.md
+      - Connections: adapters/connect.md
+      - Fixers: adapters/fix.md
   - Reference:
       - Events: events.md
-      - Adapters: adapters.md
       - Developing TRIB: development.md
       - Maintaining formal verification: formal.md
 
@@ -105,9 +118,22 @@ plugins:
           - cli/setup.md: init, doctor, guard, agent install, skill, version, adapter check and hook risk
           - cli/services.md: run, watch, work, serve, host and profile
           - cli/releases.md: promote, releases and hotfix
+        Adapters:
+          - adapters.md: Install, write and check an adapter
+          - adapters/graph.md: File dependencies for impact previews and the Go driver
+          - adapters/stacks.md: Stackit and GitHub stack order, restacking and whole-stack landing
+          - adapters/forge.md: Pull requests, approvals, webhooks and GitHub status checks
+          - adapters/merge.md: Resolve conflicts with Mergiraf or your own merge tool
+          - adapters/deploy.md: Deploy commits and report what runs on Railway or GitHub Releases
+          - adapters/promotion.md: Approve, reject or defer a release
+          - adapters/workers.md: Start and drain local or Railway workers
+          - adapters/exec.md: Run checks and steps on GitHub Actions or another service
+          - adapters/secrets.md: Fetch credentials for a step, including GitHub App tokens
+          - adapters/people.md: Sign in to the dashboard and check repository permissions
+          - adapters/connect.md: Connect GitHub accounts and repositories to trib host
+          - adapters/fix.md: Send a claimed repair to an agent
         Reference:
           - events.md: Every kind, field and reason of trib events -json
-          - adapters.md: Connect a tool of yours, and settings of the ones there are
           - development.md: Work on TRIB itself
           - formal.md: Update protocol models, reproduce races and check Go traces with TLC
 hooks: [pages.py]

@@ -8,7 +8,7 @@ TRIB decides which commit may go where, and keeps a record of what went out. The
    [an approval or a check by another tool](#ask-somebody-first).
 2. **Somebody asks for it,** with `trib promote production` or under **Releases** on the dashboard, after seeing what would change. Or a stage is
    [`automatic`](stages.md#promoting).
-3. **Something deploys it:** [a script of yours](release-script.md), [an adapter](adapters.md#deployment), or several in a row.
+3. **Something deploys it:** [a script of yours](release-script.md), [an adapter](adapters/deploy.md), or several in a row.
 4. **The app says what it runs,** at the address in the stage's `environment`. The release is only done once that is the new commit.
 5. **Checks run there.** `trib releases production` lists what went out.
 
@@ -21,8 +21,8 @@ To go back, promote an older commit that passed. An urgent fix can go [on top of
 | Your release process | What to use |
 |---|---|
 | The platform deploys whatever lands on main | Only `environment` and checks |
-| Railway | [The adapter for it](adapters.md#with-railway), with `deploy: railway` |
-| A tag on GitHub makes the release | [The adapter for that](adapters.md#with-githubs-releases) |
+| Railway | [The adapter for it](adapters/deploy.md#with-railway), with `deploy: railway` |
+| A tag on GitHub makes the release | [The adapter for that](adapters/deploy.md#with-githubs-releases) |
 | Octopus Deploy, Kubernetes, a cloud's command line or a mix | [A script of your own](release-script.md) |
 | Make a package, push it to a store, then deploy it | [Two scripts](release-script.md): one makes the package once, the other deploys it to each stage |
 | Somebody has to approve it, or another service checks it | [A step that is asked first](#ask-somebody-first) |
@@ -77,7 +77,7 @@ esac
 - A yes only makes the commit ready. Somebody still has to promote it. Going back asks too.
 - Under `advisory` in place of `required`, its answer only shows in the preview.
 
-A name that isn't a step is [a program that you install](adapters.md#promotion-hooks) next to `trib watch`.
+A name that isn't a step is [a program that you install](adapters/promotion.md) next to `trib watch`.
 
 ## What TRIB doesn't do yet
 
