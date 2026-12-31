@@ -87,7 +87,7 @@ def check(tlc, tmp, model, expected=None, quiet=False, mutation=None):
                 try:
                     edges = linear_edges(json.loads(trace.read_text()))
                     schedule = REPLAYS[model](edges, invariant, fault)
-                except (KeyError, TypeError, ValueError) as error:
+                except (IndexError, KeyError, TypeError, ValueError) as error:
                     sys.exit(f"Cannot replay {model} in Go: {error}")
                 if not quiet or not ok:
                     replay_command(model, [schedule])
@@ -295,6 +295,8 @@ def landing_case(edges, invariant, fault):
         if name in ("Prepare", "Submit"):
             steps.append(name + {1: "A", 2: "Again", 3: "B"}[action["context"]["i"]])
         elif name in ("Scan", "Check", "Cleanup"):
+            if len(before[1]["workers"]) != 1:
+                raise ValueError("expected a single landing watcher")
             steps.append(before[1]["workers"][0]["pc"])
         else:
             steps.append(name)
@@ -338,6 +340,8 @@ def rollout_case(edges, invariant, fault):
         old, new = before[1], after[1]
         if name == "Next":
             # Release an accepted plan, collect the result, then confirm it.
+            if len(old["workers"]) != 2 or len(new["workers"]) != 2:
+                raise ValueError("expected two rollout workers")
             changes = [(i, x["pc"], y["pc"]) for i, (x, y) in enumerate(
                 zip(old["workers"], new["workers"]), 1) if x != y]
             if len(changes) != 1:
