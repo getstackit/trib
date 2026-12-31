@@ -8,16 +8,13 @@ records the result in Git, and says when a person has to step in.
 
 ## Spend CI time on what changed
 
-One agent works on a shop's web app, and another one on its API. Each runs `trib commit` before it hands over its branch, so both changes
-pass on their own. Two of the three checks [declare their inputs](checks.md#checking-only-what-a-change-affects) with `files`:
+One agent changes a shop's web app and another changes its API. Each runs `trib commit` to check its branch and `trib land`
+to queue it. The web and API tests [declare the files they need](checks.md#checking-only-what-a-change-affects) with `files`.
+Neither branch changes the other's inputs, so both passes still count. The checkout test covers the whole project, so it runs once on the combined changes.
 
-| Check | Files it sees | What the queue does |
-| --- | --- | --- |
-| Web tests | `web/` | Reuses the web branch's pass |
-| API tests | `api/` | Reuses the API branch's pass |
-| Checkout | Entire project | Runs once with both changes together |
+[![TRIB reuses the web and API checks and runs checkout once on both branches together. Each branch gets its own merge on main. If the batch fails, TRIB tests smaller groups to find which branch to hand back.](assets/landing.svg)](assets/landing.svg)
 
-A rebase doesn't change these inputs, so the passes still count. You can see where each one came from:
+You can see where each pass came from:
 
 ```text
 $ trib evidence confidence/fast

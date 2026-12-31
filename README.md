@@ -8,20 +8,17 @@
 **Agent-first CI and merge queue for Git. You host it yourself.**
 Open source, under the [MIT license](LICENSE).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="doc/src/assets/demos/dashboard-dark.png">
-  <img src="doc/src/assets/demos/dashboard.png" alt="The TRIB dashboard: work flows from in progress through the queue to production, and one review holds up two more changes">
-</picture>
-
 Your coding agents check their work, hand it over and start on the next thing.
 TRIB tests it merged with the latest `main` and lands it, or sends it back with what the agent needs to fix it.
+
+![Two agents run trib commit and trib land. TRIB reuses the web and API checks and runs checkout once on both changes. If a branch comes back, trib explain shows how to reproduce the failure.](doc/src/assets/landing.svg)
 
 - **Checks don't run twice.** TRIB reuses a pass from an agent's machine as long as
   [the files that check needs](doc/src/checks.md#checking-only-what-a-change-affects) are the same after the merge.
 - **One bad branch doesn't stop the rest.** Branches are tested together and land with a merge each. If a batch
   fails, TRIB tries smaller groups to find the one to send back.
-- **You see what needs a person.** The dashboard shows which approvals hold up other work, what failed and what
-  runs in each [channel](doc/src/stages.md). `trib status -json` has the same for agents.
+- **You see what needs a person.** The [dashboard](doc/src/assets/demos/dashboard.png) shows which approvals hold up other work,
+  what failed and what runs in each [channel](doc/src/stages.md). `trib status -json` has the same for agents.
 
 ## Get started
 
