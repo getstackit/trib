@@ -90,6 +90,9 @@ func (r railway) deployments(ctx context.Context, at api.Place, name string) (ap
 	err := r.Ask(ctx, `query ($input: DeploymentListInput!) { deployments(input: $input, first: 20) {
 		edges { node { id status createdAt meta } } } }`, object{"input": object{
 		"projectId": at.ProjectID, "environmentId": at.EnvironmentID, "serviceId": at.Services[name]}}, &there)
+	if err == nil && there.Deployments.Edges == nil {
+		err = fmt.Errorf("no deployment history reported by Railway for %s", name)
+	}
 	return there.Deployments, err
 }
 
@@ -104,26 +107,40 @@ func (r railway) running(ctx context.Context, req adapter.RunningRequest, servic
 		if err != nil {
 			return a, err
 		}
-		var held *adapter.Held
-		for _, e := range all.Edges {
-			d := e.Node
-			if d.Meta.CommitHash == "" {
-				continue
+		if len(all.Edges) == 0 {
+			continue
+		}
+		d, held := current(all, at, name)
+		if d.Meta.CommitHash == "" {
+			return adapter.RunningAnswer{}, fmt.Errorf("cannot establish the running commit of %s", name)
+		}
+		a.Services = append(a.Services, adapter.Service{Name: name, Commit: d.Meta.CommitHash, Held: held})
+	}
+	return a, nil
+}
+
+// current finds the currently serving deployment, ignoring attempts that
+// never came online. A crashed or completed replacement can have left an
+// earlier deployment draining, so do not use an older success in that case.
+func current(all api.List[deployment], at api.Place, name string) (deployment, *adapter.Held) {
+	var held *adapter.Held
+	for _, e := range all.Edges {
+		d := e.Node
+		switch d.Status {
+		case "SUCCESS", "SLEEPING":
+			if held != nil && held.Commit == d.Meta.CommitHash {
+				held = nil
 			}
-			if d.Status == "SUCCESS" || d.Status == "SLEEPING" {
-				if held != nil && held.Commit == d.Meta.CommitHash {
-					held = nil
-				}
-				a.Services = append(a.Services, adapter.Service{Name: name, Commit: d.Meta.CommitHash, Held: held})
-				break
-			}
-			// Railway does this if it doesn't know who pushed, such as an app.
-			if d.Status == "NEEDS_APPROVAL" && held == nil {
+			return d, held
+		case "CRASHED", "COMPLETED":
+			return deployment{}, nil
+		case "NEEDS_APPROVAL": // Railway can hold a push from a GitHub App.
+			if d.Meta.CommitHash != "" && held == nil {
 				held = &adapter.Held{Commit: d.Meta.CommitHash, URL: link(at, name, d.ID)}
 			}
 		}
 	}
-	return a, nil
+	return deployment{}, nil
 }
 
 // link is where a person sees a deployment.
@@ -143,11 +160,17 @@ func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services
 		}
 		state, d := judge(all, req)
 		if state == "" {
+			if err := r.verify(ctx, at, req, services[:i]); err != nil {
+				return a, err
+			}
 			var started struct{ ServiceInstanceDeployV2 string }
 			if err := r.Ask(ctx, `mutation ($service: String!, $environment: String!, $commit: String!) {
 				serviceInstanceDeployV2(serviceId: $service, environmentId: $environment, commitSha: $commit) }`, object{
 				"service": at.Services[name], "environment": at.EnvironmentID, "commit": req.Commit}, &started); err != nil {
 				return a, err
+			}
+			if started.ServiceInstanceDeployV2 == "" {
+				return a, fmt.Errorf("no confirmation from Railway that it started deploying %s", name)
 			}
 			state, d = adapter.Deploying, deployment{ID: started.ServiceInstanceDeployV2, Status: "QUEUED"}
 		}
@@ -157,21 +180,50 @@ func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services
 		a.State = state
 		a.URL = link(at, name, d.ID)
 		a.Why = fmt.Sprintf("%s is %s", name, strings.ToLower(strings.ReplaceAll(d.Status, "_", " ")))
+		if hash := d.Meta.CommitHash; hash != "" && hash != req.Commit {
+			a.Why += fmt.Sprintf(" on %.8s, which conflicts with promotion of %.8s", hash, req.Commit)
+		}
 		if state == adapter.Failed && i > 0 {
 			a.Why += fmt.Sprintf(", but %s already runs %.8s", strings.Join(services[:i], " and "), req.Commit)
 		}
 		return a, nil
 	}
-	a.State = adapter.Deployed
+	if err := r.verify(ctx, at, req, services); err != nil {
+		return a, err
+	}
 	var pinned []string
 	for _, name := range services {
 		pinned = append(pinned, at.Services[name])
 	}
-	if err := r.pin(ctx, at.EnvironmentID, pinned, req.Commit); err != nil {
+	var verificationErr error
+	err = r.pin(ctx, at.EnvironmentID, pinned, req.Commit, func(ctx context.Context) error {
+		verificationErr = r.verify(ctx, at, req, services)
+		return verificationErr
+	})
+	if verificationErr != nil {
+		return a, verificationErr
+	}
+	a.State = adapter.Deployed
+	if err != nil {
 		// It runs, and that is what was asked for.
 		a.Why = fmt.Sprintf("a change to its settings in Railway may bring back an older commit, because the one saved there couldn't be updated: %v", err)
 	}
 	return a, nil
+}
+
+// verify checks the services again before a deployment or pin can depend on
+// their earlier status. An independent Railway rollout may have superseded it.
+func (r railway) verify(ctx context.Context, at api.Place, req adapter.DeployRequest, services []string) error {
+	for _, name := range services {
+		all, err := r.deployments(ctx, at, name)
+		if err != nil {
+			return err
+		}
+		if state, d := judge(all, req); state != adapter.Deployed {
+			return fmt.Errorf("%s no longer has %.8s ready for promotion (Railway status %q, commit %.8q)", name, req.Commit, d.Status, d.Meta.CommitHash)
+		}
+	}
+	return nil
 }
 
 type object = map[string]any
@@ -184,7 +236,7 @@ type stagedChanges struct {
 // pin updates the commit that Railway has saved for services, without deploying anything.
 // Deploying a commit doesn't do that, and Railway goes back to the saved one when somebody
 // changes a setting. Services without one follow their branch, and are left alone.
-func (r railway) pin(ctx context.Context, environment string, services []string, commit string) error {
+func (r railway) pin(ctx context.Context, environment string, services []string, commit string, verify func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(ctx, pinLimit)
 	defer cancel()
 	var now struct {
@@ -220,6 +272,11 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 	}
 	if !only(stage.EnvironmentStageChanges.Patch, change) {
 		return errors.New("the patch returned by Railway differs from the requested commits, possibly because somebody staged changes at the same time")
+	}
+	if verify != nil {
+		if err := verify(ctx); err != nil {
+			return err
+		}
 	}
 	// A second writer may have edited the environment since the merge.
 	// The commit below applies the whole environment without a version check.
@@ -307,35 +364,41 @@ func empty(value any) bool {
 	return ok
 }
 
-// judge says how far a service has got with a commit, or nothing if somebody has to start
-// that. The deployments are newest first.
-func judge(all api.List[deployment], req adapter.DeployRequest) (state string, d deployment) {
-	for i, e := range all.Edges {
-		d = e.Node
-		if i == 0 && d.Meta.CommitHash == "" && !d.CreatedAt.Before(req.Since) {
-			return adapter.Deploying, d // it may well be this, and Railway doesn't say yet
-		}
-		if d.Meta.CommitHash != req.Commit || d.CreatedAt.Before(req.Since) {
-			continue
-		}
+// judge considers the newest decisive deployment first. Older successes
+// cannot supersede a new rollout, and failures from before the request can be retried.
+func judge(all api.List[deployment], req adapter.DeployRequest) (string, deployment) {
+	for _, e := range all.Edges {
+		d := e.Node
+		hash := d.Meta.CommitHash
+		recent := !d.CreatedAt.Before(req.Since)
 		switch d.Status {
 		case "SUCCESS", "SLEEPING":
-			return adapter.Deployed, d
-		case "FAILED", "CRASHED", "REMOVED", "REMOVING", "SKIPPED":
-			return adapter.Failed, d
-		}
-		return adapter.Deploying, d
-	}
-	// A previous request may already have started this rollout. Only
-	// the newest deployment counts, and an old failure is retryable.
-	if len(all.Edges) > 0 {
-		if d = all.Edges[0].Node; d.Meta.CommitHash == req.Commit {
-			switch d.Status {
-			case "SUCCESS", "SLEEPING":
+			if hash == req.Commit && hash != "" {
 				return adapter.Deployed, d
-			case "QUEUED", "BUILDING", "DEPLOYING":
+			}
+			if recent {
+				return adapter.Failed, d
+			}
+			return "", d
+		case "CRASHED", "COMPLETED":
+			if recent {
+				return adapter.Failed, d
+			}
+			return "", d
+		case "FAILED", "REMOVED", "REMOVING", "SKIPPED":
+			if hash == req.Commit && recent {
+				return adapter.Failed, d
+			}
+		case "NEEDS_APPROVAL":
+			if hash == req.Commit && recent {
 				return adapter.Deploying, d
 			}
+		default:
+			// Unknown states and builds without a commit are treated as pending.
+			if hash != "" && hash != req.Commit {
+				return adapter.Failed, d
+			}
+			return adapter.Deploying, d
 		}
 	}
 	return "", deployment{}

@@ -22,6 +22,8 @@ import (
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/adapters/internal/github"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 // atOnce is how many requests to GitHub run at the same time.
@@ -50,13 +52,23 @@ type comment struct {
 // the button, which would leave a person whose agents work under their own name without
 // any way to approve. Without the slash there can't be anything else in the text, because
 // "approved once the tests pass" isn't an approval.
-func approves(text string) bool {
-	words := strings.Fields(strings.ToLower(text))
+func approves(body string) bool {
+	words := strings.Fields(body)
 	if len(words) == 0 {
 		return false
 	}
-	word := strings.TrimRight(words[0], ".!")
-	return word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
+	word := strings.TrimRight(strings.ToLower(words[0]), ".!")
+	approval := word == "/approve" || word == "/approved" || len(words) == 1 && (word == "approve" || word == "approved")
+	if !approval {
+		return false
+	}
+	source := []byte(body)
+	first := commentParser.Parse(text.NewReader(source)).FirstChild()
+	if first == nil || first.Kind() != ast.KindParagraph {
+		return false
+	}
+	plain, ok := first.FirstChild().(*ast.Text)
+	return ok && !plain.IsRaw() && strings.HasPrefix(string(plain.Segment.Value(source)), strings.TrimRight(words[0], ".!"))
 }
 
 func main() { adapter.ForgeWithObstacles(pulls, news, status, obstacles) }
@@ -87,15 +99,8 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		}
 	}
 	if len(rest) > 0 {
-		closed, err := repo.ClosedPulls(ctx)
-		if err != nil {
+		if a.Closed, err = closedPulls(ctx, repo, rest); err != nil {
 			return a, err
-		}
-		for _, name := range rest {
-			if of := github.Of(closed, name); len(of) > 0 {
-				p := slices.MaxFunc(of, func(a, b github.Pull) int { return a.Number - b.Number })
-				a.Closed = append(a.Closed, adapter.Pull{Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Ended: p.Closed, Merged: !p.Merged.IsZero()})
-			}
 		}
 	}
 	bot := botName()
@@ -147,13 +152,43 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		if p.User != nil {
 			author = p.User.Login
 		}
-		asked := whatWasAsked(heard[i], bot, mayPush)
+		asked := whatWasAsked(heard[i], bot, mayPush, p.Head.SHA, req.Observed[p.Head.Ref], req.ObservedAt)
 		submit := mode == "approved" || mode == "label" && slices.ContainsFunc(p.Labels, func(l struct{ Name string }) bool { return l.Name == "trib:land" })
 		submit = (submit || asked.land) && !asked.stop
 		a.Pulls = append(a.Pulls, adapter.Pull{Submit: submit, Cancelled: asked.cancel, Again: asked.again, Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Author: author, Draft: p.Draft, Stacked: p.Stack != nil,
 			Reviews: slices.DeleteFunc(said[i], func(r adapter.Review) bool { return !mayPush(r.By) })})
 	}
 	return a, nil
+}
+
+func closedPulls(ctx context.Context, repo github.Repo, branches []string) ([]adapter.Pull, error) {
+	recent, more, err := repo.NewestClosedPulls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	latest := make([]adapter.Pull, len(branches))
+	if err := each(ctx, len(branches), func(ctx context.Context, i int) error {
+		branch := branches[i]
+		of := github.Of(recent, branch)
+		if len(of) == 0 && more {
+			history, err := repo.ClosedPullsFrom(ctx, branch)
+			if err != nil {
+				return err
+			}
+			of = github.Of(history, branch)
+		}
+		if len(of) > 0 {
+			p := slices.MaxFunc(of, func(a, b github.Pull) int { return a.Number - b.Number })
+			latest[i] = adapter.Pull{Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Ended: p.Closed, Merged: !p.Merged.IsZero()}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if found := slices.DeleteFunc(latest, func(p adapter.Pull) bool { return p.Number == 0 }); len(found) > 0 {
+		return found, nil
+	}
+	return nil, nil
 }
 
 // choose picks the pull request that counts for a branch: the one into the target, or

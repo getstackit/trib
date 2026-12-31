@@ -21,7 +21,7 @@ var answers = map[string]string{
   {"number": 9, "title": "Fork", "head": {"ref": "work", "repo": {"full_name": "someone/fork"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
   {"number": 8, "title": "Elsewhere", "head": {"ref": "work", "repo": {"full_name": "o/r"}}, "base": {"ref": "release", "repo": {"full_name": "o/r"}}},
   {"number": 7, "title": "Work", "html_url": "https://github.com/o/r/pull/7", "user": {"login": "ann", "type": "User"},
-   "head": {"ref": "work", "repo": {"full_name": "o/r"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
+   "head": {"ref": "work", "sha":"c7", "repo": {"full_name": "o/r"}}, "base": {"ref": "main", "repo": {"full_name": "o/r"}}},
   {"number": 6, "title": "Mine", "draft": true, "user": {"login": "ann", "type": "User"},
    "head": {"ref": "mine", "sha":"c5", "repo": {"full_name": "o/r"}}, "base": {"ref": "work", "repo": {"full_name": "o/r"}}}
 ]`,
@@ -70,7 +70,7 @@ func TestPulls(t *testing.T) {
 	}
 	want := adapter.PullsAnswer{Pulls: []adapter.Pull{
 		{Head: "c5", Branch: "mine", Into: "work", Number: 6, Title: "Mine", Author: "ann", Draft: true, Reviews: []adapter.Review{{By: "ann", Says: "approved", Commit: "c5"}}},
-		{Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Author: "ann", Reviews: []adapter.Review{
+		{Head: "c7", Branch: "work", Into: "main", Number: 7, Title: "Work", URL: "https://github.com/o/r/pull/7", Author: "ann", Reviews: []adapter.Review{
 			{By: "bo", Says: "approved", Commit: "c2"}, {By: "ann", Says: "approved", Time: time.Date(2026, 12, 23, 21, 58, 13, 0, time.UTC)}}},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -92,6 +92,54 @@ func TestClosedPulls(t *testing.T) {
 	want := []adapter.Pull{{Head: "c5", Branch: "work", Into: "main", Number: 5, Ended: time.Date(2026, 12, 24, 2, 47, 38, 0, time.UTC), Merged: true}}
 	if err != nil || !reflect.DeepEqual(got.Closed, want) {
 		t.Errorf("got %+v, %v", got.Closed, err)
+	}
+}
+
+func TestClosedPullsFindsAnOlderBranch(t *testing.T) {
+	branch := "fix/work+more"
+	row := func(number int, branch, repo string) string {
+		return fmt.Sprintf(`{"number":%d,"head":{"ref":%q,"sha":"closed","repo":{"full_name":%q}},"base":{"ref":"main","repo":{"full_name":"org/repo"}},"closed_at":"2026-12-01T00:00:00Z"}`, number, branch, repo)
+	}
+	recent := []string{row(1000, "recent", "org/repo")}
+	for i := 999; len(recent) < 100; i-- {
+		recent = append(recent, row(i, fmt.Sprintf("other-%d", i), "org/repo"))
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		if query.Get("state") == "open" {
+			fmt.Fprint(w, "[]")
+			return
+		}
+		switch query.Get("head") {
+		case "":
+			if query.Get("sort") != "created" || query.Get("direction") != "desc" {
+				t.Errorf("unexpected order for %s", r.URL)
+			}
+			fmt.Fprint(w, "["+strings.Join(recent, ",")+"]")
+		case "org:" + branch:
+			fmt.Fprint(w, "["+row(3, branch, "org/fork")+","+row(2, branch, "org/repo")+","+row(1, branch, "org/repo")+"]")
+		default:
+			t.Errorf("unexpected extra lookup for %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+	got, err := answer(t.Context(), github.Repo{API: srv.URL, Web: "https://github.com/org/repo"}, adapter.PullsRequest{Target: "main", Branches: []string{branch, "recent"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Closed) != 2 || got.Closed[0].Head != "closed" || got.Closed[0].Number != 2 || got.Closed[1].Number != 1000 {
+		t.Fatalf("missing latest closed pull requests: %+v", got.Closed)
+	}
+}
+
+func TestMissingPullListIsAnError(t *testing.T) {
+	for _, body := range []string{"", "null"} {
+		repo := serve(t, map[string]string{"/pulls": body})
+		got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+		if err == nil {
+			t.Errorf("accepted %q as a complete pull list: %+v", body, got)
+		}
 	}
 }
 
@@ -117,6 +165,7 @@ func TestApproves(t *testing.T) {
 		"/approve": true, "/approve\nthanks": true, "/Approved": true, "approve": true, "Approved!\r\n": true, " approved ": true,
 		"": false, "not approved yet": false, "approved once the tests pass": false, "approved?": false,
 		"> approved\n\nwhy?": false, "please /approve": false, "/approver": false, "unapproved": false, "disapprove": false,
+		"<!--\n/approve\n-->": false, "    /approve": false, "\tapproved": false,
 	} {
 		if got := approves(text); got != want {
 			t.Errorf("%q: got %v", text, got)

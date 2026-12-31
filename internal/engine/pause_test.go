@@ -131,7 +131,7 @@ func TestNoNewWork(t *testing.T) {
 	}
 	// An older trib doesn't know that.
 	time.Sleep(1100 * time.Millisecond)
-	if err := a.publishRequest(context.Background(), "main", marker{name: "after", branch: "after", head: a.git("rev-parse", "HEAD"), title: "late"}); err != nil {
+	if _, err := a.publishRequest(context.Background(), "main", marker{name: "after", branch: "after", head: a.git("rev-parse", "HEAD"), title: "late"}); err != nil {
 		t.Fatal(err)
 	}
 	b.mustTick()

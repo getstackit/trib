@@ -62,9 +62,15 @@ jobs:
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"test-all":   "(cd web && npm ci) && mise run test:all",
-		"unit-tests": `(cd web && npm ci) && (export MODE='it'\''s on'; cd web && npm test)`,
-		"build-both": "set -e\n(cd web && npm ci)\n(\nset -e\nfalse\nmake build\n)",
+		"test-all": "set -e\n(\ncd web && npm ci\n)\n(\nmise run test:all\n)",
+		"unit-tests": `set -e
+(
+cd web && npm ci
+)
+(
+export MODE='it'\''s on'; cd web && npm test
+)`,
+		"build-both": "set -e\n(\ncd web && npm ci\n)\n(\nset -e\nfalse\nmake build\n)",
 	}
 	for name, run := range want {
 		if got := c.Checks[name].Run; got != run {
@@ -108,6 +114,15 @@ func TestStepsStopAtTheFirstFailure(t *testing.T) {
 			}
 		}
 	}
+	for _, bash := range []bool{false, true} {
+		bad := wrap("test 1 = 2; echo done", "a b", "", bash)
+		good := wrap("echo start; test 1 = 1", "", "", bash)
+		for _, steps := range [][]string{{bad}, {bad, good}, {"false", good}, {"false", "false || true"}, {"exit 0", "false"}, {"true", bad}} {
+			if command := join(steps); run(command) == nil {
+				t.Errorf("failed step passed: %s", command)
+			}
+		}
+	}
 	if run(wrap("true\ntrue", "missing", "", false)) == nil {
 		t.Error("passes in a folder that isn't there")
 	}
@@ -116,7 +131,7 @@ func TestStepsStopAtTheFirstFailure(t *testing.T) {
 // Shared workers have no database, so a check starts the one that its job has beside it.
 func TestDraftsAThrowawayPostgres(t *testing.T) {
 	for services, want := range map[string]string{
-		`{db: {image: 'postgres:17-alpine', env: {POSTGRES_USER: me, POSTGRES_DB: shop}, ports: ['5433:5432']}}`: "set -e\n(\nexport URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make migrate # first\n)\n(export URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make test-db)",
+		`{db: {image: 'postgres:17-alpine', env: {POSTGRES_USER: me, POSTGRES_DB: shop}, ports: ['5433:5432']}}`: "set -e\n(\nexport URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make migrate # first\n)\n(\nexport URL='postgres://me@localhost:'\"$PGPORT\"'/shop'; make test-db\n)",
 		`{db: {image: 'postgis/postgis:17-3.5', ports: ['5433:5432']}}`:                                          "",
 		`{db: {image: postgres}, cache: {image: redis}}`:                                                         "",
 	} {
@@ -139,6 +154,38 @@ func TestDraftsAThrowawayPostgres(t *testing.T) {
 		}
 		if len(d.Checks) != 1 || d.Checks[0].Run != want || *d.Checks[0].Postgres != (setup.Database{User: "me", Name: "shop", Version: "17"}) {
 			t.Errorf("%s: %+v", services, d.Checks)
+		}
+	}
+}
+
+func TestInheritedShell(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".github/workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const workflow = `on: push
+defaults: {run: {shell: bash}}
+jobs:
+  all:
+    steps:
+      - run: test 1 = 2 | cat
+      - run: test 2 = 3 | cat
+        shell: sh
+`
+	if err := os.WriteFile(filepath.Join(dir, ".github/workflows/ci.yml"), []byte(workflow), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := setup.Draft{}
+	if err := gitHubActions(os.DirFS(dir), &d); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Checks) != 2 {
+		t.Fatal(d.Checks)
+	}
+	for i, c := range d.Checks {
+		err := exec.Command("sh", "-c", c.Run).Run()
+		if (err != nil) != (i == 0) {
+			t.Errorf("%s: %v", c.Run, err)
 		}
 	}
 }

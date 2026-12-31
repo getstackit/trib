@@ -1,5 +1,5 @@
-// Package gograph supplies the built-in Go dependency driver for impact.
-package gograph
+// Command trib-graph-go reports dependencies of Go checks from a Git tree.
+package main
 
 import (
 	"context"
@@ -47,13 +47,17 @@ func visibleToGo(file string) bool {
 	return true
 }
 
-// Analyze uses the same question and answer as an installed graph driver.
-func Analyze(ctx context.Context, repo git.Repository, q adapter.GraphRequest) (adapter.GraphAnswer, error) {
+func main() { adapter.Graph(analyze) }
+
+func analyze(ctx context.Context, q adapter.GraphRequest) (adapter.GraphAnswer, error) {
+	if !git.IsID(q.Tree) {
+		return adapter.GraphAnswer{}, fmt.Errorf("need a Git tree ID")
+	}
 	var planned []string
 	if q.Planned {
 		planned = q.Files
 	}
-	g, err := read(ctx, repo, q.Tree, planned)
+	g, err := read(ctx, git.Repository{}, q.Tree, planned)
 	if err != nil {
 		return adapter.GraphAnswer{}, err
 	}

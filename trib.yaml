@@ -46,7 +46,7 @@ checks:
     mise: test:engine:1
     tests: junit.xml
     anywhere: true
-    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
+    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-graph-go, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   test-2:
     mise: test:engine:2
     tests: junit.xml
@@ -190,7 +190,9 @@ hooks:
   promoted: release-notes
 
 # An open pull request asks for a person's approval. Without one, work just lands.
+optional: [adapters.graph]
 adapters:
+  graph: [go, ui]
   forge: github
   # Published Stackit parents survive rewrites. Other branches use Git ancestry.
   stacks: stackit

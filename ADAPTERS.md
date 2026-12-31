@@ -5,7 +5,7 @@ with facts. trib decides what they mean.
 
 | Seam | trib asks | Without an adapter | There is one for |
 |---|---|---|---|
-| [Graph](#graph) | which files does each check depend on? | uses Go imports | Go (built-in) |
+| [Graph](#graph) | which files does each check depend on? | previews without graph advice | Go |
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | Stackit, GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | anyone who can push can land | GitHub |
 | [Merging](#merging) | can you merge these files, which git can't? | hands the work back | Mergiraf |
@@ -128,7 +128,9 @@ Refuse these questions if you can't do that. Each has 5 minutes.
 ```
 
 A tool that makes one more pull request of the whole stack says `"combines": true`, and has it in `combined` once it is there. It may be
-nothing but a clean merge of the top member into a commit of the target. To go on with one from another machine, trib asks with its `number`
+nothing but a clean merge of the top member into a commit of the target. Set `"reused": true` when the combined pull request already
+existed before this preparation, so abort preserves it and any request that came from another submission.
+To go on with one from another machine, trib asks with its `number`
 in place of `branch` and `plan`. Answer with the plan that it was made with, even if it is closed by then.
 
 **With GitHub,** the login has to be able to write pull requests. It is `TRIB_ADAPTER_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or that of
@@ -156,14 +158,16 @@ in place of `branch` and `plan`. Answer with the plan that it was made with, eve
 - **`closed`** can have the newest pull request of branches without an open one, with its `head`, when it `ended`, and whether it was
   `merged`. trib doesn't land that `head` unless it was.
 
-**To have the forge queue work,** which a project should have to opt into, use these on an open pull request of the same repository. Only
-count people who may change it:
+When a project opts in, use these on open pull requests from its repository. Count only people who may change it.
 
 | Field | When to give it |
 |---|---|
 | `submit` | `true` to queue exactly this `head` once it is approved. Leaving it out later withdraws it |
 | `cancelled` | When somebody last asked to take it out. Leave out `submit` until somebody approves it or asks again after that |
-| `again` | When somebody last asked to land or retry it. trib then tries a `head` that it handed back once more |
+| `again` | Last request to land or retry `head` if trib handed it back |
+
+Match land and retry commands to `head`. For time-only commands, look up the branch in `observed`. Require a matching `commit` and a time
+from `since` through `observed_at`.
 
 ### News from the forge
 

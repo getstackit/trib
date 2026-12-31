@@ -130,13 +130,25 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 }
 
 func writeGraph(w io.Writer, g *engine.GraphAdvice) {
-	fmt.Fprintf(w, "\nDependency graph from %s (advice only, checks unchanged)\n", g.Driver)
+	title := "Dependency graph"
+	if len(g.Drivers) > 0 {
+		title += " from " + strings.Join(g.Drivers, ", ")
+	} else if g.Driver != "" {
+		title += " from " + g.Driver
+	}
+	fmt.Fprintf(w, "\n%s (advice only, checks unchanged)\n", title)
 	if g.Problem != "" {
 		fmt.Fprintln(w, g.Problem)
-		return
+		if len(g.Checks) == 0 {
+			return
+		}
+		fmt.Fprintln(w, "Partial graph. Check missing inputs before drawing conclusions.")
 	}
 	for _, c := range g.Checks {
 		fmt.Fprintf(w, "  %s  %s\n", c.Name, strings.Join(c.Packages, " "))
+		if len(c.Transitive) > 0 {
+			fmt.Fprintf(w, "    Also needs %s, including %q\n", plural(len(c.Transitive), "transitive input"), c.Transitive[0])
+		}
 		switch {
 		case c.Problem != "":
 			fmt.Fprintf(w, "    Cannot compare inputs (%s)\n", c.Problem)

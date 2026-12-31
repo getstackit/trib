@@ -50,9 +50,6 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 	if !cfg.ValidName(name) {
 		return fmt.Errorf("%q can't be the name of an adapter, which has only lowercase letters, digits, - and _", name)
 	}
-	if seam == "graph" && name == "go" {
-		return errors.New("the go graph driver is built in; try trib impact -graph-driver go")
-	}
 	c := &adapterCheck{Trib: t, program: "trib-" + seam + "-" + name}
 	nonsense := question{ask: "nothing"}.json(nil)
 	if _, err := t.repo.runAdapter(ctx, adapterTimeout, c.program, nonsense, adapterEnv()); errors.Is(err, errNotInstalled) {
@@ -77,7 +74,7 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 		}
 		g := graphRequest(config, tree, []string{}, false)
 		questions = append(questions, question{"graph", map[string]any{
-			"tree": g.Tree, "files": g.Files, "planned": g.Planned, "checks": g.Checks,
+			"tree": g.Tree, "files": g.Files, "planned": g.Planned, "checks": g.Checks, "supports_nodes": g.SupportsNodes,
 		}, func() adapter.Answer { return &adapter.GraphAnswer{} }})
 	case "merge":
 		questions = append(questions, question{"merge", map[string]any{"files": []adapter.ConflictFile{

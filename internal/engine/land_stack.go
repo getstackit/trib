@@ -18,9 +18,11 @@ import (
 // localStack is what the machine that hands over a stack remembers about it, so that the same
 // command goes on after an interruption, and can put everything back.
 type localStack struct {
-	Program  string            `json:"program"`  // the adapter that made it ready
-	Plan     adapter.StackPlan `json:"plan"`     // what that said
-	Prepared bool              `json:"prepared"` // or it may be in the middle of that
+	Program      string            `json:"program"`                 // the adapter that made it ready
+	Plan         adapter.StackPlan `json:"plan"`                    // what that said
+	Prepared     bool              `json:"prepared"`                // or it may be in the middle of that
+	NeedsCleanup bool              `json:"needs_cleanup,omitempty"` // preparation differed from the preview
+	Request      RequestID         `json:"request,omitempty"`       // the request this clone handed over for a reused PR
 }
 
 // stackProgram is the adapter for stacks, or without one, the one for the forge's own stacks.
@@ -92,6 +94,8 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 			return errors.New("stack already landed, run trib land --stack to finish cleanup")
 		case abort, landed:
 			return t.finishStack(ctx, target, local, s, landed)
+		case s.NeedsCleanup:
+			return errors.New("what was prepared differs from the preview. Run trib land --stack --abort before trying again")
 		}
 	} else if abort {
 		return errors.New("no locally prepared stack to withdraw on " + branch)
@@ -143,8 +147,15 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 		if err != nil {
 			return fmt.Errorf("%w\nnothing was handed over; run this again to go on, or trib land --stack --abort to put things back", err)
 		}
-		if !slices.Equal(done.Members, s.Plan.Members) || done.Combines != s.Plan.Combines || landingOf(done).Pull.Commit == "" {
-			return errors.New("what is ready differs from the preview, so nothing was handed over; put it back with trib land --stack --abort")
+		combined := separatePreparation(done, s.Plan)
+		if !slices.Equal(done.Members, s.Plan.Members) || done.Combines != s.Plan.Combines ||
+			done.Combines && (!combined || done.Combined.Into != target) {
+			drift := errors.New("what is ready differs from the preview, so nothing was handed over; put it back with trib land --stack --abort")
+			if combined {
+				s.Plan, s.NeedsCleanup = done, true
+				return errors.Join(drift, t.remember(ctx, local, s))
+			}
+			return drift
 		}
 		s.Plan, s.Prepared = done, true
 		t.sayNotes(done.Notes)
@@ -156,14 +167,32 @@ func (t *Trib) LandStack(ctx context.Context, target, title string, action Stack
 		}
 	}
 	stack := landingOf(s.Plan)
-	if err := t.handOverStack(ctx, ref, target, title, stack); err != nil {
+	id, err := t.handOverStack(ctx, ref, target, title, stack)
+	if err != nil {
 		return err
+	}
+	if id != "" && s.Plan.Reused {
+		s.Request = id
+		if err := t.remember(ctx, local, s); err != nil {
+			return fmt.Errorf("queued combined pull request #%d, but could not record the request for withdrawal: %w", stack.Pull.Number, err)
+		}
 	}
 	if wait.NoWait {
 		t.sayResume(target, stack)
 		return nil
 	}
 	return t.awaitStack(ctx, target, local, s, wait)
+}
+
+// separatePreparation identifies a combined PR that can be cleaned up without
+// treating a member of either stack as the combined PR.
+func separatePreparation(done, preview adapter.StackPlan) bool {
+	c := done.Combined
+	if !done.Combines || c == nil {
+		return false
+	}
+	same := func(m adapter.StackMember) bool { return c.Number == m.Number || c.Branch == m.Branch }
+	return !slices.ContainsFunc(done.Members, same) && !slices.ContainsFunc(preview.Members, same)
 }
 
 // stackTime is how long an adapter gets to change things. Nothing else waits for it.
@@ -272,7 +301,7 @@ func (t *Trib) stackMayLand(ref, target string, plan adapter.StackPlan) error {
 }
 
 // handOverStack queues the pull request that will land, unless it is in line already.
-func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s *stackLanding) error {
+func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s *stackLanding) (RequestID, error) {
 	state := t.repo.submissionState(target)
 	lands := s.Pull
 	subject := lands.Branch
@@ -280,14 +309,14 @@ func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s *
 	if s.separate() {
 		fmt.Fprintf(t.out, "combined pull request #%d at %s: %s\n", lands.Number, short(lands.Commit), lands.URL)
 		if err := t.checkPreparedPull(ref, state, s); err != nil {
-			return err
+			return "", err
 		}
 		subject = fmt.Sprintf("#%d", lands.Number)
 		what = subject
 	}
 	m, returned, err := state.requestStatus(lands.Branch, lands.Commit)
 	if err != nil || m.id != "" && !returned {
-		return err
+		return "", err
 	}
 	if title == "" {
 		title = fmt.Sprintf("Land %s (%d pull requests)", subject, len(s.Members))
@@ -296,10 +325,10 @@ func (t *Trib) handOverStack(ctx context.Context, ref, target, title string, s *
 		Head: git.CommitID(lands.Commit), Base: git.Revision(ref),
 		Branch: git.BranchName(lands.Branch), Title: title, Stack: s,
 	}); err != nil {
-		return err
+		return "", err
 	}
 	fmt.Fprintf(t.out, "handed over %s to land on %s\n", what, target)
-	return nil
+	return state.published, nil
 }
 
 // The adapter made a new pull request after we checked the members. Check that
@@ -352,6 +381,9 @@ func (t *Trib) finishStack(ctx context.Context, target, local string, s localSta
 			if m.branch != lands.Branch {
 				continue
 			}
+			if s.Plan.Reused && (m.id != s.Request || m.head != lands.Commit) {
+				return fmt.Errorf("combined pull request #%d already has a request from another submission. It is still queued and may land", lands.Number)
+			}
 			if m.head != lands.Commit {
 				if stack.separate() {
 					return errors.New("the stack request has been replaced")
@@ -375,7 +407,9 @@ func (t *Trib) finishStack(ctx context.Context, target, local string, s localSta
 	if !landed {
 		how = "put back"
 	}
-	if s.Prepared || !s.Plan.Combines {
+	if !landed && s.Plan.Reused {
+		how = "left in place because it already existed"
+	} else if s.Prepared || s.NeedsCleanup || !s.Plan.Combines {
 		var answer adapter.FinishAnswer
 		if err := t.repo.askSlowly(ctx, stackTime, s.Program, adapter.FinishRequest{Version: adapter.Version, Ask: "finish",
 			Remote: remoteName, Target: target, Landed: landed, Plan: s.Plan}, &answer); err != nil {

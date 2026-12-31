@@ -12,9 +12,19 @@ import (
 	"github.com/getstackit/trib/adapter"
 )
 
+func TestImpactWithoutGraphDriver(t *testing.T) {
+	a, _ := twoMachines(t)
+	p, err := a.ImpactWithGraph(t.Context(), "main", []string{"lib.go"})
+	if err != nil || p.Graph.Driver != "" || !strings.Contains(p.Graph.Problem, "-graph-driver") || len(p.Checks) == 0 {
+		t.Fatalf("missing configuration: %+v, %v", p, err)
+	}
+}
+
 func TestImpactGoGraph(t *testing.T) {
+	buildAdapter(t, "trib-graph-go", "trib-graph-go")
 	a := newFixture(t)
-	a.write("trib.yaml", `checks:
+	a.write("trib.yaml", `adapters: {graph: go}
+checks:
   direct: go test ./app
   wrapped: {run: ./run-tests, files: [app, lib, go.mod]}
   all: go test ./...
@@ -32,6 +42,9 @@ stages: [{name: fast, checks: [direct, wrapped, all, shell]}]
 	a.write("unrelated/x.go", `package unrelated`)
 	a.git("commit", "-qm", "base")
 	a, _ = shareFixture(t, a)
+	if err := a.CheckAdapter(t.Context(), "graph", "go", "main", ""); err != nil {
+		t.Fatal(err)
+	}
 
 	preview := func(paths ...string) []GraphCheck {
 		t.Helper()
@@ -177,6 +190,107 @@ echo '{"checks":[
 		p, err := a.ImpactWithDriver(t.Context(), "main", nil, name)
 		if err != nil || p.Graph.Problem == "" || len(p.Graph.Checks) > 0 || len(p.Checks) != 4 {
 			t.Errorf("%s should only lose advice: %+v, %v", name, p, err)
+		}
+	}
+}
+
+func TestImpactGraphEdges(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", `checks:
+  web: {run: make, files: [app, gen]}
+  all: make
+stages: [{name: fast, checks: [web, all]}]
+`)
+	for _, file := range []string{"app", "gen", "schema", "other"} {
+		a.write(file, "base")
+	}
+	a.git("commit", "-qm", "base")
+	a, _ = shareFixture(t, a)
+	install(t, "trib-graph-paths", `#!/bin/sh
+case $(cat) in
+*'"supports_nodes":true'*) ;;
+*) exit 1 ;;
+esac
+echo '{"checks":[{"name":"web","files":["app"],"source_patterns":["app"]},{"name":"all","files":["app"],"covers_changes":true}],
+ "nodes":[{"path":"gen","depends_on":["app","schema"]},{"path":"app","depends_on":["gen","gen"]},{"path":"unused","depends_on":["other"]}]}'
+`)
+	for _, file := range []string{"schema", "other"} {
+		p, err := a.ImpactWithDriver(t.Context(), "main", []string{file}, "paths")
+		if err != nil || len(p.Graph.Checks) != 2 {
+			t.Fatalf("graph: %+v %v", p, err)
+		}
+		web, all := p.Graph.Checks[0], p.Graph.Checks[1]
+		if !slices.Equal(web.Transitive, []string{"gen", "schema"}) || !slices.Equal(web.Missing, []string{"schema"}) || len(web.SourcePatterns) > 0 || (len(all.Outside) > 0) != (file == "other") {
+			t.Fatalf("%s: %+v", file, p.Graph)
+		}
+	}
+}
+
+func TestImpactAcrossGraphDrivers(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", `adapters: {graph: [backend, frontend, schema]}
+checks:
+  server: {run: make server, files: [gen]}
+  ui: {run: make ui, files: [gen]}
+  both: make all
+stages: [{name: fast, checks: [server, ui, both]}]
+`)
+	for _, file := range []string{"gen/user.go", "gen/user.ts", "schema/user.proto", "schema/base.proto", "other", "tool"} {
+		a.write(file, "base")
+	}
+	a.git("commit", "-qm", "base")
+	a, _ = shareFixture(t, a)
+	install(t, "trib-graph-backend", adapterThat("graph", `{"checks":[
+ {"name":"server","files":["gen/user.go"]},
+ {"name":"both","files":["gen/user.go"],"covers_changes":true,"source_patterns":["gen/*.go"]}
+]}`, ""))
+	install(t, "trib-graph-frontend", adapterThat("graph", `{
+ "checks":[{"name":"ui","files":["gen/user.ts"]},{"name":"both","files":["gen/user.ts"],"covers_changes":true}],
+ "nodes":[{"path":"gen/user.ts","depends_on":["tool"]}]
+}`, ""))
+	install(t, "trib-graph-schema", adapterThat("graph", `{
+ "checks":[{"name":"both","files":[],"covers_changes":true}],
+ "nodes":[{"path":"gen/user.ts","depends_on":["schema/user.proto"]},
+          {"path":"gen/user.go","depends_on":["schema/user.proto"]},
+          {"path":"schema/user.proto","depends_on":["schema/base.proto"]}]
+}`, ""))
+	preview := func(path, drivers string) *GraphAdvice {
+		t.Helper()
+		var p *ImpactPreview
+		var err error
+		if drivers == "" {
+			p, err = a.ImpactWithGraph(t.Context(), "main", []string{path})
+		} else {
+			p, err = a.ImpactWithDriver(t.Context(), "main", []string{path}, drivers)
+		}
+		if err != nil || len(p.Graph.Checks) != 3 {
+			t.Fatalf("preview: %+v, %v", p, err)
+		}
+		return p.Graph
+	}
+	g := preview("schema/base.proto", "")
+	if g.Problem != "" || !slices.Equal(g.Drivers, []string{"backend", "frontend", "schema"}) ||
+		!slices.Equal(g.Checks[0].Missing, []string{"schema/base.proto", "schema/user.proto"}) ||
+		!slices.Equal(g.Checks[1].Missing, []string{"schema/base.proto", "schema/user.proto", "tool"}) ||
+		!slices.Equal(g.Checks[2].Transitive, g.Checks[1].Missing) || len(g.Checks[2].SourcePatterns) > 0 || len(g.Checks[2].Outside) > 0 {
+		t.Fatalf("failed to compose dependencies: %+v", g)
+	}
+	if h := preview("schema/base.proto", "schema,frontend,backend"); !reflect.DeepEqual(h.Checks, g.Checks) {
+		t.Fatalf("driver order changed dependencies: %+v", h)
+	}
+	if h := preview("other", ""); !slices.Equal(h.Checks[2].Outside, []string{"other"}) {
+		t.Fatalf("full coverage: %+v", h)
+	}
+	install(t, "trib-graph-onlyedges", adapterThat("graph", `{"checks":[],"nodes":[{"path":"gen/user.go","depends_on":["tool"]}]}`, ""))
+	if h := preview("other", "frontend,backend,onlyedges"); len(h.Checks[2].Outside) > 0 || !slices.Equal(h.Checks[0].Missing, []string{"tool"}) {
+		t.Fatalf("driver supplying only nodes: %+v", h)
+	}
+	if h := preview("other", "frontend,backend,schema,missing"); len(h.Checks[2].Outside) > 0 || !strings.Contains(h.Problem, "missing") || !slices.Equal(h.Checks[0].Missing, g.Checks[0].Missing) {
+		t.Fatalf("unavailable driver: %+v", h)
+	}
+	for _, bad := range []string{"backend,backend", "frontend,../bad", "backend,"} {
+		if _, err := a.ImpactWithDriver(t.Context(), "main", nil, bad); err == nil {
+			t.Errorf("accepted %q", bad)
 		}
 	}
 }

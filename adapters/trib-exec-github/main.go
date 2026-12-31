@@ -118,12 +118,19 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 	defer stop()
 
 	asked := time.Now()
-	var began time.Time // when the command was first seen to run
-	answered := asked   // when GitHub last was
+	var began time.Time // when the command started, or when we first saw it running
+	limit := time.Duration(q.Limit * float64(time.Second))
+	answered := asked // when GitHub last was
 	for {
 		wait := b.every
 		if time.Since(asked) > 2*time.Minute {
 			wait = b.slower
+		}
+		// Check at the deadline if it comes before the next regular poll.
+		if limit > 0 && !began.IsZero() {
+			if left := time.Until(began.Add(limit)); left > 0 {
+				wait = min(wait, left)
+			}
 		}
 		if err := sleep(ctx, wait); err != nil {
 			return a, err
@@ -142,8 +149,16 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 		case there && check.Status == completed && (check.Conclusion == "success" || check.Conclusion == "failure"):
 			// What it saves for the next run is no reason to wait.
 			over = true
+			if q.Limit > 0 && (check.Started.IsZero() || check.Completed.Before(check.Started)) {
+				return a, fmt.Errorf("GitHub didn't report valid times for the Run step, see %s", run.URL)
+			}
 			a = adapter.ExecAnswer{Passed: check.Conclusion == "success", On: platform(j.Labels)}
 			a.Queue, a.Setup, a.Seconds = between(j.Created, j.Started), between(j.Started, check.Started), between(check.Started, check.Completed)
+			// A run can cross the deadline between polls, including while GitHub is unavailable.
+			if q.Limit > 0 && a.Seconds > q.Limit {
+				a.Passed, a.Late = false, true
+				return a, nil
+			}
 			if !a.Passed {
 				status := b.readLog(ctx, at, j, len(q.Secrets) == 0)
 				if status == 0 {
@@ -160,7 +175,10 @@ func (b build) run(ctx context.Context, q adapter.ExecRequest) (a adapter.ExecAn
 			if began.IsZero() {
 				began = time.Now()
 			}
-			if limit := time.Duration(q.Limit * float64(time.Second)); limit > 0 && time.Since(began) > limit {
+			if !check.Started.IsZero() && check.Started.Before(began) {
+				began = check.Started
+			}
+			if limit > 0 && time.Since(began) > limit {
 				a = adapter.ExecAnswer{Late: true, On: platform(j.Labels), Queue: between(j.Created, j.Started),
 					Setup: between(j.Started, check.Started), Seconds: time.Since(began).Seconds()}
 				stop()

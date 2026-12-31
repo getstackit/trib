@@ -124,7 +124,7 @@ func requestFor(markers []marker, branch, head string) (marker, bool) {
 // submissionState shares the refs read after a sync. Each ref is read only
 // when needed. After another fetch, start with a fresh state.
 type submissionState struct {
-	published bool // a push made the initial sync stale
+	published RequestID // a push made the initial sync stale
 	target    git.BranchName
 	markers   func() ([]marker, error)
 	report    func() (*QueueReport, error)
@@ -276,10 +276,11 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 			trailers = append(trailers, branchTrailer+": "+branch+"\n")
 		}
 	}
-	if err := t.publishRequest(ctx, target, request, trailers...); err != nil {
+	id, err := t.publishRequest(ctx, target, request, trailers...)
+	if err != nil {
 		return "", err
 	}
-	state.published = true
+	state.published = id
 	if request.pushesBranch() {
 		fmt.Fprintf(t.out, "handed over %s, to land on %s\n", branch, target)
 	}
@@ -289,17 +290,17 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 // publishRequest pushes the same marker to either kind of remote. A combined
 // pull request already exists on the forge. Only its exact prior marker
 // may be replaced, and its branch must never be pushed here.
-func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) error {
+func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trailers ...string) (RequestID, error) {
 	if m.stack != nil {
 		trailer, err := m.stack.trailer()
 		if err != nil {
-			return err
+			return "", err
 		}
 		trailers = append(trailers, trailer)
 	}
 	id, err := t.requestCommit(ctx, target, m, trailers...)
 	if err != nil {
-		return err
+		return "", err
 	}
 	ref := protocol.RequestPrefix(target) + m.name
 	branch := protocol.RequestBranchPrefix(target) + m.name
@@ -315,32 +316,35 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 		// hides the notice too.
 		dropped, err := t.repo.emptyCommit(ctx, m.head, fmt.Sprintf("%s\n\n%s: %s\n", strings.Join(strings.Fields(m.title), " "), dropTrailer, m.branch))
 		if err != nil {
-			return err
+			return "", err
 		}
 		places = append(places, place{protocol.Branches + branch, git.Branch(branch), dropped})
 	}
 	for _, place := range places {
 		old, err := t.repo.ref(place.local)
 		if err != nil {
-			return err
+			return "", err
 		}
 		var tx git.Transaction
 		if m.pushesBranch() {
 			tx = append(tx, git.Advance(git.Branch(m.branch), m.head))
 		} else if old != "" && RequestID(old) != m.id {
-			return errors.New("the stack request has been replaced")
+			return "", errors.New("the stack request has been replaced")
 		}
 		tx = append(tx, git.Update(place.remote, old, id))
 		if a := m.notice; a != nil {
 			tx = append(tx, git.Update(git.Ref(a.ref), a.id, place.notice))
 		}
 		err = t.repo.commands().Push(ctx, remoteName, tx)
-		if err == nil || ctx.Err() != nil || strings.Contains(err.Error(), "stale info") {
-			return err
+		if err == nil {
+			return RequestID(id), nil
+		}
+		if ctx.Err() != nil || strings.Contains(err.Error(), "stale info") {
+			return "", err
 		}
 		failures = append(failures, err)
 	}
-	return errors.Join(failures...)
+	return "", errors.Join(failures...)
 }
 
 func (t *Trib) requestCommit(ctx context.Context, target string, m marker, trailers ...string) (string, error) {

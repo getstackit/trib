@@ -66,6 +66,17 @@ type PullsRequest struct {
 	// Branches are the ones on the remote that haven't landed, and now and then those that
 	// have and that trib is about to delete.
 	Branches []string `json:"branches"`
+	// ObservedAt and Observed describe the heads that trib saw before asking the forge.
+	// An adapter can match a command without its own commit to a head if the command
+	// came between that head's Since and ObservedAt.
+	ObservedAt time.Time               `json:"observed_at,omitzero"`
+	Observed   map[string]ObservedHead `json:"observed,omitempty"`
+}
+
+// ObservedHead is the exact commit seen on a branch and when trib first saw it there.
+type ObservedHead struct {
+	Commit string    `json:"commit"`
+	Since  time.Time `json:"since"`
 }
 
 // PullsAnswer has at most one open pull request for each branch. If there are several,

@@ -190,7 +190,9 @@ func outlives(t *testing.T, reported bool) {
 	if _, err := l.quarantine(ctx, a.remoteMain(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if reported {
+	if !reported {
+		// Simulate a repair from before the push included the new report.
+		l.report.Quarantine = nil
 		if err := l.publish(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -203,6 +205,56 @@ func outlives(t *testing.T, reported bool) {
 	stop := next.watch()
 	eventually(t, "the rest is back", func() bool { return a.files() == "trib.yaml x y" && a.quarantineOver() })
 	stop()
+}
+
+// The second repair reached main but the watcher never got another turn
+// to publish. Its trailers only name the second range of commits.
+func TestRestartImmediatelyAfterSecondQuarantine(t *testing.T) {
+	a, b := quarantining(t, twoWays, "x", "broken")
+	ctx := t.Context()
+	l := &lander{Trib: b.Trib, branch: "main"}
+	repair := func() {
+		t.Helper()
+		if _, _, err := b.sync(ctx, "main"); err != nil {
+			t.Fatal(err)
+		}
+		head := a.remoteMain()
+		b.retry.commit, b.retry.confirmed = head, true
+		if _, err := l.quarantine(ctx, head, 1); err != nil {
+			t.Fatal(err)
+		}
+		if a.remoteMain() == head {
+			t.Fatal("quarantine did not move main")
+		}
+	}
+	repair()
+	if err := l.publish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a.git("pull", "-q", "--ff-only", "origin", "main")
+	a.pushAll("y", "broken2")
+	repair()
+	want := l.report.Quarantine.undecided()
+	if len(want) != 4 {
+		t.Fatalf("before restart: %v", want)
+	}
+
+	next := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
+	ref, _, err := next.sync(ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.events = newRecorder(next.repo, "main")
+	next.events.log.writer = newWriter()
+	if err := next.restoreQueue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := next.resume(ref); err != nil {
+		t.Fatal(err)
+	}
+	if q := next.report.Quarantine; !q.open() || !slices.Equal(q.undecided(), want) {
+		t.Fatalf("restored %+v, want all four suspects %v", q, want)
+	}
 }
 
 func TestMainBreaksAgainBeforeTheQuarantineIsOver(t *testing.T) {

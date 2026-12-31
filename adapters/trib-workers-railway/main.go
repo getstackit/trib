@@ -50,24 +50,11 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	if id == "" {
 		return a, fmt.Errorf("%s has no service called %q", at.Environment, service)
 	}
-	var now struct {
-		Environment struct {
-			Config struct {
-				Services map[string]struct {
-					Deploy struct {
-						DrainingSeconds   int
-						MultiRegionConfig map[string]*struct{ NumReplicas int }
-					}
-				}
-			}
-		}
-	}
-	if err := r.Ask(ctx, `query ($environment: String!) { environment(id: $environment) { config } }`,
-		object{"environment": at.EnvironmentID}, &now); err != nil {
+	deploy, err := r.config(ctx, at, id)
+	if err != nil {
 		return a, err
 	}
-	region := ""
-	deploy := now.Environment.Config.Services[id].Deploy
+	region, configured := "", 0
 	// Resizing replaces even the busy replicas. Only opt in with at least
 	// the ten-minute grace period recommended for workers.
 	a.CanDrain = deploy.DrainingSeconds >= 600
@@ -78,7 +65,7 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 		if region != "" {
 			return a, fmt.Errorf("%s runs in several regions, and it isn't clear in which one there should be more or fewer", service)
 		}
-		region, a.Have = name, there.NumReplicas
+		region, configured = name, there.NumReplicas
 	}
 	if region == "" {
 		return a, fmt.Errorf("no region reported by Railway for %s", service)
@@ -86,34 +73,35 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	if want < 1 {
 		want, a.Why = 1, "Railway keeps at least one"
 	}
-	if want == a.Have {
-		return a, nil
-	}
 	before, err := r.last(ctx, at, id)
 	if err != nil {
 		return a, err
 	}
-	switch before.Status {
-	case "SUCCESS":
-	case "":
+	if before.ID == "" {
 		return a, fmt.Errorf("%s was never deployed", service)
-	default: // such as when somebody promotes another commit
+	}
+	a.Have = before.replicas(region)
+	if before.Status != "SUCCESS" {
 		a.Why = fmt.Sprintf("the last deployment of %s is %s, so its number stays", service, strings.ToLower(before.Status))
 		return a, nil
 	}
-	set := func(n int) error {
+	if a.Have <= 0 {
+		return a, fmt.Errorf("no replica count in the deployment of %s in %s", service, region)
+	}
+	if want == configured && want == a.Have {
+		return a, nil
+	}
+	if want != configured {
 		var changed struct{ ServiceInstanceUpdate bool }
-		err := r.Ask(ctx, `mutation ($service: String!, $environment: String!, $input: ServiceInstanceUpdateInput!) {
+		if err := r.Ask(ctx, `mutation ($service: String!, $environment: String!, $input: ServiceInstanceUpdateInput!) {
 			serviceInstanceUpdate(serviceId: $service, environmentId: $environment, input: $input) }`, object{
 			"service": id, "environment": at.EnvironmentID,
-			"input": object{"multiRegionConfig": object{region: object{"numReplicas": n}}}}, &changed)
-		if err == nil && !changed.ServiceInstanceUpdate {
-			err = errors.New("no confirmation from Railway that it changed the number")
+			"input": object{"multiRegionConfig": object{region: object{"numReplicas": want}}}}, &changed); err != nil {
+			return a, err
 		}
-		return err
-	}
-	if err := set(want); err != nil {
-		return a, err
+		if !changed.ServiceInstanceUpdate {
+			return a, errors.New("no confirmation from Railway that it changed the number")
+		}
 	}
 	// Railway may start the deployment again by itself.
 	select {
@@ -121,29 +109,106 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	case <-ctx.Done():
 		return a, ctx.Err()
 	}
+	// If a resize was interrupted, the snapshot above still has the old
+	// count. Leave the setting in place on errors so another poll can resume.
+	latest, err := r.config(ctx, at, id)
+	if err != nil {
+		return a, err
+	}
+	for name, there := range latest.MultiRegionConfig {
+		if there != nil && (name != region || there.NumReplicas != want) {
+			return a, fmt.Errorf("the replica setting for %s changed while resizing it", service)
+		}
+	}
+	if latest.MultiRegionConfig[region] == nil {
+		return a, fmt.Errorf("the replica setting for %s disappeared while resizing it", service)
+	}
+
 	after, err := r.last(ctx, at, id)
 	if err != nil {
 		return a, err
 	}
-	if after.ID == before.ID {
-		var started struct{ ServiceInstanceRedeploy bool }
-		if err := r.Ask(ctx, `mutation ($service: String!, $environment: String!) {
-			serviceInstanceRedeploy(serviceId: $service, environmentId: $environment) }`,
-			object{"service": id, "environment": at.EnvironmentID}, &started); err != nil {
-			return a, errors.Join(err, set(a.Have)) // so that the next time tries again
+	if after.ID == "" {
+		return a, fmt.Errorf("no deployment reported by Railway for %s after updating its replica count", service)
+	}
+	if n := after.replicas(region); after.ID != before.ID || after.Status != "SUCCESS" || n == want {
+		a.Have = n
+		if n != want {
+			a.Why = fmt.Sprintf("waiting for Railway to deploy %s with %d replicas", service, want)
 		}
+		return a, nil
+	}
+
+	var started struct{ ServiceInstanceRedeploy bool }
+	if err := r.Ask(ctx, `mutation ($service: String!, $environment: String!) {
+		serviceInstanceRedeploy(serviceId: $service, environmentId: $environment) }`,
+		object{"service": id, "environment": at.EnvironmentID}, &started); err != nil {
+		return a, err
+	}
+	if !started.ServiceInstanceRedeploy {
+		return a, errors.New("no confirmation from Railway that it redeployed the worker service")
 	}
 	a.Have = want
 	return a, nil
 }
 
-type deployment struct{ ID, Status string }
+type deployConfig struct {
+	DrainingSeconds   int
+	MultiRegionConfig map[string]*struct{ NumReplicas int }
+	Region            string
+	NumReplicas       *int
+}
+
+func (r railway) config(ctx context.Context, at api.Place, service string) (deployConfig, error) {
+	var now struct {
+		Environment struct {
+			Config struct {
+				Services map[string]struct{ Deploy deployConfig }
+			}
+		}
+	}
+	err := r.Ask(ctx, `query ($environment: String!) { environment(id: $environment) { config } }`,
+		object{"environment": at.EnvironmentID}, &now)
+	return now.Environment.Config.Services[service].Deploy, err
+}
+
+type deployment struct {
+	ID, Status string
+	Meta       struct{ ServiceManifest struct{ Deploy deployConfig } }
+}
+
+// replicas reads the deployment's own snapshot, as the Railway CLI does.
+// Older snapshots record a region and a single replica count.
+func (d deployment) replicas(region string) int {
+	switch d.Status {
+	case "SUCCESS", "SLEEPING", "INITIALIZING", "WAITING", "QUEUED", "BUILDING", "DEPLOYING":
+	default:
+		return 0
+	}
+	config := d.Meta.ServiceManifest.Deploy
+	if config.MultiRegionConfig == nil && config.Region == region {
+		if config.NumReplicas == nil {
+			return 1
+		}
+		return max(0, *config.NumReplicas)
+	}
+	count := 0
+	for name, there := range config.MultiRegionConfig {
+		if there != nil {
+			if name != region {
+				return 0
+			}
+			count = there.NumReplicas
+		}
+	}
+	return max(0, count)
+}
 
 // last returns the newest deployment of a service, or nothing if there is none.
 func (r railway) last(ctx context.Context, at api.Place, service string) (d deployment, err error) {
 	var there struct{ Deployments api.List[deployment] }
 	err = r.Ask(ctx, `query ($input: DeploymentListInput!) { deployments(input: $input, first: 1) {
-		edges { node { id status } } } }`, object{"input": object{
+		edges { node { id status meta } } } }`, object{"input": object{
 		"projectId": at.ProjectID, "environmentId": at.EnvironmentID, "serviceId": service}}, &there)
 	if err == nil && len(there.Deployments.Edges) > 0 {
 		d = there.Deployments.Edges[0].Node

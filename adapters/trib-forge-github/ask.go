@@ -8,6 +8,10 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/adapter"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/text"
 )
 
 // What people can ask for in a comment, after the name of the bot or /trib.
@@ -16,6 +20,8 @@ const (
 	askCancel = "cancel" // take it out of the queue
 	askRetry  = "retry"  // queue what was handed back once more, as it is
 )
+
+var commentParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 
 // botVariable has the name that people address, without the @. Nothing has to go by that name on
 // GitHub, but if somebody else does, they hear about each comment.
@@ -28,41 +34,53 @@ func botName() string {
 // asks returns the last thing that a text asks trib for, or nothing. That has to be all there is
 // in its line, because "@trib-bot land once the tests pass" asks for something else, and somebody
 // who quotes a comment or shows one in a block of code asks for nothing.
-func asks(text, bot string) (wants string) {
-	fence := ""
-	for line := range strings.Lines(text) {
-		line = strings.TrimRight(line, "\r\n")
-		if mark := fenceOf(line); fence != "" {
-			if mark != "" && strings.HasPrefix(mark, fence) {
-				fence = ""
+func asks(body, bot string) (wants string) {
+	lower := strings.ToLower(body)
+	if !strings.Contains(lower, "/trib") && !strings.Contains(lower, "@"+bot) {
+		return ""
+	}
+	source := []byte(body)
+	doc := commentParser.Parse(text.NewReader(source))
+	for block := doc.FirstChild(); block != nil; block = block.NextSibling() {
+		if block.Kind() != ast.KindParagraph {
+			continue
+		}
+		for node := block.FirstChild(); node != nil; node = node.NextSibling() {
+			plain, ok := node.(*ast.Text)
+			if !ok || plain.IsRaw() {
+				continue
 			}
-			continue
-		} else if mark != "" {
-			fence = mark
-			continue
-		}
-		if strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
-			continue
-		}
-		words := strings.Fields(strings.ToLower(line))
-		if len(words) != 2 || words[0] != "/trib" && strings.TrimRight(words[0], ",:") != "@"+bot {
-			continue
-		}
-		switch word := strings.TrimRight(words[1], ".!"); word {
-		case askLand, askCancel, askRetry:
-			wants = word
+			// Markdown can divide a command between several text nodes. Check the whole
+			// source line when its first word is in the paragraph's plain text.
+			start := plain.Segment.Start
+			for start > 0 && plain.Segment.Start-start < 4 && body[start-1] == ' ' {
+				start--
+			}
+			if start > 0 && body[start-1] != '\n' {
+				continue
+			}
+			line, _, _ := strings.Cut(body[start:], "\n")
+			first := strings.TrimLeft(line, " ")
+			indent := len(line) - len(first)
+			if indent >= 4 || strings.HasPrefix(first, "\t") || plain.Segment.Stop <= start+indent {
+				continue
+			}
+			if word := command(first, bot); word != "" {
+				wants = word
+			}
 		}
 	}
 	return wants
 }
 
-// fenceOf returns the marks that begin or end a block of code, or nothing.
-func fenceOf(line string) string {
-	line = strings.TrimSpace(line)
-	for _, mark := range []string{"`", "~"} {
-		if n := len(line) - len(strings.TrimLeft(line, mark)); n >= 3 {
-			return line[:n]
-		}
+func command(line, bot string) string {
+	words := strings.Fields(strings.ToLower(line))
+	if len(words) != 2 || words[0] != "/trib" && strings.TrimRight(words[0], ",:") != "@"+bot {
+		return ""
+	}
+	switch word := strings.TrimRight(words[1], ".!"); word {
+	case askLand, askCancel, askRetry:
+		return word
 	}
 	return ""
 }
@@ -76,25 +94,38 @@ type asked struct {
 }
 
 // whatWasAsked goes through what people said, oldest first. Only those who may push count.
-func whatWasAsked(all []review, bot string, trusted func(login string) bool) (a asked) {
+func whatWasAsked(all []review, bot string, trusted func(login string) bool, head string, seen adapter.ObservedHead, observedAt time.Time) (a asked) {
 	for _, r := range all {
 		if !r.byPerson() || !trusted(r.User.Login) {
 			continue
 		}
+		if r.approves() {
+			a.stop = false
+		}
 		switch r.asks(bot) {
 		case askLand:
-			a.land, a.stop, a.again = true, false, r.Time
+			if r.atHead(head, seen, observedAt) {
+				a.land, a.stop, a.again = true, false, r.Time
+			}
 		case askRetry:
-			a.again = r.Time
+			if r.atHead(head, seen, observedAt) {
+				a.again = r.Time
+			}
 		case askCancel:
 			a.land, a.stop, a.cancel = false, true, r.Time
-		default:
-			if r.approves() {
-				a.stop = false
-			}
 		}
 	}
 	return a
+}
+
+func (r review) atHead(head string, seen adapter.ObservedHead, observedAt time.Time) bool {
+	if head == "" {
+		return false
+	}
+	if r.Commit != "" {
+		return r.Commit == head
+	}
+	return seen.Commit == head && !seen.Since.IsZero() && !r.Time.Before(seen.Since) && !r.Time.After(observedAt)
 }
 
 func (r review) byPerson() bool { return r.User != nil && r.User.Type == "User" }

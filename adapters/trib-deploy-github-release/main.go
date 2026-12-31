@@ -79,11 +79,16 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 	case errors.Is(err, github.ErrNotFound):
 		if stable {
 			var last release
-			if err := r.Get(ctx, "/releases/latest", &last); err != nil && !errors.Is(err, github.ErrNotFound) {
+			if err := r.Get(ctx, "/releases/latest", &last); err == nil {
+				previous := "v" + strings.TrimPrefix(last.Tag, "v")
+				if !semver.IsValid(previous) {
+					return failed("the latest release %q has no comparable version", last.Tag)
+				}
+				if semver.Compare(tag, previous) <= 0 {
+					return failed("%s must be newer than %s", tag, last.Tag)
+				}
+			} else if !errors.Is(err, github.ErrNotFound) {
 				return a, err
-			}
-			if semver.Compare(tag, last.Tag) <= 0 {
-				return failed("%s must be newer than %s", tag, last.Tag)
 			}
 			// The release can be public while its distribution jobs are still running.
 			// Verify access before making an irreversible tag.
@@ -103,7 +108,7 @@ func deploy(ctx context.Context, r github.Repo, req adapter.DeployRequest) (a ad
 		return failed("%s is already there, for %.8s", tag, commit)
 	}
 	a = adapter.DeployAnswer{State: adapter.Deploying, Why: "waiting for the release of " + tag}
-	busy, known, err := workflows(ctx, r, tag, &a)
+	busy, known, err := workflows(ctx, r, tag, req.Commit, &a)
 	if err != nil || a.State == adapter.Failed || busy {
 		return a, err
 	}
@@ -149,15 +154,16 @@ func makeTag(ctx context.Context, r github.Repo, tag, commit string) error {
 
 // workflows says whether one still runs for a tag, and whether any did. It writes down where to
 // follow it, and if one failed. Without the access to see them, nothing is known.
-func workflows(ctx context.Context, r github.Repo, tag string, a *adapter.DeployAnswer) (busy, known bool, err error) {
+func workflows(ctx context.Context, r github.Repo, tag, commit string, a *adapter.DeployAnswer) (busy, known bool, err error) {
 	var all struct {
 		Runs []struct {
 			ID                       int64
 			Name, Status, Conclusion string
+			Head                     string `json:"head_sha"`
 			HTMLURL                  string `json:"html_url"`
 		} `json:"workflow_runs"`
 	}
-	err = r.Get(ctx, "/actions/runs?event=push&per_page=100&branch="+url.QueryEscape(tag), &all)
+	err = r.Get(ctx, "/actions/runs?event=push&per_page=100&branch="+url.QueryEscape(tag)+"&head_sha="+url.QueryEscape(commit), &all)
 	if errors.Is(err, github.ErrForbidden) || errors.Is(err, github.ErrNotFound) {
 		return false, false, nil
 	}
@@ -169,6 +175,10 @@ func workflows(ctx context.Context, r github.Repo, tag string, a *adapter.Deploy
 	details, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	for _, run := range all.Runs {
+		if run.Head != commit {
+			continue
+		}
+		known = true
 		jobs := workflowJobs(details, r, run.ID)
 		a.Jobs = append(a.Jobs, jobs...)
 		switch {
@@ -192,7 +202,7 @@ func workflows(ctx context.Context, r github.Repo, tag string, a *adapter.Deploy
 			a.Why = tag + " · " + progress
 		}
 	}
-	return busy, len(all.Runs) > 0, nil
+	return busy, known, nil
 }
 
 func running(ctx context.Context, r github.Repo) (a adapter.RunningAnswer, err error) {

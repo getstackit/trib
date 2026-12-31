@@ -32,6 +32,10 @@ builds:
     main: ./adapters/trib-forge-github
     binary: trib-forge-github
   - <<: *common
+    id: trib-graph-go
+    main: ./adapters/trib-graph-go
+    binary: trib-graph-go
+  - <<: *common
     id: trib-merge-mergiraf
     main: ./adapters/trib-merge-mergiraf
     binary: trib-merge-mergiraf

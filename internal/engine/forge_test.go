@@ -94,6 +94,45 @@ func (f *fixture) wantReviewStep(want string) {
 	}
 }
 
+func (f *fixture) askedPulls() adapter.PullsRequest {
+	f.t.Helper()
+	var req adapter.PullsRequest
+	data, err := os.ReadFile(filepath.Join(f.repo.Dir, ".git", "asked-pulls"))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &req); err != nil {
+		f.t.Fatal(err)
+	}
+	return req
+}
+
+func TestForgeObservesEachExactHead(t *testing.T) {
+	a, b := withForge(t, "")
+	a.onTop("work", "origin/main", "one")
+	head := a.git("rev-parse", "HEAD")
+	b.pulls(adapter.Pull{Branch: "work", Head: head})
+	b.mustTick()
+	first := b.askedPulls()
+	if seen := first.Observed["work"]; seen.Commit != head || !seen.Since.Equal(first.ObservedAt) || seen.Since.IsZero() {
+		t.Fatalf("first observation: %+v, looked at %v", seen, first.ObservedAt)
+	}
+	a.git("commit", "--allow-empty", "-qm", "same tree, another commit")
+	a.git("push", "-q", "origin", "work")
+	head = a.git("rev-parse", "HEAD")
+	b.pulls(adapter.Pull{Branch: "work", Head: head})
+	b.mustTick()
+	second := b.askedPulls()
+	if seen := second.Observed["work"]; seen.Commit != head || !seen.Since.Equal(second.ObservedAt) || !seen.Since.After(first.ObservedAt) {
+		t.Fatalf("new head observed at the wrong time: %+v, previous scan %v", seen, first.ObservedAt)
+	}
+	b.mustTick()
+	third := b.askedPulls()
+	if seen := third.Observed["work"]; seen.Commit != head || !seen.Since.Equal(second.ObservedAt) || !seen.Since.Before(third.ObservedAt) {
+		t.Fatalf("restarting reset the observation: %+v, when first seen %v", seen, second.ObservedAt)
+	}
+}
+
 func TestAPullRequestWaitsForAnApproval(t *testing.T) {
 	a, b := withForge(t, "")
 	a.onTop("work", "origin/main", "one")
@@ -103,9 +142,11 @@ func TestAPullRequestWaitsForAnApproval(t *testing.T) {
 	if q := a.queued(); len(q.Branches) != 1 || q.Branches[0].Pull == nil || q.Branches[0].Pull.State != "review" || q.Forge.From != "test" {
 		t.Errorf("queue = %+v", q)
 	}
-	asked, _ := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "asked-pulls"))
-	if want := `{"version":1,"ask":"pulls","remote":"origin","target":"main","branches":["work"]}`; string(asked) != want {
-		t.Errorf("asked %s, want %s", asked, want)
+	asked := b.askedPulls()
+	want := adapter.PullsRequest{Version: adapter.Version, Ask: "pulls", Remote: "origin", Target: "main", Branches: []string{"work"},
+		ObservedAt: asked.ObservedAt, Observed: map[string]adapter.ObservedHead{"work": {Commit: first, Since: asked.ObservedAt}}}
+	if !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked %+v, want %+v", asked, want)
 	}
 	a.handOver()
 	b.mustTick()

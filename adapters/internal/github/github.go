@@ -145,6 +145,26 @@ func (r Repo) ClosedPulls(ctx context.Context) (last []Pull, err error) {
 	return last, r.Get(ctx, fmt.Sprintf("/pulls?state=closed&sort=updated&direction=desc&per_page=%d", perPage), &last)
 }
 
+// NewestClosedPulls returns the first page in creation order and whether there may be more.
+func (r Repo) NewestClosedPulls(ctx context.Context) ([]Pull, bool, error) {
+	var pulls []Pull
+	err := r.Get(ctx, fmt.Sprintf("/pulls?state=closed&sort=created&direction=desc&per_page=%d", perPage), &pulls)
+	return pulls, len(pulls) == perPage, err
+}
+
+// ClosedPullsFrom returns the closed pull requests from one branch of this repository.
+func (r Repo) ClosedPullsFrom(ctx context.Context, branch string) ([]Pull, error) {
+	web, err := url.Parse(r.Web)
+	if err != nil {
+		return nil, err
+	}
+	owner, _, ok := strings.Cut(strings.TrimPrefix(web.Path, "/"), "/")
+	if !ok || owner == "" {
+		return nil, errors.New("missing GitHub repository owner for closed pull request lookup")
+	}
+	return List[Pull](ctx, r, "/pulls?state=closed&head="+url.QueryEscape(owner+":"+branch))
+}
+
 // List returns everything on all pages of a list. Its path is within the repository.
 func List[T any](ctx context.Context, r Repo, path string) ([]T, error) {
 	return listPages(ctx, r, path, func(items []T) []T { return items })
@@ -178,6 +198,9 @@ func listPages[P, T any](ctx context.Context, r Repo, path string, items func(P)
 			return nil, err
 		}
 		some := items(response)
+		if some == nil {
+			return nil, fmt.Errorf("GitHub did not return a list for %s", u.String())
+		}
 		all = append(all, some...)
 		if len(some) < perPage {
 			return all, nil
@@ -214,8 +237,11 @@ func (r Repo) Get(ctx context.Context, path string, into any) error {
 // goes can be nil.
 func (r Repo) Send(ctx context.Context, method, path string, what, into any) error {
 	body, err := r.request(ctx, method, path, what)
-	if err != nil || into == nil || len(body) == 0 {
+	if err != nil || into == nil {
 		return err
+	}
+	if body = bytes.TrimSpace(body); len(body) == 0 || bytes.Equal(body, []byte("null")) {
+		return errors.New("missing JSON in GitHub's answer")
 	}
 	if err := json.Unmarshal(body, into); err != nil {
 		return fmt.Errorf("reading what GitHub answered: %w", err)

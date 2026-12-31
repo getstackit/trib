@@ -20,6 +20,7 @@ import (
 type fake struct {
 	railway
 	deployments map[string][]string // by service, newest first
+	beforeRead  func(service string)
 	started     []string
 	saved       map[string]string // the commit Railway has for a service, if any
 	staged      string            // what somebody else has staged
@@ -61,6 +62,9 @@ func newFake(t *testing.T) *fake {
 			fmt.Fprint(w, `{"data": {"projectToken": {"projectId": "p", "environmentId": "e", "environment": {"name": "production", "serviceInstances": {"edges": [
 				{"node": {"serviceId": "s-page", "serviceName": "page"}}, {"node": {"serviceId": "s-watcher", "serviceName": "watcher"}}]}}}}}`)
 		case strings.Contains(q.Query, "deployments"):
+			if f.beforeRead != nil {
+				f.beforeRead(q.Variables.Input.ServiceID)
+			}
 			var nodes []string
 			for _, d := range f.deployments[q.Variables.Input.ServiceID] {
 				nodes = append(nodes, `{"node": `+d+`}`)
@@ -238,6 +242,7 @@ func TestResumeWatcherDeployment(t *testing.T) {
 	req := adapter.DeployRequest{Stage: "production", Commit: "new", Since: now}
 	f.add("s-page", "new", "SUCCESS", now.Add(-time.Hour))
 	for _, status := range []string{"QUEUED", "BUILDING", "DEPLOYING", "FAILED"} {
+		delete(f.deployments, "s-watcher")
 		f.add("s-watcher", "new", status, now.Add(-time.Minute))
 		a, err := f.deploy(t.Context(), req, []string{"page", "watcher"})
 		if err != nil || a.State != adapter.Deploying || (status != "FAILED" && len(f.started) > 0) {
@@ -302,7 +307,7 @@ func TestRailwayProtectsStagedChanges(t *testing.T) {
 			if c.two {
 				services = append(services, "worker")
 			}
-			err := f.pin(t.Context(), "e", services, "new")
+			err := f.pin(t.Context(), "e", services, "new", nil)
 			if err == nil || f.applied != 0 || c.before != "" && len(f.next) != 0 {
 				t.Errorf("staged %v, applied %d, error %v", f.next, f.applied, err)
 			}
@@ -315,7 +320,91 @@ func TestRailwayResumesAnEarlierPin(t *testing.T) {
 	f.saved["page"], f.saved["worker"] = "old", "old"
 	f.staged = `{"services":{"page":{"source":{"commitSha":"earlier"}}}}`
 	f.meanwhile = `, "sharedVariables": {}`
-	if err := f.pin(t.Context(), "e", []string{"page", "worker"}, "new"); err != nil || f.applied != 1 || f.saved["page"] != "new" || f.saved["worker"] != "new" {
+	if err := f.pin(t.Context(), "e", []string{"page", "worker"}, "new", nil); err != nil || f.applied != 1 || f.saved["page"] != "new" || f.saved["worker"] != "new" {
 		t.Fatalf("saved %v, applied %d, error %v", f.saved, f.applied, err)
+	}
+}
+
+func TestSupersededRollout(t *testing.T) {
+	for _, status := range []string{"SUCCESS", "SLEEPING", "BUILDING", "DEPLOYING", "CRASHED"} {
+		t.Run(status, func(t *testing.T) {
+			f := newFake(t)
+			now := time.Now()
+			f.add("s-page", "wanted", "SUCCESS", now)
+			f.add("s-page", "other", status, now.Add(time.Second))
+			f.saved["s-page"] = "old"
+			a, err := f.deploy(t.Context(), adapter.DeployRequest{Stage: "production", Commit: "wanted", Since: now.Add(-time.Minute)}, []string{"page", "watcher"})
+			if err != nil || a.State != adapter.Failed || !strings.Contains(a.Why, "conflicts") || len(f.started) > 0 || len(f.next) > 0 {
+				t.Fatalf("answer %+v, error %v, started %v, staged %v", a, err, f.started, f.next)
+			}
+		})
+	}
+}
+
+func TestRolloutChangesBeforeNextServiceStarts(t *testing.T) {
+	f := newFake(t)
+	now := time.Now()
+	f.add("s-page", "wanted", "SUCCESS", now)
+	f.beforeRead = func(service string) {
+		if service == "s-watcher" {
+			f.add("s-page", "other", "BUILDING", now.Add(time.Second))
+		}
+	}
+	_, err := f.deploy(t.Context(), adapter.DeployRequest{Stage: "production", Commit: "wanted", Since: now.Add(-time.Minute)}, []string{"page", "watcher"})
+	if err == nil || !strings.Contains(err.Error(), "page no longer") || len(f.started) > 0 {
+		t.Fatalf("error %v, started %v", err, f.started)
+	}
+}
+
+func TestRolloutChangesBeforePin(t *testing.T) {
+	for _, afterStaging := range []bool{false, true} {
+		t.Run(fmt.Sprintf("after staging %v", afterStaging), func(t *testing.T) {
+			f := newFake(t)
+			now := time.Now()
+			f.add("s-page", "wanted", "SUCCESS", now)
+			f.add("s-watcher", "wanted", "SUCCESS", now)
+			f.saved["s-page"] = "old"
+			f.beforeRead = func(service string) {
+				if (!afterStaging && service == "s-watcher") || (afterStaging && len(f.next) > 0) {
+					f.add("s-page", "other", "SUCCESS", now.Add(time.Second))
+				}
+			}
+			a, err := f.deploy(t.Context(), adapter.DeployRequest{Stage: "production", Commit: "wanted", Since: now.Add(-time.Minute)}, []string{"page", "watcher"})
+			if err == nil || !strings.Contains(err.Error(), "page no longer") || a.State == adapter.Deployed || f.applied != 0 || (len(f.next) > 0) != afterStaging {
+				t.Fatalf("answer %+v, error %v, staged %v, applied %d", a, err, f.next, f.applied)
+			}
+		})
+	}
+}
+
+func TestRunningRequiresRevisionOfPreviouslyDeployedService(t *testing.T) {
+	for _, status := range []string{"CRASHED", "COMPLETED", "REMOVED", "SUCCESS", "SLEEPING"} {
+		t.Run(status, func(t *testing.T) {
+			f := newFake(t)
+			now := time.Now()
+			f.add("s-page", "wanted", "SUCCESS", now)
+			f.add("s-watcher", "old", "REMOVED", now)
+			f.add("s-watcher", "", status, now.Add(time.Second))
+			a, err := f.running(t.Context(), adapter.RunningRequest{Stage: "production"}, []string{"page", "watcher"})
+			if err == nil || !strings.Contains(err.Error(), "watcher") || len(a.Services) != 0 {
+				t.Fatalf("answer %+v, error %v", a, err)
+			}
+		})
+	}
+}
+
+func TestRailwayRechecksStagedPatchAfterVerifyingDeployments(t *testing.T) {
+	f := newFake(t)
+	now := time.Now()
+	f.add("s-page", "wanted", "SUCCESS", now)
+	f.saved["s-page"] = "old"
+	f.beforeRead = func(service string) {
+		if len(f.next) > 0 {
+			f.staged = `{"sharedVariables":{"A":{"value":"b"}}}`
+		}
+	}
+	a, err := f.deploy(t.Context(), adapter.DeployRequest{Stage: "production", Commit: "wanted", Since: now.Add(-time.Minute)}, []string{"page"})
+	if err != nil || a.State != adapter.Deployed || !strings.Contains(a.Why, "staged changes no longer match") || f.applied > 0 {
+		t.Fatalf("answer %+v, error %v, applied %d", a, err, f.applied)
 	}
 }

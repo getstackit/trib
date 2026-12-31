@@ -265,3 +265,47 @@ func TestFailedRunWithPrivateLogs(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitBetweenPolls(t *testing.T) {
+	for _, limit := range []float64{59, 60, 0} {
+		a := actions{jobs: []string{one("completed", "success", "completed", "success")}}
+		b, _ := a.start(t)
+		q := question
+		q.Limit = limit
+		got, err := b.run(t.Context(), q)
+		late := limit == 59
+		if err != nil || got.Late != late || got.Passed == late || got.Seconds != 60 || a.cancelled {
+			t.Errorf("limit %v: %+v, %v, cancelled %v", limit, got, err, a.cancelled)
+		}
+	}
+}
+
+func TestLimitIncludesTimeBeforeFirstPoll(t *testing.T) {
+	a := actions{jobs: []string{one("in_progress", "success", "in_progress", ""), one("completed", "success", "completed", "success")}}
+	b, _ := a.start(t)
+	q := question
+	q.Limit, q.Secrets = 120, []string{"TOKEN"}
+	a.jobs[0] = strings.Replace(a.jobs[0], "2026-12-29T10:00:20Z", time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339), 1)
+	got, err := b.run(t.Context(), q)
+	if err != nil || !got.Late || got.Passed || !a.cancelled || got.Seconds < 180 {
+		t.Errorf("%+v, %v, cancelled %v", got, err, a.cancelled)
+	}
+}
+
+func TestLimitNeedsStepTimes(t *testing.T) {
+	done := one("completed", "success", "completed", "success")
+	for _, job := range []string{
+		strings.Replace(done, "\"2026-12-29T10:00:20Z\"", "null", 1),
+		strings.Replace(done, "\"2026-12-29T10:01:20Z\"", "null", 1),
+		strings.Replace(done, "10:01:20", "10:00:19", 1),
+	} {
+		a := actions{jobs: []string{job}}
+		b, _ := a.start(t)
+		q := question
+		q.Limit = 59
+		got, err := b.run(t.Context(), q)
+		if err == nil || got.Passed || got.Late || a.cancelled {
+			t.Errorf("unmeasured step: %+v, %v, cancelled %v", got, err, a.cancelled)
+		}
+	}
+}

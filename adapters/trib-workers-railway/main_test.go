@@ -1,10 +1,8 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -12,17 +10,28 @@ import (
 	"testing"
 )
 
-func TestWorkers(t *testing.T) {
-	regions, status, deployments, changes := `{"us-east": {"numReplicas": 1}, "us-west": null}`, "SUCCESS", 1, []string{}
-	drain := 0
-	itself, refuses := false, false // whether Railway starts it again by itself, or not at all
+type fakeWorker struct {
+	railway
+	status            string
+	configured, live  int
+	deployment        int
+	drain             int
+	auto, multiregion bool
+	legacy, noMeta    bool
+	reads, failRead   int
+	redeploys         int
+	redeployReply     string
+	updates           []int
+}
+
+func newWorker(t *testing.T) *fakeWorker {
+	f := &fakeWorker{configured: 1, live: 1, deployment: 1, status: "SUCCESS"}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Query     string
-			Variables struct{ Input json.RawMessage }
+			Variables struct{ Input deployConfig }
 		}
-		body, _ := io.ReadAll(r.Body)
-		if err := json.Unmarshal(body, &q); err != nil {
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			t.Error(err)
 		}
 		switch {
@@ -30,59 +39,138 @@ func TestWorkers(t *testing.T) {
 			fmt.Fprint(w, `{"data": {"projectToken": {"projectId": "p", "environmentId": "e", "environment": {"name": "production", "serviceInstances": {"edges": [
 				{"node": {"serviceId": "s-worker", "serviceName": "worker"}}]}}}}}`)
 		case strings.Contains(q.Query, "serviceInstanceUpdate("):
-			changes = append(changes, string(q.Variables.Input))
-			if itself {
-				deployments++
+			if q.Variables.Input.MultiRegionConfig["us-east"] == nil {
+				t.Error("the update does not set the region's replica count")
+				return
+			}
+			f.configured = q.Variables.Input.MultiRegionConfig["us-east"].NumReplicas
+			f.updates = append(f.updates, f.configured)
+			if f.auto {
+				f.deploy()
 			}
 			fmt.Fprint(w, `{"data": {"serviceInstanceUpdate": true}}`)
 		case strings.Contains(q.Query, "serviceInstanceRedeploy("):
-			if refuses {
-				fmt.Fprint(w, `{"errors": [{"message": "not now"}]}`)
+			f.redeploys++
+			switch f.redeployReply {
+			case "refuses":
+				fmt.Fprint(w, `{"data": {"serviceInstanceRedeploy": false}}`)
+			case "lost":
+				f.deploy()
+				http.Error(w, "response lost", http.StatusBadGateway)
+			default:
+				f.deploy()
+				fmt.Fprint(w, `{"data": {"serviceInstanceRedeploy": true}}`)
+			}
+		case strings.Contains(q.Query, "deployments("):
+			f.reads++
+			if f.failRead == f.reads {
+				http.Error(w, "temporarily unavailable", http.StatusBadGateway)
 				return
 			}
-			changes = append(changes, "again")
-			deployments++
-			fmt.Fprint(w, `{"data": {"serviceInstanceRedeploy": true}}`)
-		case strings.Contains(q.Query, "deployments("):
-			fmt.Fprintf(w, `{"data": {"deployments": {"edges": [{"node": {"id": "d%d", "status": %q}}]}}}`, deployments, status)
+			if !strings.Contains(q.Query, "meta") {
+				t.Error("the query does not request the deployment snapshot")
+			}
+			deploy := fmt.Sprintf(`{"multiRegionConfig": {"us-east": {"numReplicas": %d}, "us-west": null}}`, f.live)
+			if f.legacy {
+				deploy = fmt.Sprintf(`{"region": "us-east", "numReplicas": %d}`, f.live)
+			}
+			meta := fmt.Sprintf(`{"serviceManifest": {"deploy": %s}}`, deploy)
+			if f.noMeta {
+				meta = "null"
+			}
+			fmt.Fprintf(w, `{"data": {"deployments": {"edges": [{"node": {"id": "d%d", "status": %q, "meta": %s}}]}}}`, f.deployment, f.status, meta)
+		case strings.Contains(q.Query, "environment("):
+			west := "null"
+			if f.multiregion {
+				west = `{"numReplicas": 1}`
+			}
+			fmt.Fprintf(w, `{"data": {"environment": {"config": {"services": {"s-worker": {"deploy": {
+				"drainingSeconds": %d, "multiRegionConfig": {"us-east": {"numReplicas": %d}, "us-west": %s}}}}}}}}`, f.drain, f.configured, west)
 		default:
-			fmt.Fprintf(w, `{"data": {"environment": {"config": {"services": {"s-worker": {"deploy": {"drainingSeconds": %d, "multiRegionConfig": %s}}}}}}}`, drain, regions)
+			t.Errorf("unexpected query %s", q.Query)
 		}
 	}))
-	defer srv.Close()
-	r := railway{API: srv.URL, Token: "token"}
-	ask := func(want, have int, did ...string) {
+	t.Cleanup(srv.Close)
+	f.API, f.Token = srv.URL, "token"
+	return f
+}
+
+func (f *fakeWorker) deploy() {
+	f.live = f.configured
+	f.deployment++
+}
+
+func TestWorkers(t *testing.T) {
+	f := newWorker(t)
+	ask := func(want, have int, updates []int, redeploys int) {
 		t.Helper()
-		changes = nil
-		if a, err := r.workers(context.Background(), want, "worker"); err != nil || a.Have != have || a.CanDrain != (drain == 600) || !slices.Equal(changes, did) {
-			t.Errorf("%+v, %v; want %d. It did %q", a, err, have, changes)
+		f.updates, f.redeploys = nil, 0
+		a, err := f.workers(t.Context(), want, "worker")
+		if err != nil || a.Have != have || a.CanDrain != (f.drain == 600) || !slices.Equal(f.updates, updates) || f.redeploys != redeploys {
+			t.Errorf("%+v, %v; want %d, updates %v and %d redeploys; got updates %v and %d redeploys",
+				a, err, have, updates, redeploys, f.updates, f.redeploys)
 		}
 	}
-	one, two := `{"multiRegionConfig":{"us-east":{"numReplicas":1}}}`, `{"multiRegionConfig":{"us-east":{"numReplicas":2}}}`
-	ask(1, 1)
-	ask(0, 1) // it can't go lower
-	drain = 10
-	ask(1, 1)
-	drain = 600
-	ask(1, 1) // the watcher learns it can shrink a busy pool before the first resize
-	ask(2, 2, two, "again")
-	itself = true
-	ask(2, 2, two)
-	itself = false
-	status = "BUILDING"
-	ask(2, 1) // that comes first
-	status = "SUCCESS"
+	ask(1, 1, nil, 0)
+	ask(0, 1, nil, 0) // Railway keeps at least one
+	f.drain = 10
+	ask(1, 1, nil, 0)
+	f.drain, f.legacy = 600, true
+	ask(1, 1, nil, 0) // a legacy snapshot still confirms this size
+	f.legacy = false
+	ask(2, 2, []int{2}, 1)
+	f.auto = true
+	ask(1, 1, []int{1}, 0)
+	f.status = "BUILDING"
+	ask(2, 1, nil, 0) // the rollout in progress comes first
 
-	refuses, changes = true, nil
-	if _, err := r.workers(context.Background(), 2, "worker"); err == nil || !slices.Equal(changes, []string{two, one}) {
-		t.Errorf("%v; want it to set the number back, and it did %q", err, changes)
-	}
-	refuses, changes = false, nil
-	if _, err := r.workers(context.Background(), 2, "other"); err == nil {
+	if _, err := f.workers(t.Context(), 2, "other"); err == nil {
 		t.Error("there is no such service")
 	}
-	regions = `{"us-east": {"numReplicas": 1}, "us-west": {"numReplicas": 1}}`
-	if _, err := r.workers(context.Background(), 3, "worker"); err == nil || len(changes) > 0 {
+	f.multiregion = true
+	if _, err := f.workers(t.Context(), 3, "worker"); err == nil || len(f.updates) > 0 {
 		t.Errorf("it chose a region: %v", err)
+	}
+}
+
+func TestWorkersResumeResize(t *testing.T) {
+	for _, scenario := range []struct {
+		name      string
+		readFails bool
+		auto      bool
+		reply     string
+		redeploys int
+	}{
+		{name: "failed read after configuration update", readFails: true, redeploys: 1},
+		{name: "failed read after automatic redeploy", readFails: true, auto: true},
+		{name: "redeploy refused", reply: "refuses", redeploys: 2},
+		{name: "redeploy response lost", reply: "lost", redeploys: 1},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			f := newWorker(t)
+			f.auto, f.redeployReply = scenario.auto, scenario.reply
+			if scenario.readFails {
+				f.failRead = 2
+			}
+			if _, err := f.workers(t.Context(), 2, "worker"); err == nil {
+				t.Fatal("the first resize should have failed")
+			}
+			f.redeployReply = ""
+			// The next poll has only the provider's configuration and deployment.
+			r := railway{Client: f.Client}
+			a, err := r.workers(t.Context(), 2, "worker")
+			if err != nil || a.Have != 2 || f.live != 2 || !slices.Equal(f.updates, []int{2}) || f.redeploys != scenario.redeploys {
+				t.Fatalf("retry: answer %+v, err %v, live %d, updates %v, redeploys %d",
+					a, err, f.live, f.updates, f.redeploys)
+			}
+		})
+	}
+}
+
+func TestWorkersRequireReplicaCountFromDeployment(t *testing.T) {
+	f := newWorker(t)
+	f.noMeta, f.configured = true, 2
+	if a, err := f.workers(t.Context(), 2, "worker"); err == nil || a.Have == 2 || f.redeploys > 0 {
+		t.Fatalf("answer %+v, error %v, redeploys %d", a, err, f.redeploys)
 	}
 }
