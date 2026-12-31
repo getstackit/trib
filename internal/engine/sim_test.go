@@ -751,6 +751,9 @@ func (w *world) toldAll(line []string, settled bool) {
 		// checks identify the exact tree, so judge those from the code alone.
 		if e.Kind == CheckSkipped && e.Branch == "" {
 			w.count("skipped stage checks verified")
+			if w.trace != nil && e.Evidence != "" {
+				w.trace.skipped(w, e)
+			}
 			if why := w.judge.read(e.Commit).fails(e.Check); why != "" {
 				w.fail("event %d reused %s for %s on %s: %s", e.N, e.Evidence, e.Check, e.Commit, why)
 			}

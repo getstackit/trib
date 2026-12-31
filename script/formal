@@ -67,7 +67,7 @@ def check(tlc, tmp, model, expected=None):
         ok = result.returncode == 12 and f"Invariant {expected} is violated." in out
     else:
         ok = result.returncode == 0 and "No error has been found" in out
-    if not ok or (expected and expected != "Unmatched"):
+    if not ok or (expected and expected not in ("Unmatched", "Allowed")):
         print(out)
     else:
         for line in out.splitlines():
@@ -99,9 +99,39 @@ def corruptions(trace):
         yield field, altered
 
 
+def check_reuse(tlc, tmp, traces, requests):
+    """Each observed selection and rejection must be enabled in Evidence."""
+    skips = [skip for trace in traces for skip in trace["Reuse"] or []]
+    if len(traces) > 1 and not any(s["Commit"] != s["Evidence"] for s in skips):
+        sys.exit("No cross-commit stage skips in the simulator")
+    observations = [*skips, *requests]
+    print(f"Reuse {len(skips)} stage skips and request recovery", flush=True)
+    path = Path(tmp, "trace.json")
+    path.write_text(json.dumps(observations))
+    try:
+        check(tlc, tmp, "Reuse")
+    except SystemExit:
+        for i, row in enumerate(observations, 1):
+            print(f"index {i}: {row}", file=sys.stderr)
+        raise
+    for field in ("Target", "On", "restart", "fresh"):
+        corrupted = copy.deepcopy(requests[-1])
+        if field == "restart":
+            steps = corrupted["Steps"]
+            steps[steps.index("restart") + 1] = "select"
+        elif field == "fresh":
+            corrupted["Steps"].remove("fresh")
+        else:
+            corrupted[field] = "different"
+        print("Reuse reject", field, flush=True)
+        path.write_text(json.dumps([corrupted]))
+        check(tlc, tmp, "Reuse", "Allowed")
+
+
 def replay(tlc, seed, nightly):
     with tempfile.TemporaryDirectory() as tmp:
-        for src in [ROOT / "Landing.tla", ROOT / "Takeover.tla", *ROOT.glob("trace/*")]:
+        for src in [ROOT / "Landing.tla", ROOT / "Takeover.tla", ROOT / "Evidence.tla",
+                    *ROOT.glob("trace/*")]:
             shutil.copy(src, tmp)
         path = Path(tmp, "trace.json")
         cmd = ["script/with-engine", "tests", "go", "test", "-vet=off", "./internal/engine",
@@ -111,7 +141,8 @@ def replay(tlc, seed, nightly):
         if nightly:
             cmd.append("-sim.traceNightly")
         subprocess.run(cmd, cwd=ROOT.parent, check=True)
-        traces = json.loads(path.read_text())
+        data = json.loads(path.read_text())
+        traces = data["Simulations"]
         if not traces:
             sys.exit("Simulator returned no traces")
 
@@ -124,6 +155,7 @@ def replay(tlc, seed, nightly):
                 print(path.read_text(), file=sys.stderr)
                 raise
 
+        check_reuse(tlc, tmp, traces, data["Requests"])
         stale = None
         for trace in traces:
             print(f"script/formal --trace --seed {trace['Seed']}", flush=True)
@@ -152,7 +184,7 @@ def main():
     parser.add_argument("model", nargs="?", choices=models)
     parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
     parser.add_argument("--examples", action="store_true", help="show success and regression traces")
-    parser.add_argument("--trace", action="store_true", help="match Go simulations against Landing and Takeover")
+    parser.add_argument("--trace", action="store_true", help="match Go simulations against Landing, Takeover and Evidence")
     parser.add_argument("--seed", type=int, help="one two-client trace schedule")
     args = parser.parse_args()
     if args.trace:

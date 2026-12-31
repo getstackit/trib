@@ -22,7 +22,7 @@ checks:
   formal-conformance:
     run: script/formal --trace
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, script/formal, formal/trace, formal/Landing.tla, formal/Takeover.tla, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
+    files: [go.mod, go.sum, mise.toml, script/formal, formal/trace, formal/Landing.tla, formal/Takeover.tla, formal/Evidence.tla, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   format:
     mise: fmt:check
     anywhere: true
