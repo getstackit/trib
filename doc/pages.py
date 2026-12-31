@@ -1,9 +1,11 @@
 """Add ADAPTERS.md, EVENTS.md and the current CLI help to the pages in src."""
 
+from html import escape
 import os
 import re
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from mkdocs.plugins import event_priority
 from mkdocs.structure.files import File
@@ -20,11 +22,61 @@ def on_files(files, config):
         content = (ROOT / f"{name.upper()}.md").read_text()
         add(name, content.replace("](doc/src/", "]("))
 
-    if os.environ.get("DOCS_WITHOUT_CLI"):  # the docs check, which hasn't got trib's code
-        help_text = "Left out of this build."
-    else:
-        help_text = subprocess.check_output(["go", "run", "./apps/trib", "help"], cwd=ROOT, text=True)
-    add("cli", f"# CLI commands\n\nOutput of `trib help` from this checkout.\n\n```text\n{help_text}\n```")
+    if not os.environ.get("DOCS_WITHOUT_CLI"):
+        add_help(files)
+
+
+def command_help():
+    """The overview lists the commands. Only individual help includes shared flags."""
+    with TemporaryDirectory() as tmp:
+        trib = Path(tmp) / "trib"
+        subprocess.run(["go", "build", "-o", trib, "./apps/trib"], cwd=ROOT, check=True)
+        overview = subprocess.check_output([trib, "help"], text=True)
+        names = re.findall(r"^  trib ([a-z-]+) ", overview, re.MULTILINE)
+        return {name: subprocess.check_output([trib, "help", name], text=True) for name in dict.fromkeys(names)}
+
+
+def help_section(text, heading, example=""):
+    """Split the two columns of help, keeping wrapped descriptions together."""
+    rows = []
+    for row in re.split(r"\n      (?=\S)", text.strip()):
+        label, description = re.split(r"\s{2,}", row, maxsplit=1)
+        rows.append((label, escape(" ".join(description.split()), quote=False)))
+
+    (usage, summary), *options = rows
+    result = f"{heading}\n\n"
+    if usage != heading.removeprefix("## "):
+        result += f"`{usage}`\n\n"
+    if not example:
+        example = summary[0].upper() + summary[1:].rstrip(".") + "."
+    result += example.strip() + "\n\n"
+    if options:
+        result += "| Option | Effect |\n| --- | --- |\n"
+        for option, effect in options:
+            result += f"| `{option}` | {effect} |\n"
+    return result + "\n"
+
+
+def add_help(files):
+    commands = command_help()
+
+    def section(match):
+        heading, name, example = match.groups()
+        return help_section(commands.pop(name), heading, example)
+
+    for page in files.documentation_pages():
+        if page.src_uri.startswith("cli/"):
+            page.content_string = re.sub(
+                r"^(## trib ([a-z-]+)[^\n]*)\n(.*?)(?=^## |\Z)", section, page.content_string, flags=re.M | re.S
+            )
+
+    # A new command is searchable even before it gets a worked example.
+    if commands:
+        index = files.get_file_from_path("cli.md")
+        links = " ".join(f"[`{name}`](#trib-{name})" for name in commands)
+        index.content_string = index.content_string.replace("<!-- more commands -->", f"| Other commands | {links} |")
+        for name, text in commands.items():
+            index.content_string += "\n" + help_section(text, f"## trib {name}")
 
 
 def on_serve(server, **_):

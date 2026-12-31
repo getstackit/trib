@@ -10,7 +10,7 @@ can push to origin. It checks a failing commit once. To try the same one again, 
 `trib serve` shows [a page](http://127.0.0.1:7337/), and `trib status` the same in the terminal. You can run both in any clone.
 
 **What needs a person** is in the inbox, with what holds up the most work first: pull requests to approve, commits in
-quarantine, and work that was handed back and not touched for three hours.
+quarantine, and work handed back over three hours ago that nobody has reserved to fix.
 
 **The river** shows all work, from what people are busy with down to what has landed. A dot is a piece of work: hollow until it is
 handed over, larger for more changed lines, with a ring for how many of its checks have passed. Joined dots are a stack. Hotfixes are

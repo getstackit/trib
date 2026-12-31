@@ -87,6 +87,7 @@ func (l *eventHistory) appendVisible(batch []Event) {
 // plain leaves out what an event changes in the reports.
 func (e Event) plain() Event {
 	e.lease = nil
+	e.prior = nil
 	e.Changes, e.Writers, e.Known, e.about, e.now, e.part, e.once = nil, nil, nil, "", nil, "", 0
 	return e
 }

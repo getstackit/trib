@@ -1,17 +1,21 @@
 ---
 title: Agent-first CI and merge queue
-description: CI and a merge queue made for coding agents. They check their work, hand it over and move on. TRIB reuses the checks they ran and lands the work. You host it yourself.
+description: A self-hosted Git merge queue for coding agents. Check parallel changes together before they reach main and reuse tests whose inputs still match.
 hide: [navigation, toc]
 ---
 
 <div class="intro" markdown>
 <div markdown>
 
-<span class="kicker">Open source, for Git, on your own machines</span>
+<span class="kicker">Self-hosted CI and merge queue for Git</span>
 
-# Agent-first CI <br><span>and merge queue.</span>
+# Each branch passes. <br><span>Will the merge?</span>
 
-Your coding agents check their work, hand it over and start on the next thing. TRIB [reuses the checks they already ran](why.md) and lands their branches together. What fails goes back with what the agent needs to fix it.
+Your coding agents work in parallel. As soon as one branch lands, the others have to work with code they haven't tested. Rerunning every check for every merge slows the queue.
+
+TRIB tests their changes together on the latest `main`, reuses checks whose inputs still match and lands what passes.
+
+[See how two passing branches can break checkout →](why.md)
 
 [Try it locally →](quickstart.md){ .md-button .md-button--primary data-umami-event="quickstart" }
 [Adopt TRIB →](adopt.md){ .md-button data-umami-event="adopt" }
@@ -23,9 +27,9 @@ go install github.com/getstackit/trib@main
 </div>
 <div class="compare" markdown>
 
-<p class="scene">Three agents finish at once. Each has already run all four checks.</p>
+<p class="scene">One agent changes the web app, one the API and one the mobile app. All four checks pass on each branch. How many more runs do you need?</p>
 <div class="way usual">
-<p><strong>12</strong> check runs<br><span>Every merge runs every check again</span></p>
+<p><strong>12</strong> check runs<br><span>If you merge one at a time and rerun all four checks</span></p>
 <table class="runs">
   <tr><td></td><th scope="col">Web</th><th scope="col">API</th><th scope="col">Mobile</th><th scope="col">Checkout</th></tr>
   <tr><th scope="row">Agent 1</th><td class="run">run</td><td class="run">run</td><td class="run">run</td><td class="run">run</td></tr>
@@ -34,7 +38,7 @@ go install github.com/getstackit/trib@main
 </table>
 </div>
 <div class="way trib">
-<p><strong>1</strong> check run<br><span>TRIB reuses what passed and lands all three together</span></p>
+<p><strong>1</strong> check run<br><span>TRIB checks all three changes together</span></p>
 <table class="runs">
   <tr><td></td><th scope="col">Web</th><th scope="col">API</th><th scope="col">Mobile</th><th scope="col">Checkout</th></tr>
   <tr><th scope="row">All three</th><td class="reused">✓ reused</td><td class="reused">✓ reused</td><td class="reused">✓ reused</td><td class="run">run</td></tr>
@@ -42,7 +46,7 @@ go install github.com/getstackit/trib@main
 </div>
 
 <div class="how" markdown>
-We landed this example with TRIB, and one check ran. Web, API and mobile each [name the files they need](checks.md#checking-only-what-a-change-affects). Checkout covers the whole project, so it runs once on the combined result.
+Web, API and mobile each [name the files they need](checks.md#checking-only-what-a-change-affects). Only checkout tests a combination of files that no agent has checked yet.
 </div>
 
 </div>
@@ -51,9 +55,9 @@ We landed this example with TRIB, and one check ran. Web, API and mobile each [n
 <section class="show" markdown>
 <div markdown>
 
-## Agents run it, start to finish
+## Hand over a branch and move on
 
-An agent commits with proof that the checks passed, hands over its branch and goes on. If the work comes back, one command says what failed and how to reproduce it.
+With `trib commit` the agent saves its check results in Git. After `trib land` it can start the next task. If a branch comes back, `trib explain` shows the failure and how to reproduce it.
 
 Any agent that can use a shell can do this. `trib init` adds a [skill](agents.md) that Claude Code, Codex, Gemini CLI and GitHub Copilot can read.
 
@@ -63,24 +67,21 @@ Any agent that can use a shell can do this. `trib init` adds a [skill](agents.md
 <div class="terminal session" markdown>
 
 ```console
-$ trib commit -m "Round totals in the cart"
-  skip  api          already passed here
+$ trib commit -m "Remove the unused stock field"
   pass  web          run 1ms
-  pass  checkout     run 1ms
+  pass  api          run 1ms
+  pass  checkout     run 21ms
 
 $ trib land
-handed over cart-totals, to land on main
-No need to wait. Go on with what comes next.
+handed over stock-api, to land on main
 
-$ trib explain
-HANDED BACK: Read stock from the new API
-  api, checkout failed once merged with main
+$ trib explain -only stock-api
+  checkout failed once merged with main
   to reproduce it:
+    git fetch origin
     git switch stock-api
     git merge origin/main
-    test -s api/app
-  Mend it there, then run trib commit
-  and trib land.
+    python3 checkout.py
 ```
 
 </div>
@@ -99,7 +100,7 @@ What your agents have in progress, queued, landing and live is on one page. The 
 <section class="show" markdown>
 <div markdown>
 
-## A bad change doesn’t stop the rest
+## Keep unrelated work moving
 
 If branches fail together, TRIB tries smaller groups and lands what passes. The branch that failed comes back with the output, so its agent can fix it.
 

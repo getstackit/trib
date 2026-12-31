@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,6 +114,11 @@ type EnvironmentSnapshot struct {
 	Held []HeldDeployment `json:"held,omitempty"`
 }
 
+// LastDeployment is the latest promotion that trib accepted.
+func (e *EnvironmentSnapshot) LastDeployment() *Promotion {
+	return (PromotionReport{Past: e.Promotions}).lastDeployment()
+}
+
 func (t *Trib) Snapshot(ctx context.Context, branch string) (*Snapshot, error) {
 	ref, shared, err := t.sync(ctx, branch)
 	if err != nil {
@@ -200,8 +206,18 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	return s, err
 }
 
-// recentPromotions is how many a snapshot has. Releases has the rest.
+// recentPromotions is how much promotion history to show in a snapshot.
 const recentPromotions = 50
+
+func (r PromotionReport) snapshotPromotions() []Promotion {
+	recent := r.Past[:min(len(r.Past), recentPromotions)]
+	if (PromotionReport{Past: recent}).lastDeployment() == nil {
+		if last := r.lastDeployment(); last != nil {
+			return slices.Concat(recent, []Promotion{*last})
+		}
+	}
+	return recent
+}
 
 func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*EnvironmentSnapshot, error) {
 	before, _ := config.Before(stage)
@@ -210,7 +226,7 @@ func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*E
 	if err != nil {
 		return nil, err
 	}
-	e.Promotions, e.Strays, e.Held = rep.Past[:min(len(rep.Past), recentPromotions)], rep.Strays, rep.Held
+	e.Promotions, e.Strays, e.Held = rep.snapshotPromotions(), rep.Strays, rep.Held
 	if _, e.Running, err = t.repo.tag(stage.EnvironmentTag()); err != nil {
 		return nil, err
 	}

@@ -416,6 +416,9 @@ func (w *world) verdict(clients []*client, settled bool) {
 
 	w.checkProduction(place, clients)
 	w.checkPublications()
+	if w.trace != nil {
+		w.trace.finish(w)
+	}
 	w.toldAll(line, settled)
 
 	// Each piece of work landed once.
@@ -748,6 +751,9 @@ func (w *world) toldAll(line []string, settled bool) {
 		// checks identify the exact tree, so judge those from the code alone.
 		if e.Kind == CheckSkipped && e.Branch == "" {
 			w.count("skipped stage checks verified")
+			if w.trace != nil && e.Evidence != "" {
+				w.trace.skipped(w, e)
+			}
 			if why := w.judge.read(e.Commit).fails(e.Check); why != "" {
 				w.fail("event %d reused %s for %s on %s: %s", e.N, e.Evidence, e.Check, e.Commit, why)
 			}
@@ -827,7 +833,12 @@ func (w *world) checkPublications() {
 	replay, published := state{}, state{}
 	var last int64
 	var recent []string
-	for _, refs := range w.publications {
+	var heard time.Time
+	for i, refs := range w.publications {
+		if w.trace != nil {
+			tx := &w.trace.Pushes[i]
+			tx.Quiet = tx.at.Sub(heard) >= quietAfter
+		}
 		touched := map[string]bool{}
 		for _, r := range refs {
 			switch {
@@ -839,6 +850,15 @@ func (w *world) checkPublications() {
 					return
 				}
 				for _, e := range batch {
+					if w.trace != nil {
+						_, claim := e.Writers["queue/main"]
+						if claim {
+							w.trace.Pushes[i].Claim = true
+						}
+						if claim || len(e.Changes["queue/main"]) > 0 {
+							heard = e.Time
+						}
+					}
 					recent = append(recent, fmt.Sprintf("%d %s", e.N, e.Kind))
 					if len(recent) > 5 {
 						recent = recent[1:]

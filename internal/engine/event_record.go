@@ -71,6 +71,10 @@ func follow(pending, events []Event) []Event {
 		}
 		if e.about != "" {
 			if i := slices.IndexFunc(pending, func(p Event) bool { return p.about == e.about }); i >= 0 {
+				if pending[i].prior != nil {
+					e.prior = pending[i].prior
+					pending[i].prior = nil
+				}
 				if pending[i].about, pending[i].now = "", nil; pending[i].Kind == Noted {
 					pending = slices.Delete(pending, i, i+1)
 				}

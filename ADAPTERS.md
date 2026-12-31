@@ -78,6 +78,13 @@ what to do about it, as in `"locked": "it is locked in Stackit. Run stackit unlo
 If the forge adapter is `github` and all your branches have pull requests, you need no adapter for stacks. If you name one, it counts
 in place of what the pull requests say. Stackit only publishes what a branch is on with `stackit submit`, so without that, hand over parents first.
 
+### Restacking
+
+For [`land -heal`](doc/src/landing.md#restacking-after-a-failure), the optional `"ask": "restack"` takes `parent`, its corrected
+`commit` and `top`. Return `branches` from the first child through `top`, each with `name`, old parent `base`, and tips `before`
+and `after`, all commits in full. Add the objects locally without moving refs. To move tracking metadata with a branch,
+include `ref` (`refs/<adapter>/metadata/<name>`) and its `old` and `new` object IDs. Fail on conflicts or locks.
+
 ### Landing a whole stack
 
 [`trib land --stack`](doc/src/landing.md#landing-a-stack-together) asks the adapter on the machine of whoever runs it, with their login.
@@ -452,3 +459,17 @@ from the user that runs checks.
   `TRIB_ADAPTER_LOGIN_` then, which no other program gets.
 - `password_file` names a variable that tells the project's other adapters which file has the password, and `env` has more variables for them.
   All begin with `TRIB_ADAPTER_`.
+
+## Fixers
+
+An operator runs `trib fix team` to send an available repair to `trib-fix-team`.
+See [Writing a fixer](doc/src/agents.md#writing-a-fixer).
+
+```json
+{"version":1,"ask":"fix","target":"main","branch":"catalog","commit":"abc123","request":"abc456",
+ "owner":"fix/team/def","until":"2026-12-25T01:00:00Z","card":{"version":1,"kind":"handed-back","why":"test failed"}}
+```
+
+```json
+{"accepted":true}
+```

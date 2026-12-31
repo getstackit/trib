@@ -1,35 +1,31 @@
 # Developing TRIB
 
-[AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) has the workflow, for people and agents.
+See [AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) for the workflow.
 
 ## Setting up
 
-Install [mise](https://mise.jdx.dev) and run `mise trust` and `mise install` in the checkout. In a cloud container that can't download
-mise, run `script/cloud-setup`.
+Install [mise](https://mise.jdx.dev), then run `mise trust` and `mise install`. In cloud containers without access to mise, run `script/cloud-setup`.
 
-Use `script/trib` in place of `trib`. It needs Python 3, and builds the last version that passed, so a broken change can't approve itself.
-If it can't find that, run `git fetch origin tag confidence/fast --force`.
+Use `script/trib` (Python 3) to run the last passing version. If missing, run `git fetch origin tag confidence/fast --force`.
 
-`mise tasks` lists all tasks. The ones you need most:
-
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
+| `mise tasks` | List tasks |
 | `mise run check` | Check your working tree |
-| `mise run lint:changed` | Lint what changed since `origin/main` |
-| `mise run test:engine:2` | Run one of the four parts of the engine tests |
-| `script/profile-engine` | Time all four together, and show the longest tests |
-| `mise run soak` | Run simulations for 75 seconds |
+| `mise run lint:changed` | Lint changes since `origin/main` |
+| `mise run test:engine:2` | Run engine shard 2 of 4 |
+| `script/profile-engine` | Time all shards and identify slow tests |
+| `mise run soak` | Simulate for 75 seconds |
 
-| Folder | What is in it |
+| Folder | Contents |
 | --- | --- |
-| `internal/cli` | The commands |
-| `internal/engine` | Checking, landing and the state of a repository |
-| `internal/server` | The web server |
-| `internal/ui` | The page in `web`, the list of projects in `host`, forms in `templates` |
+| `internal/cli` | Commands |
+| `internal/engine` | Checks, landing and repository state |
+| `internal/server` | Web server |
+| `internal/ui` | Dashboard in `web`, projects in `host`, forms in `templates` |
 | `doc` | [This site](https://github.com/getstackit/trib/blob/main/doc/README.md) |
 
-If Go's build cache gets too large, `git config --local trib.goCacheGiB 15` has `script/trib` trim it. That also affects other projects that
-use the cache.
+To trim Go's shared build cache, run `git config --local trib.goCacheGiB 15`. This affects all projects sharing it.
 
 If you suspect the code that reads Git's files without starting Git, compare with `TRIB_DIRECT_READS=off trib status`.
 
@@ -41,12 +37,10 @@ and access to fields guarded by it. The pilot is optional. To exercise callers i
 
 ## Changing how the page looks
 
-`trib serve` shows each part of the page with made-up data at `/components/`, and the whole page at
-`/components/whole.html?state=busy`. The page of `trib host` is at `/page/components/projects.html?state=busy`. Look at what you
-changed there in light, dark and at phone width.
+`trib serve` previews components at `/components/`, the dashboard at `/components/whole.html?state=busy` and the project list at
+`/page/components/projects.html?state=busy`. Check light and dark modes and phone widths. Append `?check` to see rule violations.
 
-`script/trib check page` runs the page's tests on what is staged, and `script/trib commit` reuses that. `node --test
-internal/ui/test/*.test.mjs` is quicker, for what the page works out. Add `?check` to an address to see what breaks a rule there.
+Run `script/trib check page` on staged changes for a reusable pass. For quick JavaScript tests, run `node --test internal/ui/test/*.test.mjs`.
 
 | To add | Put it in |
 | --- | --- |
@@ -67,9 +61,9 @@ The tests measure contrast, gaps, colors, and what is cut off or touches. These 
 
 ## Simulating many clients
 
-The simulator has made-up clients share a repository with a real `trib watch`. They conflict, break things, rewrite queued work and
-disappear, while networks, workers and deployments fail. In the end nothing may be lost, landed twice or blamed wrongly, and main and
-production may never have had something broken because of trib. The clock jumps ahead, so an hour takes seconds.
+Simulated clients share a repository with a real `trib watch`. They conflict, rewrite queued work and disappear while
+networks, workers and deployments fail. The simulator checks for lost or duplicate work, misplaced blame and breakage
+on main or production caused by trib. Its clock runs an hour in seconds.
 
 ```
 go test ./internal/engine -run TestSimulation -v                # a few, as part of the tests
@@ -78,31 +72,43 @@ go test ./internal/engine -run TestSimulation -sim.seed 7       # one, and all t
 go test ./internal/engine -run '^TestCombinedSimulation$' -v    # stacks that land together
 ```
 
-A failure prints the command that repeats it. With workers or a production it can take a few tries, since things that happen at the same moment
-can change places. `-sim.report /tmp/seeds.jsonl` records what each seed covered and cost.
+Repeat a failure with the command it prints. With workers or production, simultaneous events can change order, so retry
+if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
-Run `script/formal` for all fast models or `script/formal Landing --stage soak` for one larger run. Python 3 and mise
-download Java and checksum the TLC jar on first use. Use `--stage nightly` for progress checks.
-`script/formal Landing --examples` asks TLC to reach a successful execution and then break each named guard in turn.
-It succeeds only for the expected violations.
+Run `script/formal` for the fast `formal` check or `script/formal --stage soak` for `formal-soak`.
+Name one model with `script/formal Landing`. Use `--stage nightly` for progress checks.
+Python 3 and mise download Java and checksum TLC on first use.
+`script/formal Landing --examples` requires a successful execution and the expected violation for each weakened guard.
 
-Read a counterexample from State 1. Each heading names the action that produced the state below it. Compare the watcher's
-saved values with the remote refs. For example, in `partial` it sees a missing branch, then a new marker, then deletes it
-without confirming the branch (acd706604). Rerun the same command for the trace. Reproduce suspected bugs in Go.
+Read from State 1. Each heading names the action producing that state. Compare saved and remote refs. In `partial`,
+a watcher sees a missing branch, then a new marker, then deletes it without confirming the branch (acd706604).
+Rerun the command for the trace. Reproduce suspected bugs in Go.
 
-Add a predicate to `formal/Landing.tla` and name it under `INVARIANTS` in `Landing.cfg`. Give a guard a fault name and
-pair it with the expected invariant in `Landing.mutations`. Keep the mapping to Go beside the actions.
+Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.cfg` and pair a guard's fault name
+with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
-TLC exhausts the model within its bounds. The simulations exercise Go. Landing covers ordinary requests for two tips,
-one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A, soak two watchers and one attempt,
-nightly two of each. Rewriting withdraws work until resubmission. Only the final tree must pass. Progress assumes a watcher
-keeps scanning, eventually stops abandoning viable steps and fairly chooses passing batches. Broken work can wait.
+TLC exhausts bounded models. Soak's `formal-conformance` runs `script/formal --trace` on five two-client simulations
+(16 with `--stage nightly`). TLC matches successful pushes against Landing and each landing with ownership claims
+against Takeover, inferring local steps. It must reject corrupted traces. Replay a failure with the printed command,
+such as `script/formal --trace --seed 3`. Evidence replay checks commit-backed stage skips and a two-clone request
+through disproof, restart and a fresh pass. Match a failing `index` to the printed observation.
+
+Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
+soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
+tree must pass. Progress assumes continued scanning, eventual retries without interruption and fair choice among
+passing batches. Broken work can wait.
 
 Takeover starts two watchers with one request and at most one repair. Soak adds a replacement. Nightly allows two
-interruptions instead of one. Progress needs a surviving watcher, weakly fair scheduling, eventual Git availability
-and timeouts after silence. Only an active newer report owner excludes older writers.
+interruptions instead of one. Progress needs a survivor, weakly fair scheduling, eventual Git availability and
+timeouts after silence. Only an active newer report owner excludes older writers.
+
+Evidence varies one to three inputs (files, command, parameters) across two platforms and one restart. It trusts
+producers, declared dependencies, legacy platformless passes and distinct keys. Reuse needs stable compatible inputs,
+fair scheduling and an unmuted fresh pass after disproof. Disproof races two publishers and a restarting reader
+over two keys, adding repeated failure in soak and a third key nightly. Validity depends on the latest observed log.
+Unseen failures cannot recall completed decisions.
 
 ## Trying the queue under load
 
@@ -165,8 +171,8 @@ Add `--duration 1m --seed 2` for a shorter run. It runs code from those commits,
 ## Releasing trib
 
 1. Put what people have to know before they update in `RELEASES.md`, under a heading such as `## 0.3.0`.
-2. `trib promote release` says whether the commit in production can be released. It must have landed work that it had to check itself, so
-   that can wait on a quiet day.
+2. `trib promote release` says whether the commit in production can be released. Wait until the production watcher lands work it had to
+   check itself. That counts for a newer candidate too if only ignored files changed.
 3. On the page, open **Releases**, choose **Review release** and enter the version. That tags the commit, and GitHub builds the
    images, the binaries and the Homebrew formula. trib then checks the downloads.
 4. If a job fails, run it again on GitHub, and then promote the same version and commit once more. **Never move the tag.**

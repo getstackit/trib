@@ -24,6 +24,7 @@ type actions struct {
 	stopped   string // the job once somebody cancelled the run
 	run       string // what it says about the run itself
 	log       string
+	logError  int
 	inputs    map[string]string
 	cancelled bool
 }
@@ -67,7 +68,13 @@ func (a *actions) start(t *testing.T) (build, *bytes.Buffer) {
 		fmt.Fprintf(w, `{"jobs": [%s]}`, answer)
 	})
 	handle("GET /actions/runs/5", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, a.run) })
-	handle("GET /actions/jobs/9/logs", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, a.log) })
+	handle("GET /actions/jobs/9/logs", func(w http.ResponseWriter, _ *http.Request) {
+		if a.logError != 0 {
+			http.Error(w, a.log, a.logError)
+			return
+		}
+		fmt.Fprint(w, a.log)
+	})
 	handle("POST /actions/runs/5/cancel", func(w http.ResponseWriter, _ *http.Request) {
 		a.cancelled = true
 		w.WriteHeader(http.StatusAccepted)
@@ -202,7 +209,7 @@ func TestStepUsesWorkflowCredentials(t *testing.T) {
 	q := question
 	q.Kind, q.Stage, q.Secrets = "step", "release", []string{"TOKEN", "TAP"}
 	got, err := b.run(t.Context(), q)
-	if err != nil || got.Passed || got.Untold || strings.Contains(log.String(), "FAIL") {
+	if err != nil || got.Passed || !got.Untold || strings.Contains(log.String(), "FAIL") {
 		t.Fatalf("step returned %+v %v", got, err)
 	}
 	if in := a.inputs; in["kind"] != "step" || in["stage"] != "release" || in["secret_names"] != "TOKEN,TAP" {
@@ -218,5 +225,43 @@ func TestStepWithIndeterminateExit(t *testing.T) {
 	got, err := b.run(t.Context(), q)
 	if err != nil || got.Passed || !got.Untold {
 		t.Fatalf("step returned %+v %v", got, err)
+	}
+}
+
+func TestFailedRunWithPrivateLogs(t *testing.T) {
+	const link = "https://github.com/o/r/actions/runs/5"
+	const private = "private output"
+	for _, kind := range []string{"check", "step"} {
+		for name, c := range map[string]struct {
+			log      string
+			logError int
+			untold   bool
+			unknown  bool
+		}{
+			"failure":     {log: fmt.Sprintf(failing, 1)},
+			"exit 75":     {log: fmt.Sprintf(failing, 75), untold: true},
+			"no exit":     {log: mark + "\n" + private + "\n", unknown: true},
+			"cancelled":   {log: mark + "\n" + private + "\n##[error]The operation was canceled.\n", unknown: true},
+			"wrong step":  {log: private + "\n##[error]Process completed with exit code 1.\n", unknown: true},
+			"unavailable": {log: `{"message": "private output"}`, logError: http.StatusBadGateway, unknown: true},
+		} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
+				a := &actions{jobs: []string{one("completed", "success", "completed", "failure")}, log: c.log, logError: c.logError}
+				b, log := a.start(t)
+				b.trouble = 10 * time.Millisecond
+				q := question
+				q.Kind, q.Secrets = kind, []string{"TOKEN"}
+				got, err := b.run(t.Context(), q)
+				if got.Passed || got.Untold != c.untold || (err != nil) != c.unknown {
+					t.Fatalf("%+v, %v", got, err)
+				}
+				if c.unknown && err.Error() != "GitHub didn't report the command's exit status, see "+link {
+					t.Errorf("unexpected error %q", err)
+				}
+				if want := "It runs on GitHub Actions: " + link + "\n"; log.String() != want {
+					t.Errorf("printed %q, want %q", log, want)
+				}
+			})
+		}
 	}
 }

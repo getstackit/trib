@@ -1,38 +1,73 @@
 # Why TRIB?
 
-When several coding agents work in parallel, the work piles up at the merge. A branch passes its tests, waits for review, and by then three
-others have changed `main`. Which checks still count, and whose work needs attention?
+Coding agents can work on ten branches at once. Your team still has one `main`. Every time a branch lands,
+the next branch has to work with code its author may never have tested. Someone has to decide which checks to repeat,
+which changes can go in together and who should pick up a failure.
 
-With TRIB, an agent hands off a branch with one command, and so can you. A watcher that you run checks the proposed merge,
-records the result in Git, and says when a person has to step in.
+TRIB is a self-hosted merge queue for Git. Each agent can hand over its branch and move on. TRIB checks
+the proposed merge against the latest `main`, lands what passes and gives the agent a way to reproduce what failed.
+
+## How two passing branches break checkout
+
+A shop's API returns both `available: true` and `stock: 3`. The cart reads `available` to decide whether to
+let a customer buy an item. Two agents start from that version.
+
+- On `cart`, one agent shows the remaining quantity and disables the Buy button if `stock` is zero or missing.
+  Checkout passes because the API still sends `stock: 3`.
+- On `stock-api`, another agent removes `stock` because the cart doesn't use it. Checkout passes because the
+  original cart only reads `available`.
+
+Git can merge the files cleanly. **Together, the changes make an item that's in stock look sold out.**
+Neither branch's test result tells you whether a customer can buy it after the merge.
 
 ## Spend CI time on what changed
 
-One agent works on a shop's web app, and another one on its API. Each runs `trib commit` before it hands over its branch, so both changes
-pass on their own. Two of the three checks [declare their inputs](checks.md#checking-only-what-a-change-affects) with `files`:
+If you wait until after the merge to run the full suite, you find out about the break on `main`.
+Running the suite before each merge catches the problem earlier, but every branch waits for checks that
+may have just passed on the same files.
 
-| Check | Files it sees | What the queue does |
-| --- | --- | --- |
-| Web tests | `web/` | Reuses the web branch's pass |
-| API tests | `api/` | Reuses the API branch's pass |
-| Checkout | Entire project | Runs once with both changes together |
+Each agent runs `trib commit` to record which checks passed and `trib land` to queue the branch. The
+[watcher](setup.md#turn-on-the-merge-queue) tries both branches together.
 
-A rebase doesn't change these inputs, so the passes still count. You can see where each one came from:
+[![TRIB reuses the web and API checks and runs checkout once on both branches together. If the batch fails, TRIB tests smaller groups to find which branch to hand back.](assets/landing.svg)](assets/landing.svg)
+
+The web tests [declare their inputs](checks.md#checking-only-what-a-change-affects) as `web/`. Those files are
+identical to what passed on `cart`. The API tests only need `api/`, which matches `stock-api`. The checkout test uses both,
+so **neither agent has run it on these inputs**.
+
+We ran a small version of this example in a local Git repository. Here are the relevant lines from `trib watch -land`.
 
 ```text
-$ trib evidence confidence/fast
-7870ab22 Land web-work
-
-fast
-  web       passed in trib commit, as a06e5d74 says
-  api       passed in trib commit, as 831c3ec7 says
-  checkout  passed before landing
+landing 2 together (cart, stock-api)
+  skip  web          already passed, evidence in 64d97716
+  skip  api          already passed, evidence in 4219b3fe
+  FAIL  checkout     run 38ms, setup 5ms, queue 0s
 ```
+
+The queue can only catch what you test. Keep a check that exercises the parts together in the first stage
+if a break between them should block a merge. A check without a `files` list sees the whole project.
+[Reuse also depends on the command, parameters and platform](checks.md#evidence).
 
 ## Keep agents working
 
-An agent runs `trib land` and starts the next branch. If work comes back, `trib explain` has the failure and the commands to reproduce it. The
-[agent skill](agents.md) teaches this.
+TRIB tries smaller groups when a batch fails. In this run the cart change could land on its own.
+The API change still failed against the new `main`, so TRIB handed it back. The broken combination
+never reached `main`.
+
+```text
+$ trib reconcile stock-api cart
+handed back   4219b3fe stock-api
+  checkout failed once merged with main at 7e6b566b
+  …
+landed        64d97716 cart
+```
+
+The API agent can [reproduce the failure](recovery.md#a-branch-came-back) with the steps from
+`trib explain -only stock-api`. In this case the test said `Expected to add an in-stock item to the cart, got Sold out`.
+The team can keep `stock` until the cart stops using it.
+
+The agent doesn't have to sit watching CI. It can start another branch after `trib land`. The next `trib commit`,
+`trib start` or `trib land` in that clone reports returned work. The [agent skill](agents.md) tells it how to pick up the fix.
 
 You can [require approval](landing.md#asking-for-a-persons-approval) for paths such as database migrations. The dashboard shows which review
 helps the most. Here, two changes wait for pull request #32:
@@ -41,10 +76,21 @@ helps the most. Here, two changes wait for pull request #32:
 
 ## Separate landing from releasing
 
-Fast checks decide what can land. Slower ones run in later [stages](stages.md) while the queue keeps moving. Before you deploy,
-`trib promote production` shows what would change and what isn't proven:
+A branch can be ready for `main` while a longer test is still running in staging. Put checks that must pass before
+merging in the first [stage](stages.md) and slower release checks in later stages. Before you deploy,
+`trib promote production` shows exactly what would change and which checks passed.
 
 [![The production preview shows a verified candidate, the checks behind it and two items worth reviewing.](assets/demos/promotion.png)](assets/demos/promotion.png)
+
+## When to use TRIB
+
+If your team spends time rebasing passing branches, rerunning the same checks or tracking down who should fix
+a failed merge, [try TRIB alongside your CI](adopt.md). Keep your pull requests and compare the results before
+letting TRIB merge anything.
+
+If you rarely have two branches ready at once, you can use [local checks](quickstart.md) without running a queue.
+TRIB checks the [end result of a batch](landing.md#landing-work). An intermediate commit can be broken.
+If you need to check branches one at a time, [limit the batch](landing.md#tuning-the-queue) with `trib watch -land -batch 1`.
 
 ## What you need
 

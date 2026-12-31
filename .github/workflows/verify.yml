@@ -21,6 +21,15 @@ jobs:
         with:
           version: 2026.12.16
           install: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: script/formal --trace --stage nightly
+        env:
+          GIT_AUTHOR_NAME: Simulator
+          GIT_COMMITTER_NAME: Simulator
+          GIT_AUTHOR_EMAIL: simulator@example.invalid
+          GIT_COMMITTER_EMAIL: simulator@example.invalid
       - run: script/formal --examples
       - run: script/formal --stage nightly
 

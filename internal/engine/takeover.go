@@ -75,6 +75,11 @@ func (l *eventLog) allowed(events []Event) ([]Event, error) {
 	said := map[string]bool{}
 	for _, e := range events {
 		if e.claims != "" || !l.takenOver(e.part) {
+			if e.prior != nil {
+				if err := e.keepDisproofs(l.state[e.about]); err != nil {
+					return nil, err
+				}
+			}
 			kept = append(kept, e)
 			said[e.about] = true
 			continue
@@ -123,8 +128,8 @@ func (l *eventLog) remember(events []Event) error {
 		return nil
 	}
 	for _, e := range events {
-		if e.about == "" || e.lease != nil {
-			continue // restoring a leased report could overwrite a later decision
+		if e.about == "" || e.lease != nil || e.prior != nil {
+			continue // restoring a snapshot could overwrite a later decision
 		}
 		var report any
 		if err := json.Unmarshal(e.now, &report); err != nil {

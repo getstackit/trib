@@ -66,7 +66,7 @@ func (c command) usage() string {
 		return c.help + ref
 	case "promote", "releases", "serve", "tui", "adapter", "hook":
 		return c.help + ref + local
-	case "reconcile", "status", "conflicts", "explain", "times", "tests", "bottlenecks", "events", "evidence":
+	case "reconcile", "status", "impact", "conflicts", "explain", "times", "tests", "bottlenecks", "events", "evidence":
 		return c.help + local
 	}
 	return c.help
@@ -127,6 +127,8 @@ var commands = []command{
       -with-below                        land the branches that it is built on with it,
                                          although nobody handed those over; without this
                                          it names them and stops
+      -heal TOP [-dry-run]               restack and resubmit your queued branches up
+                                         to TOP after fixing this returned parent
       --stack                            land the whole stack below this branch at once,
                                          and wait for that
       --stack --dry-run                  show its members and what is missing
@@ -146,6 +148,12 @@ var commands = []command{
       -why "reason"                      show this with it
       -undo                              let it wait its turn again
 `, prioritizeCommand},
+	{"fix", `  trib fix [-ref main] name              send one available repair to trib-fix-name
+      -dry-run                           show what would be sent without claiming it
+      -watch                             keep looking for repairs
+      -every 1m                          how often to look with -watch
+      -limit 2                           most dispatches per branch in 24h
+`, fixCommand},
 	{"failures", `  trib failures [-ref main] [-json]      show handed-back work and who has it
 `, repairCommand},
 	{"claim", `  trib claim [-ref main] [-json] branch  take or renew a repair
@@ -170,7 +178,8 @@ var commands = []command{
                                          for that; -landing or -new ends just one
       -by "Ann"                          who asked for it
 `, pauseCommand},
-	{"hotfix", `  trib hotfix [-ref main] stage [branch] make a branch for a hotfix, off what the stage's
+	{"hotfix", `  trib hotfix [-ref main] stage [branch]
+                                         make a branch for a hotfix, off what the stage's
                                          environment runs; without a branch, show the
                                          hotfixes there and whether main has them
 `, branchCommand},
@@ -232,6 +241,12 @@ var commands = []command{
                                          what is being checked, what is waiting and
                                          what is being worked on
 `, inspectCommand},
+	{"impact", `  trib impact [-ref main] [-graph] [-json] [path ...]
+                                         preview first-stage checks, review paths and
+                                         overlaps with other work. Name files from the
+                                         root or leave them out for the staged tree
+      -graph                             compare inputs with local Go imports, advice only
+`, impactCommand},
 	{"conflicts", `  trib conflicts [-ref main] [-json]     preview HEAD against the target and other
                                          branches, showing conflicts and shared files
 `, inspectCommand},

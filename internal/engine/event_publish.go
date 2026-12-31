@@ -153,7 +153,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			continue // or the ref says that already, and a newer one may have changed it since
 		}
 		ref := protocol.Root + e.about
-		if reports[ref] == "" {
+		if reports[ref] == "" || e.prior != nil { // disproofs can change on retry
 			data, err := json.Marshal(now[e.about])
 			if err != nil {
 				return nil, err

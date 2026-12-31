@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-const { activity, checkText, inProgress, outcome } = await import("../web/activity.js");
+const { activity, checkText, inProgress, livePromotion, outcome } = await import("../web/activity.js");
 
 test("a shared run and its retry belong to the right handovers of a reused branch", () => {
   const events = [
@@ -48,10 +48,14 @@ test("a partial batch shows the run once until the work is known", () => {
 test("a promotion stays active after the page switches, until the deployment ends", () => {
   const event = { kind: "promotion-changed", state: "deploying", stage: "production", commit: "abc", id: "second" };
   const promotion = { state: "deploying", id: "second", commit: "abc" };
-  const data = { stages: [{ name: "production", state: "stuck", environment: { running: "abc", promotions: [promotion] } }] };
+  const refused = { state: "refused", id: "third", commit: "def" };
+  const promotions = [refused, promotion];
+  const data = { stages: [{ name: "production", state: "stuck", environment: { running: "abc", promotions } }] };
   assert.equal(inProgress(data, event), true);
+  assert.equal(livePromotion(data, event), promotion);
+  assert.equal(inProgress(data, { ...event, ...refused }), false);
   assert.equal(inProgress(data, { ...event, id: "first" }), false);
-  promotion.state = "done";
+  promotions.splice(1, 0, { ...promotion, state: "done", id: "replacement" });
   assert.equal(inProgress(data, event), false);
 });
 
