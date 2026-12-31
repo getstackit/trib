@@ -50,14 +50,18 @@ func (h *Host) ask(ctx context.Context, question any, answer adapter.Answer) err
 	if h.Connector == "" {
 		return errors.New("this trib host has no adapter to connect accounts with")
 	}
-	return askAdapter(ctx, h.Connector, h.Dir, question, answer)
+	return h.askAdapter(ctx, h.Connector, h.Dir, question, answer)
 }
 
 // askAdapter runs an adapter in a folder.
-func askAdapter(ctx context.Context, program, dir string, question any, answer adapter.Answer) error {
+func (h *Host) askAdapter(ctx context.Context, program, dir string, question any, answer adapter.Answer) error {
 	name := filepath.Base(program)
 	return adapterexec.Ask(name, question, answer, func(input []byte) ([]byte, error) {
-		command := adapterexec.Command{Program: program, Dir: dir, Env: withoutPasswords(), Limit: askLimit}
+		env := withoutPasswords()
+		if h.scoped() {
+			env = slices.DeleteFunc(env, h.toDeploy)
+		}
+		command := adapterexec.Command{Program: program, Dir: dir, Env: env, Limit: askLimit}
 		said, failure := command.Run(ctx, input, (*exec.Cmd).Run)
 		if failure == nil {
 			return said, nil

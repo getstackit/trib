@@ -372,10 +372,9 @@ var commands = []command{
       -page http://...                   with -watch, the page of trib host -pages
       -forge-status https://...          with -watch, as for trib watch, with that page's
                                          address in public; needs -land after the --
-      -share TRIB_ADAPTER_...            with -watch, which TRIB_ADAPTER_ variables all
-                                         projects get, by how they begin
-      -deploys name                      with -watch, the project that gets the others too,
-                                         such as a token that deploys; without it none does
+      -share TRIB_ADAPTER_...            share only adapter variables with this prefix
+      -deploys url                       give the rest to the watcher for this exact https://
+                                         repository address. With -watch use a project name
       -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
       -- -land ...                       with -watch, flags for each trib watch
 `, hostCommand},

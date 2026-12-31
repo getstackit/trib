@@ -54,3 +54,27 @@ func TestWatchersGetTheirSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestHostGetsPrivateWorkersAndDeploymentSettings(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "trib"), []byte("#!/bin/sh\nenv\necho \"$*\"\n"), 0o755); err != nil { //nolint:gosec // it has to run
+		t.Fatal(err)
+	}
+	settings := []string{"TRIB_WORK_PASSWORD=pool", "TRIB_ADAPTER_RAILWAY_TOKEN=production", "TRIB_ADAPTER_RAILWAY_SERVICES=api web",
+		"TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=staging", "TRIB_ADAPTER_RAILWAY_SERVICES_STAGING=api"}
+	cmd := exec.CommandContext(t.Context(), "sh", "start", "host")
+	cmd.Env = append([]string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "TRIB_PASSWORD=page", "TRIB_WORKERS=:7338",
+		"TRIB_DEPLOYS=https://example.invalid/shop.git", "TRIB_ADAPTER_RAILWAY_OTHER=private"}, settings...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(out))
+	}
+	for _, want := range settings {
+		if !slices.Contains(strings.Split(string(out), "\n"), want) {
+			t.Error("missing", want)
+		}
+	}
+	if strings.Contains(string(out), "OTHER=private") || !strings.Contains(string(out), "host -connect github -dir /data -addr 0.0.0.0:8080 -workers :7338 -share TRIB_ADAPTER_GITHUB_ -deploys https://example.invalid/shop.git") {
+		t.Error(string(out))
+	}
+}

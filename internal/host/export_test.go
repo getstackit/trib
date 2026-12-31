@@ -24,7 +24,13 @@ func (h *Host) At(name string) (page, problem string) {
 }
 
 // Environment is what the programs of a project without a connection get.
-func (h *Host) Environment(name string) []string { return h.environment(Project{Name: name}, nil) }
+func (h *Host) Environment(name string) []string {
+	return h.environment(Project{Name: name}, nil, false)
+}
+
+func (h *Host) ProjectEnvironment(p Project, watch bool) []string {
+	return h.environment(p, nil, watch)
+}
 
 // LoginFile has the password that a project got.
 func (h *Host) LoginFile(name string) string { return h.loginFile(name) }

@@ -22,7 +22,9 @@ A project token opens one environment. The watcher takes the one for production 
 `staging`, make a second one there and set it as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, with the services in
 `TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters.md#with-railway) has the rest.
 
-If the watcher has several projects, set `TRIB_DEPLOYS` to the name of the one that these tokens are for. No project gets them otherwise.
+On the combined host set `TRIB_DEPLOYS` to the exact HTTPS repository address under **Set up**, including `.git` if present.
+Only that repository’s watcher gets the tokens. For a separate watcher with several projects use the project name instead.
+Leave the variable empty to withhold the tokens from every project.
 
 ## Let TRIB deploy what lands
 
