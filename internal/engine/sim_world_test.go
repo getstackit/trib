@@ -24,6 +24,7 @@ import (
 
 // simOptions says what happens in a simulation. Zero values are a quiet one.
 type simOptions struct {
+	trace                *simulationTrace // optional observations for TLC
 	seed                 uint64
 	crashEventKind       EventKind
 	clients, works       int  // how many clients there are, and how much each of them does
@@ -239,7 +240,7 @@ func (p *party) run(cmd *exec.Cmd) error {
 	if p != p.judge && fault < uint64(faulty) {
 		p.count("network faults")
 		if push && fault%2 == 0 && p.start(cmd) == nil { // it got there, but nobody heard
-			p.arrived(p.kind(ref, commit), refs)
+			p.arrived(p.kind(ref, commit), refs, cmd.Args, true)
 		}
 		return errNet
 	}
@@ -260,7 +261,7 @@ func (p *party) run(cmd *exec.Cmd) error {
 	}
 	err := p.start(cmd)
 	if err == nil {
-		p.arrived(kind, refs)
+		p.arrived(kind, refs, cmd.Args, false)
 		p.checkDeleted(cmd.Args)
 	}
 	if err == nil && p.crashEvent != "" && p.published(refs, p.crashEvent) {
@@ -320,10 +321,13 @@ func (p *party) published(refs []pushed, kind EventKind) bool {
 // pushed is what one ref gets in a push.
 type pushed struct{ commit, ref string }
 
-func (p *party) arrived(kind string, refs []pushed) {
+func (p *party) arrived(kind string, refs []pushed, args []string, lost bool) {
 	// Preserve the atomic boundary even when the acknowledgement was lost.
 	p.mu.Lock()
 	p.publications = append(p.publications, refs)
+	if p.trace != nil {
+		p.trace.record(p, refs, args, lost)
+	}
 	late := ""
 	for _, r := range refs {
 		if p.name != "watcher" || !r.isReport() {
@@ -1145,7 +1149,7 @@ func (p *party) queue() (rep QueueReport) {
 
 func TestQuarantineOnlyMovesMainOutOfLine(t *testing.T) {
 	p := party{world: &world{seen: map[string]int{}, spoke: map[string]int{}}, name: "watcher"}
-	p.arrived("quarantine", []pushed{{"rollback", "refs/heads/main"}, {"event", protocol.Events + "main"}, {"report", protocol.Live + "fast"}})
+	p.arrived("quarantine", []pushed{{"rollback", "refs/heads/main"}, {"event", protocol.Events + "main"}, {"report", protocol.Live + "fast"}}, nil, false)
 	var quarantined []string
 	for _, m := range p.moves {
 		if m.kind == "quarantine" {
