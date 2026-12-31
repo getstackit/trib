@@ -1,0 +1,38 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/getstackit/trib/internal/engine"
+)
+
+func TestWriteImpact(t *testing.T) {
+	p := &engine.ImpactPreview{
+		Stage: "fast", Target: "main", Base: "abcdef123", Files: []string{"one"},
+		Checks: []engine.ImpactCheck{
+			{Name: "build", Affected: true, TypicalSeconds: 7},
+			{Name: "style", Reuse: "local"},
+		},
+		Approval: []string{"one"}, Overlaps: []engine.ConflictComparison{
+			{Branch: "topic", State: "waiting", Shared: []string{"one"}},
+		},
+	}
+	var out strings.Builder
+	if err := writeImpact(&out, p); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1 committed and staged file against main", "topic (waiting)", "Needs review", "local pass", "inputs changed", "about 7s", "1 of 2 checks affected, 1 with evidence"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q in %s", want, out.String())
+		}
+	}
+	p.Planned = true
+	out.Reset()
+	if err := writeImpact(&out, p); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "style") || !strings.Contains(out.String(), "1 planned file against main") {
+		t.Fatal(out.String())
+	}
+}

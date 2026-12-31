@@ -1,5 +1,20 @@
 # Checks and evidence
 
+## Previewing a change
+
+Before editing, name files or directories from the repository root to find out which first-stage checks they affect, which
+paths need approval and who else changed the same files. Include new files by name.
+
+```sh
+trib impact web shared/new.go
+```
+
+After staging, run `trib impact` without paths. It includes commits on your branch and staged changes, leaves out unstaged edits
+and checks for merge conflicts. A pass here may need repeating if merging changes its inputs or the worker runs on another
+platform. Times add up the usual durations of individual checks. Allow for parallel runs and waiting for workers.
+
+Use `-ref` to choose another target, `-local` to stay offline or `-json` for tools.
+
 ## Checking only what a change affects
 
 Without `files`, every change to a tracked file reruns a check. Say what it needs, and a pass counts for as long as those
