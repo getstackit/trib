@@ -76,7 +76,7 @@ export function piecesOf(data) {
     // If several are checked together, it isn't known which of them failed.
     const alone = group ? p.among === 1 : landingCount === 1;
     const failed = ["aside", "back"].includes(p.state) ? p.checks ?? [] : alone ? broken(now) : [];
-    p.trouble = p.state === "aside" && p.tries ? `no answer in ${p.tries} tries` : failed.length ? `${list(failed)} failed` : p.state === "back" && /conflicts with /.test(p.why) ? "conflicts" : "";
+    p.trouble = p.state === "aside" && p.tries ? `no answer in ${p.tries} tries` : failed.length ? `${list(failed)} failed` : p.state === "back" && (p.reason ? p.reason === "conflict" : /conflicts with /.test(p.why)) ? "conflicts" : "";
   }
   const names = new Map(pieces.map(p => [p.name, p])), over = new Map();
   for (const p of pieces) if (p.on && names.has(p.on) && p.state !== "closed") over.set(p.on, [...over.get(p.on) ?? [], p]);

@@ -239,11 +239,11 @@ func TestPlaceIsNotKeptWhereTheBranchIsBroken(t *testing.T) {
 	l := lander{Trib: &Trib{}}
 	l.out = io.Discard
 	l.about = map[RequestID]Request{q.id(): q}
-	l.handBack(Verdict{Request: q.id(), Why: "test failed once merged with main"})
+	l.handBack(Verdict{Request: q.id(), Reason: ReasonCheckFailed, Why: brokenAnyway})
 	if len(l.report.Places) != 1 {
 		t.Errorf("work that failed by itself has places %v", l.report.Places)
 	}
-	l.handBack(Verdict{Request: q.id(), Why: "test failed once merged with main, where test " + brokenAnyway})
+	l.handBack(Verdict{Request: q.id(), Reason: ReasonMainBroken, Why: "already broken"})
 	if len(l.report.Places) != 0 {
 		t.Errorf("work that a broken branch failed has places %v", l.report.Places)
 	}

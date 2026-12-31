@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { states } from "../web/components/samples.js";
+import { piecesOf, needs } from "../web/work.js";
 import { model } from "../web/model.js";
 import { below, parse } from "../web/address.js";
 
@@ -38,4 +39,12 @@ test("the dashboard follows open work when it moves and resolves short links wit
 test("a promotion gets its stage from the supplied selection", () => {
   const link = parse(below("promote/production"));
   assert.deepEqual(model(states.busy(), link, [], false, false).about, { stage: "production" });
+});
+
+test("a conflict is identified by reason even when there is no shared history", () => {
+  const request = { branch: "work", state: "returned", reason: "conflict", why: "it shares no history with main", since: new Date(Date.now() - 4 * 3600000).toISOString() };
+  const data = { stages: [], queue: { requests: [request] } };
+  assert.equal(needs(data, piecesOf(data))[0].action, "View conflict");
+  Object.assign(request, { reason: "config", why: "setting conflicts with another" });
+  assert.equal(piecesOf(data)[0].trouble, "");
 });

@@ -303,7 +303,7 @@ func (s *stageHotfixes) landNext(ctx context.Context, config *Config, ref, head 
 		case len(a.conflicts) > 0:
 			s.handBack(a.conflicts[0])
 		case failed != nil:
-			s.handBack(Verdict{Request: q.id(), Time: time.Now(), Why: failed.why, Reason: a.reason(), Log: failed.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(a.run.ID)})
+			s.handBack(a.failureVerdict(failed.why, failed.output))
 		}
 		return true, nil // or the environment changed, and it goes on top of something else
 	}
@@ -354,7 +354,7 @@ func (l *lander) retryHotfix(head string, requests []Request) error {
 			continue
 		}
 		l.retried = head
-		if len(v.Checks) > 0 && !strings.Contains(v.Why, brokenAnyway) {
+		if len(v.Checks) > 0 && !v.branchBroken() {
 			continue // it is the hotfix that fails
 		}
 		_, err := l.repo.merge(head, q.SHA, l.branch)

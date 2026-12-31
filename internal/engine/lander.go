@@ -370,7 +370,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			fmt.Fprintf(l.out, "%d of them can't be to blame for %s, so they go first\n", n, strings.Join(names(a.failed), ", "))
 		}
 	case rejectSingle:
-		v := Verdict{Request: a.work[0].id(), Time: time.Now(), Why: failure.why, Reason: a.reason(), Log: failure.output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(run.ID)}
+		v := a.failureVerdict(failure.why, failure.output)
 		if failure.probe != nil {
 			l.holdFor(failure.probe, v)
 		} else if err := l.refuse(v); err != nil {
@@ -452,7 +452,7 @@ func (l *lander) refuseConflicts(head string, waiting, work []Request) error {
 func (l *lander) handBack(v Verdict) {
 	fmt.Fprintf(l.out, "handed back %s: %s\n", short(string(v.Request)), v.Why)
 	l.report.Returned = append(l.report.Returned, v)
-	if q := l.about[v.Request]; strings.Contains(v.Why, brokenAnyway) {
+	if q := l.about[v.Request]; v.branchBroken() {
 		// Ahead of others it would only fail again, and what mends the branch may be waiting.
 		l.forgetPlaces(func(branch string) bool { return branch == q.work() })
 	} else {
@@ -526,6 +526,11 @@ func (overtaken) landingOutcome()        {}
 func (postponedLanding) landingOutcome() {}
 func (stoppedLanding) landingOutcome()   {}
 func (*failedLanding) landingOutcome()   {}
+
+// failureVerdict records the sole request left after isolating a failure.
+func (a *attempt) failureVerdict(why, output string) Verdict {
+	return Verdict{Request: a.work[0].id(), Time: time.Now(), Why: why, Reason: a.reason(), Log: output, Checks: names(a.failed), Tests: testsOf(a.failed), Run: string(a.run.ID)}
+}
 
 func (a *attempt) commits() []string {
 	commits, _ := a.outcome.(landedCommits)

@@ -14,7 +14,7 @@ func TestAwaySaysWhatWasFixed(t *testing.T) {
 	const conflict = "conflicts with main at 0001ab12 in a.go"
 	d.back(5, "before", "Back before", conflict)
 	d.back(12, "twice@1234abcd", "Back twice", conflict)
-	d.back(14, "twice", "Back twice", conflict)
+	d.add(14, Event{Kind: WorkReturned, Branch: "twice", Title: "Back twice", By: "ann", Reason: ReasonConflict, Why: "it shares no history with main"})
 	d.land(16, 1, "twice")
 	d.back(18, "failed", "Failed", "test failed")
 	d.back(19, "open", "Still back", conflict)
