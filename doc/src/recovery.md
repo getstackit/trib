@@ -26,6 +26,11 @@ HANDED BACK: 97a3c1d2 add a report (Ann), from add-a-report
 Without `-only` it covers everything that is broken now. `-json` is for tools: `breaks` is empty if all is well. On the page,
 the same is under **Handed back**.
 
+To hand a failure to an agent, use `trib explain -compact -only add-a-report`. It prints a JSON array, empty if nothing
+matches. Each object has `version: 1` and fits in 2 KiB. Match returned work by `request`, since the same commit can come back
+twice. `owner`, `agent` and `session` identify who made it when known. If `truncated` is true, use `-json` in place of
+`-compact` for the full account. Review reproduction commands before running them.
+
 [![TestStock got 3 instead of 4 on stock/api. A separate branch conflicts in checkout/basket.go.](assets/demos/failure.png)](assets/demos/failure.png)
 
 ## A check broke on main

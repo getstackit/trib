@@ -251,6 +251,7 @@ var commands = []command{
 	{"explain", `  trib explain [-ref main] [-json]       show all there is to know about what is
                                          broken or was handed back: the output, the
                                          suspects and how to reproduce it
+      -compact                           print a JSON array with up to 2 KiB per break
       -only name                         leave out all that isn't about that branch
                                          or commit
 `, inspectCommand},
