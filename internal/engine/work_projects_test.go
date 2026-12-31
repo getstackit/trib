@@ -318,6 +318,9 @@ func TestAProjectThatRunsAlone(t *testing.T) {
 		s := second.status()
 		return len(s.Workers) == 1 && s.Workers[0].Running["fast"] == 2
 	})
+	if w := second.status().Workers[0]; w.Most != 3 || w.Take["fast"] != 3 {
+		t.Errorf("the worker says %s, want its real size, by which trib starts more of them", w.Offer)
+	}
 	eventually(t, "it takes nothing else of the first project", func() bool {
 		s := first.status()
 		return len(s.Workers) == 1 && s.Workers[0].Elsewhere["fast"] == 2 && s.Workers[0].Most == 2

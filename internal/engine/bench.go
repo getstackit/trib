@@ -72,11 +72,8 @@ func (b *bench) offer(w *workshop) (Offer, <-chan struct{}) {
 		now.Most = total(now.Elsewhere)
 	case b.alone[w.project]:
 		// It may have a job although others run, as those then make way: nothing of theirs starts any more.
-		now.Most += total(now.Elsewhere)
-		now.Take = maps.Clone(now.Take)
-		for lane, n := range now.Elsewhere {
-			now.Take[lane] += n
-		}
+		// Most and Take stay as they are, because the other side reads from them how large a worker is.
+		now.Elsewhere = nil
 	}
 	if limit := b.mostOf[w.project]; limit > 0 {
 		// The other side counts both together against Most.
