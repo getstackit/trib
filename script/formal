@@ -2,6 +2,7 @@
 """Run TLC in an isolated directory, with one worker for repeatable traces."""
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -66,7 +67,7 @@ def check(tlc, tmp, model, expected=None):
         ok = result.returncode == 12 and f"Invariant {expected} is violated." in out
     else:
         ok = result.returncode == 0 and "No error has been found" in out
-    if not ok or expected:
+    if not ok or (expected and expected != "Unmatched"):
         print(out)
     else:
         for line in out.splitlines():
@@ -77,24 +78,72 @@ def check(tlc, tmp, model, expected=None):
         sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
 
 
-def replay(tlc):
+def corruptions(trace):
+    """Each mutation breaks just one observable obligation."""
+    i = next(i for i, tx in enumerate(trace["Pushes"]) if tx["Main"])
+    for field in ("split", "base", "marker", "trailer", "atomic"):
+        altered = copy.deepcopy(trace)
+        tx = altered["Pushes"][i]
+        if field == "split":
+            deletes = dict(tx, Main="", Base="", Landed=[])
+            tx["Markers"] = []
+            altered["Pushes"].insert(i + 1, deletes)
+        elif field == "base":
+            tx["Base"] = tx["Main"]
+        elif field == "marker":
+            tx["Markers"][0]["Old"] = "replacement"
+        elif field == "trailer":
+            tx["Landed"][0] = "other-request"
+        else:
+            tx["Atomic"] = False
+        yield field, altered
+
+
+def replay(tlc, seed, nightly):
     with tempfile.TemporaryDirectory() as tmp:
-        for src in [ROOT / "Landing.tla", ROOT / "trace/Replay.tla", ROOT / "trace/Replay.cfg"]:
+        for src in [ROOT / "Landing.tla", ROOT / "Takeover.tla", *ROOT.glob("trace/*")]:
             shutil.copy(src, tmp)
         path = Path(tmp, "trace.json")
-        subprocess.run(["go", "test", "./internal/engine", "-count=1", "-run",
-                        "^TestSimulationLandingTrace$", "-sim.trace", str(path)],
-                       cwd=ROOT.parent, check=True)
-        trace = json.loads(path.read_text())
-        print("Looking for an execution matching", trace, flush=True)
-        check(tlc, tmp, "Replay", "Unmatched")
+        cmd = ["script/with-engine", "tests", "go", "test", "-vet=off", "./internal/engine",
+               "-count=1", "-run", "^TestSimulationLandingTrace$", "-sim.trace", str(path)]
+        if seed:
+            cmd += ["-sim.seed", str(seed)]
+        if nightly:
+            cmd.append("-sim.traceNightly")
+        subprocess.run(cmd, cwd=ROOT.parent, check=True)
+        traces = json.loads(path.read_text())
+        if not traces:
+            sys.exit("Simulator returned no traces")
 
-        # Splitting a landing across pushes must make it impossible.
-        i = next(i for i, tx in enumerate(trace) if "main" in tx)
-        trace[i:i+1] = [["main"], [ref for ref in trace[i] if ref != "main"]]
-        path.write_text(json.dumps(trace))
-        print("Rejecting split transaction", trace, flush=True)
-        check(tlc, tmp, "Replay")
+        def match(model, data, reject=""):
+            path.write_text(json.dumps(data))
+            print(model, "reject " + reject if reject else "match", flush=True)
+            try:
+                check(tlc, tmp, model, None if reject else "Unmatched")
+            except SystemExit:
+                print(path.read_text(), file=sys.stderr)
+                raise
+
+        stale = None
+        for trace in traces:
+            print(f"script/formal --trace --seed {trace['Seed']}", flush=True)
+            match("Replay", trace)
+            pushes = trace["Pushes"]
+            for tx in pushes:
+                if not tx["Main"]:
+                    continue
+                # Takeover abstracts one landing and the surrounding claims.
+                steps = [p for p in pushes if p["Claim"] or p is tx]
+                match("Handoff", steps)
+                if tx["Writer"] == 1 and not tx["Quiet"] and any(
+                        p["Writer"] == 2 for p in steps[:steps.index(tx)]):
+                    stale = [dict(p, Report=True) if p is tx else p for p in steps]
+        for name, altered in corruptions(traces[0]):
+            match("Replay", altered, name)
+        if stale:
+            match("Handoff", stale, "retired writer's report")
+        elif not seed:
+            sys.exit("No old watcher finished a landing during takeover")
 
 
 def main():
@@ -103,12 +152,17 @@ def main():
     parser.add_argument("model", nargs="?", choices=models)
     parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
     parser.add_argument("--examples", action="store_true", help="show success and regression traces")
-    parser.add_argument("--trace", action="store_true", help="match a Go simulation against Landing")
+    parser.add_argument("--trace", action="store_true", help="match Go simulations against Landing and Takeover")
+    parser.add_argument("--seed", type=int, help="one two-client trace schedule")
     args = parser.parse_args()
     if args.trace:
-        if args.model or args.examples or args.stage != "fast":
-            parser.error("use --trace on its own")
-        return replay(tools())
+        if args.model or args.examples:
+            parser.error("use --trace with --seed or --stage nightly")
+        if args.seed is not None and (not 0 < args.seed < 2**64 or args.stage == "nightly"):
+            parser.error("use a positive seed without --stage nightly")
+        return replay(tools(), args.seed, args.stage == "nightly")
+    if args.seed is not None:
+        parser.error("--seed needs --trace")
     tlc = tools()
     for model in [args.model] if args.model else models:
         cases = [("none", None)]
