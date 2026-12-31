@@ -1,5 +1,6 @@
 // Build activity from the history loaded so far, newest first. Each handover has
 // its own ID. Shared checks belong to every landing that was in that run.
+import { activeDeployment } from "./deployment.js";
 import { length, list, pieceIs, short } from "./words.js";
 
 export const isCheck = e => e.kind.startsWith("check-");
@@ -8,6 +9,12 @@ export const isBad = e => failed.has(e.kind) || e.kind === "run-ended" && ["fail
   || e.kind === "promotion-changed" && ["failed", "refused"].includes(e.state);
 const attention = new Set(["work-held", "check-interrupted", "line-started", "landing-unstuck", "stage-unstuck", "settings-skipped", "settings-known", "queue-paused", "queue-resumed", "quarantine-ended", "commits-put-back"]);
 export const problemEvent = e => isBad(e) || attention.has(e.kind) || e.kind === "run-ended" && ["postponed", "interrupted"].includes(e.state);
+
+export function livePromotion(data, e) {
+  if (e.kind !== "promotion-changed" || e.state !== "deploying") return;
+  const p = activeDeployment(data.stages.find(s => s.name === e.stage)?.environment);
+  if (p && p.id === e.id && p.commit === e.commit) return p;
+}
 
 // A search or a page of history may omit the end of a run. Only mark starts
 // that still match the live report, including the particular try of a check.
@@ -21,11 +28,8 @@ export function inProgress(data, e) {
     return e.kind === "run-started" || e.kind === "work-checking";
   }
   if (!e.stage) return false;
+  if (e.kind === "promotion-changed") return Boolean(livePromotion(data, e));
   const stage = data.stages.find(s => s.name === e.stage);
-  if (e.kind === "promotion-changed") {
-    const p = stage?.environment?.promotions?.[0];
-    return e.state === "deploying" && p?.state === "deploying" && !p.ended && p.id === e.id && p.commit === e.commit;
-  }
   if (stage?.state !== "checking" || stage.target !== e.commit) return false;
   return e.kind === "stage-checking" || e.kind === "check-started" && running(stage.checks);
 }

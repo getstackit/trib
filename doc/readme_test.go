@@ -16,6 +16,11 @@ func TestDocumentsStayShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	commands, err := filepath.Glob("src/cli/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, commands...)
 	limits := map[string]int{"../README.md": 600, "../AGENTS.md": 500, "../CLAUDE.md": 50, "src/monitoring.md": 4000,
 		"../ADAPTERS.md": 4000, "../EVENTS.md": 3500, "../skills/trib/SKILL.md": 900}
 	for _, file := range files {
@@ -84,8 +89,6 @@ func TestAddressesOfTheDocsSiteWork(t *testing.T) {
 				page = "../ADAPTERS.md"
 			case "src/events.md":
 				page = "../EVENTS.md"
-			case "src/cli.md":
-				continue
 			}
 			if _, err := os.Stat(page); err != nil {
 				t.Errorf("%s has the address %s, which the site lacks. Older copies have it too, so keep that page", file, m[0])

@@ -1,5 +1,5 @@
 // Which versions could go to each environment and what holds the others back.
-import { going, last, underWay } from "./deployment.js";
+import { going, lastDeployment, refusalNews, underWay } from "./deployment.js";
 import { skipped, waitingFixes } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
 import { plural, short } from "./words.js";
@@ -49,14 +49,14 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
       from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready),
         note: [e.newer ? plural(e.newer) : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
     }
-    const news = going(data, s), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
+    const news = going(data, s), refused = refusalNews(e), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
     // It goes on top of what runs there, so that had better not change now.
     const caution = checked.length ? `The hotfix “${checked[0].title}” is being checked on top of what ${s.name} runs now. If you promote something else first, it has to start over.` : "";
     // The latest version can still be waiting for work to land through it.
     const current = Boolean(e.running) && e.running === data.commits[0]?.sha && ["passed", "waiting"].includes(s.state)
-      && !e.strays?.length && !e.ready && !fixes.length && !news && !busy;
+      && !e.strays?.length && !e.ready && !fixes.length && !news && !refused && !busy;
     const rest = lacks ? `${lacks.why} ${lacks.wait}`.trim() : held(data, s) || (!from.length && e.same ? "No deployment needed." : "");
-    return { stage: s.name, runs: e.running, current, moving: Boolean(busy), from, news, caution, bad: last(e)?.state === "failed" || last(e)?.state === "refused",
+    return { stage: s.name, runs: e.running, current, moving: Boolean(busy), from, news, refused, caution, bad: !busy && lastDeployment(e)?.state === "failed",
       rest: busy || current ? "" : rest };
   });
 }

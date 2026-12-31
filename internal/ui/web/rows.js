@@ -13,7 +13,7 @@
 import { verdict } from "./dials.js";
 import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
-import { going } from "./deployment.js";
+import { going, refusalNews } from "./deployment.js";
 import { asks, landing } from "./work.js";
 
 // Something is news for an hour. After that, it folds up.
@@ -253,7 +253,7 @@ function tagOf(s, n, data) {
   const there = e.behind >= data.commits.length ? ` ${short(e.running)}` : "";
   // What else passed or could go there is said where people promote.
   return tag(baseOf(data, s), `${hotfix || `running${there}`}${how && `, ${how}`}`, { state: s.state, hotfix: Boolean(hotfix),
-    notes: [going(data, s), named(s)?.replace(`it is running ${short(e.running)}, which `, "it ")] });
+    notes: [going(data, s), refusalNews(e), named(s)?.replace(`it is running ${short(e.running)}, which `, "it ")] });
 }
 
 // quarantines moves what was quarantined to its own lane.

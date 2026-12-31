@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -20,6 +21,18 @@ func TestCommandHelp(t *testing.T) {
 			}
 			if !strings.HasPrefix(out.String(), "  trib "+cmd.name+" ") || strings.Count(out.String(), "  trib ") != 1 {
 				t.Errorf("%v: unexpected help %q", args, out.String())
+			}
+		}
+	}
+}
+
+// doc/pages.py uses the gap between columns to put the flags and their descriptions in a table.
+func TestHelpColumns(t *testing.T) {
+	rows := regexp.MustCompile(`(?m)^ {2}(?: {4})?\S.*(?:\n {8,}\S.*)*`)
+	for _, cmd := range commands {
+		for _, row := range rows.FindAllString(cmd.usage(), -1) {
+			if !strings.Contains(strings.TrimSpace(row), "  ") {
+				t.Errorf("trib %s: separate the description from %q with two spaces or a line break", cmd.name, row)
 			}
 		}
 	}

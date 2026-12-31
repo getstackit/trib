@@ -35,6 +35,17 @@ func (t *Trib) Conflicts(ctx context.Context, branch string) (*ConflictPreview, 
 	if err != nil {
 		return nil, err
 	}
+	p, err := t.previewTips(ctx, s, head)
+	if err != nil {
+		return nil, err
+	}
+	if err := t.repo.compareAll(ctx, head, p.Against, true); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (t *Trib) previewTips(ctx context.Context, s *Snapshot, head string) (*ConflictPreview, error) {
 	current, err := t.repo.commands().CurrentBranch(ctx)
 	if err != nil && exitCode(err) != 1 {
 		return nil, err
@@ -70,9 +81,6 @@ func (t *Trib) Conflicts(ctx context.Context, branch string) (*ConflictPreview, 
 				return nil, err
 			}
 		}
-	}
-	if err := t.repo.compareAll(ctx, head, p.Against, true); err != nil {
-		return nil, err
 	}
 	return &p, nil
 }

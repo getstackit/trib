@@ -1,5 +1,5 @@
 // Lists what happened, newest first. trib says it in the same words as trib events does.
-import { activity, checkText, inProgress, isBad, isCheck, namesLanding, outcome, problemEvent } from "./activity.js";
+import { activity, checkText, inProgress, isBad, isCheck, livePromotion, namesLanding, outcome, problemEvent } from "./activity.js";
 import { below } from "./address.js";
 import { view } from "./view.js";
 import { dot, kind, line } from "./parts/line.js";
@@ -286,8 +286,8 @@ function entry(it, spot, data) {
   let now = it.steps.length === 1 ? it.steps[0] : standing(it);
   // The adapter can move on without a new event. Keep the recorded words in
   // All events, searches and the expanded steps.
-  if (it.of?.startsWith("promotion ") && now.kind === "promotion-changed" && inProgress(data, now)) {
-    const p = data.stages.find(s => s.name === now.stage).environment.promotions[0];
+  const p = it.of?.startsWith("promotion ") && livePromotion(data, now);
+  if (p) {
     const text = [now.stage + ": deploying " + short(p.commit), p.by && "by " + p.by, p.why].filter(Boolean).join(" · ");
     now = { ...now, text, url: p.url || now.url };
   }

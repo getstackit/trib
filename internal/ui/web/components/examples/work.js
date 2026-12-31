@@ -3,7 +3,7 @@ import { view } from "../../view.js";
 import { listStretch } from "../../views/stretch.js";
 import { placeHeading } from "../../words.js";
 import { piecesOf, upperOf } from "../../work.js";
-import { busy, states } from "../samples.js";
+import { busy, repairs, states } from "../samples.js";
 import { listed, looking, opened } from "./tools.js";
 
 const stretch = (key, open, change, data = states.busy) => () => looking({ show: key, ...change }, () => {
@@ -19,6 +19,7 @@ export default {
     ["In progress", stretch("drafts")],
     ["Queued, with a stack and work that was put first", stretch("line")],
     ["Handed back, one opened", stretch("back", "stock/api")],
+    ["Reserved, expired and available repairs", stretch("back", "stock/api", {}, repairs)],
     ["To approve", stretch("review")],
     ["A hotfix goes first", stretch("line", "", {}, states.urgent)],
     ["A check failed", stretch("aside", "stock/api", {}, states.urgent)],

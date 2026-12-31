@@ -20,6 +20,11 @@ type Explanation struct {
 
 // Break is one thing that somebody has to mend.
 type Break struct {
+	// Handover details for compact failure reports.
+	Request RequestID `json:"-"`
+	reason  Reason
+	makers  Makers
+
 	// Kind is one of:
 	//   broken       a stage's checks fail on what is there now
 	//   stuck        trib can't get an answer, or can't land anything
@@ -255,7 +260,8 @@ func (t *Trib) handedBack(onto string, r Request, config *Config) Break {
 		config = own
 	}
 	why := r.Why
-	b := Break{Kind: "handed-back", Branch: r.Branch, Commit: r.SHA, Title: r.Title, Author: r.Author, Since: &r.Since, Why: why,
+	b := Break{Kind: "handed-back", Request: r.id(), reason: r.Reason, makers: r.Makers,
+		Branch: r.Branch, Commit: r.SHA, Title: r.Title, Author: r.Author, Since: &r.Since, Why: why,
 		Checks: withTests(brokenChecks(config, r.Checks), r.Tests), Output: r.Log, Next: landIt,
 		Reproduce: append([]string{"git fetch origin", "git switch " + quote(r.Branch), "git merge " + quote(onto)}, commandsOf(config, r.Checks)...)}
 	if strings.HasSuffix(why, restacking) {
