@@ -53,6 +53,51 @@ esac
 	}
 }
 
+func TestPrepareRechecksPreviewAndReturnsActualPreparation(t *testing.T) {
+	a, b, c := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+	dir := t.TempDir()
+	executable = filepath.Join(dir, "stackit")
+	t.Cleanup(func() { executable = "stackit" })
+	prepared := filepath.Join(dir, "prepared")
+	member := func(sha string) string {
+		return `"members":[{"branch":"top","sha":"` + sha + `","pr":1,"base":"main"}]`
+	}
+	script := `#!/bin/sh
+case "$*" in
+*--dry-run*) echo '{"version":1,"state":"planned","repository":"github.com/o/r","base":{"branch":"main"},` + member(a) + `}' ;;
+*--yes*)
+  touch "` + prepared + `"
+  echo '{"version":1,"state":"prepared","repository":"github.com/o/r","base":{"branch":"main"},` + member(b) + `,"consolidation":{"branch":"combined","sha":"` + c + `","pr":3},"reused":true}'
+  ;;
+esac
+`
+	if err := os.WriteFile(executable, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	req := adapter.PrepareRequest{Target: "main", Branch: "top"}
+	preview, err := prepare(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Plan = &preview
+	preview.Members[0].Commit = b
+	if _, err := prepare(t.Context(), req); err == nil || !strings.Contains(err.Error(), "differs from the preview") {
+		t.Fatalf("stale preview: %v", err)
+	}
+	if _, err := os.Stat(prepared); !os.IsNotExist(err) {
+		t.Fatalf("prepared a stale preview: %v", err)
+	}
+	preview.Members[0].Commit = a
+	ready, err := prepare(t.Context(), req)
+	if err != nil || ready.Combined == nil || ready.Combined.Commit != c || ready.Members[0].Commit != b || !ready.Reused {
+		t.Fatalf("actual preparation: %+v, %v", ready, err)
+	}
+	executable = filepath.Join(dir, "must-not-run")
+	if a, err := finish(t.Context(), adapter.FinishRequest{Plan: ready}); err != nil || !a.Done || !strings.Contains(a.Why, "#3") {
+		t.Fatalf("aborting a reused preparation: %+v, %v", a, err)
+	}
+}
+
 // Another machine only has the number of the pull request, which can be closed already.
 func TestWhatIsInAPullRequestMadeEarlier(t *testing.T) {
 	remote := t.TempDir()

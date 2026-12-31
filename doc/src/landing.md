@@ -179,7 +179,8 @@ trib land --stack
 
 This runs the [adapter](adapters.md#landing-a-whole-stack) on your machine, so install it there: `trib-stacks-stackit` for
 `stacks: stackit`, or else `trib-stacks-github` for `forge: github`. If you stop waiting, run the same command again to go on.
-`--abort` takes the stack back.
+`--abort` takes the stack back. If Stackit reused a combined pull request, abort only withdraws a queue request submitted from this
+clone for that preparation. To stop an existing request from another submission, ask its submitter to withdraw it.
 
 | | With GitHub alone | With Stackit 0.32 or later |
 | --- | --- | --- |
