@@ -363,6 +363,10 @@ func (c *client) bringBack(w *work, said string) {
 
 // push puts several changes on main without asking anybody.
 func (c *client) push(ids ...string) {
+	c.pushWith(c.plan, ids...)
+}
+
+func (c *client) pushWith(plan func(string, code) *work, ids ...string) {
 	var all []*work
 	for c.ctx.Err() == nil {
 		c.fetch()
@@ -370,7 +374,7 @@ func (c *client) push(ids ...string) {
 		all = nil
 		for _, id := range ids {
 			now := c.files()
-			w := c.plan(id, now)
+			w := plan(id, now)
 			w.handed = true
 			w.apply(now)
 			if err := now.write(c.repo.Dir); err != nil {
@@ -590,6 +594,9 @@ func (c *client) muter() {
 
 // pusher pushes to main now and then, and looks after that.
 func (c *client) pusher() {
+	if c.repairTrace != nil {
+		c.repairTrace.breakTwice(c)
+	}
 	for n := range c.pushes {
 		c.sleep(time.Duration(20+c.IntN(200))*time.Second, c.name)
 		ids := []string{fmt.Sprintf("%s-%d", c.name, n)}

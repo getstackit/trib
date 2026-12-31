@@ -415,6 +415,9 @@ func (w *world) verdict(clients []*client, settled bool) {
 	}
 
 	w.checkProduction(place, clients)
+	if w.repairTrace != nil {
+		w.repairTrace.finish(w)
+	}
 	if w.deploymentTrace != nil {
 		w.deploymentTrace.finish(w, place)
 	}
