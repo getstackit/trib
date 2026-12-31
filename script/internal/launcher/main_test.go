@@ -122,13 +122,25 @@ chmod +x "$4"/*
 	t.Setenv("CLAUDE_CODE_REMOTE", "true")
 	setup := filepath.Join(root, "setup")
 	must(t, os.WriteFile(setup, []byte("#!/bin/sh\necho setup >> \"$XDG_CACHE_HOME/calls\"\n"), 0755))
-	for _, arg := range []string{"status", "commit", "check", "run"} {
+	for _, arg := range []string{"version", "commit", "check", "run"} {
 		cmd := exec.Command(bin, cache, setup, arg)
 		cmd.Dir = repo
 		must(t, cmd.Run())
 	}
-	if got := read(t, filepath.Join(root, "calls")); got != "guard -run script/trib on\nstatus\nsetup\ncommit\nsetup\ncheck\nsetup\nrun\n" {
+	if got := read(t, filepath.Join(root, "calls")); got != "guard -run script/trib on\nversion\nsetup\ncommit\nsetup\ncheck\nsetup\nrun\n" {
 		t.Fatal(got)
+	}
+	// These don't wait for the setup.
+	for _, arg := range []string{"status", "start"} {
+		must(t, os.WriteFile(filepath.Join(root, "calls"), nil, 0600))
+		cmd := exec.Command(bin, cache, setup, arg)
+		cmd.Dir = repo
+		must(t, cmd.Run())
+		for end := time.Now().Add(10 * time.Second); !strings.Contains(read(t, filepath.Join(root, "calls")), "setup\n"); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s didn't start the setup", arg)
+			}
+		}
 	}
 }
 

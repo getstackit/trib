@@ -68,10 +68,10 @@ func setupCloud(script, cache, command string, checks bool) error {
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
 	}
-	if command != "start" {
+	// What an agent runs first. The tools are then there by the time that it has a change to check.
+	if command != "start" && command != "status" {
 		return nil
 	}
-	// Start downloading in parallel while the agent works.
 	f, err := os.Create(filepath.Join(cache, "setup.log"))
 	if err != nil {
 		return err
