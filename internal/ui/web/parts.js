@@ -135,7 +135,7 @@ export function row(data, r) {
     r.fold ? button("Fold this up", r.fold) : null);
 }
 
-const doers = { commit: "before committing", land: "before landing", run: "after landing", clean: "from nothing" };
+const doers = { commit: "before committing", land: "before landing", run: "after landing", clean: "in a fresh checkout" };
 
 // bars draws a list of times. Each has a commit, a text, how long it took, and notes.
 function bars(title, className, times) {
@@ -160,7 +160,7 @@ function printed(s, all) {
 export function flakes(s) {
   if (!s.flaky?.length) return null;
   const by = Object.values(Object.groupBy(s.flaky, f => f.check)).sort((a, b) => b.length - a.length);
-  const where = f => ({ land: `landing ${f.branch}`, commit: `before ${short(f.commit)} was committed`, clean: `${short(f.commit)} from nothing` })[f.by] ?? short(f.commit);
+  const where = f => ({ land: `landing ${f.branch}`, commit: `before ${short(f.commit)} was committed`, clean: `${short(f.commit)} in a fresh checkout` })[f.by] ?? short(f.commit);
   return el("section", "timings", el("h2", "", `What failed in ${s.name}, then passed`), el("ul", "", ...by.map(all => el("li", "",
     el("span", "", `${all[0].check} · ${all.length === 1 ? "once" : `${all.length} times`}`),
     el("span", "detail", `last ${age(since(all[0].time))} ago, ${where(all[0])}`), printed(s, all)))));

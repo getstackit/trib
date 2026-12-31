@@ -191,7 +191,7 @@ function passed(data, m, current) {
 export function view(data) {
   const m = looking.manifest, stage = data.stages.find(s => s.name === looking.stage), e = stage?.environment;
   const current = m && m.from === m.to.sha && e?.running === m.from;
-  const title = el("h2", "", current ? `Running on ${m.stage}` : m?.back ? `Roll back ${m.stage}` : `Review ${m?.verification === "hotfix" ? "hotfix" : "release"} to ${looking.stage}`);
+  const title = el("h2", "", current ? `Running on ${m.stage}` : m?.back ? `Roll back ${m.stage}` : `Review ${m?.verification === "hotfix" ? "hotfix" : "what goes"} to ${looking.stage}`);
   title.tabIndex = -1;
   title.dataset.key = "release-title";
   const error = looking.error ? el("p", "why", looking.error) : null;
@@ -202,7 +202,9 @@ export function view(data) {
   const summary = gaps.length ? `Nothing says that ${plural(gaps.length, "change")} passed the checks.` : null;
   // A hook that passed is with the checks, because only what didn't needs a look.
   const good = (m.hooks ?? []).filter(h => h.state === "passed").map(h => `${h.name}${h.advisory ? " (advisory)" : ""} passed`);
-  const told = attested(m), look = m.look.filter(l => l !== summary && !good.some(g => l === g || l.startsWith(`${g} — `))
+  // Why it can't be promoted names the hooks that it still needs.
+  const needed = stage && m.refused && m.to.sha === e?.ready && lacking(data, stage)?.needs ? (e.hooks ?? []).filter(h => !h.advisory && h.state !== "passed").map(h => `${h.name} ${h.state}`) : [];
+  const told = attested(m), look = m.look.filter(l => l !== summary && ![...good, ...needed].some(g => l === g || l.startsWith(`${g} — `))
     && !told.some(f => f.attested.answers.some(a => l.startsWith(`${a.question} Answer by `))));
   const busy = stage ? going(data, stage) : "", later = e ? held(data, stage) : "";
   const p = lastDeployment(e), moving = e && underWay(data, stage);

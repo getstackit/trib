@@ -34,6 +34,6 @@ export default {
     ["By author", stretch("drafts", "", { by: "author" })],
     ["What a search finds", () => looking({ find: "search" }, () => { const d = busy(); return listed(listMatches(upperOf(d, piecesOf(d)), matcher("search"), "")); })],
     ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], () => false, "")))],
-    ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces, new Set())); })],
+    ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces)); })],
   ],
 };

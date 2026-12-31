@@ -51,6 +51,7 @@
   .dial > .value, .dial > .name { white-space: normal; }
   .dial > .chevron { display: block; grid-area: chevron; align-self: center; justify-self: end; color: var(--quiet); }
 }
+@container (min-width: 56rem) and (max-width: 72rem) { .dial > .value { font-size: var(--text); white-space: nowrap; } }
 
 @media (forced-colors: active) {
   .gauge .range, .gauge .needle { forced-color-adjust: none; background: CanvasText; box-shadow: none; }

@@ -256,7 +256,7 @@ func (t *Tests) testcase(in *xml.Decoder, e xml.StartElement, suite string) erro
 		}
 	case c.Skipped != nil:
 		r.State = TestSkipped
-		r.Said = oneLine(c.Skipped.said(), mostReason)
+		r.Said = oneLine(reasonOf(c.Skipped.said()), mostReason)
 	}
 	// Some tools allow two tests with one name. Together they only pass if both do.
 	id := [2]string{r.Group, r.Name}
@@ -274,6 +274,17 @@ func (t *Tests) testcase(in *xml.Decoder, e xml.StartElement, suite string) erro
 	t.seen[id] = len(t.Results)
 	t.Results = append(t.Results, r)
 	return nil
+}
+
+// reasonOf leaves out of why a test was skipped that it started and ended, which go test says around it.
+func reasonOf(said string) string {
+	var lines []string
+	for line := range strings.Lines(said) {
+		if start := strings.TrimSpace(line); start != "" && !strings.HasPrefix(start, "=== ") && !strings.HasPrefix(start, "--- SKIP: ") {
+			lines = append(lines, start)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func attribute(e xml.StartElement, name string) string {

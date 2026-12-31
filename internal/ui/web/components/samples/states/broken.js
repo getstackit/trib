@@ -51,7 +51,7 @@ const broken = {
   // An older trib watch only says how many commits it can be.
   triagingAll: () => { const d = broken.triaging(); for (const s of d.stages) for (const q of s.searches) delete q.left, delete q.trying; return d; },
   flaky: () => busy(d => {
-    d.stages[0].clean = { commit: d.stages[0].tagged, time: minutes(12), random: ["test (TestCartKeepsItsPrices) fails at random: it failed 2 of 3 times from nothing"] };
+    d.stages[0].clean = { commit: d.stages[0].tagged, time: minutes(12), random: ["test (TestCartKeepsItsPrices) fails at random: it failed 2 of 3 times in a fresh checkout"] };
     d.stages[0].flaky = [70, 300, 2000].map((n, i) => ({ check: "test", by: i ? "commit" : "land", branch: i ? "" : "cart/total", commit: d.commits[i].sha, time: minutes(n), failed: 1, output: i ? "" : "--- FAIL: TestCartKeepsItsPrices (5.01s)\n    cart_test.go:88: timed out waiting until the cart is saved" }));
   }),
 };

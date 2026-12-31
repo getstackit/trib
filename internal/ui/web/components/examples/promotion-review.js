@@ -24,6 +24,7 @@ export default {
     ["Publishing a version", review(states.publishing, { look: [], changes: [] })],
     ["A version to choose", review(states.versioned)],
     ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
+    ["It still needs something", () => { const e = states.releaseProof().stages.at(-1).environment, [h] = e.hooks; return review(states.releaseProof, { refused: e.refused, hooks: e.hooks, look: [`${h.name} ${h.state} — ${h.reason}`, "It changes trib.yaml."] })(); }],
     ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],
     ["What a hook said, and what it skipped", review(quiet, { look: ["migrations passed — No tables change", "soak failed when it was last run from nothing, on 00010001."],
       hooks: [{ name: "migrations", state: "passed", reason: "No tables change" }], proof: [{ name: "test", by: "commit" }, { name: "lint", by: "land" }, { name: "soak", by: "skipped" }, { name: "opens", by: "none" }] })],

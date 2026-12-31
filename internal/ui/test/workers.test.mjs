@@ -86,3 +86,11 @@ test("deployment jobs link to their logs and stop counting time when a promotion
   assert.match(ended, /last seen running/);
   assert.equal(/27s/.test(ended), false);
 });
+
+test("work that nobody takes is only trouble once no worker is on its way", async () => {
+  const { untaken } = await import("../web/workers.js"), pool = { workers: [{ name: "a" }], no_taker: ["soak"] };
+  assert.deepEqual(untaken(pool), ["soak"]);
+  assert.deepEqual(untaken({ ...pool, wanted: 1 }), ["soak"]);
+  assert.deepEqual(untaken({ ...pool, wanted: 3 }), []);
+  assert.deepEqual(untaken({ ...pool, workers: [] }), []);
+});

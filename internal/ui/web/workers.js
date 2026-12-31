@@ -98,6 +98,10 @@ function crowded(data, w) {
   return n;
 }
 
+// untaken is what waits though no worker takes it. While others are starting, such as after a
+// promotion, the old ones take nothing more and that is no trouble.
+export const untaken = pool => pool.workers.length && (pool.wanted ?? 0) <= pool.workers.length ? pool.no_taker ?? [] : [];
+
 // places says how busy the workers are and how much room that takes, or nothing if the checks
 // run where trib watch does. Only what is wrong is in words, as pointing at a square says the rest.
 export function places(data, chosen = "") {
@@ -107,11 +111,11 @@ export function places(data, chosen = "") {
   const more = Math.max(0, (pool.wanted ?? 0) - pool.workers.length); // on their way
   const slow = pool.workers.flatMap(w => w.jobs ?? []).filter(j => isSlow(data, j)).length;
   // Without any work, there may be none because none is needed.
-  const none = !more && !pool.workers.length && (waiting || (pool.wanted == null && !pool.on_demand?.length)), nobody = pool.workers.length && pool.no_taker?.length;
+  const none = !more && !pool.workers.length && (waiting || (pool.wanted == null && !pool.on_demand?.length)), nobody = untaken(pool).length;
   const drawn = squares(data, pool, { room, waiting, more, stuck: none || nobody }, chosen);
   drawn?.node.setAttribute("role", "img");
   drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
-  const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(pool.no_taker)}`) : null].filter(Boolean);
+  const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(untaken(pool))}`) : null].filter(Boolean);
   const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + busyOf(w), 0);
   if (demand.some(missing)) words.push(el("span", "detail trouble", "adapter missing"));
   else if (running || (!room && demand.length)) words.push(el("span", "detail", running ? `${running} running on demand` : `${demand.length} on demand`));
@@ -139,7 +143,7 @@ export function explain(data, key) {
 
 // what says what a job is for.
 function what(data, job) {
-  if (job.aside) return `in the background: ${placeName("recovery")}, or checking again from nothing`;
+  if (job.aside) return `in the background: ${placeName("recovery")}, or checking again in a fresh checkout`;
   const c = data.commits.find(c => c.sha === job.commit);
   if (c) return c.title;
   return job.kind === gateOf(data)?.name ? "work about to land" : job.commit ? short(job.commit) : "";
@@ -216,7 +220,7 @@ export function view(data) {
     pool.workers.length ? el("p", "detail", `${busy} of ${room} places busy${same ? `. ${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}` : ""}.`)
       : demand.length && !waiting ? null : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected to take jobs from the default pool."),
     waiting ? el("h3", "part", "Waiting for a worker", el("span", "detail", ` ${waiting}`)) : null,
-    pool.no_taker?.length && pool.workers.length ? el("p", "why trouble", `No worker takes ${list(pool.no_taker)}, so ${pool.no_taker.length > 1 ? "those wait" : "that waits"} until one does.`) : null,
+    untaken(pool).length ? el("p", "why trouble", `No worker takes ${list(untaken(pool))}, so ${untaken(pool).length > 1 ? "those wait" : "that waits"} until one does.`) : null,
     pool.crowded ? el("p", "why trouble", `TRIB can run up to ${pool.crowded} parts of a failed batch at once on ${plural(pool.room, "worker")}. Lower -split-concurrency or allow more workers.`) : null,
     waiting ? el("ul", "jobs", ...named.map(j => jobLine(data, j, false))) : null,
     waiting > named.length ? el("p", "detail", `and ${waiting - named.length} more`) : null,

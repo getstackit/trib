@@ -46,6 +46,19 @@ func TestReportsOfRealTools(t *testing.T) {
 	}
 }
 
+func TestWhyATestWasSkipped(t *testing.T) {
+	for said, want := range map[string]string{
+		"=== RUN   TestA\n=== PAUSE TestA\n=== CONT  TestA\n    a_test.go:9: needs root\n--- SKIP: TestA (0.00s)": "a_test.go:9: needs root",
+		"=== RUN   TestA\n--- SKIP: TestA (0.00s)": "",
+		"needs a browser":                          "needs a browser",
+		"Skipped\n    first\n    second":           "Skipped\nfirst\nsecond",
+	} {
+		if got := reasonOf(said); got != want {
+			t.Errorf("%q: got %q, want %q", said, got, want)
+		}
+	}
+}
+
 func TestReportsThatCannotBeRead(t *testing.T) {
 	secret := filepath.Join(t.TempDir(), "secret.xml")
 	os.WriteFile(secret, []byte(`<testsuite><testcase name="secret"/></testsuite>`), 0o644)
