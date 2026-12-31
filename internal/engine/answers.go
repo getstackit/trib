@@ -20,8 +20,9 @@ type answers struct {
 	dirs        git.Directories
 	known       map[string]answer // by arguments and what those refer to
 	size        int
-	plainPacked os.FileInfo // last packed-refs verified to have no replacements
-	direct      bool        // read objects without git, see objects
+	markers     markerListing // last small request listing, keyed by its exact ref names and IDs
+	plainPacked os.FileInfo   // last packed-refs verified to have no replacements
+	direct      bool          // read objects without git, see objects
 }
 
 type answer struct {
@@ -225,9 +226,6 @@ func (r Repo) about(args []string) (about string, ok bool) {
 // Read simple revisions and root files directly. Reuse the same pack
 // indexes for the commit, its tree and the requested blob.
 func (r Repo) read(args []string) (string, bool) {
-	if len(args) == 5 && args[0] == "for-each-ref" && args[1] == "--sort=-committerdate" && args[2] == markerFormat {
-		return r.readMarkers(args[3:]...)
-	}
 	if args[0] == "log" {
 		return r.localLog(args[1:])
 	}
