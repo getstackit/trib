@@ -1,39 +1,6 @@
 package server
 
-import (
-	"io/fs"
-	"regexp"
-	"slices"
-	"strings"
-	"testing"
-
-	"github.com/getstackit/trib/internal/ui"
-)
-
-// A path that only one of them knows would work until somebody reloads the page.
-func TestThePageAndItsScriptKnowTheSamePaths(t *testing.T) {
-	script, err := fs.ReadFile(ui.Dashboard, "address.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pathsIn := func(name string) (paths []string) {
-		_, text, _ := strings.Cut(string(script), "const "+name+" = {")
-		text, _, _ = strings.Cut(text, "}")
-		for _, m := range regexp.MustCompile(`: "([^"]+)"`).FindAllStringSubmatch(text, -1) {
-			paths = append(paths, m[1])
-		}
-		slices.Sort(paths)
-		return paths
-	}
-	if got, want := slices.Sorted(slices.Values(places)), pathsIn("places"); !slices.Equal(got, want) {
-		t.Errorf("trib serve has the places %q, and address.js %q", got, want)
-	}
-	want := append(pathsIn("kinds"), "promote") // a stage and a commit follow that
-	slices.Sort(want)
-	if got := slices.Sorted(slices.Values(kinds)); !slices.Equal(got, want) {
-		t.Errorf("trib serve has the kinds %q, and address.js %q", got, want)
-	}
-}
+import "testing"
 
 func TestPeopleOnlyComeBackToThePage(t *testing.T) {
 	for address, want := range map[string]string{

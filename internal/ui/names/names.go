@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 // names is the page's script with what the places of work are called.
@@ -24,5 +25,13 @@ func names() string {
 		fmt.Fprintf(&b, "  %s: { name: %q, one: %q, path: %q, former: %s },\n", p.Key, p.Name, p.Piece(), path, old)
 	}
 	b.WriteString("};\n")
+	b.WriteString("\n// Dashboard paths from internal/ui/routes.go.\n")
+	for _, group := range []struct {
+		name  string
+		paths map[string]string
+	}{{"places", ui.Places}, {"kinds", ui.Kinds}, {"former", ui.FormerPlaces}} {
+		data, _ := json.Marshal(group.paths)
+		fmt.Fprintf(&b, "export const %s = %s;\n", group.name, data)
+	}
 	return b.String()
 }

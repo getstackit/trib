@@ -1,19 +1,19 @@
 package server
 
 import (
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/ui"
 )
 
-// places and kinds are the paths that the page has for what people look at. A name follows
-// each of the kinds. internal/ui/web/address.js says what they stand for.
 var (
-	places = []string{"history", "events", "needs", "groups", "away", "releases", "workers", "tests", "quarantine"}
-	kinds  = []string{"promote", "stages", "commits", "runs", "dials", "workers", "output", "releases", "rollback"}
+	places = slices.Sorted(maps.Values(ui.Places))
+	kinds  = slices.Sorted(maps.Values(ui.Kinds))
 )
 
 // placesOfWork are the paths of what is on its way, and formerPlaces those that they had under
@@ -28,7 +28,7 @@ func placesOfWork() (paths []string) {
 }
 
 func formerPlaces() []string {
-	paths := []string{"environments"}
+	paths := slices.Collect(maps.Keys(ui.FormerPlaces))
 	for _, p := range engine.Places() {
 		paths = append(paths, p.Former...)
 	}
