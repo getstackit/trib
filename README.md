@@ -62,6 +62,7 @@ These are also at [getstackit.github.io/trib](https://getstackit.github.io/trib/
 
 | To do this | Read |
 | --- | --- |
+| Find a command, see examples and handle exit statuses | [CLI reference](doc/src/cli.md) |
 | Write `trib.yaml`, use mise, handle flaky tests | [Install and configure](doc/src/setup.md) |
 | Say what a check needs and when a pass is reused | [Checks and evidence](doc/src/checks.md) |
 | Queue work, land stacks, ask for approval | [Landing and approvals](doc/src/landing.md) |
