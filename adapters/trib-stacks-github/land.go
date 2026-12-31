@@ -180,18 +180,22 @@ func flatten(ctx context.Context, repo github.Repo, target string, p adapter.Sta
 		}
 		return now, err
 	}
+	needsUnstack := map[int]bool{}
 	for _, m := range p.Members {
 		if _, err := check(m); err != nil {
 			return err
 		}
+		if n := stackOf[m.Number]; n != 0 && m.Into != target {
+			needsUnstack[n] = true
+		}
 	}
-	if len(stackOf) > 0 {
+	if len(needsUnstack) > 0 {
 		open, err := repo.OpenPulls(ctx)
 		if err != nil {
 			return err
 		}
 		for _, group := range groups {
-			if j.changes.Stacks[group.Number] {
+			if !needsUnstack[group.Number] {
 				continue
 			}
 			for _, other := range open {
