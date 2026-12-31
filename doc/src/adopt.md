@@ -106,7 +106,7 @@ trib reconcile
       forge: github
     ```
 
-2. In the watcher's clone, set `TRIB_ADAPTER_GITHUB_TOKEN` to a [token](adapters.md#with-github) that can read pull requests. Then start it
+2. In the watcher's clone, set `TRIB_ADAPTER_GITHUB_TOKEN` to a [token](adapters/forge.md#with-github) that can read pull requests. Then start it
    like this:
 
     ```sh

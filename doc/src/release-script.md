@@ -123,7 +123,7 @@ Anyone who can change an allowed step can use its secrets. Keep code that you do
 
 ### Use a secret provider
 
-A rule can name a program that fetches the secret each time a step runs. This one runs [`trib-secrets-store`](adapters.md#secrets):
+A rule can name a program that fetches the secret each time a step runs. This one runs [`trib-secrets-store`](adapters/secrets.md):
 
 <!-- not tested: machine policy for an external provider -->
 ```yaml
@@ -173,7 +173,7 @@ Whoever promotes says each one:
 trib promote -from d5f8ce69 -with version=v1.4.0 published 5db743e8
 ```
 
-- For releases on GitHub, you may only need [the adapter](adapters.md#with-githubs-releases) that makes the tag.
+- For releases on GitHub, you may only need [the adapter](adapters/deploy.md#with-githubs-releases) that makes the tag.
 - The steps in `deploy` get it as `$TRIB_ASKED_version`, but the steps that they need don't.
 - The step has to check it, and fail if it isn't right.
 - Each is one line of at most 200 bytes, kept in the repository, so don't put a secret there.
@@ -206,7 +206,7 @@ stages:
 ## Several steps
 
 `deploy` can be a list. TRIB runs one after the other and stops at the first that fails. Names that aren't steps are
-[adapters](adapters.md#deployment):
+[adapters](adapters/deploy.md):
 
 ```yaml
     deploy: [migrate, railway, tell-support]

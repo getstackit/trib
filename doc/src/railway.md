@@ -20,7 +20,7 @@ Railway stops a container that goes over its limit.
 
 A project token opens one environment. The watcher takes the one for production as `TRIB_ADAPTER_RAILWAY_TOKEN`. For a stage called
 `staging`, make a second one there and set it as `TRIB_ADAPTER_RAILWAY_TOKEN_STAGING`, with the services in
-`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters.md#with-railway) has the rest.
+`TRIB_ADAPTER_RAILWAY_SERVICES_STAGING`. [The adapter](adapters/deploy.md#with-railway) has the rest.
 
 On the combined host set `TRIB_DEPLOYS` to the exact HTTPS repository address under **Set up**, including `.git` if present.
 Only that repository’s watcher gets the tokens. For a separate watcher with several projects use the project name instead.

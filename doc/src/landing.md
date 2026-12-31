@@ -119,7 +119,7 @@ warning: conflicts with fix/login, which is in line to land, in auth.go. If that
 
 `trib conflicts` compares your last commit with all of that at any time. It changes nothing.
 
-A [merge tool](adapters.md#merging) can settle some of the conflicts that git can't.
+A [merge tool](adapters/merge.md) can settle some of the conflicts that git can't.
 
 ## Changing the order
 
@@ -151,7 +151,7 @@ What is landing at that second may still land.
 ### Landing each branch separately
 
 Run `trib land` from the bottom up, or `trib land -with-below` on top. A child never lands without its parent, but can
-repair it in the same batch. `trib status` shows dependencies. After a rewrite, trib needs a [stack adapter](adapters.md).
+repair it in the same batch. `trib status` shows dependencies. After a rewrite, trib needs a [stack adapter](adapters/stacks.md#restacking).
 
 ### Restacking after a failure
 
@@ -177,7 +177,7 @@ trib land --stack --dry-run
 trib land --stack
 ```
 
-This runs the [adapter](adapters.md#landing-a-whole-stack) on your machine, so install it there: `trib-stacks-stackit` for
+This runs the [adapter](adapters/stacks.md#landing-a-whole-stack) on your machine, so install it there: `trib-stacks-stackit` for
 `stacks: stackit`, or else `trib-stacks-github` for `forge: github`. If you stop waiting, run the same command again to go on.
 `--abort` takes the stack back. If Stackit reused a combined pull request, abort only withdraws a queue request submitted from this
 clone for that preparation. To stop an existing request from another submission, ask its submitter to withdraw it.
@@ -191,7 +191,7 @@ clone for that preparation. To stop an existing request from another submission,
 
 ## Asking for a person's approval
 
-Use a [forge adapter](adapters.md#forge) to require pull request approval. GitHub needs a login.
+Use a [forge adapter](adapters/forge.md) to require pull request approval. GitHub needs a login.
 
 ```yaml
 adapters:

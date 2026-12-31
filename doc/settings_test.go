@@ -18,8 +18,14 @@ func documents(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	files = append(files, adapterPages(t)...)
+	return readDocuments(t, append(files, "../ADAPTERS.md"))
+}
+
+func readDocuments(t *testing.T, files []string) string {
+	t.Helper()
 	var all strings.Builder
-	for _, file := range append(files, "../ADAPTERS.md") {
+	for _, file := range files {
 		text, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

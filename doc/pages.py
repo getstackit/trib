@@ -20,6 +20,9 @@ def on_files(files, config):
 
     for name in ("adapters", "events"):
         content = (ROOT / f"{name.upper()}.md").read_text()
+        # Setup guides link to the public site from GitHub. Keep previews on the local site.
+        if name == "adapters":
+            content = re.sub(r"https://getstackit\.github\.io/trib/([a-z/-]+)/", r"\1.md", content)
         add(name, content.replace("](doc/src/", "]("))
 
     if not os.environ.get("DOCS_WITHOUT_CLI"):
