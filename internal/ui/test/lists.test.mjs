@@ -14,7 +14,7 @@ globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { listStretch } = await import("../web/views/stretch.js");
 const { view } = await import("../web/view.js");
-const { groupsOf, lines, matcher, overview } = await import("../web/lists.js");
+const { groupsOf, lines, matcher } = await import("../web/lists.js");
 
 const first = { name: "codex", session: "thread-A" };
 const second = { name: "codex", session: "thread-B" };
@@ -136,27 +136,6 @@ test("a stack is whole where the first of it is, and elsewhere only what is ther
   const line = section(spread, "line");
   assert.equal(find(line, "stack").length, 0);
   assert.match(find(line, "by").map(n => n.textContent).join("|"), /step 3 of 6/);
-});
-
-test("all work at a glance has every piece once, a stack where all of it is", () => {
-  for (const data of [spread, states.busy()]) {
-    const pieces = piecesOf(data), show = () => overview(stretches(data, pieces), pieces).filter(Boolean);
-    const folded = show().filter(n => n.dataset.key?.startsWith("rest "));
-    for (const d of folded) view.open.add(d.dataset.key);
-    const listed = show();
-    view.open.clear();
-    const names = listed.flatMap(n => all(n, c => /^(piece|step) /.test(c.dataset.key))).map(n => n.dataset.key.split(" ")[1]);
-    assert.deepEqual(names.sort(), pieces.filter(p => p.state !== "closed").map(p => p.name).sort());
-  }
-});
-
-test("all work at a glance has its sections in the order of the river", () => {
-  for (const data of [spread, states.busy()]) {
-    const pieces = piecesOf(data), upper = stretches(data, pieces), names = upper.map(s => s.name);
-    const headings = overview(upper, pieces).filter(n => n?.className === "part").map(n => n.textContent);
-    assert.ok(headings.length > 1);
-    assert.deepEqual(headings, names.filter(n => headings.includes(n)));
-  }
 });
 
 test("the forecast is only there for what the river doesn’t say", () => {

@@ -20,7 +20,7 @@ function leads(href, parts) {
 
 // placeOf is where on a project's page somebody can do something about it, or the pull request itself.
 const placeOf = (project, n) => n.promote ? at(project, `promote/${encodeURIComponent(n.promote)}/${hash(n.commit)}`)
-  : n.pull && isWeb(n.pull.url) ? n.pull.url : at(project, n.kind === "work" ? "needs" : n.to === "environments" ? places.environments : "");
+  : n.pull && isWeb(n.pull.url) ? n.pull.url : at(project, n.to === "environments" ? places.environments : "");
 
 // asked lists all that waits for somebody, in every project: what is broken, then what has to be
 // approved or picked up, then what can be promoted.

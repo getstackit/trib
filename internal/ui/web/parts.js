@@ -1,7 +1,7 @@
 // Draws the parts of the page that are lines of text, labels and buttons. Each takes what it
 // is about and returns nodes, so that components/ can show them on their own.
 import { runsIn } from "./hotfixes.js";
-import { more, rollbackButton, runLink } from "./lists.js";
+import { more, runLink } from "./lists.js";
 import { messageOf } from "./message.js";
 import { commit as commitLink, commitURL, opens } from "./parts/commit.js";
 import { checksOf } from "./parts/checks.js";
@@ -43,19 +43,6 @@ export function candidates(o, nested = false) {
     sign: nested ? null : dot(f.hotfix ? "hotfix" : "landed"), title: f.title, loud: true, end: promotion(o, f),
     by: `${f.name} · ${short(f.commit)} · ${f.note}`,
   }, "candidate-row"));
-}
-
-export function offered(o) {
-  const waiting = !o.from.length && !o.news && !o.refused && !o.caution;
-  const note = o.current ? `${short(o.runs)} · Up to date` : waiting ? o.rest : "";
-  const title = el("h2", "", o.stage, note ? el("span", "detail", note) : null);
-  return el("section", "offer",
-    el("div", "top", title, o.runs ? el("div", "acts", rollbackButton(o.stage)) : null),
-    o.caution ? el("p", "caution", o.caution) : null,
-    o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
-    o.refused ? el("p", "detail", o.refused) : null,
-    ...candidates(o),
-    o.rest && !waiting ? el("p", "detail", o.rest) : null);
 }
 
 // Lead with the destination even when several releases are ready.

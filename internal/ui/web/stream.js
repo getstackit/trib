@@ -80,7 +80,7 @@ function band(b) {
 }
 
 // Keep the stretches for links and search even when their counts all say zero.
-// The worker squares still lead to the workers, and a phone has no overview of closed PRs.
+// The worker squares still lead to the workers.
 function emptyQueue(upper, queue) {
   const label = queue.error ? "Queue unavailable" : queue.stopped ? "Queue stopped" : "Queue empty";
   const nodes = [el("p", "detail", label)];
@@ -91,7 +91,7 @@ function emptyQueue(upper, queue) {
     workers.dataset.key = workers.dataset.show = "workers";
     nodes.push(workers);
   }
-  if (matchMedia("(max-width: 899px)").matches && upper.some(b => b.hasClosed)) {
+  if (upper.some(b => b.hasClosed)) {
     const closed = el("button", "fold", "Closed pull requests");
     closed.type = "button";
     closed.dataset.key = closed.dataset.show = "drafts";

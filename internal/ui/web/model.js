@@ -62,6 +62,6 @@ export function model(data, selection, measured, mobile, away) {
 
   const matches = upper.length ? matcher(view.find) : null;
   const looked = views.lookedAt(view.show, upper, Boolean(matches));
-  return { data, view, measured, mobile, pieces, upper, by, sorted, group, log, wanted: asksOf(data, pieces),
+  return { data, view, measured, mobile, pieces, upper, by, sorted, group, log, wanted: asksOf(data, pieces).filter(n => !n.said),
     matches, looked, about: pickedOf(view, matches, pieces), releases: offers(data) };
 }

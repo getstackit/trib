@@ -44,7 +44,7 @@ test("a promotion gets its stage from the supplied selection", () => {
 test("a conflict is identified by reason even when there is no shared history", () => {
   const request = { branch: "work", state: "returned", reason: "conflict", why: "it shares no history with main", since: new Date(Date.now() - 4 * 3600000).toISOString() };
   const data = { stages: [], queue: { requests: [request] } };
-  assert.equal(needs(data, piecesOf(data))[0].action, "View conflict");
+  assert.equal(needs(data, piecesOf(data))[0].why, "Merge conflict");
   Object.assign(request, { reason: "config", why: "setting conflicts with another" });
   assert.equal(piecesOf(data)[0].trouble, "");
 });

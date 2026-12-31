@@ -3,7 +3,7 @@ package ui
 // Dashboard paths shared by the HTTP router and the browser. Regenerate
 // web/names.js with go generate ./internal/ui after changing these.
 var Places = map[string]string{
-	"main": "history", "events": "events", "needs": "needs", "groups": "groups", "away": "away",
+	"main": "history", "events": "events", "groups": "groups", "away": "away",
 	"environments": "releases", "workers": "workers", "tests": "tests", "quarantine": "quarantine",
 }
 
@@ -13,4 +13,4 @@ var Kinds = map[string]string{
 	"output": "output", "releases": "releases", "rollback": "rollback", "promote": "promote",
 }
 
-var FormerPlaces = map[string]string{"environments": "environments"}
+var FormerPlaces = map[string]string{"environments": "environments", "needs": "events"}

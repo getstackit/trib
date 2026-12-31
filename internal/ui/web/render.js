@@ -3,9 +3,8 @@
 import * as away from "./away.js";
 import * as events from "./events.js";
 import * as groups from "./groups.js";
-import { linkTo } from "./inbox.js";
 import * as message from "./message.js";
-import { offered, offeredShort, put, row } from "./parts.js";
+import { put, row } from "./parts.js";
 import { drawRiver } from "./river.js";
 import { rows } from "./rows.js";
 import { below } from "./address.js";
@@ -69,11 +68,9 @@ export function spotOf({ data, view, log, pieces }, spotted) {
 }
 
 export function overview(page) {
-  const { data, looked, mobile, releases } = page;
+  const { data, mobile } = page;
   put($("tracking"), tracking(page));
   drawNames(page);
-  // Leave the River intact behind a phone sheet so Close can restore focus.
-  put($("offers"), mobile || looked.quiet ? releases.map(mobile ? offeredShort : offered) : []);
   $("find").placeholder = mobile ? "Find work and events" : "Find work and events  /";
   put($("away"), away.summary(data));
 }
@@ -85,15 +82,11 @@ export function stream(page, spot) {
     lit: spot?.piece ? p => p === spot.piece : selected ? stackOf(selected) : group ? p => group.pieces.includes(p) : matches, lanes: groups.lanesOf(by, view.by) });
 }
 
-export function sections(page, narrow) {
-  const sections = sectionsFor(page, page.view.show, narrow ? 3 : 4);
-  put($("sections"), sections.primary);
-  if (!sections.more.length) $("more-sections").hidePopover();
-  put($("more-sections"), sections.more);
-  put($("inbox"), linkTo(page.wanted));
-  $("inbox").href = below("needs");
-  $("inbox").setAttribute("aria-current", sections.name === "Inbox" ? "page" : "false");
-  return sections.name;
+export function sections(page) {
+  const { name, links } = sectionsFor(page, page.view.show);
+  put($("sections"), links);
+  $("front").href = below("");
+  return name;
 }
 
 export function content(page, section) {
@@ -113,7 +106,7 @@ export function content(page, section) {
   $("parent").hidden = !nested;
   $("sheet-title").hidden = nested;
   $("close").hidden = Boolean(looked.quiet) || nested && !mobile;
-  $("close").lastChild.textContent = mobile || matches ? "Close" : "Back to River";
+  $("close").lastChild.textContent = "Close";
   return content;
 }
 

@@ -27,10 +27,10 @@ function fullWidth() {
 
 const press = id => () => $(id).click();
 export const overlay = [
-  ["Events over work", "#panel", () => panel() && $("offers").inert && document.activeElement === $("raise")],
-  ["Close returns to Events", "#raise", () => !panel() && !$("offers").inert && document.activeElement === $("panel")],
+  ["Events over work", "#panel", () => panel() && $("pane").inert && document.activeElement === $("raise")],
+  ["Close returns to Events", "#raise", () => !panel() && !$("pane").inert && document.activeElement === $("panel")],
   ["Open Events again", "#panel", panel],
-  ["Escape closes Events", () => $("feed").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), () => !panel() && !$("offers").inert],
+  ["Escape closes Events", () => $("feed").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), () => !panel() && !$("pane").inert],
   ["Open the panel", "#panel", panel],
   ["Open a run", "#happened [data-show='run 4']", () => !panel() && !$("pane").inert && text($("list")).includes("its worker went quiet")],
 ];

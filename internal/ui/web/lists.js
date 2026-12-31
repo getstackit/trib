@@ -290,16 +290,6 @@ export function matcher(text) {
   } : null;
 }
 
-// overview lists some of all work that is on its way, its sections in the order of the river. A
-// stack is only listed where all of it is.
-export function overview(upper, pieces) {
-  const of = closedOf(pieces);
-  const rest = upper.map(s => [s, lines(s.key, s.pieces.filter(p => !p.group || s.pieces.includes(furthest(p.group))), 3).filter(Boolean)]).filter(([, listed]) => listed.length);
-  if (!of.length && !rest.length) return [];
-  return [...rest.flatMap(([s, listed]) => [heading(s.name), ...listed]),
-    of.length ? more("closed", plural(of.length, "closed pull request"), ...lines("closed", of)) : null];
-}
-
 // landedLine leads to a commit in the history, and says who made it and how far it got.
 function landedLine({ sha, title, time, where, ...c }) {
   const b = line("button", { sign: dot("landed"), title, by: [personOf(c), pullsShort(c), where].filter(Boolean).join(" · "), time: age(since(time)).replace("under ", "<") });

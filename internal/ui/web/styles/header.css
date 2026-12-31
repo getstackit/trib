@@ -1,36 +1,26 @@
 header { --press-height: 32px; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--beside); }
 /* On a phone what is at the two ends of the header shares its rows with the search. */
 .side { display: contents; }
-header img { align-self: center; margin-right: .125rem; }
+#front { flex: none; display: flex; align-items: center; min-height: var(--press-height); margin-right: .125rem; border-radius: var(--round); }
 #repo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h1 { flex: 1; font-size: var(--body); }
 /* Where people can go. A line is below the section that they are in. */
 #sections { flex: 1; display: flex; gap: var(--apart); margin-left: var(--beside); }
-#sections a, #more-button, #more-sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
-#sections a:hover, #more-button:hover { color: var(--ink); }
-#more-button { padding: 0; font: inherit; border-inline: none; background: none; cursor: pointer; }
-#more-sections a { padding-inline: var(--between); border-radius: var(--round); min-height: var(--touch); color: var(--ink); }
-#more-sections a:is(:hover, :focus-visible) { background: var(--raised-picked); outline-offset: var(--inside); }
+#sections a { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); border-block: 2px solid transparent; color: var(--quiet); font-size: var(--text); text-decoration: none; }
+#sections a:hover { color: var(--ink); }
 #sections [aria-current] { border-bottom-color: var(--link); color: var(--link); font-weight: 600; }
 /* Which project this is, if there are several. Then that stands for its name. */
 #hosted #project { max-width: min(100%, 12rem); color: var(--ink); font-weight: 600; }
 h1:has(+ #hosted:not([hidden])) { display: none; }
-/* What needs people, with how much that is. */
-#inbox { flex: none; display: flex; align-items: center; gap: .3125rem; min-height: var(--press-height); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); text-decoration: none; }
-#inbox:hover { color: var(--ink); }
-#inbox[aria-current=page] { background: var(--picked); color: var(--ink); }
-.count { min-width: 1.25rem; padding: 0 .375rem; border-radius: var(--soft); background: var(--tag); color: var(--ink); font-size: var(--label); font-weight: 600; line-height: 1.25rem; text-align: center; }
-.count.new { background: var(--ink); color: var(--ground); }
 /* It shows and hides the events, in a window with room for them beside the river. */
 #panel { --high: var(--press-height); gap: .3125rem; min-height: var(--high); padding: 0 .5rem; border-radius: var(--round); color: var(--quiet); font-size: var(--small); }
 #panel:hover { color: var(--ink); }
 #panel[aria-expanded=true] { background: var(--picked); color: var(--ink); }
 @media (max-width: 899px) { #panel { display: none; } }
-@media (min-width: 900px) and (max-width: 1099px) { #panel span, #inbox .name { position: absolute; right: 0; clip-path: inset(50%); } }
+@media (min-width: 900px) and (max-width: 1099px) { #panel span { position: absolute; right: 0; clip-path: inset(50%); } }
 @media (min-width: 900px) {
   #repo { flex: 0 1 auto; max-width: 12rem; }
   #hosted { max-width: clamp(6rem, 100vw - 51rem, 12rem); }
-  header img { flex: none; }
   /* The sections stay in reach of who reads what one of them opened. */
   /* One line from edge to edge, and the section that people are in is marked on its end. */
   header:has(#sections) { --high: 3.5rem; position: sticky; top: 0; z-index: 4; min-height: var(--high); background: var(--ground); box-shadow: -2rem 0 var(--ground), 2rem 0 var(--ground), -2rem 1px var(--line), 2rem 1px var(--line); }
@@ -51,16 +41,13 @@ h1:has(+ #hosted:not([hidden])) { display: none; }
 /* The names of the sections are enough where their icons would push the search out of the middle. */
 @media (min-width: 900px) and (max-width: 1759px) { #sections .icon { display: none; } }
 @media (max-width: 899px) {
-  /* The inbox is at the end of the row with the sections. */
+  /* The sections have a row of their own. */
   header:has(#sections)::after { content: ""; order: 1; flex-basis: 100%; }
-  #inbox { order: 2; min-height: var(--touch); padding-right: 0; }
-  #inbox[aria-current=page] { background: none; color: var(--link); font-weight: 600; }
   #sections { order: 2; flex: 1 1 0; justify-content: space-between; gap: var(--beside); margin: 0; overflow-x: auto; }
-  #sections a, #more-button { min-height: var(--touch); justify-content: center; font-size: var(--small); }
+  #sections a { min-height: var(--touch); justify-content: center; font-size: var(--small); }
   @media (max-width: 440px) {
-    #sections a .icon, #inbox .icon { display: none; }
+    #sections a .icon { display: none; }
     #sections { gap: var(--near); }
-    #more-button { gap: 0; }
   }
 }
 @media (pointer: coarse) {

@@ -2,8 +2,11 @@
 #lanes { position: relative; display: flex; align-items: center; gap: var(--between); min-height: var(--press-height); margin-bottom: var(--near); }
 #lanes .pick { margin-left: auto; }
 /* Grouped lanes start to the right of the title and key. The picker sits below them. */
-#lanes.grouped { display: grid; grid-template-columns: auto 1fr; grid-template-rows: repeat(2, var(--press-height)); row-gap: 0; min-height: 5.25rem; }
-#lanes.grouped #key { justify-self: start; }
+#lanes.grouped { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: repeat(2, var(--press-height)); row-gap: 0; min-height: 5.25rem; }
+/* Too narrow, it has the numbers of the river below. */
+#pace:empty { display: none; }
+@media (max-width: 374px) { #pace { display: none; } }
+#lanes.grouped #key { justify-self: start; position: relative; z-index: 1; } /* The names of the lanes reach over it. */
 #lanes.grouped .pick { grid-area: 2 / 1 / 3 / -1; justify-self: start; margin-left: -.5rem; }
 /* On a phone lanes are too narrow for names and no list is beside them, so the names are above the numbers. */
 #lane-names { display: none; }

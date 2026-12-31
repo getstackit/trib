@@ -13,7 +13,7 @@ import { showAccount } from "./parts/account.js";
 import { below as placeMenu, closeOnMove, dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import * as code from "./code.js";
-import { dialsOf } from "./dials.js";
+import { dialsOf, paceOf } from "./dials.js";
 import { dials as drawDials } from "./parts/dials.js";
 import { headline as drawHeadline } from "./parts/headline.js";
 import * as panel from "./panel.js";
@@ -27,7 +27,6 @@ import { refreshBands, riverKey } from "./stream.js";
 import { workerOf } from "./workers.js";
 import { colorLevels, drawRiver } from "./river.js";
 import { headline, troubled } from "./rows.js";
-import { read } from "./inbox.js";
 import * as navigation from "./view.js";
 import * as views from "./views.js";
 import { age, short, since } from "./words.js";
@@ -38,8 +37,6 @@ let data, reached = 0, drawn = [], plan, arrived = false;
 let spotted = 0; // the number of the event that someone picked
 
 const mobile = matchMedia("(max-width: 899px)");
-const narrow = matchMedia("(max-width: 374px)");
-narrow.addEventListener("change", () => draw());
 const river = riverControls(() => plan, mobile, show);
 const explained = tooltips(() => data);
 keyboard({ mobile, show, river, togglePanel });
@@ -53,22 +50,23 @@ function describe(about, pieces) {
 
 // drawWork draws the river of all work and the list beside it.
 function drawWork(h, measured) {
-  // What people look at stays, whatever happens in it.
-  // On a phone that would cover the headline.
-  if (!view.show) navigation.start(h.bad && !h.dial && !mobile.matches ? "main" : "events");
+  if (!view.show) navigation.start("events");
   away.follow(view.show, draw);
   const page = current = model(data, view, measured, mobile.matches, Boolean(away.since()));
   view.show = page.view.show;
   const { pieces, matches, looked, about } = page;
   $("work").hidden = false;
   const restore = river.beforeDraw();
-  put($("dials"), drawDials(measured, looked.key === "dial" ? looked.name : "", h.dial));
+  // Speed has them all. Elsewhere only what is off is worth a look, and on a phone not below what is worse.
+  const speed = looked.key === "dial";
+  put($("dials"), drawDials(speed ? measured : h.bad && mobile.matches ? [] : measured.filter(d => d.off), speed ? looked.name : "", h.dial));
+  $("pace").textContent = h.bad || data.queue?.pause ? "" : paceOf(measured);
   render.overview(page);
   events.look(about, feed);
   describe(about, pieces);
   const spot = render.spotOf(page, spotted);
   plan = render.stream(page, spot);
-  section = render.sections(page, narrow.matches);
+  section = render.sections(page);
   views.follow(looked, data, draw);
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
@@ -260,18 +258,10 @@ function show(key, name, options) {
 }
 
 // A section opens in place, unless somebody wants it in another tab or window.
-closeOnMove($("more-sections"));
-$("more-sections").addEventListener("toggle", () => {
-  if ($("more-sections").matches(":popover-open")) placeMenu($("more-sections"), $("more-button"));
-});
-for (const nav of [$("sections"), $("more-sections"), $("inbox")]) nav.addEventListener("click", e => {
+for (const nav of [$("sections"), $("front")]) nav.addEventListener("click", e => {
   const to = e.target.closest("[data-show]")?.dataset.show;
   if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  if (nav === $("more-sections")) {
-    nav.hidePopover();
-    $("more-button").focus({ preventScroll: true });
-  }
   show(to);
   if (!mobile.matches) window.scrollTo(0, 0);
 });
@@ -349,7 +339,6 @@ $("work").addEventListener("click", e => {
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
   if (panel.overlay()) panel.toggle(besides);
   if (!again) show(to.show, name);
-  if (to.open && navigation.toggle(to.open, true)) draw();
   if (to.show === "environments") $("close").focus({ preventScroll: true });
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();
@@ -438,13 +427,6 @@ $("close").addEventListener("click", () => {
   const searching = Boolean(view.find);
   show("events");
   if (searching) ($("begin-search").offsetWidth ? $("begin-search") : $("find")).focus();
-});
-// Going to what something in the inbox is about is reading it, also in another tab.
-for (const type of ["click", "auxclick"]) $("list").addEventListener(type, e => {
-  const id = e.target.closest("[data-read]")?.dataset.read;
-  if (!id || e.button > 1) return;
-  read(current.wanted, id);
-  draw();
 });
 $("feed").addEventListener("change", () => {
   navigation.feed($("feed").value);

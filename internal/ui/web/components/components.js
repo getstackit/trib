@@ -28,7 +28,6 @@ const listed = [
   ]],
   ["Top of the page", [
     "header",
-    "link-to-the-inbox",
     "sections",
     "river-key",
     "notices",
@@ -39,7 +38,7 @@ const listed = [
     "behind-a-dial",
     "environments",
     "promote",
-    "inbox",
+    "needs-you",
   ]],
   ["River", [
     "dots",
