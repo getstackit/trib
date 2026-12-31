@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/getstackit/trib/adapter"
-	"github.com/getstackit/trib/internal/engine/gograph"
 )
 
 // GraphAdvice never contributes to planning or evidence.
@@ -36,9 +35,6 @@ func graphRequest(config *Config, tree string, files []string, planned bool) ada
 }
 
 func (r Repo) queryGraph(ctx context.Context, driver string, q adapter.GraphRequest) (adapter.GraphAnswer, error) {
-	if driver == "go" {
-		return gograph.Analyze(ctx, r.commands(), q)
-	}
 	var answer adapter.GraphAnswer
 	err := r.askAdapter(ctx, "trib-graph-"+driver, q, &answer)
 	return answer, err
@@ -46,7 +42,7 @@ func (r Repo) queryGraph(ctx context.Context, driver string, q adapter.GraphRequ
 
 func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config, tree, driver string) *GraphAdvice {
 	if driver == "" {
-		driver = "go"
+		return &GraphAdvice{Problem: "no graph driver configured, set adapters.graph or use -graph-driver"}
 	}
 	problem := func(err error) *GraphAdvice { return &GraphAdvice{Driver: driver, Problem: err.Error()} }
 	source := tree

@@ -50,9 +50,6 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 	if !cfg.ValidName(name) {
 		return fmt.Errorf("%q can't be the name of an adapter, which has only lowercase letters, digits, - and _", name)
 	}
-	if seam == "graph" && name == "go" {
-		return errors.New("the go graph driver is built in; try trib impact -graph-driver go")
-	}
 	c := &adapterCheck{Trib: t, program: "trib-" + seam + "-" + name}
 	nonsense := question{ask: "nothing"}.json(nil)
 	if _, err := t.repo.runAdapter(ctx, adapterTimeout, c.program, nonsense, adapterEnv()); errors.Is(err, errNotInstalled) {

@@ -130,7 +130,11 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 }
 
 func writeGraph(w io.Writer, g *engine.GraphAdvice) {
-	fmt.Fprintf(w, "\nDependency graph from %s (advice only, checks unchanged)\n", g.Driver)
+	title := "Dependency graph"
+	if g.Driver != "" {
+		title += " from " + g.Driver
+	}
+	fmt.Fprintf(w, "\n%s (advice only, checks unchanged)\n", title)
 	if g.Problem != "" {
 		fmt.Fprintln(w, g.Problem)
 		return
