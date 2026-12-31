@@ -95,6 +95,54 @@ func TestClosedPulls(t *testing.T) {
 	}
 }
 
+func TestClosedPullsFindsAnOlderBranch(t *testing.T) {
+	branch := "fix/work+more"
+	row := func(number int, branch, repo string) string {
+		return fmt.Sprintf(`{"number":%d,"head":{"ref":%q,"sha":"closed","repo":{"full_name":%q}},"base":{"ref":"main","repo":{"full_name":"org/repo"}},"closed_at":"2026-12-01T00:00:00Z"}`, number, branch, repo)
+	}
+	recent := []string{row(1000, "recent", "org/repo")}
+	for i := 999; len(recent) < 100; i-- {
+		recent = append(recent, row(i, fmt.Sprintf("other-%d", i), "org/repo"))
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		if query.Get("state") == "open" {
+			fmt.Fprint(w, "[]")
+			return
+		}
+		switch query.Get("head") {
+		case "":
+			if query.Get("sort") != "created" || query.Get("direction") != "desc" {
+				t.Errorf("unexpected order for %s", r.URL)
+			}
+			fmt.Fprint(w, "["+strings.Join(recent, ",")+"]")
+		case "org:" + branch:
+			fmt.Fprint(w, "["+row(3, branch, "org/fork")+","+row(2, branch, "org/repo")+","+row(1, branch, "org/repo")+"]")
+		default:
+			t.Errorf("unexpected extra lookup for %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+	got, err := answer(t.Context(), github.Repo{API: srv.URL, Web: "https://github.com/org/repo"}, adapter.PullsRequest{Target: "main", Branches: []string{branch, "recent"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Closed) != 2 || got.Closed[0].Head != "closed" || got.Closed[0].Number != 2 || got.Closed[1].Number != 1000 {
+		t.Fatalf("missing latest closed pull requests: %+v", got.Closed)
+	}
+}
+
+func TestMissingPullListIsAnError(t *testing.T) {
+	for _, body := range []string{"", "null"} {
+		repo := serve(t, map[string]string{"/pulls": body})
+		got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+		if err == nil {
+			t.Errorf("accepted %q as a complete pull list: %+v", body, got)
+		}
+	}
+}
+
 func TestWhereCommitsAre(t *testing.T) {
 	repo := serve(t, answers)
 	repo.Web = "https://github.com/o/r"

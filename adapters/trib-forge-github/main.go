@@ -87,15 +87,8 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 		}
 	}
 	if len(rest) > 0 {
-		closed, err := repo.ClosedPulls(ctx)
-		if err != nil {
+		if a.Closed, err = closedPulls(ctx, repo, rest); err != nil {
 			return a, err
-		}
-		for _, name := range rest {
-			if of := github.Of(closed, name); len(of) > 0 {
-				p := slices.MaxFunc(of, func(a, b github.Pull) int { return a.Number - b.Number })
-				a.Closed = append(a.Closed, adapter.Pull{Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Ended: p.Closed, Merged: !p.Merged.IsZero()})
-			}
 		}
 	}
 	bot := botName()
@@ -154,6 +147,36 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 			Reviews: slices.DeleteFunc(said[i], func(r adapter.Review) bool { return !mayPush(r.By) })})
 	}
 	return a, nil
+}
+
+func closedPulls(ctx context.Context, repo github.Repo, branches []string) ([]adapter.Pull, error) {
+	recent, more, err := repo.NewestClosedPulls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	latest := make([]adapter.Pull, len(branches))
+	if err := each(ctx, len(branches), func(ctx context.Context, i int) error {
+		branch := branches[i]
+		of := github.Of(recent, branch)
+		if len(of) == 0 && more {
+			history, err := repo.ClosedPullsFrom(ctx, branch)
+			if err != nil {
+				return err
+			}
+			of = github.Of(history, branch)
+		}
+		if len(of) > 0 {
+			p := slices.MaxFunc(of, func(a, b github.Pull) int { return a.Number - b.Number })
+			latest[i] = adapter.Pull{Head: p.Head.SHA, Branch: p.Head.Ref, Into: p.Base.Ref, Number: p.Number, Title: p.Title, URL: p.HTMLURL, Ended: p.Closed, Merged: !p.Merged.IsZero()}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if found := slices.DeleteFunc(latest, func(p adapter.Pull) bool { return p.Number == 0 }); len(found) > 0 {
+		return found, nil
+	}
+	return nil, nil
 }
 
 // choose picks the pull request that counts for a branch: the one into the target, or
