@@ -89,6 +89,7 @@ func (t *Trib) disproved(stage string, key EvidenceKey) bool {
 	if r := t.live; r != nil {
 		r.mu.Lock()
 		if r.stage == stage {
+			r.refreshDisproofs(t.repo)
 			all, unreadable := r.report.Disproved, r.unreadable
 			r.mu.Unlock()
 			return unreadable || disprovedBy(all, key)

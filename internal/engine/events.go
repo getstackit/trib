@@ -3,7 +3,9 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/getstackit/trib/internal/held"
@@ -153,7 +155,8 @@ type eventLog struct {
 	repo Repo
 	ref  string
 
-	writer *Writer // nil unless this is trib watch
+	writer   *Writer       // nil unless this is trib watch
+	replayed atomic.Uint64 // fetched changes to disproofs, independent of our own publications
 
 	mu      sync.Mutex
 	tip     string         // the commit that has the newest of these
@@ -199,6 +202,13 @@ func (l *eventLog) catchUp() error {
 	if err := l.take(added); err != nil {
 		l.clear()
 		return err
+	}
+	for _, e := range added {
+		for name := range e.Changes {
+			if strings.HasPrefix(name, invalidationName("")) {
+				l.replayed.Add(1)
+			}
+		}
 	}
 	l.tip, l.others = tip, true
 	return nil
