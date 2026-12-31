@@ -418,3 +418,18 @@ func (r runner) replay(dir string, o options) error {
 	}
 	return nil
 }
+
+func (r runner) resize(dir string) error {
+	var traces [][]struct{ Action, Decision string }
+	if err := observations(dir, "resize", &traces); err != nil {
+		return err
+	}
+	if len(traces) != 2 || len(traces[0]) == 0 || len(traces[1]) == 0 {
+		return errors.New("expected a worker resize and a competing deployment")
+	}
+	if err := r.match(dir, "ResizeTrace", traces, ""); err != nil {
+		return err
+	}
+	traces[0][len(traces[0])-1].Decision = "failed"
+	return r.match(dir, "ResizeTrace", traces, "resize refused")
+}

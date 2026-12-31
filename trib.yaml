@@ -24,7 +24,7 @@ checks:
     anywhere: true
     files: [go.mod, go.sum, mise.toml, script/formal, script/internal/formal, formal/trace,
             "formal/*.tla", "formal/*.cfg", "formal/*.fast", "formal/*.mutations",
-            script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
+            script/with-engine, adapter, adapters/internal/railway, adapters/trib-deploy-railway, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   format:
     mise: fmt:check
     anywhere: true

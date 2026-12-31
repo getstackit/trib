@@ -85,6 +85,10 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 	}
 	var err error
 	switch model {
+	case "Resize":
+		for _, e := range edges {
+			s.Actions = append(s.Actions, e.name)
+		}
 	case "Landing":
 		err = s.landing(edges, invariant)
 	case "Disproof":

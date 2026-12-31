@@ -16,7 +16,7 @@ import (
 	api "github.com/getstackit/trib/adapters/internal/railway"
 )
 
-// fake has the parts of Railway's API that matter. Its services are page and watcher.
+// fake has the parts of Railway's API that matter. Its services are page, worker and watcher.
 type fake struct {
 	railway
 	deployments map[string][]string // by service, newest first
@@ -60,7 +60,7 @@ func newFake(t *testing.T) *fake {
 		switch {
 		case strings.Contains(q.Query, "projectToken"):
 			fmt.Fprint(w, `{"data": {"projectToken": {"projectId": "p", "environmentId": "e", "environment": {"name": "production", "serviceInstances": {"edges": [
-				{"node": {"serviceId": "s-page", "serviceName": "page"}}, {"node": {"serviceId": "s-watcher", "serviceName": "watcher"}}]}}}}}`)
+				{"node": {"serviceId": "s-page", "serviceName": "page"}}, {"node": {"serviceId": "s-worker", "serviceName": "worker"}}, {"node": {"serviceId": "s-watcher", "serviceName": "watcher"}}]}}}}}`)
 		case strings.Contains(q.Query, "deployments"):
 			if f.beforeRead != nil {
 				f.beforeRead(q.Variables.Input.ServiceID)

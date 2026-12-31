@@ -118,9 +118,16 @@ func mutations(model string) ([]mutation, error) {
 	return cases, nil
 }
 
+func testPackage(model string) string {
+	if model == "Resize" {
+		return "./adapters/trib-deploy-railway"
+	}
+	return "./internal/engine"
+}
+
 func replayCommand(model string, cases []schedule) string {
 	data, _ := json.Marshal(cases)
-	fmt.Printf("go test ./internal/engine -count=1 -run '^Test%sCounterexamples$' -sim.%s '%s'\n", model, strings.ToLower(model), strings.ReplaceAll(string(data), "'", "'\\''"))
+	fmt.Printf("go test %s -count=1 -run '^Test%sCounterexamples$' -sim.%s '%s'\n", testPackage(model), model, strings.ToLower(model), strings.ReplaceAll(string(data), "'", "'\\''"))
 	return string(data)
 }
 
@@ -264,7 +271,7 @@ func parse(models []string) options {
 		invalid("use --counterexamples alone or with one model")
 	}
 	if o.trace && (o.examples || o.model != "" && !slices.ContainsFunc(protocols, func(p protocol) bool { return p.model == o.model })) {
-		invalid("use --trace alone, with Deployment, Rollout, Quarantine or --seed")
+		invalid("use --trace alone, with Deployment, Resize, Rollout, Quarantine or --seed")
 	}
 	return o
 }
@@ -311,29 +318,40 @@ type protocol struct {
 }
 
 var protocols = []protocol{
+	{"Resize", "ResizeTrace", "resizeTrace", runner.resize},
 	{"Deployment", "SimulationDeploymentTrace", "deployTrace", runner.deployment},
 	{"Rollout", "RolloutTrace", "rolloutTrace", runner.rollout},
 	{"Quarantine", "SimulationQuarantineTrace", "quarantineTrace", runner.quarantine},
 }
 
 func (r runner) simulate(dir string, o options, models []string) error {
-	var tests, flags []string
+	type suite struct{ tests, flags []string }
+	engine := &suite{}
+	suites := map[string]*suite{"./internal/engine": engine}
+	forModel := func(model string) *suite {
+		pkg := testPackage(model)
+		if suites[pkg] == nil {
+			suites[pkg] = &suite{}
+		}
+		return suites[pkg]
+	}
 	if o.trace {
 		if o.model == "" {
-			tests = append(tests, "SimulationLandingTrace")
-			flags = append(flags, "-sim.trace", filepath.Join(dir, "landing.json"))
+			engine.tests = append(engine.tests, "SimulationLandingTrace")
+			engine.flags = append(engine.flags, "-sim.trace", filepath.Join(dir, "landing.json"))
 		}
 		for _, p := range protocols {
 			if o.seed == 0 && (o.model == "" || o.model == p.model) {
-				tests = append(tests, p.test)
-				flags = append(flags, "-sim."+p.flag, filepath.Join(dir, strings.ToLower(p.model)+".json"))
+				s := forModel(p.model)
+				s.tests = append(s.tests, p.test)
+				s.flags = append(s.flags, "-sim."+p.flag, filepath.Join(dir, strings.ToLower(p.model)+".json"))
 			}
 		}
 		if o.seed != 0 {
-			flags = append(flags, "-sim.seed", strconv.FormatUint(o.seed, 10))
+			engine.flags = append(engine.flags, "-sim.seed", strconv.FormatUint(o.seed, 10))
 		}
 		if o.stage == "nightly" {
-			flags = append(flags, "-sim.traceNightly")
+			engine.flags = append(engine.flags, "-sim.traceNightly")
 		}
 	}
 	if o.counter || o.model == "" && o.seed == 0 {
@@ -353,14 +371,26 @@ func (r runner) simulate(dir string, o options, models []string) error {
 				}
 				schedules = append(schedules, s)
 			}
-			tests = append(tests, model+"Counterexamples")
-			flags = append(flags, "-sim."+strings.ToLower(model), replayCommand(model, schedules))
+			s := forModel(model)
+			s.tests = append(s.tests, model+"Counterexamples")
+			s.flags = append(s.flags, "-sim."+strings.ToLower(model), replayCommand(model, schedules))
 		}
 	}
-	args := []string{"tests", "go", "test", "-vet=off", "./internal/engine", "-count=1", "-run", "^Test(" + strings.Join(tests, "|") + ")$"}
-	cmd := exec.Command("script/with-engine", append(args, flags...)...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	return cmd.Run()
+	for pkg, s := range suites {
+		if len(s.tests) == 0 {
+			continue
+		}
+		args := []string{"go", "test", "-vet=off", pkg, "-count=1", "-run", "^Test(" + strings.Join(s.tests, "|") + ")$"}
+		if pkg == "./internal/engine" {
+			args = append([]string{"script/with-engine", "tests"}, args...)
+		}
+		cmd := exec.Command(args[0], append(args[1:], s.flags...)...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func main() {
