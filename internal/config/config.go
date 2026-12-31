@@ -30,6 +30,7 @@ type Config struct {
 	Ignore []string `yaml:"ignore"`
 	// Adapters connect trib to a project's other tools. Without them it uses only git.
 	Adapters struct {
+		Graph  string `yaml:"graph"`  // trib-graph-<name>, only for impact
 		Stacks string `yaml:"stacks"` // the name in trib-stacks-<name>
 		Forge  string `yaml:"forge"`  // the name in trib-forge-<name>
 		Merge  string `yaml:"merge"`  // the name in trib-merge-<name>
@@ -204,7 +205,7 @@ func (c *Config) validate() error {
 			return fmt.Errorf("check %q %w", name, err)
 		}
 	}
-	for _, a := range [][2]string{{"stacks", c.Adapters.Stacks}, {"the forge", c.Adapters.Forge}, {"merging", c.Adapters.Merge}} {
+	for _, a := range [][2]string{{"stacks", c.Adapters.Stacks}, {"the forge", c.Adapters.Forge}, {"merging", c.Adapters.Merge}, {"graphs", c.Adapters.Graph}} {
 		if a[1] != "" && !validName.MatchString(a[1]) {
 			return fmt.Errorf("the adapter for %s must be a name of lowercase letters, digits, - or _, not %q", a[0], a[1])
 		}

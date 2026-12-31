@@ -5,6 +5,7 @@ with facts. trib decides what they mean.
 
 | Seam | trib asks | Without an adapter | There is one for |
 |---|---|---|---|
+| [Graph](#graph) | which files does each check depend on? | uses Go imports | Go (built-in) |
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | Stackit, GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | anyone who can push can land | GitHub |
 | [Merging](#merging) | can you merge these files, which git can't? | hands the work back | Mergiraf |
@@ -52,6 +53,19 @@ start anything:
 
 ```sh
 trib adapter check forge github
+```
+
+## Graph
+
+[Choose or write a driver](doc/src/graph.md) for `trib impact -graph`.
+
+```json
+{"version":1,"ask":"graph","tree":"efbf2344e42a876e5df073195e17f4491480df42","planned":true,
+ "files":["web/style.css"],"checks":[{"name":"web","run":"make web"}]}
+```
+
+```json
+{"checks":[{"name":"web","files":["Makefile","web/style.css","shared/base.css"],"covers_changes":true}]}
 ```
 
 ## Stacks

@@ -15,6 +15,7 @@ import (
 func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := repositoryFlags(flags)
 	graph := flags.Bool("graph", false, "")
+	driver := flags.String("graph-driver", "", "")
 	asJSON := flags.Bool("json", false, "")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -23,11 +24,15 @@ func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	if err != nil {
 		return err
 	}
-	preview := t.Impact
-	if *graph {
-		preview = t.ImpactWithGraph
+	var p *engine.ImpactPreview
+	switch {
+	case *driver != "":
+		p, err = t.ImpactWithDriver(ctx, repo.ref, flags.Args(), *driver)
+	case *graph:
+		p, err = t.ImpactWithGraph(ctx, repo.ref, flags.Args())
+	default:
+		p, err = t.Impact(ctx, repo.ref, flags.Args())
 	}
-	p, err := preview(ctx, repo.ref, flags.Args())
 	if err != nil {
 		return err
 	}
@@ -125,7 +130,7 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 }
 
 func writeGraph(w io.Writer, g *engine.GraphAdvice) {
-	fmt.Fprintln(w, "\nGo imports (advice only, checks unchanged)")
+	fmt.Fprintf(w, "\nDependency graph from %s (advice only, checks unchanged)\n", g.Driver)
 	if g.Problem != "" {
 		fmt.Fprintln(w, g.Problem)
 		return
@@ -136,12 +141,12 @@ func writeGraph(w io.Writer, g *engine.GraphAdvice) {
 		case c.Problem != "":
 			fmt.Fprintf(w, "    Cannot compare inputs (%s)\n", c.Problem)
 		case len(c.Missing) > 0:
-			fmt.Fprintf(w, "    Check inputs omit %s, including %q\n", plural(len(c.Missing), "Go source"), c.Missing[0])
+			fmt.Fprintf(w, "    Check inputs omit %s, including %q\n", plural(len(c.Missing), "file"), c.Missing[0])
 		case len(c.Outside) > 0:
-			fmt.Fprintf(w, "    Review %s outside imports, including %q\n", plural(len(c.Outside), "changed file"), c.Outside[0])
+			fmt.Fprintf(w, "    Review %s outside dependencies, including %q\n", plural(len(c.Outside), "changed file"), c.Outside[0])
 		default:
-			fmt.Fprintln(w, "    All known Go sources included.")
+			fmt.Fprintln(w, "    All reported inputs included.")
 		}
 	}
-	fmt.Fprintln(w, "Use -json for Go source patterns. Keep module files, scripts, embedded assets and files read at runtime.")
+	fmt.Fprintln(w, "Use -json for details. Keep inputs the driver cannot see, including files read at runtime.")
 }

@@ -19,22 +19,11 @@ with evidence and about two seconds. Conflicts and changes to `trib.yaml` can pr
 
 Use `-ref` to choose another target, `-local` to stay offline or `-json` for tools.
 
-### Reviewing Go inputs
+### Reviewing check inputs
 
-In a repository with one Go module at the root, run `trib impact -graph lib/parser_test.go` before narrowing
-`files`. Look for checks that pick up a change outside their imports, and for sources that their checkout omits.
-Run `trib impact -graph` again after staging to include new imports. Advice never changes which checks run or which passes count.
-
-Simple commands such as `go test ./api/...` need no setup. For scripts, flags or mise tasks, commit a `trib.go.json` at
-the repository root listing the packages each check tests. Use `!` to omit packages from testing. Their imported code still counts.
-
-```json
-{"unit": ["./...", "!./integration/..."], "integration": ["./integration/..."]}
-```
-
-Use `-json` for the full lists of missing files, edits outside imports and suggested Go source patterns.
-Review these patterns whenever you add packages. They include all build tags and platforms. Keep module files, scripts,
-embedded assets, generated inputs and anything tests read at runtime. Imports alone can't tell you what a script reads.
+Use `trib impact -graph` to compare the files checks get with their dependencies. Look for missing inputs and edits
+outside the graph. [Choose a driver](graph.md) to use your build system or the built-in Go analyzer.
+Advice never changes which checks run or which passes count.
 
 ## Checking only what a change affects
 

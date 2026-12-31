@@ -43,12 +43,15 @@ func (q question) json(changes map[string]any) []byte {
 // CheckAdapter runs an adapter the way that trib does, and says which rules of the contract
 // it keeps to. stage is only for deploy, which otherwise takes the ones in trib.yaml.
 func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage string) error {
-	seams := []string{"stacks", "forge", "deploy", "workers", "merge", "exec", "fix"}
+	seams := []string{"stacks", "forge", "deploy", "workers", "merge", "exec", "fix", "graph"}
 	if !slices.Contains(seams, seam) {
 		return fmt.Errorf("there is no kind of adapter called %q, only %s", seam, strings.Join(seams, ", "))
 	}
 	if !cfg.ValidName(name) {
 		return fmt.Errorf("%q can't be the name of an adapter, which has only lowercase letters, digits, - and _", name)
+	}
+	if seam == "graph" && name == "go" {
+		return errors.New("the go graph driver is built in; try trib impact -graph-driver go")
 	}
 	c := &adapterCheck{Trib: t, program: "trib-" + seam + "-" + name}
 	nonsense := question{ask: "nothing"}.json(nil)
@@ -63,6 +66,19 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 			return err
 		}
 		questions = append(questions, q)
+	case "graph":
+		tree, err := t.repo.tree("HEAD")
+		if err != nil {
+			return err
+		}
+		config, err := t.repo.config(tree)
+		if err != nil {
+			return err
+		}
+		g := graphRequest(config, tree, []string{}, false)
+		questions = append(questions, question{"graph", map[string]any{
+			"tree": g.Tree, "files": g.Files, "planned": g.Planned, "checks": g.Checks,
+		}, func() adapter.Answer { return &adapter.GraphAnswer{} }})
 	case "merge":
 		questions = append(questions, question{"merge", map[string]any{"files": []adapter.ConflictFile{
 			{Path: "words.txt", Base: "one\n", Ours: "two\n", Theirs: "three\n"},

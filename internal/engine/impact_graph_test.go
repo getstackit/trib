@@ -1,11 +1,15 @@
 package engine
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/getstackit/trib/adapter"
 )
 
 func TestImpactGoGraph(t *testing.T) {
@@ -18,7 +22,7 @@ func TestImpactGoGraph(t *testing.T) {
 stages: [{name: fast, checks: [direct, wrapped, all, shell]}]
 `)
 	a.write("go.mod", "module example.org/repo\n")
-	a.write(goRootsFile, `{"wrapped":["./app/..."]}`)
+	a.write("trib.go.json", `{"wrapped":["./app/..."]}`)
 	a.write("app/main.go", `package app; import _ "example.org/repo/lib"`)
 	a.write("app/main_test.go", `package app_test; import _ "example.org/repo/helper"`)
 	a.write("helper/helper.go", `package helper`)
@@ -71,40 +75,108 @@ stages: [{name: fast, checks: [direct, wrapped, all, shell]}]
 	if got := preview()[1]; !slices.Equal(got.Missing, []string{"helper/helper.go", "unrelated/x.go"}) {
 		t.Fatalf("staged graph: %+v", got)
 	}
-	a.write(goRootsFile, "broken")
+	a.write("trib.go.json", "broken")
 	p, err := a.ImpactWithGraph(t.Context(), "main", nil)
 	if err != nil || p.Graph.Problem == "" || len(p.Checks) != 4 {
 		t.Fatalf("bad mapping should only disable advice: %+v, %v", p, err)
 	}
 }
 
-func TestGoGraphLimits(t *testing.T) {
-	g, err := parseGoGraph(map[string]string{
-		"go.mod":           "module example.org/repo",
-		"pkg/lib.go":       `package pkg; import _ "example.org/repo/dep"`,
-		"dep/main.go":      "package dep\n//go:embed assets\nvar assets string",
-		"dep/main_test.go": `package dep; import _ "example.org/repo/missing"`,
-		"testdata/fake.go": "invalid",
-	})
+func TestImpactGraphDriver(t *testing.T) {
+	a := newFixture(t)
+	const settings = `checks:
+  assets: {run: "build assets", files: [web]}
+  app: "build app"
+  partial: "build partial"
+  unknown: "?"
+stages: [{name: fast, checks: [app, assets, partial, unknown]}]
+optional: [adapters.graph]
+adapters: {graph: team}
+`
+	a.write("trib.yaml", settings)
+	a.write("web/style.css", "old")
+	a.write("shared/theme.css", "shared")
+	a.write("README", "read")
+	a.git("commit", "-qm", "base")
+	a, _ = shareFixture(t, a)
+	install(t, "trib-graph-team", `#!/bin/sh
+cat > request.json
+echo '{"checks":[
+ {"name":"assets","files":["web/style.css","shared/theme.css"]},
+ {"name":"app","packages":["client"],"files":["web/style.css"],"source_patterns":["web/*.css"],"covers_changes":true},
+ {"name":"partial","files":["web/style.css"]},
+ {"name":"unknown","problem":"no matching project"}
+]}'
+`)
+	request := func() adapter.GraphRequest {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(a.repo.Dir, "request.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var q adapter.GraphRequest
+		if err := json.Unmarshal(data, &q); err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	plain, err := a.Impact(t.Context(), "main", []string{"README"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	in, err := g.inputs([]string{"!./dep", "./..."})
-	if err != nil || !in.files["dep/main.go"] || in.files["dep/main_test.go"] {
-		t.Fatalf("excluded root still imported: %+v, %v", in, err)
+	if _, err := os.Stat(filepath.Join(a.repo.Dir, "request.json")); !os.IsNotExist(err) {
+		t.Fatal("ran graph driver on an ordinary impact")
 	}
-	if len(in.outside([]string{"dep/assets/data.go"}, map[string]bool{"dep/assets/data.go": true})) != 0 ||
-		len(in.outside([]string{"old/gone.go"}, nil)) != 0 {
-		t.Fatal("suggested excluding embedded or deleted sources")
+	p, err := a.ImpactWithGraph(t.Context(), "main", []string{"README"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, p := range []string{"./dep", "./missing", "../escape", "./pkg/.../sub", "!./..."} {
-		if _, err := g.inputs([]string{p}); err == nil {
-			t.Errorf("accepted incomplete graph for %q", p)
+	g := p.Graph
+	p.Graph = nil
+	if !reflect.DeepEqual(plain, p) || g.Driver != "team" || len(g.Checks) != 4 ||
+		!slices.Equal(g.Checks[0].Outside, []string{"README"}) || !slices.Equal(g.Checks[0].SourcePatterns, []string{"web/*.css"}) ||
+		!slices.Equal(g.Checks[1].Missing, []string{"shared/theme.css"}) || len(g.Checks[2].Outside) > 0 || g.Checks[3].Problem == "" {
+		t.Fatalf("advice: %+v", g)
+	}
+	q := request()
+	if q.Version != adapter.Version || q.Ask != "graph" || !q.Planned || !slices.Equal(q.Files, []string{"README"}) || q.Tree != a.git("rev-parse", "HEAD^{tree}") || len(q.Checks) != 4 || q.Checks[0].Run != "build app" {
+		t.Fatalf("planned: %+v", q)
+	}
+	a.write("trib.yaml", strings.Replace(settings, "graph: team", "graph: other", 1))
+	a.write("web/style.css", "new")
+	before := a.git("write-tree")
+	p, err = a.ImpactWithGraph(t.Context(), "main", nil)
+	if err != nil || p.Graph.Driver != "team" || p.Graph.Problem != "" {
+		t.Fatalf("staged adapter: %+v, %v", p, err)
+	}
+	if q := request(); q.Tree != before || q.Planned || !slices.Contains(q.Files, "web/style.css") || a.git("write-tree") != before {
+		t.Fatalf("staged: %+v", q)
+	}
+	install(t, "trib-graph-other", adapterThat("graph", `{"checks":[{"name":"assets","files":["web/style.css"]}]}`, ""))
+	p, err = a.ImpactWithDriver(t.Context(), "main", nil, "other")
+	if err != nil || p.Graph.Driver != "other" || len(p.Graph.Checks) != 1 || len(p.Graph.Checks[0].Missing) > 0 {
+		t.Fatalf("override: %+v, %v", p, err)
+	}
+	if err := a.CheckAdapter(t.Context(), "graph", "other", "main", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ImpactWithDriver(t.Context(), "main", nil, "../other"); err == nil {
+		t.Fatal("accepted driver path")
+	}
+	for name, answer := range map[string]string{
+		"unmatched": `{"checks":[{"name":"other","files":[]}]}`,
+		"missing":   `{"checks":[{"name":"app"}]}`,
+		"duplicate": `{"checks":[{"name":"app","files":[]},{"name":"app","files":[]}]}`,
+		"outside":   `{"checks":[{"name":"app","files":["../x"]}]}`,
+		"invalid":   `not JSON`,
+		"absent":    "",
+	} {
+		if answer != "" {
+			install(t, "trib-graph-"+name, adapterThat("graph", answer, ""))
 		}
-	}
-	for _, cmd := range []string{"go test -run ./pkg", "go test ./pkg;", "go test ./pkg\ngo test ./dep", "go test ./pkg/$DIR", "go test ./pkg/*.go"} {
-		if got := g.targets("test", cmd); len(got) > 0 {
-			t.Errorf("guessed packages for %q: %v", cmd, got)
+		p, err := a.ImpactWithDriver(t.Context(), "main", nil, name)
+		if err != nil || p.Graph.Problem == "" || len(p.Graph.Checks) > 0 || len(p.Checks) != 4 {
+			t.Errorf("%s should only lose advice: %+v, %v", name, p, err)
 		}
 	}
 }
