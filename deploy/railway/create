@@ -18,7 +18,8 @@ cd "$dir"
 echo "Keeping the Railway project files in $dir"
 npm install --ignore-scripts --no-audit --no-fund --save-exact railway@3.26.0
 railway init --name TRIB --workspace "$workspace" --json
-railway config apply --file railway.ts --yes
+# The SDK looks up the CLI version through _, which sh can leave set to this script.
+env _="$(command -v railway)" railway config apply --file railway.ts --yes
 railway domain --service Host --port 8080
 if [ "${2:-}" = --template ]; then
 	railway templates create --json
