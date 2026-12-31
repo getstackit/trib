@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -317,6 +318,92 @@ func TestPreparedStackMustMatchPreview(t *testing.T) {
 	}
 	if len(a.queued().Requests) != 0 {
 		t.Fatal("queued a stack that changed after preview")
+	}
+}
+
+func TestDriftedPreparationRetainsActualCandidate(t *testing.T) {
+	for _, reused := range []bool{false, true} {
+		t.Run(map[bool]string{true: "reused", false: "new"}[reused], func(t *testing.T) {
+			a, b, plan, _ := preparedStack(t)
+			if err := b.repo.publish(t.Context(), protocol.Workers+"main", asJSON(t, Worker{Updated: time.Now()}), true); err != nil {
+				t.Fatal(err)
+			}
+			preview := adapter.StackPlan{Combines: true, Members: slices.Clone(plan.Members)}
+			plan.Combined.Number = 9
+			plan.Members[0].Number = 5
+			plan.Reused = reused
+			a.plans(preview, plan)
+			if err := a.landStack(StackSubmit); err == nil || !strings.Contains(err.Error(), "differs from the preview") {
+				t.Fatalf("drifted preparation: %v", err)
+			}
+			if len(a.queued().Requests) != 0 {
+				t.Fatal("queued a drifted preparation")
+			}
+			if err := a.landStack(StackSubmit); err == nil || !strings.Contains(err.Error(), "before trying again") {
+				t.Fatalf("retried while cleanup was pending: %v", err)
+			}
+			if !reused {
+				if err := a.landStack(StackAbort); err == nil || !strings.Contains(err.Error(), "#9") {
+					t.Fatalf("cleanup failure should report the actual PR: %v", err)
+				}
+				a.answers("finish", `{"done":true}`)
+			}
+			if err := a.landStack(StackAbort); err != nil || !strings.Contains(a.out.String(), "#9") {
+				t.Fatalf("cleanup: %v\n%s", err, a.out)
+			}
+			want := "plan ready"
+			if !reused {
+				want += " back back"
+			}
+			if a.calls() != want {
+				t.Fatalf("asked %q, want %q", a.calls(), want)
+			}
+			if left := a.git("for-each-ref", "refs/trib/local-stack/"); left != "" {
+				t.Errorf("still remembers %s", left)
+			}
+		})
+	}
+}
+
+func TestAbortPreservesAReusedPullAndOnlyWithdrawsItsOwnRequest(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		t.Run(map[bool]string{true: "existing request", false: "own request"}[existing], func(t *testing.T) {
+			a, b, plan, _ := preparedStack(t)
+			if err := b.repo.publish(t.Context(), protocol.Workers+"main", asJSON(t, Worker{Updated: time.Now()}), true); err != nil {
+				t.Fatal(err)
+			}
+			c := plan.Combined
+			if existing {
+				ref, _, err := b.sync(t.Context(), "main")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := b.handOverStack(t.Context(), ref, "main", "existing request", landingOf(plan)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			plan.Reused = true
+			a.plans(adapter.StackPlan{Combines: true, Members: plan.Members}, plan)
+			if err := a.landStack(StackSubmit); err != nil {
+				t.Fatal(err)
+			}
+			before := a.request(c.Branch)
+			err := a.landStack(StackAbort)
+			request := protocol.RequestPrefix("main") + c.Branch
+			if existing {
+				if err == nil || !strings.Contains(err.Error(), "still queued and may land") {
+					t.Fatalf("abort did not report the still queued request: %v", err)
+				}
+				if before.marker == "" || a.atRemote(request) != string(before.marker) {
+					t.Fatal("abort withdrew someone else's request")
+				}
+			} else if err != nil || a.atRemote(request) != "" {
+				t.Fatalf("abort did not withdraw this clone's request: %v", err)
+			}
+			if a.calls() != "plan ready" {
+				t.Fatalf("called the adapter to withdraw a reused pull request: %q", a.calls())
+			}
+		})
 	}
 }
 

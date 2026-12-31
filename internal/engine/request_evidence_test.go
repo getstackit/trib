@@ -22,7 +22,7 @@ func submitWithProof(t *testing.T, a *fixture) (string, plannedCheck, string) {
 		t.Fatal(err)
 	}
 	proof := trailer("good", checks[0].key, time.Second, thisPlatform)
-	if err := a.publishRequest(t.Context(), "main", marker{head: head, name: "topic", branch: "topic", title: "plain"}, proof+"\n"); err != nil {
+	if _, err := a.publishRequest(t.Context(), "main", marker{head: head, name: "topic", branch: "topic", title: "plain"}, proof+"\n"); err != nil {
 		t.Fatal(err)
 	}
 	return head, checks[0], proof

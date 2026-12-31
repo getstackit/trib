@@ -38,6 +38,10 @@ type StackPlan struct {
 	Combines bool `json:"combines,omitempty"`
 	// Combined is that pull request, once it is there.
 	Combined *StackMember `json:"combined,omitempty"`
+	// Reused says the combined pull request already existed when the tool prepared
+	// the stack. Aborting preserves that pull request and any queue request
+	// from another submission.
+	Reused bool `json:"reused,omitempty"`
 	// Keep is anything that the adapter needs to know later. trib only gives it back.
 	Keep string `json:"keep,omitempty"`
 	// Notes are for whoever runs trib land.
@@ -99,6 +103,9 @@ func (a StackPlan) check() error {
 		seen[m.Branch] = true
 	}
 	if a.Combined == nil {
+		if a.Reused {
+			return errors.New("it says that it reused a combined pull request without naming it")
+		}
 		return nil
 	}
 	if !a.Combines {

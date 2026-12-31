@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/getstackit/trib/adapter"
@@ -39,6 +40,7 @@ type result struct {
 	Base     revision `json:"base"`
 	Message  string   `json:"message"`
 	Warnings []string `json:"warnings"`
+	Reused   bool     `json:"reused"`
 }
 
 // prepare has Stackit make one pull request with the whole stack.
@@ -46,25 +48,48 @@ func prepare(ctx context.Context, req adapter.PrepareRequest) (p adapter.StackPl
 	if req.Number != 0 {
 		return made(ctx, req)
 	}
-	want, how := "planned", "--dry-run"
-	if req.Plan != nil {
-		want, how = "prepared", "--yes"
-	}
-	r, err := stackit(ctx, want, "ship", "--prepare-only", "--branch", req.Branch, how)
+	args := []string{"ship", "--prepare-only", "--branch", req.Branch}
+	dry, err := stackit(ctx, "planned", append(slices.Clone(args), "--dry-run")...)
 	if err != nil {
 		return p, err
 	}
-	if r.Base.Branch != req.Target {
-		return p, fmt.Errorf("would land on %q with Stackit, not on %s", r.Base.Branch, req.Target)
+	if dry.Base.Branch != req.Target {
+		return p, fmt.Errorf("would land on %q with Stackit, not on %s", dry.Base.Branch, req.Target)
 	}
-	p = adapter.StackPlan{Combines: true, Notes: r.Warnings}
+	p = planOf(dry)
+	if req.Plan == nil {
+		return p, nil
+	}
+	if !req.Plan.Combines || !slices.Equal(p.Members, req.Plan.Members) {
+		return p, errors.New("the current Stackit stack differs from the preview. Withdraw the old preview with trib land --stack --abort")
+	}
+	r, err := stackit(ctx, "prepared", append(args, "--yes")...)
+	c := r.Consolidation
+	if err != nil {
+		// On a failed prepare the reported candidate can already belong to
+		// someone else. Report it for inspection without authorizing cleanup.
+		if c.PR > 0 {
+			return p, fmt.Errorf("%w\ninspect Stackit pull request #%d at %s before retrying", err, c.PR, c.SHA)
+		}
+		return p, err
+	}
+	if c.PR <= 0 || c.Branch == "" || c.SHA == "" || r.Base.Branch == "" {
+		return p, errors.New("the Stackit response has no identity for the combined pull request")
+	}
+	// The stack may change between the dry run and publication. Return the
+	// actual preparation so trib can refuse to queue it and retain its identity.
+	p = planOf(r)
+	p.Combined = &adapter.StackMember{Branch: c.Branch, Commit: c.SHA, Into: r.Base.Branch, Number: c.PR, URL: c.URL}
+	p.Reused = r.Reused
+	return p, nil
+}
+
+func planOf(r result) adapter.StackPlan {
+	p := adapter.StackPlan{Combines: true, Notes: r.Warnings}
 	for _, m := range r.Members {
 		p.Members = append(p.Members, adapter.StackMember{Branch: m.Branch, Commit: m.SHA, Into: m.Base, Number: m.PR, URL: fmt.Sprintf("https://%s/pull/%d", r.Repository, m.PR)})
 	}
-	if c := r.Consolidation; req.Plan != nil {
-		p.Combined = &adapter.StackMember{Branch: c.Branch, Commit: c.SHA, Into: req.Target, Number: c.PR, URL: c.URL}
-	}
-	return p, nil
+	return p
 }
 
 // record is what Stackit writes at the end of the commit that it makes. The order of the
@@ -126,6 +151,9 @@ func finish(ctx context.Context, req adapter.FinishRequest) (a adapter.FinishAns
 	}
 	action, want := "finalize", "finalized"
 	if !req.Landed {
+		if req.Plan.Reused {
+			return adapter.FinishAnswer{Done: true, Why: fmt.Sprintf("kept existing combined pull request #%d", c.Number)}, nil
+		}
 		action, want = "abort", "aborted"
 	}
 	r, err := stackit(ctx, want, action, "--pr", fmt.Sprint(c.Number), "--head", c.Commit, "--yes")

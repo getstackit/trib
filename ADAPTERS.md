@@ -128,7 +128,9 @@ Refuse these questions if you can't do that. Each has 5 minutes.
 ```
 
 A tool that makes one more pull request of the whole stack says `"combines": true`, and has it in `combined` once it is there. It may be
-nothing but a clean merge of the top member into a commit of the target. To go on with one from another machine, trib asks with its `number`
+nothing but a clean merge of the top member into a commit of the target. Set `"reused": true` when the combined pull request already
+existed before this preparation, so abort preserves it and any request that came from another submission.
+To go on with one from another machine, trib asks with its `number`
 in place of `branch` and `plan`. Answer with the plan that it was made with, even if it is closed by then.
 
 **With GitHub,** the login has to be able to write pull requests. It is `TRIB_ADAPTER_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or that of

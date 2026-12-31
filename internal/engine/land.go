@@ -70,7 +70,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 		return err
 	}
 	if wait.NoWait {
-		if state.published {
+		if state.published != "" {
 			if err := t.repo.fetchRefs(ctx, fetchArgs(target, protocol.SubmissionRefspecs())); err != nil {
 				return ctx.Err() // it was handed over, and only the answer is missing
 			}
@@ -80,7 +80,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 	ctx, cancel := wait.context(ctx)
 	defer cancel()
 	first := alreadySynced
-	if state.published {
+	if state.published != "" {
 		first = justSubmitted
 	}
 	return t.await(ctx, target, branch, head, wait.Interval, first)
