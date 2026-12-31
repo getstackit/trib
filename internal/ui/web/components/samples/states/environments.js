@@ -33,6 +33,12 @@ export default {
     checking(back(soak, 1, at(1)), at(0), running("soak", 74));
     production.environment.promotions.unshift({ id: "ship", why: "watcher is building", commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
   }),
+  deployRefused: () => snapshot((d, { production, at }) => {
+    production.environment.promotions.unshift(
+      { id: "late", commit: at(1), time: ago(16), ended: ago(15), state: "refused", why: "the request was too old" },
+      { id: "ship", commit: at(0), from: at(5), by: "ann", time: ago(42), accepted: ago(40), started: true, state: "deploying",
+        jobs: [{ name: "Images", state: "running", step: "Publish", started: ago(20) }] });
+  }),
   goingBack: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(8), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
   manyStages: () => busy((d, { fast, soak, staging, production, at }) => {
     const together = (name, checks) => ({ ...staging, name, checks: all(checks) });
