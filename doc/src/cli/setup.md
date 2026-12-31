@@ -2,15 +2,16 @@
 
 ## trib init
 
-Preview the checks TRIB can infer from your project and the files it would add for coding agents.
+Run [`trib init` in a terminal](../setup.md#configure-your-project) for guided setup. Press `q` to cancel.
+To preview project files without answering questions, run
 
 ```sh
 trib init -dry-run
 ```
 
-Use [`trib init -local`](../adopt.md#try-checks-on-your-own) for private checks in this clone.
-Run `trib init` to write missing files. Review [the configuration](../setup.md#configure-your-project) before
-committing it. To choose [mise tasks](../setup.md#projects-using-mise) yourself, use `-mise` or `-split-mise`.
+With redirected input or output, `trib init` writes missing project files without prompting. Use `-interactive=false`
+for the same behavior in a terminal. [`-local`](../adopt.md#try-checks-on-your-own), `-shared` and
+[the mise flags](../setup.md#projects-using-mise) also skip prompts unless you add `-interactive`. A dry run never prompts.
 
 ## trib doctor
 

@@ -19,11 +19,14 @@ go install github.com/getstackit/trib@main
 
 ## Configure your project
 
-Run `trib init` in your repository. It drafts `trib.yaml` from the commands that GitHub Actions runs, or else from mise
-tasks, package scripts, Go, Cargo, Python, .NET or Make. It also adds the [skill for coding agents](agents.md#from-an-agent).
-It leaves existing files alone and commits nothing. Use `-dry-run` to only look.
+Run `trib init` in a terminal. Choose [Just me](adopt.md#try-checks-on-your-own) for private checks, **Project** to
+add `trib.yaml` and the [skill for coding agents](agents.md#from-an-agent), or **Shared workers** to
+[join a running TRIB](add-project.md).
 
-If it finds no checks, write `trib.yaml` yourself:
+Select checks from GitHub Actions, mise, package scripts, Go, Cargo, Python, .NET or Make, or enter a command of your own.
+Review the files before confirming. TRIB keeps existing files and commits nothing.
+
+You can also write `trib.yaml` yourself:
 
 ```yaml
 checks:

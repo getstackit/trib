@@ -70,10 +70,18 @@ var ErrNothing = errors.New("found no checks to start from")
 // that is there, and commits nothing. What the sources find is what the project has to pass
 // today, so it goes by the project's tools only if they find nothing.
 func Init(root string, out io.Writer, sources ...Source) error {
-	return DraftProject(root, out, false, sources...)
+	return Options{}.DraftProject(root, out, sources...)
 }
 
-func (d *Draft) discover(files fs.FS, out io.Writer, name string, sources []Source) error {
+// Options allows the CLI to choose checks after detection and review all
+// the files before the first write. Without prompts, use all detected checks.
+type Options struct {
+	DryRun  bool
+	Choose  func([]Check) ([]Check, error)
+	Confirm func(names []string, yaml []byte) error
+}
+
+func (o Options) discover(d *Draft, files fs.FS, out io.Writer, name string, sources []Source) error {
 	for _, source := range sources {
 		if err := source(files, d); err != nil {
 			return err
@@ -84,6 +92,13 @@ func (d *Draft) discover(files fs.FS, out io.Writer, name string, sources []Sour
 			return err
 		}
 	}
+	if o.Choose != nil {
+		selected, err := o.Choose(d.Checks)
+		if err != nil {
+			return err
+		}
+		d.Checks = selected
+	}
 	if len(d.Checks) == 0 {
 		d.explain(out)
 		return fmt.Errorf("%w: write a %s yourself, such as\n\n%s", ErrNothing, name, example)
@@ -92,7 +107,7 @@ func (d *Draft) discover(files fs.FS, out io.Writer, name string, sources []Sour
 }
 
 // DraftLocal writes only the checks, in the Git directory common to all worktrees.
-func DraftLocal(root, common string, out io.Writer, dry bool, sources ...Source) error {
+func (o Options) DraftLocal(root, common string, out io.Writer, sources ...Source) error {
 	top, err := os.OpenRoot(root)
 	if err != nil {
 		return err
@@ -117,7 +132,7 @@ func DraftLocal(root, common string, out io.Writer, dry bool, sources ...Source)
 		return err
 	} else {
 		var d Draft
-		if err := d.discover(top.FS(), out, path, sources); err != nil {
+		if err := o.discover(&d, top.FS(), out, path, sources); err != nil {
 			return err
 		}
 		data, err := d.file()
@@ -125,9 +140,14 @@ func DraftLocal(root, common string, out io.Writer, dry bool, sources ...Source)
 			return err
 		}
 		d.explain(out)
-		if dry {
+		if o.DryRun {
 			fmt.Fprintf(out, "would create %s\n%s", path, data)
 			return nil
+		}
+		if o.Confirm != nil {
+			if err := o.Confirm([]string{path}, data); err != nil {
+				return err
+			}
 		}
 		if err := create(dir, name, data); err != nil {
 			return err
@@ -138,34 +158,30 @@ func DraftLocal(root, common string, out io.Writer, dry bool, sources ...Source)
 	return nil
 }
 
-// DraftProject previews the files Init would create when dry is true.
-func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error {
+// DraftProject prepares the project configuration and skills for coding agents.
+func (o Options) DraftProject(root string, out io.Writer, sources ...Source) error {
 	top, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
 	defer top.Close()
-	put := func(name string, data []byte) error {
-		if dry {
-			fmt.Fprintf(out, "would create %s\n", name)
-			if name == config.File || name == miseNames[0] {
-				fmt.Fprint(out, string(data))
-			}
-			return nil
-		}
-		return create(top, name, data)
-	}
 	var wrote, notes []string
+	pending := make(map[string][]byte)
+	put := func(name string, data []byte) {
+		wrote = append(wrote, name)
+		pending[name] = data
+	}
+	var own []Check
 	var d Draft
 	if _, err := top.Lstat(config.File); err == nil {
 		fmt.Fprintf(out, "%s is there already, so it stays as it is\n", config.File)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	} else {
-		if err := d.discover(top.FS(), out, config.File, sources); err != nil {
+		if err := o.discover(&d, top.FS(), out, config.File, sources); err != nil {
 			return err
 		}
-		own := slices.Clone(d.Checks)
+		own = slices.Clone(d.Checks)
 		if d.Shared {
 			var more map[string]string
 			more, notes = d.share(top.FS())
@@ -174,29 +190,14 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 					fmt.Fprintf(out, "%s is there already, so it stays as it is\n", name)
 					continue
 				}
-				if err := put(name, []byte(more[name])); err != nil {
-					return err
-				}
-				if !dry {
-					fmt.Fprintf(out, "wrote %s\n", name)
-				}
-				wrote = append(wrote, name)
+				put(name, []byte(more[name]))
 			}
 		}
 		data, err := d.file()
 		if err != nil {
 			return err
 		}
-		if err := put(config.File, data); err != nil {
-			return err
-		}
-		if !dry {
-			fmt.Fprintf(out, "wrote %s with %s:\n", config.File, count(len(d.Checks), "check"))
-		}
-		for _, c := range own {
-			fmt.Fprintf(out, "  %s\n      %s\n", c.Name, FirstLine(c.Run))
-		}
-		wrote = append(wrote, config.File)
+		put(config.File, data)
 	}
 	for _, name := range skillFiles {
 		switch have, err := top.ReadFile(name); {
@@ -206,17 +207,20 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 		case !errors.Is(err, fs.ErrNotExist):
 			return err
 		default:
-			if err := put(name, []byte(skills.Trib)); err != nil {
-				return err
-			}
-			if !dry {
-				fmt.Fprintf(out, "wrote %s, which tells coding agents how to use trib\n", name)
-			}
-			wrote = append(wrote, name)
+			put(name, []byte(skills.Trib))
 		}
 	}
 	d.explain(out)
-	if dry {
+	if o.DryRun {
+		for _, name := range wrote {
+			fmt.Fprintf(out, "would create %s\n", name)
+			if name == config.File || name == miseNames[0] {
+				fmt.Fprint(out, string(pending[name]))
+			}
+		}
+		for _, c := range own {
+			fmt.Fprintf(out, "  %s\n      %s\n", c.Name, FirstLine(c.Run))
+		}
 		if len(notes) > 0 {
 			fmt.Fprintf(out, "\nto look at:\n     %s\n", strings.Join(notes, "\n     "))
 		}
@@ -226,6 +230,27 @@ func DraftProject(root string, out io.Writer, dry bool, sources ...Source) error
 	if len(wrote) == 0 {
 		fmt.Fprintln(out, "\nnothing to do")
 		return nil
+	}
+	if o.Confirm != nil {
+		if err := o.Confirm(wrote, pending[config.File]); err != nil {
+			return err
+		}
+	}
+	for _, name := range wrote {
+		if err := create(top, name, pending[name]); err != nil {
+			return err
+		}
+		switch {
+		case name == config.File:
+			fmt.Fprintf(out, "wrote %s with %s:\n", name, count(len(own), "check"))
+			for _, c := range own {
+				fmt.Fprintf(out, "  %s\n      %s\n", c.Name, FirstLine(c.Run))
+			}
+		case slices.Contains(skillFiles, name):
+			fmt.Fprintf(out, "wrote %s, which tells coding agents how to use trib\n", name)
+		default:
+			fmt.Fprintf(out, "wrote %s\n", name)
+		}
 	}
 	fmt.Fprintf(out, `
 Next:
@@ -329,7 +354,7 @@ func (d *Draft) file() ([]byte, error) {
 	}
 	stage := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{text("name"), text("fast"), text("checks"), names}}
 	stages := text("stages")
-	stages.HeadComment = "Work has to pass the first stage to land. Later stages can have slower checks."
+	stages.HeadComment = "trib check and trib commit run the first stage by default."
 	root := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
 		text("checks"), checks,
 		stages, {Kind: yaml.SequenceNode, Content: []*yaml.Node{stage}},
