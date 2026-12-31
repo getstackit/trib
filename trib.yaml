@@ -192,7 +192,7 @@ hooks:
 # An open pull request asks for a person's approval. Without one, work just lands.
 optional: [adapters.graph]
 adapters:
-  graph: go
+  graph: [go, ui]
   forge: github
   # Published Stackit parents survive rewrites. Other branches use Git ancestry.
   stacks: stackit
