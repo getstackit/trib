@@ -128,7 +128,9 @@ func (t *Trib) ChangeRepair(ctx context.Context, target string, o RepairOptions)
 		if len(t.by.Agents) > 0 && t.by.Agents[0].Session == "" {
 			return Request{}, errors.New("use -by or set TRIB_SESSION to identify the agent doing the repair")
 		}
-		owner = repairOwner(t.by, t.asker(""))
+		who, _ := t.repo.git("var", "GIT_AUTHOR_IDENT")
+		who, _, _ = strings.Cut(who, " <")
+		owner = repairOwner(t.by, who)
 	}
 	if owner == "" || len(owner) > 256 || strings.ContainsAny(owner, "\r\n\x00") {
 		return Request{}, errors.New("give a short owner with -by")
@@ -171,7 +173,7 @@ func (q Request) repairable() bool {
 	return (q.Reason == ReasonCheckFailed || q.Reason == ReasonConflict) && !q.Pull.over() && q.Of == "" && !q.Combines
 }
 
-func (r Repo) saveRepair(ctx context.Context, target string, q *Queue, req Request, claim Repair) error {
+func (r Repo) saveRepair(ctx context.Context, target string, q *Queue, req Request, claim Repair, extra ...git.RefUpdate) error {
 	book := q.repairs
 	// Retain entries even for temporarily held work. Only discard expired
 	// records after the marker has gone.
@@ -180,17 +182,8 @@ func (r Repo) saveRepair(ctx context.Context, target string, q *Queue, req Reque
 			delete(book.Entries, id)
 		}
 	}
-	book.Update = rand.Text()
 	book.Entries[req.id()] = claim
-	data, err := json.Marshal(book)
-	if err != nil {
-		return err
-	}
-	var parents []string
-	if book.head != "" {
-		parents = []string{book.head}
-	}
-	next, err := r.reportCommit(ctx, "Update repair claims", string(data), parents...)
+	update, err := r.repairUpdate(ctx, target, book)
 	if err != nil {
 		return err
 	}
@@ -202,9 +195,38 @@ func (r Repo) saveRepair(ctx context.Context, target string, q *Queue, req Reque
 	if string(refs[marker]) != string(req.id()) {
 		return fmt.Errorf("%w: the request changed", ErrNoRepair)
 	}
-	ref := git.Branch(protocol.RepairBranch(target))
-	if err := r.commands().Push(ctx, remoteName, git.Transaction{git.Update(ref, book.head, next)}); err != nil {
+	if err := r.commands().Push(ctx, remoteName, append(git.Transaction{update}, extra...)); err != nil {
 		return fmt.Errorf("could not confirm claim update, check trib failures before trying again: %w", err)
 	}
+	// A successful lease only covers the claims. Recheck the handover
+	// after publication, including the tip if launching a repair agent.
+	branch := git.Branch(req.work())
+	refs, err = r.commands().RemoteRefs(ctx, remoteName, marker, branch, update.Ref)
+	if err != nil {
+		return err
+	}
+	if string(refs[marker]) != string(req.id()) || string(refs[update.Ref]) != update.Target() || len(extra) > 0 && string(refs[branch]) != req.SHA {
+		return fmt.Errorf("%s changed while claiming it, check trib failures", req.Branch)
+	}
+	if !claim.Available && !time.Now().Before(claim.Until) {
+		return fmt.Errorf("%w: the claim already expired", ErrNoRepair)
+	}
 	return nil
+}
+
+func (r Repo) repairUpdate(ctx context.Context, target string, book *repairBook) (git.RefUpdate, error) {
+	book.Update = rand.Text()
+	data, err := json.Marshal(book)
+	if err != nil {
+		return git.RefUpdate{}, err
+	}
+	var parents []string
+	if book.head != "" {
+		parents = []string{book.head}
+	}
+	next, err := r.reportCommit(ctx, "Update repair claims", string(data), parents...)
+	if err != nil {
+		return git.RefUpdate{}, err
+	}
+	return git.Update(git.Branch(protocol.RepairBranch(target)), book.head, next), nil
 }

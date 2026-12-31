@@ -146,6 +146,12 @@ var commands = []command{
       -why "reason"                      show this with it
       -undo                              let it wait its turn again
 `, prioritizeCommand},
+	{"fix", `  trib fix [-ref main] name              send one available repair to trib-fix-name
+      -dry-run                           show what would be sent without claiming it
+      -watch                             keep looking for repairs
+      -every 1m                          how often to look with -watch
+      -limit 2                           most dispatches per branch in 24h
+`, fixCommand},
 	{"failures", `  trib failures [-ref main] [-json]      show handed-back work and who has it
 `, repairCommand},
 	{"claim", `  trib claim [-ref main] [-json] branch  take or renew a repair
