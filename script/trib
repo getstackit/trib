@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cache the launcher independently of the CLI it selects, even with a broken checkout.
 set -eu
-src=$(dirname "$0")/../internal/tools/launcher/main.go
+src=$(dirname "$0")/internal/launcher/main.go
 base=${XDG_CACHE_HOME:-"$HOME/.cache"}
 case $base in /*) ;; *) base=$HOME/.cache ;; esac
 key=$(git hash-object --no-filters "$src")

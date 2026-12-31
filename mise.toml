@@ -126,7 +126,7 @@ run = "npm ci && node build.mjs"
 
 [tasks."test:scripts"]
 description = "Test the repository scripts"
-run = "go test ./internal/tools/... && python3 -B -m unittest discover -s script -p 'test_*.py'"
+run = "go test ./script/internal/... && python3 -B -m unittest discover -s script -p 'test_*.py'"
 
 [tasks.check]
 description = "Check formatting, vet, lint, verify contracts and run the Go tests"
