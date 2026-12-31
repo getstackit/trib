@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -11,7 +10,8 @@ import (
 
 // GraphAdvice never contributes to planning or evidence.
 type GraphAdvice struct {
-	Driver  string       `json:"driver"`
+	Driver  string       `json:"driver,omitempty"`
+	Drivers []string     `json:"drivers,omitempty"`
 	Checks  []GraphCheck `json:"checks,omitempty"`
 	Problem string       `json:"problem,omitempty"`
 }
@@ -35,41 +35,27 @@ func graphRequest(config *Config, tree string, files []string, planned bool) ada
 	return q
 }
 
-func (r Repo) queryGraph(ctx context.Context, driver string, q adapter.GraphRequest) (adapter.GraphAnswer, error) {
-	var answer adapter.GraphAnswer
-	err := r.askAdapter(ctx, "trib-graph-"+driver, q, &answer)
-	return answer, err
-}
-
-func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config, tree, driver string) *GraphAdvice {
-	if driver == "" {
+func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config, tree string, drivers []string) *GraphAdvice {
+	if len(drivers) == 0 {
 		return &GraphAdvice{Problem: "no graph driver configured, set adapters.graph or use -graph-driver"}
 	}
-	problem := func(err error) *GraphAdvice { return &GraphAdvice{Driver: driver, Problem: err.Error()} }
+	advice := &GraphAdvice{Drivers: drivers}
+	if len(drivers) == 1 {
+		advice.Driver = drivers[0]
+	}
 	source := tree
 	if p.Planned {
 		// The preview tree contains synthetic blobs for the proposed edits.
 		var err error
 		source, err = t.repo.tree(p.Base)
 		if err != nil {
-			return problem(err)
+			advice.Problem = err.Error()
+			return advice
 		}
 	}
 	q := graphRequest(config, source, p.Files, p.Planned)
-	answer, err := t.repo.queryGraph(ctx, driver, q)
-	if err != nil {
-		return problem(err)
-	}
-	byName := map[string]adapter.GraphInputs{}
-	for _, c := range answer.Checks {
-		if !slices.Contains(config.Stages[0].Checks, c.Name) {
-			return problem(fmt.Errorf("graph driver returned unknown check %q", c.Name))
-		}
-		byName[c.Name] = c
-	}
-	edges := graphEdges{}
-	edges.add(answer.Nodes)
-	advice := &GraphAdvice{Driver: driver}
+	byName, edges, problem := t.repo.dependencyGraph(ctx, drivers, q)
+	advice.Problem = problem
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
 	// Compare with the actual checkout, including excludes, ignores and mise.
@@ -129,7 +115,7 @@ func (t *Trib) graphAdvice(ctx context.Context, p *ImpactPreview, config *Config
 			item.Outside = p.Files
 		}
 	}
-	if len(advice.Checks) == 0 {
+	if len(advice.Checks) == 0 && advice.Problem == "" {
 		advice.Problem = "the graph driver reported no checks for this stage"
 	}
 	return advice

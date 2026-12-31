@@ -131,13 +131,18 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 
 func writeGraph(w io.Writer, g *engine.GraphAdvice) {
 	title := "Dependency graph"
-	if g.Driver != "" {
+	if len(g.Drivers) > 0 {
+		title += " from " + strings.Join(g.Drivers, ", ")
+	} else if g.Driver != "" {
 		title += " from " + g.Driver
 	}
 	fmt.Fprintf(w, "\n%s (advice only, checks unchanged)\n", title)
 	if g.Problem != "" {
 		fmt.Fprintln(w, g.Problem)
-		return
+		if len(g.Checks) == 0 {
+			return
+		}
+		fmt.Fprintln(w, "Partial graph. Check missing inputs before drawing conclusions.")
 	}
 	for _, c := range g.Checks {
 		fmt.Fprintf(w, "  %s  %s\n", c.Name, strings.Join(c.Packages, " "))

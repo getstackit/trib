@@ -30,7 +30,7 @@ type Config struct {
 	Ignore []string `yaml:"ignore"`
 	// Adapters connect trib to a project's other tools. Without them it uses only git.
 	Adapters struct {
-		Graph  string `yaml:"graph"`  // trib-graph-<name>, only for impact
+		Graph  Names  `yaml:"graph"`  // trib-graph-<name>, only for impact
 		Stacks string `yaml:"stacks"` // the name in trib-stacks-<name>
 		Forge  string `yaml:"forge"`  // the name in trib-forge-<name>
 		Merge  string `yaml:"merge"`  // the name in trib-merge-<name>
@@ -128,6 +128,16 @@ var validName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 // ValidName says whether something can be the name of an adapter.
 func ValidName(name string) bool { return validName.MatchString(name) }
 
+// ValidateGraphDrivers applies the same rules to the CLI and the project.
+func ValidateGraphDrivers(drivers []string) error {
+	for i, name := range drivers {
+		if !ValidName(name) || slices.Contains(drivers[:i], name) {
+			return fmt.Errorf("invalid or repeated graph driver name %q", name)
+		}
+	}
+	return nil
+}
+
 // Parse decodes and validates a trib.yaml file.
 func Parse(data []byte) (*Config, error) {
 	return parse(data, false)
@@ -205,10 +215,13 @@ func (c *Config) validate() error {
 			return fmt.Errorf("check %q %w", name, err)
 		}
 	}
-	for _, a := range [][2]string{{"stacks", c.Adapters.Stacks}, {"the forge", c.Adapters.Forge}, {"merging", c.Adapters.Merge}, {"graphs", c.Adapters.Graph}} {
+	for _, a := range [][2]string{{"stacks", c.Adapters.Stacks}, {"the forge", c.Adapters.Forge}, {"merging", c.Adapters.Merge}} {
 		if a[1] != "" && !validName.MatchString(a[1]) {
 			return fmt.Errorf("the adapter for %s must be a name of lowercase letters, digits, - or _, not %q", a[0], a[1])
 		}
+	}
+	if err := ValidateGraphDrivers(c.Adapters.Graph); err != nil {
+		return err
 	}
 	if c.Dials.TimeToLand < 0 {
 		return fmt.Errorf("dials: time-to-land must be how long landing normally takes at most, such as 10m, not %v", c.Dials.TimeToLand)

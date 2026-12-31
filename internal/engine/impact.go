@@ -41,23 +41,24 @@ type ImpactCheck struct {
 // Impact uses the same input selection, evidence and doubt rules as commit.
 // Nothing runs and the watcher may still need checks on the eventual merge.
 func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
-	return t.impact(ctx, branch, paths, false, "")
+	return t.impact(ctx, branch, paths, false, nil)
 }
 
 // ImpactWithGraph adds advice without changing check or evidence selection.
 func (t *Trib) ImpactWithGraph(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
-	return t.impact(ctx, branch, paths, true, "")
+	return t.impact(ctx, branch, paths, true, nil)
 }
 
-// ImpactWithDriver lets the caller try a driver before adopting it on the target.
+// ImpactWithDriver lets the caller try a comma-separated list of drivers before adopting it on the target.
 func (t *Trib) ImpactWithDriver(ctx context.Context, branch string, paths []string, driver string) (*ImpactPreview, error) {
-	if !config.ValidName(driver) {
-		return nil, fmt.Errorf("invalid graph driver name %q", driver)
+	drivers := strings.Split(driver, ",")
+	if err := config.ValidateGraphDrivers(drivers); err != nil {
+		return nil, err
 	}
-	return t.impact(ctx, branch, paths, true, driver)
+	return t.impact(ctx, branch, paths, true, drivers)
 }
 
-func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph bool, driver string) (*ImpactPreview, error) {
+func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph bool, drivers []string) (*ImpactPreview, error) {
 	s, err := t.Snapshot(ctx, branch)
 	if err != nil {
 		return nil, err
@@ -159,10 +160,10 @@ func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph 
 	}
 	if graph {
 		// A staged change may describe tasks, but cannot select an executable.
-		if driver == "" {
-			driver = rules.Adapters.Graph
+		if len(drivers) == 0 {
+			drivers = rules.Adapters.Graph
 		}
-		p.Graph = task.graphAdvice(ctx, p, settings, after, driver)
+		p.Graph = task.graphAdvice(ctx, p, settings, after, drivers)
 	}
 	return p, ctx.Err()
 }

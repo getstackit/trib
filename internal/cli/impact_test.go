@@ -55,3 +55,15 @@ func TestWriteImpactGraph(t *testing.T) {
 		}
 	}
 }
+
+func TestWritePartialGraph(t *testing.T) {
+	var out strings.Builder
+	writeGraph(&out, &engine.GraphAdvice{Drivers: []string{"go", "schema"}, Problem: "schema unavailable", Checks: []engine.GraphCheck{
+		{Name: "compile", Missing: []string{"lib/client.go"}},
+	}})
+	for _, want := range []string{"from go, schema", "schema unavailable", "Partial graph", "lib/client.go"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s in %s", want, out.String())
+		}
+	}
+}

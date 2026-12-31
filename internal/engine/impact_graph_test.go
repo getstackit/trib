@@ -225,3 +225,72 @@ echo '{"checks":[{"name":"web","files":["app"],"source_patterns":["app"]},{"name
 		}
 	}
 }
+
+func TestImpactAcrossGraphDrivers(t *testing.T) {
+	a := newFixture(t)
+	a.write("trib.yaml", `adapters: {graph: [backend, frontend, schema]}
+checks:
+  server: {run: make server, files: [gen]}
+  ui: {run: make ui, files: [gen]}
+  both: make all
+stages: [{name: fast, checks: [server, ui, both]}]
+`)
+	for _, file := range []string{"gen/user.go", "gen/user.ts", "schema/user.proto", "schema/base.proto", "other", "tool"} {
+		a.write(file, "base")
+	}
+	a.git("commit", "-qm", "base")
+	a, _ = shareFixture(t, a)
+	install(t, "trib-graph-backend", adapterThat("graph", `{"checks":[
+ {"name":"server","files":["gen/user.go"]},
+ {"name":"both","files":["gen/user.go"],"covers_changes":true,"source_patterns":["gen/*.go"]}
+]}`, ""))
+	install(t, "trib-graph-frontend", adapterThat("graph", `{
+ "checks":[{"name":"ui","files":["gen/user.ts"]},{"name":"both","files":["gen/user.ts"],"covers_changes":true}],
+ "nodes":[{"path":"gen/user.ts","depends_on":["tool"]}]
+}`, ""))
+	install(t, "trib-graph-schema", adapterThat("graph", `{
+ "checks":[{"name":"both","files":[],"covers_changes":true}],
+ "nodes":[{"path":"gen/user.ts","depends_on":["schema/user.proto"]},
+          {"path":"gen/user.go","depends_on":["schema/user.proto"]},
+          {"path":"schema/user.proto","depends_on":["schema/base.proto"]}]
+}`, ""))
+	preview := func(path, drivers string) *GraphAdvice {
+		t.Helper()
+		var p *ImpactPreview
+		var err error
+		if drivers == "" {
+			p, err = a.ImpactWithGraph(t.Context(), "main", []string{path})
+		} else {
+			p, err = a.ImpactWithDriver(t.Context(), "main", []string{path}, drivers)
+		}
+		if err != nil || len(p.Graph.Checks) != 3 {
+			t.Fatalf("preview: %+v, %v", p, err)
+		}
+		return p.Graph
+	}
+	g := preview("schema/base.proto", "")
+	if g.Problem != "" || !slices.Equal(g.Drivers, []string{"backend", "frontend", "schema"}) ||
+		!slices.Equal(g.Checks[0].Missing, []string{"schema/base.proto", "schema/user.proto"}) ||
+		!slices.Equal(g.Checks[1].Missing, []string{"schema/base.proto", "schema/user.proto", "tool"}) ||
+		!slices.Equal(g.Checks[2].Transitive, g.Checks[1].Missing) || len(g.Checks[2].SourcePatterns) > 0 || len(g.Checks[2].Outside) > 0 {
+		t.Fatalf("failed to compose dependencies: %+v", g)
+	}
+	if h := preview("schema/base.proto", "schema,frontend,backend"); !reflect.DeepEqual(h.Checks, g.Checks) {
+		t.Fatalf("driver order changed dependencies: %+v", h)
+	}
+	if h := preview("other", ""); !slices.Equal(h.Checks[2].Outside, []string{"other"}) {
+		t.Fatalf("full coverage: %+v", h)
+	}
+	install(t, "trib-graph-onlyedges", adapterThat("graph", `{"checks":[],"nodes":[{"path":"gen/user.go","depends_on":["tool"]}]}`, ""))
+	if h := preview("other", "frontend,backend,onlyedges"); len(h.Checks[2].Outside) > 0 || !slices.Equal(h.Checks[0].Missing, []string{"tool"}) {
+		t.Fatalf("driver supplying only nodes: %+v", h)
+	}
+	if h := preview("other", "frontend,backend,schema,missing"); len(h.Checks[2].Outside) > 0 || !strings.Contains(h.Problem, "missing") || !slices.Equal(h.Checks[0].Missing, g.Checks[0].Missing) {
+		t.Fatalf("unavailable driver: %+v", h)
+	}
+	for _, bad := range []string{"backend,backend", "frontend,../bad", "backend,"} {
+		if _, err := a.ImpactWithDriver(t.Context(), "main", nil, bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
