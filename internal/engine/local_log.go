@@ -7,26 +7,53 @@ import (
 	"time"
 )
 
-// Match only the exact log requests we can answer. The answer cache
-// checks plainHistory for these formats, even on a hit.
-func localLogFormat(args []string) bool {
-	if len(args) >= 5 && len(args) <= 4+shortWalk && args[0] == "--topo-order" {
-		return strings.HasPrefix(args[3], "^") && (args[1] == "--boundary" && args[2] == workFormat ||
-			args[1] == "-z" && args[2] == mendFormat)
+type logQuery uint8
+
+const (
+	logOther logQuery = iota
+	logMessage
+	logPasses
+	logCleanup
+	logHistory
+	logStack
+	logMends
+	logRecent
+)
+
+// Both the cache and the direct reader must recognize exactly the same queries.
+func classifyLog(args []string) logQuery {
+	if len(args) >= 5 && len(args) <= 4+shortWalk && args[0] == "--topo-order" && strings.HasPrefix(args[3], "^") {
+		switch {
+		case args[1] == "--boundary" && args[2] == workFormat:
+			return logStack
+		case args[1] == "-z" && args[2] == mendFormat:
+			return logMends
+		}
 	}
 	switch len(args) {
 	case 3:
-		return args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]) || args[0] == "-1" && args[1] == "--format=%B" ||
-			args[0] == "--first-parent" && (args[1] == "--format=%s" || args[1] == cleanupFormat)
+		switch {
+		case args[1] == pastFormat && slices.Equal(args, recent(args[2])[1:]):
+			return logRecent
+		case args[0] == "-1" && args[1] == "--format=%B":
+			return logMessage
+		case args[0] == "--first-parent" && args[1] == "--format=%s":
+			return logPasses
+		case args[0] == "--first-parent" && args[1] == cleanupFormat:
+			return logCleanup
+		}
 	case 6:
-		return args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
-			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat
+		if args[0] == "--first-parent" && strings.HasPrefix(args[1], "--skip=") &&
+			strings.HasPrefix(args[2], "--max-count=") && args[3] == "-z" && args[4] == historyFormat {
+			return logHistory
+		}
 	}
-	return false
+	return logOther
 }
 
 func (r Repo) localLog(args []string) (string, bool) {
-	if !localLogFormat(args) {
+	query := classifyLog(args)
+	if len(args) == 0 {
 		return "", false
 	}
 	id := args[len(args)-1]
@@ -38,20 +65,18 @@ func (r Repo) localLog(args []string) (string, bool) {
 	if !isID(id) {
 		return "", false
 	}
-	switch args[0] {
-	case "-1":
+	switch query {
+	case logMessage:
 		c, ok := r.localCommit(id)
 		return strings.TrimRight(c.message, "\n"), ok
-	case "--first-parent":
-		if len(args) == 6 {
-			return r.shortHistory(id, args[1], args[2])
-		}
-		if args[1] == cleanupFormat {
-			// Cleanup needs the entire line. Never return a partial walk.
-			return r.firstParents(id, 0, shortWalk+1, true)
-		}
+	case logHistory:
+		return r.shortHistory(id, args[1], args[2])
+	case logCleanup:
+		// Cleanup needs the entire line. Never return a partial walk.
+		return r.firstParents(id, 0, shortWalk+1, true)
+	case logPasses:
 		return r.passSubjects(id)
-	case "--topo-order":
+	case logStack, logMends:
 		base := args[3][1:]
 		if strings.HasPrefix(base, "refs/") {
 			_, base = r.resolve(base)
@@ -60,10 +85,13 @@ func (r Repo) localLog(args []string) (string, bool) {
 		if len(tips) == 1 {
 			tips = []string{id}
 		}
-		return r.stackLog(base, tips, args[1] == "--boundary")
-	default:
+		return r.stackLog(base, tips, query == logStack)
+	case logRecent:
 		return r.recentObjects(id)
+	case logOther:
+		return "", false
 	}
+	return "", false
 }
 
 // Pass records contain just the displaced tag's commit ID. Extend the

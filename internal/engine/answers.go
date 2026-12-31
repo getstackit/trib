@@ -209,14 +209,21 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if !found {
 		return "", false
 	}
-	if command == "rev-parse" || command == "cat-file" || command == "log" && localLogFormat(args) {
-		// Replacements can change the tree or its contents without
-		// moving the named commit. Leave these repositories to Git.
-		if command == "log" && args[0] == "--first-parent" && (args[1] == cleanupFormat || len(args) == 6) {
+	// Replacements can change the tree or its contents without moving the named commit.
+	if command == "rev-parse" || command == "cat-file" {
+		return said.String(), r.plainHistory()
+	}
+	if command == "log" {
+		switch classifyLog(args) {
+		case logCleanup, logHistory:
+			// These queries interpret trailers using the repository's configuration.
 			config, ok := r.shared("config")
 			return said.String() + "\x00" + config, ok && r.plainHistory()
+		case logOther:
+			// Ordinary Git history depends on the shallow boundary below.
+		case logMessage, logPasses, logStack, logMends, logRecent:
+			return said.String(), r.plainHistory()
 		}
-		return said.String(), r.plainHistory()
 	}
 	// This says where a history ends that wasn't fetched in full, and that can change.
 	shallow, ok := r.shared("shallow")
