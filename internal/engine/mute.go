@@ -41,6 +41,12 @@ const (
 	mostMutes = 50
 )
 
+// TestID identifies one test. An empty group identifies an ungrouped test.
+type TestID struct{ Check, Group, Name string }
+
+func (m Mute) ID() TestID     { return TestID{m.Check, m.Group, m.Name} }
+func (n TestNews) ID() TestID { return TestID{n.Check, n.Group, n.Name} }
+
 // Mute is a test whose failures don't count.
 type Mute struct {
 	Check string    `json:"check"`
@@ -242,6 +248,7 @@ type MuteOptions struct {
 	Check   string // empty for all that have the test
 	Group   string // the same
 	By, Why string
+	exact   bool      // page selections always name one test
 	Time    time.Time // when somebody decided it; now if zero
 }
 
@@ -258,7 +265,7 @@ func (t *Trib) Mute(ctx context.Context, target string, opts MuteOptions) error 
 		now := cmp.Or(opts.Time, time.Now()).UTC().Truncate(time.Second)
 		for _, m := range found {
 			m.By, m.Why, m.Time, m.Until = t.asker(opts.By), opts.Why, now, now.Add(muteTime)
-			all = append(slices.DeleteFunc(all, func(o Mute) bool { return o.Check == m.Check && o.Group == m.Group && o.Name == m.Name }), m)
+			all = append(slices.DeleteFunc(all, func(o Mute) bool { return o.ID() == m.ID() }), m)
 			fmt.Fprintf(t.out, "muting %s in %s until %s; it still runs, and trib tests shows how it does\n", m.Name, m.Check, m.Until.Local().Format("Mon 2 Jan 15:04"))
 		}
 		if len(all) > mostMutes {
@@ -270,6 +277,9 @@ func (t *Trib) Mute(ctx context.Context, target string, opts MuteOptions) error 
 
 // about says whether a test is in the check and the group that somebody named, if they did.
 func (o MuteOptions) about(m Mute) bool {
+	if o.exact {
+		return m.ID() == (TestID{o.Check, o.Group, o.Test})
+	}
 	return (o.Check == "" || o.Check == m.Check) && (o.Group == "" || o.Group == m.Group)
 }
 

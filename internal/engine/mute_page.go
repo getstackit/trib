@@ -18,14 +18,20 @@ type MuteAsk struct {
 	Time  time.Time `json:"time"` // in whole seconds, as the mutes have it
 }
 
+func (a MuteAsk) ID() TestID { return TestID{a.Check, a.Group, a.Name} }
+
+func (a MuteAsk) options() MuteOptions {
+	return MuteOptions{Test: a.Name, Check: a.Check, Group: a.Group, By: a.By, Why: a.Why, Time: a.Time, exact: true}
+}
+
 // About says whether it is about the same test as another.
 func (a MuteAsk) About(o MuteAsk) bool {
-	return a.Check == o.Check && a.Group == o.Group && a.Name == o.Name
+	return a.ID() == o.ID()
 }
 
 // Settled says whether the mutes are as it asks, or were changed after it.
 func (a MuteAsk) Settled(all []Mute) bool {
-	i := slices.IndexFunc(all, func(m Mute) bool { return a.About(MuteAsk{Check: m.Check, Group: m.Group, Name: m.Name}) })
+	i := slices.IndexFunc(all, func(m Mute) bool { return a.ID() == m.ID() })
 	if i < 0 {
 		return a.Off
 	}
@@ -66,7 +72,7 @@ func (m *muter) round(ctx context.Context) error {
 			continue
 		}
 		if !a.Settled(m.mutes.now(m.repo)) {
-			opts := MuteOptions{Test: a.Name, Check: a.Check, Group: a.Group, By: a.By, Why: a.Why, Time: a.Time}
+			opts := a.options()
 			change := m.Mute
 			if a.Off {
 				change = m.Unmute
