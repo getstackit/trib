@@ -533,7 +533,7 @@ func TestRefusalDuringDeployment(t *testing.T) {
 			if rep.answer(id).State != PromotionStateRefused || rep.answer(original.ID).State != PromotionStateDeploying {
 				t.Fatalf("after refusal: %+v", rep.Past)
 			}
-			if busy, err := p.deploying("production"); err != nil || !busy {
+			if _, busy, err := p.promoting("production"); err != nil || !busy {
 				t.Errorf("hotfixes should still wait after the refusal, busy %t, error %v", busy, err)
 			}
 			want := PromotionStateDone
@@ -549,7 +549,7 @@ func TestRefusalDuringDeployment(t *testing.T) {
 			if replace && (rep.Past[0].State != PromotionStateDone || !strings.Contains(rep.answer(original.ID).Why, "instead")) {
 				t.Errorf("replacement: %+v", rep.Past)
 			}
-			if busy, err := p.deploying("production"); err != nil || busy {
+			if _, busy, err := p.promoting("production"); err != nil || busy {
 				t.Errorf("hotfixes should be free to land now, busy %t, error %v", busy, err)
 			}
 			if !p.changedSince(Stage{Name: "production", Deploy: []string{"test"}}, original.Accepted) {

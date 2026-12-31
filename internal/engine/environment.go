@@ -77,6 +77,11 @@ func (t *Trib) observe(ctx context.Context, ref string, stage Stage, shared bool
 	if err != nil || !known {
 		return fmt.Errorf("%s is running %s, which isn't on %s", stage.Name, short(commit), strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/"), "refs/heads/"))
 	}
+	return t.nowRuns(ctx, stage, commit, shared)
+}
+
+// nowRuns moves an environment's tag to a commit that was seen running there.
+func (t *Trib) nowRuns(ctx context.Context, stage Stage, commit string, shared bool) error {
 	defer t.repo.lockRefs()()
 	tag := stage.EnvironmentTag()
 	raw, was, err := t.repo.tag(tag)

@@ -16,9 +16,10 @@ func (l *lander) push(ctx context.Context, head, commit string, work ...Request)
 	if ok, err := l.recheck(ctx, head, work); !ok || err != nil {
 		return !ok, err
 	}
+	var on *PromotionReport // what a hotfix relies on
 	if l.hotfix != "" {
-		if moved, err := l.movedOn(ctx, head); moved || err != nil {
-			return moved, err
+		if on, err = l.standsOn(ctx, head); on == nil || err != nil {
+			return err == nil, err
 		}
 	}
 	data, err := json.Marshal(l.report.afterLanding(work))
@@ -32,15 +33,30 @@ func (l *lander) push(ctx context.Context, head, commit string, work ...Request)
 	// The work can have commits that someone pushed to the branch meanwhile. Git would take
 	// that for a fast-forward, but then the branch's first parents would pass those by.
 	old := head
-	if l.hotfix != "" {
+	var also []Event
+	if on != nil {
 		if old, err = l.repo.ref(l.repo.at(l.branch)); err != nil {
 			return false, err
 		}
+		// No promotion can be accepted between that check and this push.
+		on.Hotfix = commit
+		claim, err := json.Marshal(on)
+		if err != nil {
+			return false, err
+		}
+		also = append(also, promotionEvent(l.hotfix, claim, &reportLease{old: on.revision}))
 	}
 	tx := git.Transaction{git.Update(git.Branch(l.branch), old, commit)}
 	report := string(data)
-	if err := l.share(ctx, report, append(tx, deletes...), !landsOnly(work)); err != nil {
-		if moved, err := l.recoverPush(ctx, head, commit, report, err); moved || err != nil {
+	if err := l.share(ctx, report, append(tx, deletes...), !landsOnly(work), also...); err != nil {
+		moved, err := l.recoverPush(ctx, head, commit, report, err)
+		if err != nil && on != nil {
+			// The report was fetched again by now. If it changed, the hotfix has another go.
+			if now, readErr := l.repo.promotions(l.hotfix); readErr == nil && now.revision != on.revision {
+				return true, nil
+			}
+		}
+		if moved || err != nil {
 			return moved, err
 		}
 	}

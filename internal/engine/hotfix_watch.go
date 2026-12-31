@@ -140,8 +140,12 @@ func (h *hotfixer) tend(ctx context.Context, config *Config, ref string, stage S
 		return false, nil
 	}
 	// Whatever is being deployed now is what the next one has to go on top of.
-	if deploying, err := h.deploying(stage.Name); err != nil || deploying {
+	if _, busy, err := h.promoting(stage.Name); err != nil || busy {
 		return false, err
+	}
+	// Landing one says so in the promotions, which a newer watcher may speak for by now.
+	if h.events.takenOver(promotionPart(stage.Name)) {
+		return false, nil
 	}
 	head := tip
 	if head == "" {
@@ -161,17 +165,16 @@ func (h *hotfixer) tend(ctx context.Context, config *Config, ref string, stage S
 
 // Hotfixes wait for the active deployment even when a newer request was
 // refused. A fresh request also gets a chance to be accepted first.
-func (t *Trib) deploying(stage string) (bool, error) {
+func (t *Trib) promoting(stage string) (rep PromotionReport, busy bool, err error) {
 	id, asked, err := t.asked(stage)
 	if err != nil {
-		return false, err
+		return rep, false, err
 	}
-	rep, err := t.repo.promotions(stage)
-	if err != nil {
-		return false, err
+	if rep, err = t.repo.promotions(stage); err != nil {
+		return rep, false, err
 	}
 	pending := id != "" && rep.answer(id).ID == "" && time.Since(asked.Time) < AskFresh
-	return rep.active() != nil || pending, nil
+	return rep, rep.active() != nil || pending, nil
 }
 
 // advancesHotfix keeps the branch when deployment moves forward along
@@ -325,24 +328,30 @@ func (s *stageHotfixes) checkAnswers(rules hotfixRules, q *Request) (why string,
 	return "", nil
 }
 
-// movedOn says whether the environment changed since a hotfix was put on top of what runs
-// there, or is about to.
-func (l *lander) movedOn(ctx context.Context, head string) (bool, error) {
+// standsOn returns the promotions as they are while a hotfix can still land on top of head,
+// or nil once the environment has changed since, or is about to.
+func (l *lander) standsOn(ctx context.Context, head string) (*PromotionReport, error) {
 	if err := l.repo.fetch(ctx, strings.TrimPrefix(l.main, remoteBranchRef(""))); err != nil {
-		return false, err
+		return nil, err
+	}
+	// Read the promotions first. The tag moves before one of them ends, so whoever sees no
+	// active one here also sees what the last one put there.
+	rep, busy, err := l.promoting(l.hotfix)
+	if err != nil || busy {
+		return nil, err
 	}
 	now, err := l.repo.newest(l.branch)
 	if err != nil || now != head {
-		return err == nil, err
+		return nil, err
 	}
 	_, running, err := l.repo.tag(Stage{Name: l.hotfix}.EnvironmentTag())
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if on, err := l.repo.contains(head, running); err != nil || !on {
-		return err == nil, err
+		return nil, err
 	}
-	return l.deploying(l.hotfix)
+	return &rep, nil
 }
 
 // retryHotfix lets a hotfix that was handed back have another go, once the branch has changed
