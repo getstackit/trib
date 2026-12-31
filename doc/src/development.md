@@ -96,8 +96,9 @@ restart the watcher immediately after the second repair or after restoring work.
 Run `script/formal --trace`. Add `Quarantine`, `Deployment` or `Rollout` for one protocol, `--seed 3` for one
 two-client landing run or `--stage nightly` for 16 landing, four deployment and four quarantine seeds.
 Find the failing `index` and `cursor` in the observations.
-`script/formal --counterexamples` replays three Disproof mutations in Go.
-Supported fast Disproof failures print a standalone `go test` command.
+
+Run `script/formal --counterexamples` to replay TLC schedules in Go. Add `Quarantine` or `Disproof` to isolate a
+model. Copy the printed `go test` command to rerun a failure without TLC. Soak runs both directions automatically.
 
 When changing a protocol or fixing a race, [choose a model and update its checks](formal.md).
 That page lists the bounds and assumptions for each model.

@@ -56,7 +56,7 @@ def run(tlc, model, stage, case, quiet=False):
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(ROOT / f"{model}.tla", tmp)
         Path(tmp, f"{model}.cfg").write_text(config)
-        if model == "Disproof" and stage == "fast":
+        if model in REPLAYS and stage == "fast":
             tlc = [*tlc, "-dumpTrace", "json", "error.json"]
         return check(tlc, tmp, model, expected, quiet=quiet)
 
@@ -79,15 +79,16 @@ def check(tlc, tmp, model, expected=None, quiet=False):
     print(f"{time.monotonic() - start:.2f}s", flush=True)
     schedule = None
     trace = Path(tmp, "error.json")
-    if model == "Disproof" and result.returncode == 12 and trace.exists():
-        for invariant, fault in (("Recorded", "snapshot"), ("Refreshed", "cache"), ("Survives", "progress")):
+    if model in REPLAYS and result.returncode == 12 and trace.exists():
+        for fault, invariant in mutations(model):
             if f"Invariant {invariant} is violated." in out:
                 try:
-                    schedule = disproof_case(json.loads(trace.read_text()), invariant, fault)
-                except ValueError as error:
-                    sys.exit(f"Cannot replay Disproof in Go: {error}")
+                    edges = linear_edges(json.loads(trace.read_text()))
+                    schedule = REPLAYS[model](edges, invariant, fault)
+                except (KeyError, TypeError, ValueError) as error:
+                    sys.exit(f"Cannot replay {model} in Go: {error}")
                 if not quiet or not ok:
-                    replay_command([schedule])
+                    replay_command(model, [schedule])
     if not ok:
         sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
     return schedule
@@ -214,17 +215,28 @@ def check_reuse(tlc, tmp, traces, requests):
         check_rows(tlc, tmp, "Reuse", [corrupted], field)
 
 
-def disproof_case(result, invariant, fault):
-    """Project TLC's action graph onto the two-clone fixture."""
+def mutations(model):
+    return [line.split() for line in (ROOT / f"{model}.mutations").read_text().splitlines()]
+
+
+def linear_edges(result):
     edges = sorted(result["counterexample"]["action"], key=lambda edge: edge[0][0])
+    if not edges:
+        raise ValueError("empty counterexample")
+    for i, (before, _, after) in enumerate(edges, 1):
+        if before[0] != i or after[0] != i + 1 or (i > 1 and edges[i-2][2] != before):
+            raise ValueError(f"expected a linear trace at state {i}")
+    return edges
+
+
+def disproof_case(edges, invariant, fault):
+    """Project TLC's action graph onto the two-clone fixture."""
     actions = []
     failure = 0
     # flush and openStage each contain two model steps. Never silently
     # reorder a counterexample that intervenes between them.
     pairs = {"Stage": "Publish", "Prepare": "Retire", "Restart": "ReadProgress"}
-    for i, (before, action, after) in enumerate(edges, 1):
-        if before[0] != i or after[0] != i + 1:
-            raise ValueError(f"{fault}: expected a linear Disproof trace")
+    for _, action, _ in edges:
         name = action["name"]
         if actions and actions[-1] in pairs:
             if pairs[actions[-1]] != name:
@@ -246,10 +258,39 @@ def disproof_case(result, invariant, fault):
     return dict(Fault=fault, Actions=actions, Failure=failure, Needed=sorted(needed))
 
 
-def replay_command(cases):
+def quarantine_case(edges, invariant, fault):
+    """A repair runs in one call. A prepared restoration can race a break."""
+    actions = []
+    i = 0
+    while i < len(edges):
+        before, action, after = edges[i]
+        name = action["name"]
+        if name == "Inspect":
+            repair = after[1]["local"]["pc"] == "retry"
+            group = ["Inspect", "Plan", "Push"] if repair else ["Inspect", "Plan"]
+            if [a["name"] for _, a, _ in edges[i:i+len(group)]] != group:
+                raise ValueError(f"{fault}: interruption inside {group} at state {i+1}")
+            actions.append("Repair" if repair else "Sort")
+            i += len(group)
+            continue
+        if name == "Push" and before[1]["local"]["pc"] == "restore":
+            name = "PutBack"
+        elif name not in ("Break", "Notify", "Crash", "Resume"):
+            raise ValueError(f"{fault}: unsupported action {name}")
+        actions.append(name)
+        i += 1
+    if not 1 <= actions.count("Break") <= 2 or actions.count("Crash") > 1:
+        raise ValueError("expected Quarantine.fast bounds")
+    return dict(Fault=fault, Actions=actions)
+
+
+REPLAYS = {"Disproof": disproof_case, "Quarantine": quarantine_case}
+
+
+def replay_command(model, cases):
     data = json.dumps(cases, separators=(",", ":"))
-    print("go test ./internal/engine -count=1 -run '^TestDisproofCounterexamples$' "
-          f"-sim.disproof {shlex.quote(data)}", flush=True)
+    print(f"go test ./internal/engine -count=1 -run '^Test{model}Counterexamples$' "
+          f"-sim.{model.lower()} {shlex.quote(data)}", flush=True)
     return data
 
 
@@ -275,13 +316,13 @@ def simulator(tlc, tmp=None, seed=None, nightly=False, only=None):
             flags += ["-sim.seed", str(seed)]
         if nightly:
             flags.append("-sim.traceNightly")
-    if not seed and not only:
-        tests.append("DisproofCounterexamples")
-        cases = [run(tlc, "Disproof", "fast", line.split(), quiet=True)
-                 for line in (ROOT / "Disproof.mutations").read_text().splitlines()]
-        if not cases or not all(cases):
-            sys.exit("Missing Disproof counterexample")
-        flags += ["-sim.disproof", replay_command(cases)]
+    if not seed and (not tmp or not only):
+        for model in [only] if only else REPLAYS:
+            tests.append(model + "Counterexamples")
+            cases = [run(tlc, model, "fast", case, quiet=True) for case in mutations(model)]
+            if not cases or not all(cases):
+                sys.exit(f"Missing {model} counterexample")
+            flags += ["-sim." + model.lower(), replay_command(model, cases)]
     cmd = ["script/with-engine", "tests", "go", "test", "-vet=off", "./internal/engine",
            "-count=1", "-run", "^Test(" + "|".join(tests) + ")$", *flags]
     subprocess.run(cmd, cwd=ROOT.parent, check=True)
@@ -342,14 +383,14 @@ def main():
     parser.add_argument("model", nargs="?", choices=models)
     parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
     parser.add_argument("--examples", action="store_true", help="show success and regression traces")
-    parser.add_argument("--counterexamples", action="store_true", help="replay Disproof mutations in Go")
+    parser.add_argument("--counterexamples", action="store_true", help="replay fast TLC counterexamples in Go")
     parser.add_argument("--trace", action="store_true", help="match Go traces against the protocol models")
     parser.add_argument("--seed", type=int, help="one two-client trace schedule")
     args = parser.parse_args()
     if args.counterexamples:
-        if args.model or args.examples or args.trace or args.seed is not None or args.stage != "fast":
-            parser.error("use --counterexamples alone")
-        return simulator(tools())
+        if args.model not in (None, *REPLAYS) or args.examples or args.trace or args.seed is not None or args.stage != "fast":
+            parser.error("use --counterexamples alone or with " + ", ".join(REPLAYS))
+        return simulator(tools(), only=args.model)
     if args.trace:
         if args.model not in (None, *PROTOCOLS) or args.examples or (args.model and args.seed):
             parser.error("use --trace alone, with " + ", ".join(PROTOCOLS) + " or --seed")
@@ -363,7 +404,7 @@ def main():
         cases = [("none", None)]
         if args.examples:
             cases = [("witness", "NoSuccessYet")]
-            cases.extend(line.split() for line in (ROOT / f"{model}.mutations").read_text().splitlines())
+            cases.extend(mutations(model))
         for case in cases:
             run(tlc, model, args.stage, case)
 
