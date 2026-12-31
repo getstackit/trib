@@ -1,6 +1,8 @@
 package git
 
 import (
+	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"testing"
@@ -94,5 +96,26 @@ func TestTransactionAbsentLeaseCannotDeleteNewRef(t *testing.T) {
 	}
 	if err := apply(Delete(ref, id)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPushRejections(t *testing.T) {
+	r := Repository{Exec: func(c *exec.Cmd) error {
+		fmt.Fprintln(c.Stderr, "[rejected] topic (stale info)")
+		return errors.New("push failed")
+	}}
+	if err := r.Push(t.Context(), "origin", Transaction{Delete(Branch("topic"), "old")}); !errors.Is(err, ErrStaleLease) {
+		t.Fatal(err)
+	}
+	r.Exec = func(c *exec.Cmd) error {
+		if slices.Contains(c.Args, "--atomic") {
+			t.Fatal("atomic cleanup")
+		}
+		fmt.Fprint(c.Stdout, "-\t:refs/heads/a\t[deleted]\n!\t:refs/heads/b\t[remote rejected] (protected)\n")
+		return errors.New("partial push")
+	}
+	got, err := r.DeleteRefs(t.Context(), "origin", []RefUpdate{Delete(Branch("a"), "old"), Delete(Branch("b"), "other")})
+	if err == nil || len(got) != 2 || !got[0].Deleted || got[1].Refused == "" {
+		t.Fatalf("%v %v", got, err)
 	}
 }

@@ -51,6 +51,10 @@ func (r Repository) WriteTree(ctx context.Context) (string, error) {
 func (r Repository) Remote(ctx context.Context, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
+	// Git localizes the reasons for a rejected push, even in porcelain mode.
+	if len(args) > 0 && args[0] == "push" {
+		return r.RunEnv(ctx, []string{"LC_ALL=C"}, "", args...)
+	}
 	return r.Run(ctx, args...)
 }
 

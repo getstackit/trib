@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -359,7 +359,7 @@ func (r *testRecorder) share(ctx context.Context) error {
 		}
 		if r.shared {
 			err = r.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Ref(ref), old, id)})
-			if err != nil && try < 3 && strings.Contains(err.Error(), "stale info") {
+			if err != nil && try < 3 && errors.Is(err, git.ErrStaleLease) {
 				if err := r.repo.fetchRefs(ctx, mirrorFetchArgs([]string{"+" + protocol.Tests + "*:" + protocol.Tests + "*"})); err != nil {
 					return err
 				}
