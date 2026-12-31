@@ -66,7 +66,7 @@ func (c command) usage() string {
 		return c.help + ref
 	case "promote", "releases", "serve", "tui", "adapter", "hook":
 		return c.help + ref + local
-	case "reconcile", "status", "conflicts", "explain", "times", "tests", "bottlenecks", "events", "evidence":
+	case "reconcile", "status", "impact", "conflicts", "explain", "times", "tests", "bottlenecks", "events", "evidence":
 		return c.help + local
 	}
 	return c.help
@@ -232,6 +232,12 @@ var commands = []command{
                                          what is being checked, what is waiting and
                                          what is being worked on
 `, inspectCommand},
+	{"impact", `  trib impact [-ref main] [-graph] [-json] [path ...]
+                                         preview first-stage checks, review paths and
+                                         overlaps with other work. Name files from the
+                                         root or leave them out for the staged tree
+      -graph                             compare inputs with local Go imports, advice only
+`, impactCommand},
 	{"conflicts", `  trib conflicts [-ref main] [-json]     preview HEAD against the target and other
                                          branches, showing conflicts and shared files
 `, inspectCommand},
