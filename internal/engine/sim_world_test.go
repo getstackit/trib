@@ -1216,26 +1216,35 @@ func TestHandingBackForACheckThatTheRiskHookAddedIsFair(t *testing.T) {
 	work := f.git("rev-parse", "HEAD")
 	f.git("commit", "-q", "--allow-empty", "-m", "the request, with the work as its parent")
 	request := f.git("rev-parse", "HEAD")
-	good, bad := newCode(), newCode()
+	main, merged := f.git("rev-parse", "--short=8", work), f.git("rev-parse", request+"^{tree}")
+	good, bad, worse := newCode(), newCode(), newCode()
 	bad["src/a/one"] = append(bad["src/a/one"], "slowbug x")
+	worse["src/a/one"] = append(worse["src/a/one"], "slowbug x", "bug y")
 	for _, tc := range []struct {
-		name  string
-		asked bool
-		check string
-		main  code
-		fair  bool
+		name   string
+		asked  bool
+		failed []string
+		before string
+		main   code
+		merged code
+		outage []outage
+		fair   bool
 	}{
-		{"main fails it", true, "deep", bad, true},
-		{"main passes it", true, "deep", good, false},
-		{"nobody asked for it", false, "deep", bad, false},
-		{"another check failed", true, "a", bad, false},
+		{"main fails it", true, []string{"deep"}, "deep", bad, bad, nil, true},
+		{"main passes it", true, []string{"deep"}, "deep", good, bad, nil, false},
+		{"nobody asked for it", false, []string{"deep"}, "deep", bad, bad, nil, false},
+		{"main fails another check", true, []string{"a"}, "a", bad, bad, nil, false},
+		{"main fails it and another check", true, []string{"deep", "a"}, "deep, a", bad, worse, nil, false},
+		{"the work fails another check", true, []string{"deep", "a"}, "deep", bad, worse, nil, true},
+		{"the work passes the other check", true, []string{"deep", "a"}, "deep", bad, bad, nil, false},
+		{"an outage failed the other check", true, []string{"deep", "a"}, "deep", bad, bad, []outage{{0, time.Minute}}, true},
 	} {
-		w := &world{quarantines: true, seen: map[string]int{}, start: passed,
+		w := &world{quarantines: true, outage: tc.outage, seen: map[string]int{}, start: passed,
 			moves:  []move{{ref: "refs/tags/confidence/fast", at: passed}},
-			deeper: map[string]bool{work: tc.asked}, codes: map[string]code{"31eef342": tc.main}}
+			deeper: map[string]bool{work: tc.asked}, codes: map[string]code{main: tc.main, merged: tc.merged}}
 		w.judge = &party{world: w, repo: f.repo}
-		w.rightly(Verdict{Request: RequestID(request), Time: passed.Add(time.Minute), Checks: []string{tc.check},
-			Why: tc.check + " failed once merged with main at 31eef342, where " + tc.check + " fails without this work too"})
+		w.rightly(Verdict{Request: RequestID(request), Time: passed.Add(time.Minute), Checks: tc.failed,
+			Why: strings.Join(tc.failed, ", ") + " failed once merged with main at " + main + ", where " + tc.before + " fails without this work too"})
 		if fair := len(w.wrong) == 0; fair != tc.fair {
 			t.Errorf("%s: fair = %v, want %v: %v", tc.name, fair, tc.fair, w.wrong)
 		}
