@@ -190,7 +190,9 @@ func outlives(t *testing.T, reported bool) {
 	if _, err := l.quarantine(ctx, a.remoteMain(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if reported {
+	if !reported {
+		// Simulate a repair from before the push included the new report.
+		l.report.Quarantine = nil
 		if err := l.publish(ctx); err != nil {
 			t.Fatal(err)
 		}
