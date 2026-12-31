@@ -17,8 +17,8 @@ export const proven = [
 
 // Only where more stages are at one commit than fit beside it.
 export const crowded = [
-  ["the labels without room", "#log .rest", () => text($("log")).includes("canary") && text($("log").querySelector(".rest")) === "fewer"],
-  ["one of them", "#log [data-show='stage qa']", () => !$("river").hidden && text($("log")).includes("canary")],
+  ["the labels without room", "#log .rest", () => text($("log")).includes("demo") && text($("log").querySelector(".rest")) === "fewer"],
+  ["one of them", "#log [data-show='stage qa']", () => !$("river").hidden && text($("log")).includes("demo")],
   ["Close", "#close", () => $("river").hidden],
-  ["fewer", "#log .rest", () => !text($("log")).includes("canary") && text($("log").querySelector(".rest")).startsWith("+")],
+  ["fewer", "#log .rest", () => !text($("log")).includes("demo") && text($("log").querySelector(".rest")).startsWith("+")],
 ];

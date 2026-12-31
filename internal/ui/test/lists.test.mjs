@@ -134,7 +134,7 @@ test("a stack is whole where the first of it is, and elsewhere only what is ther
 
 test("all work at a glance has every piece once, a stack where all of it is", () => {
   for (const data of [spread, states.busy()]) {
-    const pieces = piecesOf(data), show = () => overview(stretches(data, pieces), pieces, new Set()).filter(Boolean);
+    const pieces = piecesOf(data), show = () => overview(stretches(data, pieces), pieces).filter(Boolean);
     const folded = show().filter(n => n.dataset.key?.startsWith("rest "));
     for (const d of folded) view.open.add(d.dataset.key);
     const listed = show();
@@ -147,7 +147,7 @@ test("all work at a glance has every piece once, a stack where all of it is", ()
 test("all work at a glance has its sections in the order of the river", () => {
   for (const data of [spread, states.busy()]) {
     const pieces = piecesOf(data), upper = stretches(data, pieces), names = upper.map(s => s.name);
-    const headings = overview(upper, pieces, new Set()).filter(n => n?.className === "part").map(n => n.textContent);
+    const headings = overview(upper, pieces).filter(n => n?.className === "part").map(n => n.textContent);
     assert.ok(headings.length > 1);
     assert.deepEqual(headings, names.filter(n => headings.includes(n)));
   }

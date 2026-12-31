@@ -137,9 +137,9 @@ export function drawStream({ flow, dots, bands, log: lines, heads }, data, upper
   bands.classList.toggle("empty", empty);
   put(bands, empty ? emptyQueue(upper, data.queue) : plan.bands.map(band));
   plan.lanes = inOrder(lanesOf(data).filter(l => log.some(line => line.labels?.some(o => o.key === l.key))));
-  // Labels get about a third of the width, so that the titles keep the rest.
+  // Labels get what the branch and production need on a phone, so that the titles keep the rest.
   plan.stageHeight = parseFloat(getComputedStyle(lines).getPropertyValue("--stage-height"));
-  const room = Math.min(lines.clientWidth * .36, 200), wide = measureIn(lines, plan.stageHeight);
+  const room = Math.min(lines.clientWidth * .39, 200), wide = measureIn(lines, plan.stageHeight);
   log = log.map(line => line.labels ? { ...line, folded: view.open.has("labels") ? [] : foldLabels(line.labels, wide, room, chosen), all: view.open.has("labels") && foldLabels(line.labels, wide, room).length > 0 } : line);
   // What is at a commit already is above what is on its way there.
   for (const lane of plan.lanes) lane.down += rowsOf(log.find(line => line.labels?.some(o => o.key === lane.key)));

@@ -17,13 +17,13 @@ test("stages share the line of the commit that they are at, the last one first",
 });
 
 test("a check that fails at random from nothing is no fault of a commit", () => {
-  const random = ["test (TestCart) fails at random: it failed 2 of 3 times from nothing"], time = new Date().toISOString();
+  const random = ["test (TestCart) fails at random: it failed 2 of 3 times in a fresh checkout"], time = new Date().toISOString();
   const all = clean => rows({ branch: "origin/main", commits: history(3), stages: [{ ...stage("fast", 0), clean: { commit: "c0", time, ...clean } }] });
   const [fast] = at(all({ random }), "c0").stages;
   assert.equal(fast.bad, false);
-  assert.match(fast.clean, /^Was checked from nothing/);
+  assert.match(fast.clean, /^Was checked in a fresh checkout/);
   assert.ok(fast.notes.includes(`${random[0]}.`));
-  assert.match(at(all({}), "c0").stages[0].clean, /^Also passed from nothing/);
+  assert.match(at(all({}), "c0").stages[0].clean, /^Also passed in a fresh checkout/);
 });
 
 test("a stage that is further back than the page goes has a line of its own", () => {

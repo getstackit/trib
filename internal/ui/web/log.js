@@ -108,14 +108,15 @@ export const shows = (lines, key) => key !== "" && key !== "gate" && lines.some(
 const between = 4;
 
 // foldLabels returns the labels that a line has no room for in one row. Stages that nothing
-// runs go first, then the last environments, and then all but one of what people use, if that is
-// several apps. What people look for always stays: the branch, what is broken, and what they picked.
+// runs go first, then the first environments, as what got further has been there too. Then all but
+// one of what people use go, if that is several apps. What people look for always stays: the branch,
+// what is broken, and what they picked.
 export function foldLabels(labels, wide, room, chosen) {
   const here = labels.filter(l => !l.next && l.key !== "quarantine"), out = [];
   const width = () => here.filter(l => !out.includes(l)).reduce((sum, l) => sum + between + wide(l.name), -between) + (out.length ? between + wide(`+ ${out.length}`) : 0);
   const free = here.filter(l => !["main", "gate"].includes(l.key) && !l.bad && !l.hotfix && l.key !== chosen), way = free.filter(l => !l.live);
   const live = free.filter(l => l.live && l !== here.find(o => o.live));
-  for (const l of [...way.filter(l => !l.environment), ...way.filter(l => l.environment).reverse(), ...live.reverse()]) {
+  for (const l of [...way.filter(l => !l.environment), ...way.filter(l => l.environment), ...live.reverse()]) {
     if (width() <= room) break;
     out.push(l);
   }

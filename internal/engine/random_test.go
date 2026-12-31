@@ -83,7 +83,7 @@ func TestACleanCheckRepeatsBeforeItBlames(t *testing.T) {
 	if len(c.Failed) > 0 || len(c.Random) != 1 || a.runs() != 4 || c.Passed != c.Commit {
 		t.Errorf("%d runs, %+v\n%s", a.runs(), c, out)
 	}
-	if !strings.Contains(out, "good fails at random: it failed 2 of 3 times from nothing") {
+	if !strings.Contains(out, "good fails at random: it failed 2 of 3 times in a fresh checkout") {
 		t.Errorf("said\n%s", out)
 	}
 	if len(a.reported().Disproved) > 0 || len(a.see().Flaky) != 1 {

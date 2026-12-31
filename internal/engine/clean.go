@@ -108,7 +108,7 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				flake := t.flake(c, p.target, before)
 				flake.By = "clean"
 				t.live.flaked(flake)
-				said := fmt.Sprintf("%s fails at random: it %s from nothing", withNames(c.name, before.tests, len(before.tests)), &n)
+				said := fmt.Sprintf("%s fails at random: it %s in a fresh checkout", withNames(c.name, before.tests, len(before.tests)), &n)
 				result.Random = append(result.Random, said)
 			}
 			var answer, culprit string

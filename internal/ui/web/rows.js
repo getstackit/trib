@@ -235,8 +235,8 @@ function tagOf(s, n, data) {
   const clean = i => {
     if (!s.clean || s.clean.failed?.length) return "";
     const random = s.clean.random?.length, ago = `${age(since(s.clean.time))} ago`;
-    return data.commits[i]?.sha === s.clean.commit ? `${random ? "Was checked" : "Also passed"} from nothing ${ago}.`
-      : `${short(s.clean.commit)} ${random ? "was checked" : "also passed"} from nothing ${ago}.`;
+    return data.commits[i]?.sha === s.clean.commit ? `${random ? "Was checked" : "Also passed"} in a fresh checkout ${ago}.`
+      : `${short(s.clean.commit)} ${random ? "was checked" : "also passed"} in a fresh checkout ${ago}.`;
   };
   const tag = (i, text, more) => ({ name: s.name, level: n, live: isLive(data.stages, n), i, bad: troubled(s) && !gate, state: "passed", checks: s.checks, clean: clean(i), output: outputOf(s), ...more,
     text: text + (i >= data.commits.length && (e ? e.running : s.tagged) ? `, ${plural(i)} back` : "") });

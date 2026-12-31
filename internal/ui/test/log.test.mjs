@@ -61,7 +61,7 @@ test("labels without room fold, but never what people look for", () => {
   };
   assert.deepEqual(names(200), []);
   assert.deepEqual(names(140), []);
-  assert.deepEqual(names(120), ["soak", "canary"]);
+  assert.deepEqual(names(120), ["soak", "dev"]);
   assert.deepEqual(names(1), ["soak", "dev", "qa", "canary"]);
   assert.deepEqual(names(1, "stage qa"), ["soak", "dev", "canary"]);
   assert.deepEqual(names(1, "", { dev: { state: "failed" } }), ["soak", "qa", "canary"]);

@@ -54,7 +54,7 @@ export const wide = [
 // It starts from Releases.
 export const release = [
   ["River", "#close", () => !$("list").querySelector(".environment")],
-  ["Review release", "#offers .go[data-promote]", () => text($("list")).includes("Review release to production")],
+  ["Review release", "#offers .go[data-promote]", () => text($("list")).includes("Review what goes to production")],
   ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
   ["Other versions", "#list .others summary", () => Boolean($("list").querySelector(".others[open] [data-promote]"))],

@@ -7,6 +7,9 @@ import { small } from "./parts/chart.js";
 import { dot, line } from "./parts/line.js";
 import { age, clock, day, el, length, plural, short, since } from "./words.js";
 
+// This many of the tests that never run are listed at first.
+const atFirst = 5;
+
 const answer = resource("Can’t get the tests: ");
 
 // deciding is what somebody is about to do: about has the test, asks says that trib wants to know
@@ -125,7 +128,7 @@ function muted(data, t) {
 
 function random(data, t) {
   const always = t.failed - t.flaky;
-  const d = more(`test ${t.check} ${t.name}`, line("summary", { sign: dot("trouble"), title: broken(t.name), by: `${often(t)} · cost ${cost(t.wasted)}`, time: day(t.last.time) }),
+  const d = more(`test ${t.check} ${t.name}`, line("summary", { sign: dot("trouble"), title: broken(t.name), by: `${often(t)} · cost ${cost(t.wasted).replace("under ", "<")}`, time: day(t.last.time) }),
     el("p", "detail", `It passed on the same files each time. ${lastTime(t.last)}${always ? ` It also failed ${always === 1 ? "once" : `${always} times`} without that.` : ""}`),
     history(t), t.last.said ? el("pre", "", t.last.said) : null,
     el("p", "detail", `In ${t.check}${t.group ? `, ${t.group}` : ""}`), decide(data, t));
@@ -142,7 +145,13 @@ function inactive(t) {
 }
 
 const slower = t => line("div", { sign: dot("late"), title: broken(t.name), by: `${length(t.usually)} before · ${t.check}`, time: length(t.lately) });
-const skipped = t => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why, t.check].filter(Boolean).join(" · "), loud: true });
+const skipped = ([t, ...rest]) => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why, [t, ...rest].map(o => o.check).join(", ")].filter(Boolean).join(" · "), loud: true });
+
+// skips lists those that never run, once each with all checks that skip them.
+function skips(all) {
+  const tests = [...Map.groupBy(all, t => JSON.stringify([t.group, t.name, t.why])).values()].map(skipped);
+  return tests.length > atFirst + 1 ? [...tests.slice(0, atFirst), more("rest skipped", `Show ${tests.length - atFirst} more`, ...tests.slice(atFirst))] : tests;
+}
 
 const part = (title, note, all, draw) => all.length ? [el("h3", "part", title, note ? el("span", "detail", ` ${note}`) : null), ...all.map(draw)] : [];
 
@@ -152,9 +161,10 @@ export function listOf(report, data) {
   const nodes = [el("h2", "", "Tests"), el("p", "detail", `${plural(report.known, "test")} in ${plural(report.checks.length, "check")}. In 14 days ${report.flaky || "none"} of ${plural(report.runs, "run")} failed at random${report.wasted ? `, which cost ${cost(report.wasted)} of worker time` : ""}.`),
     ...part("Muted", "can fail without holding up work", muting, t => muted(data, t)),
     ...part("Fail at random", "failed, then passed on the same files", report.random, t => random(data, t)),
-    ...part("Previous failures", "tests no longer reported", previous, inactive),
     ...part("Got slower", "", report.slower, slower),
-    ...part("Never run", "", report.skipped, skipped)];
+    ...part("Never run", "", report.skipped.length ? [report.skipped] : [], skips).flat(),
+    // Nobody has to do anything about these.
+    previous.length ? more("previous failures", `${plural(previous.length, "failed test")} no longer reported`, ...previous.map(inactive)) : null].filter(Boolean);
   if (!previous.length && !muting.length && !report.random.length && !report.slower.length && !report.skipped.length) nodes.push(el("p", "none", "None of them needs a look."));
   return nodes;
 }
