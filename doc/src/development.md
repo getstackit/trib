@@ -88,13 +88,12 @@ a watcher sees a missing branch, then a new marker, then deletes it without conf
 Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.cfg` and pair a guard's fault name
 with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
-TLC exhausts bounded models. Soak's `formal-conformance` runs `script/formal --trace` on five two-client simulations
-(16 with `--stage nightly`). TLC matches pushes and ownership claims against Landing and Takeover, inferring local steps.
-Evidence checks stage skips and request recovery after restart. For mismatches, find the printed `index` and rerun
-the seed, for example `script/formal --trace --seed 3`.
+TLC exhausts bounded models. Soak's `formal-conformance` matches five two-client simulations against Landing, Takeover
+and Evidence, inferring local steps. Run `script/formal --trace`, add `--stage nightly` for 16 seeds or `--seed 3`
+to reproduce one. Match a failing `index` to the printed observation.
 
-The suite also runs `script/formal --counterexamples`. It replays three Disproof mutation schedules against Go
-using two clones and a simulated clock. Supported fast Disproof failures also print a standalone `go test` command.
+`script/formal --counterexamples` replays three Disproof mutations with two clones and a simulated clock.
+Supported fast failures print a standalone `go test` command.
 
 Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
 soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
@@ -111,9 +110,12 @@ fair scheduling and an unmuted fresh pass after disproof. Disproof races two pub
 over two keys, adding repeated failure in soak and a third key nightly. Validity depends on the latest observed log.
 Unseen failures cannot recall completed decisions.
 
-Deployment checks staging and production requests along one line of three commits (four nightly), with one verifier
-(two from soak). Progress assumes stable staging on the newest commit, fair verification and successful checks.
-An environment reading can age before publication.
+Deployment covers three commits (four nightly) and one verifier (two from soak). Progress assumes stable staging
+on the newest commit, fair verification and passing checks. Environment readings can age before publication.
+
+Quarantine allows two, three or four breaks and one fewer restart. Each break mixes independent good work with
+a culprit. Recovery assumes a fair queue owner, waiting work, reproducible checks, conflict-free replay and Git availability.
+Run `script/formal Quarantine --examples` to reproduce the second-repair crash (`late`).
 
 ## Trying the queue under load
 
