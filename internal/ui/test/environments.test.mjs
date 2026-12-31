@@ -4,6 +4,7 @@ import { states } from "../web/components/samples.js";
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { destinations } = await import("../web/environments.js");
+const { deploying } = await import("../web/rows.js");
 const { held, needsOf } = await import("../web/offers.js");
 
 test("only deployment targets are environments, with each requirement on the way in", () => {
@@ -53,4 +54,12 @@ test("a hook that names no needs is one itself, and advice isn’t", () => {
   const e = { ready: "a", hooks: [{ name: "sign-off", state: "pending", reason: "Awaiting QA" }, { name: "risk", state: "failed", advisory: true }] };
   assert.deepEqual(needsOf(e), [{ name: "sign-off", state: "waiting", reason: "Awaiting QA" }]);
   assert.deepEqual(needsOf({ ...e, ready: "" }), []);
+});
+
+test("a stage that only waits for its own deployment says that once", () => {
+  const data = states.deploying(), production = data.stages.find(s => s.name === "production");
+  Object.assign(production, { state: "waiting", waiting: "still deploying 00010001" });
+  assert.equal(deploying(data, production), true);
+  production.environment.promotions = [];
+  assert.equal(deploying(data, production), false);
 });

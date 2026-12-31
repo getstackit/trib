@@ -11,7 +11,7 @@ import { dot, line } from "./parts/line.js";
 import { needsOf, offers } from "./offers.js";
 import { pathTo } from "./path.js";
 import { canGoBack } from "./rollback.js";
-import { troubled, why } from "./rows.js";
+import { deploying, troubled, why } from "./rows.js";
 import { el, length, short, since } from "./words.js";
 
 export function destinations(data) {
@@ -30,10 +30,10 @@ function need(n) {
   return el("li", n.state, mark(n.state), el("b", "", n.name), el("span", "detail", ` · ${how}`), n.reason ? el("p", "detail", n.reason) : null);
 }
 
-// needed lists everything between the newest version and a destination, whether or not it is there yet.
+// needed lists everything between the newest version and a destination, as long as some of it is missing.
 function needed(e, name, offer) {
   const needs = offer.moving ? [] : needsOf(e);
-  if (!needs.length) return [];
+  if (needs.every(n => n.state === "passed")) return [];
   return [el("p", "part", `Needed before ${short(e.ready)} can go to ${name}`),
     el("ul", "requirements needs", need({ name: `A pass in ${e.after}`, state: "passed" }), ...needs.map(need))];
 }
@@ -74,9 +74,9 @@ function destination(data, { stage: s, requires, offer: o }) {
     checksOf(s.checks) ?? el("p", "detail", "No results yet"),
     el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement), ...(e.requires ?? []).map(name => asks(e, name))));
   return el("section", "environment",
-    line("div", { sign: dot(look), heading: true, title: s.name, loud: true, time: states[s.state], by: [live, tagged, !e.deploys && "Deployed externally"].filter(Boolean).join(" · ") }),
+    line("div", { sign: dot(look), heading: true, title: s.name, loud: true, time: deploying(data, s) ? "Deploying" : states[s.state], by: [live, tagged, !e.deploys && "Deployed externally"].filter(Boolean).join(" · ") }),
     el("div", "versions",
-      why(s) ? el("p", troubled(s) ? "why trouble" : "detail", why(s)) : null,
+      why(s) && !deploying(data, s) ? el("p", troubled(s) ? "why trouble" : "detail", why(s)) : null,
       ...(e.strays ?? []).map(v => el("p", "why trouble", `${v.service} runs ${short(v.commit)} instead of ${short(v.wants)}.`)),
       e.strays?.length && e.deploys && !o.moving ? promotes(el("button", "fold", `Review restoring ${short(e.strays[0].wants)}`), o, e.strays[0].wants, "back") : null,
       ...(e.held ?? []).map(waits),

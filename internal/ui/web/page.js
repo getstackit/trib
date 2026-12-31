@@ -60,7 +60,7 @@ function drawWork(h, measured) {
   // Speed has them all. Elsewhere only what is off is worth a look, and on a phone not below what is worse.
   const speed = looked.key === "dial";
   put($("dials"), drawDials(speed ? measured : h.bad && mobile.matches ? [] : measured.filter(d => d.off), speed ? looked.name : "", h.dial));
-  $("pace").textContent = h.bad || data.queue?.pause ? "" : paceOf(measured);
+  $("pace").textContent = h.bad || speed || data.queue?.pause ? "" : paceOf(measured);
   render.overview(page);
   events.look(about, feed);
   describe(about, pieces);

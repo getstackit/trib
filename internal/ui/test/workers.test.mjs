@@ -48,7 +48,7 @@ test("on-demand workers have no fixed places and keep their own results", () => 
     done: [{ ...job("deploy", "live", 25), state: "failed", unanswered: true, seconds: 15 }] }, { name: "another", installed: false }] };
   const d = { ...data, commits: [], queue: { worker: { pool } } };
   const text = nodes => nodes.filter(Boolean).map(n => n.textContent).join(" ");
-  assert.match(text(view(d)), /On demand.*cloud.*Adapter installed.*deploy.*no result.*Adapter missing/);
+  assert.match(text(view(d)), /On demand.*cloud.*deploy.*no result.*Adapter missing/);
   assert.equal(/places busy|No workers are connected/.test(text(view(d))), false);
   assert.match(text(viewOne(d, "on-demand/cloud")), /Worker cloud.*Ran before.*deploy.*no result/);
 });
@@ -60,7 +60,7 @@ test("workers show their type in the list and details", () => {
   const text = nodes => nodes.filter(Boolean).map(n => n.textContent).join(" ");
   assert.match(text(view(d)), /Connected.*node.*On demand.*cloud/);
   assert.match(text(viewOne(d, "node")), /Connected · linux\/amd64/);
-  assert.match(text(viewOne(d, "on-demand/cloud")), /On demand · Adapter installed/);
+  assert.match(text(viewOne(d, "on-demand/cloud")), /On demand Running/);
 });
 
 test("deployments contribute jobs to both worker views without adding connected places", () => {

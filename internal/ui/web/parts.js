@@ -31,23 +31,21 @@ export function promotes(b, o, commit, key) {
 
 // Open a review of this exact version. Only the review can request a promotion.
 function promotion(o, f) {
-  const label = f.hotfix ? "Review hotfix" : "Review release";
-  const b = promotes(el("button", "go", label), o, f.commit, f.name);
-  b.setAttribute("aria-label", `${label} ${short(f.commit)} to ${o.stage}`);
+  const b = promotes(el("button", "go", "Review"), o, f.commit, f.name);
+  b.setAttribute("aria-label", `Review ${f.hotfix ? "hotfix" : "release"} ${short(f.commit)} to ${o.stage}`);
   return b;
 }
 
-// The River and Releases offer the same versions with the same action.
 export function candidates(o, nested = false) {
   return o.from.map(f => line("div", {
-    sign: nested ? null : dot(f.hotfix ? "hotfix" : "landed"), title: f.title, loud: true, end: promotion(o, f),
-    by: `${f.name} · ${short(f.commit)} · ${f.note}`,
+    sign: nested ? null : dot(f.hotfix ? "hotfix" : "landed"), title: f.newer ? plural(f.newer) : f.title, loud: true, end: promotion(o, f),
+    by: [f.hotfix && "hotfix", short(f.commit), f.note].filter(Boolean).join(" · "),
   }, "candidate-row"));
 }
 
 // Lead with the destination even when several releases are ready.
 const shortOf = (f, stage) => f.hotfix ? { title: f.title, by: `to ${stage} · ${short(f.commit)} · ${f.note}` }
-  : { title: stage, by: `${short(f.commit)} · ${f.note}` };
+  : { title: stage, by: [f.newer ? plural(f.newer) : "", short(f.commit), f.note].filter(Boolean).join(" · ") };
 
 // offeredShort is a line for each thing that can be promoted, with its button, or one that says
 // why nothing can and leads to what runs there.
