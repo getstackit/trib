@@ -11,7 +11,7 @@ import (
 	"github.com/getstackit/trib/internal/httpx"
 )
 
-// forWorkers answers for a host that has no page. Workers are all that connect to it.
+// forWorkers answers on the listener reserved for workers.
 func (h *Host) forWorkers() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+engine.ProjectsPath, func(w http.ResponseWriter, r *http.Request) {
@@ -19,10 +19,7 @@ func (h *Host) forWorkers() http.Handler {
 			http.Error(w, "wrong password", http.StatusUnauthorized)
 			return
 		}
-		names := []string{}
-		for _, p := range h.Projects() {
-			names = append(names, p.Name)
-		}
+		names := h.names()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(names)
 	})
@@ -32,7 +29,7 @@ func (h *Host) forWorkers() http.Handler {
 
 func (h *Host) worksForAll(r *http.Request) bool {
 	_, given, _ := r.BasicAuth()
-	return h.Watching != nil && httpx.SameSecret(given, h.Watching.WorkPassword)
+	return h.PoolPassword != "" && httpx.SameSecret(given, h.PoolPassword)
 }
 
 func (h *Host) worksFor(r *http.Request, name string) bool {
@@ -71,7 +68,7 @@ func (h *Host) scale(ctx context.Context) {
 		return at
 	}
 	go func() {
-		if err := engine.ScaleShared(ctx, h.out.of("workers"), h.Watching.ScaleWith, h.Watching.Scale, h.Watching.WorkPassword, watches); err != nil {
+		if err := engine.ScaleShared(ctx, h.out.of("workers"), h.Watching.ScaleWith, h.Watching.Scale, h.PoolPassword, watches); err != nil {
 			fmt.Fprintln(h.out.of("workers"), err)
 		}
 	}()

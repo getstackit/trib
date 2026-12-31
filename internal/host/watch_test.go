@@ -1,7 +1,6 @@
 package host_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,8 +21,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.WorkPassword = forWorkers
-	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: out, Program: program, Connector: program, Watching: &w})
+	h, err := host.Open(host.Options{Dir: t.TempDir(), Out: out, Program: program, Connector: program, Watching: &w, PoolPassword: forWorkers})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,20 +30,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 			t.Fatal(err)
 		}
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { defer close(done); h.Run(ctx) }()
-	srv := httptest.NewServer(h.Handler())
-	t.Cleanup(func() {
-		stop()
-		<-done
-		srv.CloseClientConnections()
-		srv.Close()
-		if t.Failed() {
-			t.Log(out)
-		}
-	})
-	return h, srv
+	return h, runHost(t, h, out)
 }
 
 // One worker does the checks of two projects, and work lands in both.
@@ -54,16 +39,8 @@ func TestOneWorkerForAllProjects(t *testing.T) {
 	two, cloneOfTwo := project(t, "'true'")
 	_, srv := watching(t, host.Watching{Flags: []string{"-land"}, StatusPage: "https://trib.example.com"}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
 
-	dir := t.TempDir()
-	git(t, dir, "init", "-q")
+	startWorker(t, srv.URL, forWorkers)
 	program, _ := os.Executable()
-	cmd := exec.Command(program, "work", "-for", srv.URL)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TRIB_WORK_PASSWORD="+forWorkers)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
 
 	for _, clone := range []string{cloneOfOne, cloneOfTwo} {
 		git(t, clone, "checkout", "-q", "-b", "more")
@@ -135,8 +112,8 @@ func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 	t.Setenv("TRIB_ADAPTER_LOGIN_KEY", "logs in")
 	t.Setenv("TRIB_WORK_PASSWORD", forWorkers)
 	for _, deploys := range []string{"one", "two", ""} {
-		w := &host.Watching{WorkPassword: forWorkers, Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys}
-		h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: w})
+		w := &host.Watching{Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys}
+		h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: w, PoolPassword: forWorkers})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,5 +138,61 @@ func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 		if got := strings.Join(withheld, " "); deploys == "" && got != "TRIB_ADAPTER_RAILWAY_TOKEN" || deploys != "" && got != "" {
 			t.Errorf("with -deploys %q, it says that nobody gets %q", deploys, got)
 		}
+	}
+}
+
+func TestPrivateWorkersOnDashboardHost(t *testing.T) {
+	program, _ := os.Executable()
+	out := new(output)
+	o := host.Options{Dir: t.TempDir(), Out: out, Program: program, Password: password, Workers: ":7338"}
+	for _, secret := range []string{"", "short", password} {
+		o.PoolPassword = secret
+		if _, err := host.Open(o); err == nil {
+			t.Error("accepted worker password", secret)
+		}
+	}
+	o.PoolPassword = forWorkers
+	h, err := host.Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := runHost(t, h, out).URL
+	workers := httptest.NewServer(h.ForWorkers())
+	defer workers.Close()
+	list := workers.URL + "/work/projects"
+	if code, said := ask(t, "GET", list, forWorkers, ""); code != http.StatusOK || strings.TrimSpace(said) != "[]" {
+		t.Fatal(code, said)
+	}
+	for _, name := range []string{"one", "two"} {
+		url, _ := project(t, "'true'")
+		if code, said := ask(t, "PUT", page+"/projects/"+name, password, `{"url":"`+url+`"}`); code != http.StatusNoContent {
+			t.Fatal(code, said)
+		}
+	}
+	_, said := ask(t, "GET", page+"/projects.json", password, "")
+	if strings.Contains(said, "password") || strings.Count(said, `"automatic":true`) != 2 || strings.Contains(said, `"landing":true`) {
+		t.Fatal(said)
+	}
+	refs := "/p/two/work/git/info/refs?service=git-upload-pack"
+	for _, tt := range []struct{ at, secret string }{
+		{list, ""}, {list, password}, {list, h.WorkPassword("one")},
+		{workers.URL + refs, h.WorkPassword("one")}, {workers.URL + refs, password},
+		{page + refs, forWorkers}, {page + "/projects.json", forWorkers}, {page + "/work/projects", forWorkers},
+	} {
+		if code, _ := ask(t, "GET", tt.at, tt.secret, ""); code != http.StatusUnauthorized {
+			t.Error(tt.at, code)
+		}
+	}
+	startWorker(t, workers.URL, forWorkers)
+	for _, p := range h.Projects() {
+		eventually(t, p.Name+" passes", func() bool {
+			return exec.Command("git", "ls-remote", "--exit-code", p.URL, "refs/tags/confidence/fast").Run() == nil
+		})
+	}
+	if err := h.Drop("one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, said := ask(t, "GET", list, forWorkers, ""); strings.TrimSpace(said) != `["two"]` {
+		t.Error(said)
 	}
 }

@@ -223,7 +223,7 @@ var commands = []command{
 `, verifyCommand},
 	{"work", `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
                                          clone or an empty repository; it fetches from there;
-                                         for a trib host -watch, those of all its projects
+                                         for a host with -watch or -workers, all projects
       -take fast=4,soak=3                how many checks of which stages to run at once;
                                          other=1 is for the rest, and all if left out;
                                          release=1 takes only the steps of deployments
@@ -359,6 +359,8 @@ var commands = []command{
       -connect name                      let people connect accounts on the page, with the
                                          adapter trib-connect-<name>; with -watch, let that
                                          log in to the projects whose addresses are https://
+      -workers :7338                     also listen for workers for all projects here
+                                         with TRIB_WORK_PASSWORD, on a private network
       -pages                             only show the projects in TRIB_PROJECTS, each
                                          with a trib watch that runs elsewhere
       -people name                       with -pages, let people sign in and see the

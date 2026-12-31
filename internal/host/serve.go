@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -22,12 +23,8 @@ import (
 func (h *Host) Serve(ctx context.Context, addr string) error {
 	password, variable := h.Password, engine.PasswordVariable
 	if h.Watching != nil {
-		password, variable = h.Watching.WorkPassword, engine.WorkPasswordVariable
-		if password == "" {
-			return fmt.Errorf("workers need a password in %s", variable)
-		}
-	}
-	if err := httpx.CheckPassword(password, variable); err != nil {
+		password, variable = h.PoolPassword, engine.WorkPasswordVariable
+	} else if err := httpx.CheckPassword(password, variable); err != nil {
 		return err
 	}
 	if err := h.openPeople(ctx); err != nil {
@@ -37,23 +34,42 @@ func (h *Host) Serve(ctx context.Context, addr string) error {
 	if err != nil {
 		return err
 	}
-	// Workers keep requests open for as long as a check takes, so only the start has a limit.
-	srv := &http.Server{Handler: h.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: httpx.IdleTimeout, MaxHeaderBytes: httpx.MaxHeaderBytes}
-	stopped := make(chan struct{})
-	ctx, stop := context.WithCancel(ctx)
-	go func() {
-		defer close(stopped)
-		h.Run(ctx) // while they stop, workers can still answer
-		srv.Close()
-	}()
-	fmt.Fprintf(h.Out, "looking after its projects at http://%s, %d so far\n", listener.Addr(), len(h.Projects()))
-	err = srv.Serve(listener)
-	stop()
-	<-stopped
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+	var workers net.Listener
+	if h.Workers != "" {
+		workers, err = httpx.Listen(h.Workers, h.PoolPassword, engine.WorkPasswordVariable)
+		if err != nil {
+			listener.Close()
+			return err
+		}
 	}
-	return err
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	// Keep both listeners open while the watchers drain their checks.
+	var servers []*http.Server
+	results := make(chan error, 2)
+	serve := func(l net.Listener, handler http.Handler) {
+		srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: httpx.IdleTimeout, MaxHeaderBytes: httpx.MaxHeaderBytes}
+		servers = append(servers, srv)
+		go func() {
+			results <- srv.Serve(l)
+			stop()
+		}()
+	}
+	serve(listener, h.Handler())
+	if workers != nil {
+		serve(workers, h.forWorkers())
+	}
+	fmt.Fprintf(h.Out, "looking after its projects at http://%s, %d so far\n", listener.Addr(), len(h.Projects()))
+	h.Run(ctx)
+	for _, srv := range servers {
+		srv.Close()
+	}
+	for range servers {
+		if err := <-results; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Status is what the page shows about a project.
@@ -65,8 +81,9 @@ type Status struct {
 
 // Work is what a worker needs.
 type Work struct {
-	Path     string `json:"path"`
-	Password string `json:"password"`
+	Automatic bool   `json:"automatic,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Password  string `json:"password,omitempty"`
 }
 
 // Handler answers for the page, for each project's page under /p/, and for their workers.
@@ -88,8 +105,10 @@ func (h *Host) Handler() http.Handler {
 			if r := h.runner(p.Name); r != nil {
 				_, _, s.Problem = r.at()
 			}
-			if !h.OnlyPages {
-				s.Work = &Work{"p/" + p.Name, h.WorkPassword(p.Name)}
+			if h.Workers != "" {
+				s.Work = &Work{Automatic: true}
+			} else if !h.OnlyPages {
+				s.Work = &Work{Path: "p/" + p.Name, Password: h.WorkPassword(p.Name)}
 			}
 			all = append(all, s)
 		}
@@ -119,7 +138,9 @@ func (h *Host) Handler() http.Handler {
 	if h.OnlyPages {
 		open.HandleFunc("POST /hooks/forge", h.toFirst(h.fromForge))
 	} else {
-		open.HandleFunc("/p/{name}/work/", h.toWork)
+		if h.Workers == "" {
+			open.HandleFunc("/p/{name}/work/", h.toWork)
+		}
 		open.HandleFunc("POST /hooks/{id}", h.hook)
 	}
 	open.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })

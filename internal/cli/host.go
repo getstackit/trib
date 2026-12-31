@@ -20,7 +20,7 @@ import (
 const projectsVariable = "TRIB_PROJECTS"
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var dir, addr, connect, people string
+	var dir, addr, connect, people, workers string
 	var pages, watch bool
 	var page, statusPage, share, deploys, scale, scaleWith string
 	var forWatch []string
@@ -28,6 +28,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		args, forWatch = args[:i], args[i+1:]
 	}
 	flags.BoolVar(&watch, "watch", false, "")
+	flags.StringVar(&workers, "workers", "", "")
 	flags.StringVar(&page, "page", "", "")
 	flags.StringVar(&statusPage, "forge-status", "", "")
 	flags.StringVar(&share, "share", "", "")
@@ -60,7 +61,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	var watching *host.Watching
 	if watch {
 		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable),
-			WorkPassword: os.Getenv(engine.WorkPasswordVariable), Shared: share, Deploys: deploys, ScaleWith: scaleWith}
+			Shared: share, Deploys: deploys, ScaleWith: scaleWith}
 		if scale != "" {
 			limits, err := engine.ParseScale(scale)
 			if err != nil {
@@ -81,7 +82,8 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err != nil {
 		return err
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching})
+	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching,
+		Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
 	if err != nil {
 		return err
 	}

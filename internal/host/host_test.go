@@ -110,6 +110,11 @@ func started(t *testing.T) (*host.Host, *httptest.Server) {
 	t.Helper()
 	out := new(output)
 	h := open(t, t.TempDir(), out)
+	return h, runHost(t, h, out)
+}
+
+func runHost(t *testing.T, h *host.Host, out *output) *httptest.Server {
+	t.Helper()
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { defer close(done); h.Run(ctx) }()
@@ -123,7 +128,7 @@ func started(t *testing.T) (*host.Host, *httptest.Server) {
 			t.Log(out)
 		}
 	})
-	return h, srv
+	return srv
 }
 
 func ask(t *testing.T, method, url, password, body string) (int, string) {
@@ -147,12 +152,17 @@ func ask(t *testing.T, method, url, password, body string) (int, string) {
 // work starts a worker the way that the page says to.
 func work(t *testing.T, h *host.Host, address, name string) {
 	t.Helper()
+	startWorker(t, address+"/p/"+name, h.WorkPassword(name))
+}
+
+func startWorker(t *testing.T, address, secret string) {
+	t.Helper()
 	dir := t.TempDir()
 	git(t, dir, "init", "-q")
 	program, _ := os.Executable()
-	cmd := exec.Command(program, "work", "-for", address+"/p/"+name)
+	cmd := exec.Command(program, "work", "-for", address)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TRIB_WORK_PASSWORD="+h.WorkPassword(name))
+	cmd.Env = append(os.Environ(), "TRIB_WORK_PASSWORD="+secret)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

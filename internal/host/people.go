@@ -31,7 +31,7 @@ func (h *Host) openPeople(ctx context.Context) (err error) {
 }
 
 func (h *Host) names() []string {
-	var all []string
+	all := []string{}
 	for _, p := range h.Projects() {
 		all = append(all, p.Name)
 	}
