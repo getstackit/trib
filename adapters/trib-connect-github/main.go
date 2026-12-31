@@ -193,11 +193,6 @@ type installation struct {
 	Permissions map[string]string // what its owner let it do
 }
 
-type pass struct {
-	Token string
-	Ends  time.Time `json:"expires_at"`
-}
-
 func (a app) repositories(ctx context.Context, q adapter.RepositoriesRequest) (answer adapter.RepositoriesAnswer, err error) {
 	_, as, err := a.open(q.Kept)
 	if err != nil {
@@ -212,8 +207,8 @@ func (a app) repositories(ctx context.Context, q adapter.RepositoriesRequest) (a
 		if p.Suspended != nil {
 			continue
 		}
-		var to pass
-		if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", p.ID), map[string]any{"permissions": map[string]string{"metadata": "read"}}, &to); err != nil {
+		to, err := as.IssueToken(ctx, p.ID, github.TokenScope{Permissions: map[string]string{"metadata": "read"}})
+		if err != nil {
 			return answer, err
 		}
 		repos, err := (github.Repo{API: as.API, Token: to.Token}).InstallationRepositories(ctx)
@@ -250,8 +245,8 @@ func (a app) access(ctx context.Context, q adapter.AccessRequest) (answer adapte
 	} else if err != nil {
 		return answer, err
 	}
-	var to pass
-	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"repositories": []string{name}, "permissions": wanted(place.Permissions)}, &to); err != nil {
+	to, err := as.IssueToken(ctx, place.ID, github.TokenScope{Repositories: []string{name}, Permissions: wanted(place.Permissions)})
+	if err != nil {
 		return answer, err
 	}
 	answer = adapter.AccessAnswer{User: "x-access-token", Password: to.Token, Ends: to.Ends, PasswordFile: github.TokenFileVariable}

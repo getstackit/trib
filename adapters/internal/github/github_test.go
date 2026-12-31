@@ -117,3 +117,17 @@ func TestInstallationRepositoriesReadsEveryPage(t *testing.T) {
 		t.Fatalf("got %d repositories, %v", len(repos), err)
 	}
 }
+
+func TestMissingInstallationToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/app/installations/23/access_tokens" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL)
+		}
+		fmt.Fprint(w, "{}")
+	}))
+	defer srv.Close()
+	r := Repo{API: srv.URL, Token: "signed"}
+	if _, err := r.IssueToken(t.Context(), 23, TokenScope{Permissions: map[string]string{"metadata": "read"}}); err == nil {
+		t.Fatal("accepted an empty token")
+	}
+}

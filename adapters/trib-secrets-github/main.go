@@ -5,8 +5,7 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/http"
+
 	"os"
 	"path/filepath"
 	"strconv"
@@ -55,10 +54,8 @@ func issue(ctx context.Context, api, ref string) (adapter.SecretAnswer, error) {
 		return empty, errors.New("cannot sign as the GitHub App")
 	}
 	as := github.Repo{API: api, Token: jwt}
-	body := map[string]any{"repository_ids": []int64{repo}, "permissions": map[string]string{"contents": parts[2]}}
-	var answer struct{ Token string }
-	path := fmt.Sprintf("/app/installations/%d/access_tokens", installation)
-	if err := as.Send(ctx, http.MethodPost, path, body, &answer); err != nil || answer.Token == "" {
+	answer, err := as.IssueToken(ctx, installation, github.TokenScope{RepositoryIDs: []int64{repo}, Permissions: map[string]string{"contents": parts[2]}})
+	if err != nil {
 		return empty, errors.New("GitHub did not issue an installation token")
 	}
 	return adapter.SecretAnswer{Value: answer.Token}, nil
