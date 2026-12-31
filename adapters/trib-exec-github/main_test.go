@@ -291,3 +291,21 @@ func TestLimitIncludesTimeBeforeFirstPoll(t *testing.T) {
 		t.Errorf("%+v, %v, cancelled %v", got, err, a.cancelled)
 	}
 }
+
+func TestLimitNeedsStepTimes(t *testing.T) {
+	done := one("completed", "success", "completed", "success")
+	for _, job := range []string{
+		strings.Replace(done, "\"2026-12-29T10:00:20Z\"", "null", 1),
+		strings.Replace(done, "\"2026-12-29T10:01:20Z\"", "null", 1),
+		strings.Replace(done, "10:01:20", "10:00:19", 1),
+	} {
+		a := actions{jobs: []string{job}}
+		b, _ := a.start(t)
+		q := question
+		q.Limit = 59
+		got, err := b.run(t.Context(), q)
+		if err == nil || got.Passed || got.Late || a.cancelled {
+			t.Errorf("unmeasured step: %+v, %v, cancelled %v", got, err, a.cancelled)
+		}
+	}
+}
