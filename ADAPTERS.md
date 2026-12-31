@@ -1,7 +1,6 @@
 # Adapters
 
-An adapter connects trib to a tool that your team uses. It is a program in any language that gets a question as JSON and answers
-with facts. trib decides what they mean.
+Write an adapter in any language to connect trib to your tools. It reports facts. trib decides what they mean.
 
 | Seam | trib asks | Without an adapter | There is one for |
 |---|---|---|---|
@@ -17,8 +16,7 @@ with facts. trib decides what they mean.
 | [People](#people) | who is this, and what can they do in the repository? | asks for one password | GitHub |
 | [Connections](#connections) | let `trib host` into a team's repositories | needs keys made by hand | GitHub |
 
-To run something when main breaks or work comes back, use a [hook](doc/src/hooks.md) instead. To deploy with a script of your own, use
-[a step](doc/src/release-script.md).
+Use a [hook](doc/src/hooks.md) when main breaks or work comes back, or [a step](doc/src/release-script.md) to deploy by script.
 
 ## Installing one
 
@@ -27,15 +25,15 @@ adapters:
   stacks: stackit
 ```
 
-That runs `trib-stacks-stackit`, from the `PATH` of the machine that runs `trib watch -land`. The image has those for
-Railway, Stackit and GitHub, apart from `trib-stacks-github`. To install another one, put its name in place of the last word:
+`trib watch -land` looks for `trib-stacks-stackit` on its `PATH`. The image includes the Railway, Stackit and GitHub adapters
+except `trib-stacks-github`. Substitute your adapter's name to install it:
 
 ```sh
 go install github.com/getstackit/trib/adapters/trib-stacks-stackit@main
 ```
 
-Give it its secrets in variables that start with `TRIB_ADAPTER_`, which trib keeps from checks. Checks that run as the same user could
-still find them, so use `-check-user` too.
+Pass secrets in `TRIB_ADAPTER_` variables. trib hides them from checks, but checks running as the same user could still find them.
+Use `-check-user` too.
 
 ## Writing one
 
