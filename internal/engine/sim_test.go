@@ -489,7 +489,7 @@ func (w *world) unfair(format string, args ...any) {
 	w.say("judge", fmt.Sprintf(format, args...))
 }
 
-var mergedWith = regexp.MustCompile(` failed once merged with (main|trib/hotfix/production) at ([0-9a-f]{8})(, where)?`)
+var mergedWith = regexp.MustCompile(` failed once merged with (main|trib/hotfix/production) at ([0-9a-f]{8})(?:, where (.+?) fails without this work too)?`)
 
 // rightly makes sure that work that was handed back for failing did so on its own account.
 func (w *world) rightly(v Verdict) {
@@ -498,6 +498,7 @@ func (w *world) rightly(v Verdict) {
 		return // a conflict, about which git is right
 	}
 	p := w.judge
+	failed := v.Checks
 	if m[3] != "" {
 		if m[1] != "main" {
 			if len(v.Checks) == 0 || !slices.ContainsFunc(v.Checks, func(check string) bool { return p.read(m[2]).fails(check) != "" }) && !w.ended(v.Time) && !w.downAt(v.Time) {
@@ -507,22 +508,31 @@ func (w *world) rightly(v Verdict) {
 			return
 		}
 		w.count("handed back because main was broken")
-		if w.quarantines && !w.hasPassed(v.Time) {
+		switch {
+		case !w.quarantines:
+			return
+		case !w.hasPassed(v.Time):
 			w.count("handed back because main never passed")
-		} else if w.quarantines && w.doubted(v.Time) {
+			return
+		case w.doubted(v.Time):
 			w.count("handed back because main had failed from nothing")
-		} else if w.quarantines && slices.Equal(v.Checks, []string{"deep"}) && p.read(m[2]).fails("deep") != "" &&
-			w.deeper[w.setUp(p.repo.Dir, "rev-parse", string(v.Request)+"^1")] {
-			// Quarantine is only for what breaks the stage that all work has to pass. Main may well
-			// fail a check of a later stage, which the risk hook wanted for this work.
-			w.count("handed back because main failed a check that the risk hook added")
-		} else if w.quarantines {
+			return
+		case m[3] != "deep" || p.read(m[2]).fails("deep") == "" || !w.deeper[w.setUp(p.repo.Dir, "rev-parse", string(v.Request)+"^1")]:
 			w.unfair("%.8s was handed back because main was broken, in spite of the quarantine: %s", v.Request, v.Why)
+			return
 		}
-		return
+		// Quarantine is only for what breaks the stage that all work has to pass. Main may well
+		// fail a check of a later stage, which the risk hook wanted for this work. What else
+		// failed has to be the work's own fault, unless there was an outage. The work doesn't get
+		// another try after that, since it had to come back anyway.
+		w.count("handed back because main failed a check that the risk hook added")
+		if w.downAt(v.Time) || w.ended(v.Time) {
+			return
+		}
+		failed = slices.DeleteFunc(slices.Clone(failed), func(check string) bool { return check == "deep" })
 	}
 	tree := strings.Fields(w.setUp(p.repo.Dir, "merge-tree", "--write-tree", "--no-messages", m[2], string(v.Request)))[0]
-	for _, check := range v.Checks {
+	for _, check := range failed {
 		if p.read(tree).fails(check) == "" {
 			if m[1] == hotfixBranch("production") && w.ended(v.Time) {
 				// It failed in the outage, and what it was compared with passed after it. Hotfixes
