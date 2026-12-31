@@ -125,10 +125,30 @@ checks:
     test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' "$url/status.json")" = 401
   # Railway deploys the page first. Check the public heartbeat on main
   # from a fresh repository, since a worker's checkout can lack that ref.
+  # This runs in the code production has deployed, which can be older than this
+  # file, so it can't use a program from this repository.
   production-watcher: |
     version=$(curl -fsS --max-time 20 --retry 3 https://trib.up.railway.app/version) || exit 75
-    bin=$(mktemp) && trap 'rm -f "$bin"' EXIT || exit 1
-    script/with-engine imported go build -o "$bin" ./internal/integration/watcher && "$bin" "$version"
+    python3 - "$version" <<'PYTHON'
+    import datetime, json, subprocess, sys, tempfile
+    with tempfile.TemporaryDirectory() as repo:
+        def git(*args):
+            return subprocess.check_output(["git", "-C", repo, *args], timeout=30)
+        git("init", "--bare", "-q")
+        try:
+            git("fetch", "-q", "--no-tags", "https://github.com/getstackit/trib.git", "refs/trib/workers/main")
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            sys.exit(75)
+        worker = json.loads(git("show", "FETCH_HEAD:report.json"))
+    if not sys.argv[1] or worker["version"] != sys.argv[1]:
+        print("Waiting for the watcher to run the same version as the page")
+        sys.exit(75)
+    if worker.get("only_checks"):
+        sys.exit("The watcher is running without landing enabled")
+    age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(worker["updated"])
+    if age > datetime.timedelta(minutes=3):
+        sys.exit("The watcher has not reported in three minutes")
+    PYTHON
   # A fresh runner checks the public downloads and formula after publication.
   release-downloads:
     runs_on: github

@@ -66,7 +66,8 @@ func TestProductionWatcher(t *testing.T) {
 				git("update-ref", "refs/trib/workers/main", "HEAD")
 			}
 			cmd := exec.CommandContext(t.Context(), "sh", "-c", check)
-			cmd.Dir = ".."
+			// Production can run a commit older than the check, so nothing in this repository may be needed.
+			cmd.Dir = t.TempDir()
 			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"),
 				"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url."+repo+".insteadOf", "GIT_CONFIG_VALUE_0=https://github.com/getstackit/trib.git")
 			out, err := cmd.CombinedOutput()
