@@ -81,6 +81,40 @@ func TestAWorkerSharesItsRoomBetweenProjects(t *testing.T) {
 	}
 }
 
+func TestAProjectLeavesRoomForOthers(t *testing.T) {
+	a, one, two, first, second, address, _ := twoProjects(t)
+	dir := t.TempDir()
+	started := func(name string) int { found, _ := filepath.Glob(dir + "/" + name + "-*"); return len(found) }
+	hold := func(f *fixture, name string) Job {
+		return f.unpushed("echo > "+dir+"/"+name+"-$TRIB_SLOT; until test -e "+dir+"/go; do sleep 0.02; done", "fast")
+	}
+	results := make(chan outcome, 8)
+	run := func(p *Pool, job Job) {
+		go func() {
+			res, err := p.Run(context.Background(), job, &bytes.Buffer{})
+			results <- outcome{res: res, err: err}
+		}()
+	}
+	for range 3 {
+		run(first, hold(one, "one"))
+	}
+	eventually(t, "they wait", func() bool { return len(first.status().Waiting) == 1 && first.status().Waiting["fast"] == 3 })
+	sharingWorker(t, a, address, "fast=3", 3, Sharing{MostOf: map[string]int{"one": 2, "gone": 1}})
+	eventually(t, "the first project has as much as it may", func() bool { return started("one") == 2 })
+	time.Sleep(100 * time.Millisecond)
+	if n := started("one"); n != 2 {
+		t.Errorf("runs %d of the first project, want 2", n)
+	}
+	run(second, hold(two, "two"))
+	eventually(t, "the second one still finds room", func() bool { return started("two") == 1 })
+	os.WriteFile(dir+"/go", nil, 0o644)
+	for range 4 {
+		if o := <-results; o.err != nil || !o.res.Passed() {
+			t.Errorf("%+v, %v", o.res, o.err)
+		}
+	}
+}
+
 func TestAWorkerFollowsWhichProjectsThereAre(t *testing.T) {
 	a, one, two, first, second, address, names := twoProjects(t)
 	names.Store([]string{"one"})
@@ -241,7 +275,7 @@ func TestAJobThatFindsNoRoomGoesBack(t *testing.T) {
 		res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{})
 		ended <- outcome{res: res, err: err}
 	}()
-	sent, err := w.next(t.Context(), nil) // which says nothing of the other project
+	sent, err := w.next(t.Context(), w.offer) // which says nothing of the other project
 	if err != nil || sent == nil {
 		t.Fatal(sent, err)
 	}
@@ -250,7 +284,7 @@ func TestAJobThatFindsNoRoomGoesBack(t *testing.T) {
 		t.Errorf("doesn't say that it came back:\n%s", said)
 	}
 	bench.end(other, "fast")
-	if sent, err = w.next(t.Context(), nil); err != nil || sent == nil {
+	if sent, err = w.next(t.Context(), w.offer); err != nil || sent == nil {
 		t.Fatal(sent, err)
 	}
 	w.do(t.Context(), t.Context(), sent)

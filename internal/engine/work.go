@@ -36,15 +36,24 @@ const mostOutput = 4 << 20
 
 // ParseTake reads how many jobs of each kind a worker takes, such as fast=4,soak=3.
 func ParseTake(s string) (map[string]int, error) {
+	return parseCounts(s, "-take", "stages and how many of their checks to run at once, such as fast=4,soak=3")
+}
+
+// ParseMostOf reads how many jobs of a project a worker runs at once, such as one=1,two=2.
+func ParseMostOf(s string) (map[string]int, error) {
+	return parseCounts(s, "-most-of", "projects and how many of their checks to run at once, such as one=1,two=2")
+}
+
+func parseCounts(s, flag, needs string) (map[string]int, error) {
 	take := map[string]int{}
 	for part := range strings.SplitSeq(s, ",") {
 		kind, count, _ := strings.Cut(strings.TrimSpace(part), "=")
 		n, err := strconv.Atoi(count)
 		if kind == "" || err != nil || n < 1 {
-			return nil, fmt.Errorf("-take needs stages and how many of their checks to run at once, such as fast=4,soak=3, and not %q", part)
+			return nil, fmt.Errorf("%s needs %s, and not %q", flag, needs, part)
 		}
 		if take[kind] > 0 {
-			return nil, fmt.Errorf("-take has %s twice", kind)
+			return nil, fmt.Errorf("%s has %s twice", flag, kind)
 		}
 		take[kind] = n
 	}
@@ -54,10 +63,15 @@ func ParseTake(s string) (map[string]int, error) {
 // errNobody is why a job stops when trib watch doesn't want the answer any more.
 var errNobody = errors.New("nobody waits for this any more")
 
+// Sharing says what the projects on a worker may take of it.
+type Sharing struct {
+	MostOf map[string]int // how many jobs of a project at once, for those with a limit of their own
+}
+
 // Work runs jobs for the trib watch at an address, or for all projects of a trib host. It takes no more once closing is cancelled,
 // and returns when the ones it has are done. If ctx is cancelled, they stop. They share this
 // machine's repository, and what their tools keep in their home directory.
-func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take map[string]int, most int) error {
+func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take map[string]int, most int, sharing Sharing) error {
 	at, err := url.Parse(watcher)
 	if err != nil || at.Host == "" || at.Scheme != "http" && at.Scheme != "https" {
 		return fmt.Errorf("-for needs the address that trib watch hears workers on, such as http://watcher.internal:7338, and not %q", watcher)
@@ -89,7 +103,9 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 		"max_jobs", most, "take", take,
 		linef("worker %s: %d logical CPUs, GOMAXPROCS=%d, cpu.max=%q\nworking for %s, takes %s",
 			w.offer.Name, runtime.NumCPU(), runtime.GOMAXPROCS(0), cpuMax, w.base, w.offer))
-	c := &crew{workshop: w, bench: newBench(take, most), every: projectsEvery, at: map[string]context.CancelFunc{}}
+	bench := newBench(take, most)
+	bench.mostOf = sharing.MostOf
+	c := &crew{workshop: w, bench: bench, every: projectsEvery, at: map[string]context.CancelFunc{}}
 	c.run(ctx, closing)
 	return nil
 }
@@ -104,10 +120,10 @@ func (w *workshop) run(ctx, closing context.Context) {
 	for {
 		// If this machine is what is wrong, another one should get to try.
 		pause(asking, w.rest())
-		elsewhere, changed := w.bench.elsewhere(w)
+		offer, changed := w.bench.offer(w)
 		answered := make(chan error, 1)
 		w.jobs.Go(func() {
-			job, err := w.next(asking, elsewhere)
+			job, err := w.next(asking, offer)
 			switch {
 			case job == nil:
 			case job.Question != nil:
@@ -146,6 +162,7 @@ type workshop struct {
 	*Trib
 	client   *http.Client
 	base     string
+	project  string // or empty if the other side has only one
 	password string
 	offer    Offer
 	beat     time.Duration // how often to say that a job goes on
@@ -177,11 +194,8 @@ func (w *workshop) post(ctx context.Context, path string, body io.Reader) (*http
 	return w.client.Do(req)
 }
 
-// next asks for a job, and waits for one. There is none if it returns nothing. The other side
-// wants to know what else this machine does.
-func (w *workshop) next(ctx context.Context, elsewhere map[string]int) (*SentJob, error) {
-	now := w.offer
-	now.Elsewhere = elsewhere
+// next asks for a job, and waits for one. There is none if it returns nothing.
+func (w *workshop) next(ctx context.Context, now Offer) (*SentJob, error) {
 	offer, err := json.Marshal(now)
 	if err != nil {
 		return nil, err

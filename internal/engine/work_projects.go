@@ -32,6 +32,7 @@ type crew struct {
 	bench     *bench
 	every     time.Duration
 	at        map[string]context.CancelFunc // stops working for a project, once its jobs are done
+	missed    string                        // the last warning about projects that aren't there
 	wg        sync.WaitGroup
 }
 
@@ -57,6 +58,7 @@ func (c *crew) run(ctx, closing context.Context) {
 			continue
 		}
 		wait = time.Second
+		c.unknown(names)
 		for name, finish := range c.at {
 			if !slices.Contains(names, name) {
 				finish()
@@ -85,6 +87,24 @@ func (c *crew) run(ctx, closing context.Context) {
 		}
 		pause(closing, c.every)
 	}
+}
+
+// unknown warns once about limits for projects that aren't there, since a wrong name would
+// otherwise do nothing without a word.
+func (c *crew) unknown(names []string) {
+	var missing []string
+	for name := range c.bench.mostOf {
+		if !slices.Contains(names, name) {
+			missing = append(missing, name)
+		}
+	}
+	slices.Sort(missing)
+	all := strings.Join(missing, ", ")
+	if all != "" && all != c.missed {
+		c.logger.Warn("Limits for unknown projects", "event", "worker.projects.unknown", "worker", c.offer.Name, "projects", missing,
+			linef("trib: this worker has limits for projects that aren't there: %s", all))
+	}
+	c.missed = all
 }
 
 // projects asks which there are. A trib watch has a single one, without a name.
@@ -128,6 +148,7 @@ func (c *crew) shop(name string) (*workshop, error) {
 	if name == "" {
 		return w, nil
 	}
+	w.project = name
 	w.base += "/p/" + url.PathEscape(name)
 	dirs, ok := c.repo.gitDirs()
 	if !ok {

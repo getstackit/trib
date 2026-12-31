@@ -226,6 +226,8 @@ var commands = []command{
                                          other=1 is for the rest, and all if left out;
                                          release=1 takes only the steps of deployments
       -most 5                            how many at once in all
+      -most-of one=1,two=2               how many at once of these projects, if there are
+                                         several; no limit of their own for the others
       -check-user name                   as for trib watch
       -with "mise exec --"               run each check through this command, which gives
                                          it the tools that the project asks for

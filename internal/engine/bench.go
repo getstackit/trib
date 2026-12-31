@@ -16,6 +16,8 @@ import (
 type bench struct {
 	take map[string]int
 	most int
+	// mostOf is how many jobs of a project may run at once, for those that have a limit of their own.
+	mostOf map[string]int
 
 	mu   sync.Mutex
 	jobs map[*workshop]map[string]int // what runs now, by lane
@@ -34,18 +36,34 @@ func newBench(take map[string]int, most int) *bench {
 	return &bench{take: take, most: most, jobs: map[*workshop]map[string]int{}, news: map[*workshop]chan struct{}{}, room: make(chan struct{})}
 }
 
-// elsewhere returns what runs here for other projects, and a channel that closes when that
-// changes. A worker with a single project has no bench, and never hears of any.
-func (b *bench) elsewhere(w *workshop) (map[string]int, <-chan struct{}) {
+// offer returns what a project's trib watch may hand out here now, and a channel that closes when
+// that changes. A worker with a single project has no bench, and always offers the same.
+func (b *bench) offer(w *workshop) (Offer, <-chan struct{}) {
+	now := w.offer
 	if b == nil {
-		return nil, nil
+		return now, nil
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.news[w] == nil {
 		b.news[w] = make(chan struct{})
 	}
-	return b.others(w), b.news[w]
+	now.Elsewhere = b.others(w)
+	if limit := b.mostOf[w.project]; limit > 0 {
+		// The other side counts both together against Most.
+		now.Most = min(now.Most, total(now.Elsewhere)+limit)
+	}
+	return now, b.news[w]
+}
+
+// free says whether a project can start a job here now.
+func (b *bench) free(w *workshop, lane string) bool {
+	held.Must(&b.mu)
+	others, own := b.others(w), b.jobs[w]
+	if limit := b.mostOf[w.project]; limit > 0 && total(own) >= limit {
+		return false
+	}
+	return total(others)+total(own) < b.most && others[lane]+own[lane] < b.take[lane]
 }
 
 func (b *bench) others(w *workshop) map[string]int {
@@ -80,7 +98,7 @@ func (b *bench) begin(ctx context.Context, w *workshop, lane string, wait time.D
 	}
 	for {
 		b.mu.Lock()
-		if others := b.others(w); total(others)+total(b.jobs[w]) < b.most && others[lane]+b.jobs[w][lane] < b.take[lane] {
+		if b.free(w, lane) {
 			if b.jobs[w] == nil {
 				b.jobs[w] = map[string]int{}
 			}

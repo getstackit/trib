@@ -459,6 +459,8 @@ order. What comes after `--` goes to each `trib watch`.
   `checks-one`, and can't read or change another project's files, caches or programs. Its home starts as a copy of that of `checks`, so put
   tools and warm caches there. They still share `/tmp`, the network and local ports. trib makes the users with `useradd`. Without that, make
   them yourself.
+- **Keep one project from filling the workers** with `trib work -most-of one=1`, or `TRIB_MOST_OF`. Each worker then runs at most one check
+  of that project at a time, even if it has nothing else to do.
 - What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, only goes to the project in `-deploys one`, or
   `TRIB_DEPLOYS`. `-share TRIB_ADAPTER_GITHUB_` gives what begins like that to all.
 - With `-people github`, people see the projects whose repositories they can push to, or can read if they are private. Install the
