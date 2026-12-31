@@ -84,6 +84,7 @@ func simulation(seed uint64) simOptions {
 		o.fixes, o.backs = draw("fixes", 4), draw("backs", 3)
 		o.rules = draw("rules", 2) == 0
 		o.automatic = o.staged && draw("automatic", 2) == 0
+		o.apart = o.staged && draw("apart", 2) == 0
 	}
 	if seed > 3 && draw("replaced", 2) == 0 {
 		o.handovers = 1 + draw("handovers", 3)

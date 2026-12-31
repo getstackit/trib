@@ -12,6 +12,13 @@ export default {
     Object.assign(production.environment, { after: "performance", ready: at(2), newer: 3 });
     d.stages = [fast, soak, dev, qa, back(uat, 2, at(2)), back(performance, 2, at(2)), production];
   }),
+  // The shop and its command are released apart, both after soak.
+  apps: () => snapshot((d, { fast, soak, production, at }) => {
+    const shop = { ...production, name: "shop", after: "soak", environment: { ...production.environment, after: "soak", ready: at(0), newer: 5 } };
+    const command = { ...production, name: "command", after: "soak", tagged: at(2), behind: 2, target: at(2),
+      environment: { ...production.environment, after: "soak", running: at(2), behind: 2, ready: at(0), newer: 2, promotions: [] } };
+    d.stages = [fast, soak, shop, command];
+  }),
   releaseProof: (passed = false, needs) => snapshot((d, { production, at }) => {
     const name = "proven-landing", state = passed ? "passed" : "pending", build = at(0).slice(0, 8);
     needs ??= [
@@ -50,10 +57,13 @@ export default {
   }),
   goingBack: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(8), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" }); }),
   manyStages: () => busy((d, { fast, soak, staging, production, at }) => {
-    const together = (name, checks) => ({ ...staging, name, checks: all(checks) });
-    d.stages = [fast, soak, { ...soak, name: "performance", checks: all(["compare"]) }, staging, together("qa", ["integration"]), together("demo", ["opens"]), together("canary", ["errors"]), production];
+    const together = (name, checks, after) => ({ ...staging, name, checks: all(checks), environment: { ...staging.environment, after } });
+    d.stages = [fast, soak, { ...soak, name: "performance", checks: all(["compare"]) }, staging, together("qa", ["integration"], "staging"), together("demo", ["opens"], "qa"), together("canary", ["errors"], "demo"), production];
     production.environment.after = "canary";
     production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: ago(42), accepted: ago(40), started: true, state: "deploying" });
+  }),
+  manyApps: () => busy((d, { fast, soak, staging }) => {
+    d.stages = [fast, soak, ...["shop", "admin", "search", "command", "mail"].map(name => ({ ...staging, name, after: "soak" }))];
   }),
   deployFailed: () => snapshot((d, { production, at }) => { production.environment.promotions.unshift({ commit: at(0), from: at(5), by: "ann on the page", time: minutes(8), accepted: minutes(8), started: true, ended: minutes(6), state: "failed", why: "the new version never answered" }); }),
 };

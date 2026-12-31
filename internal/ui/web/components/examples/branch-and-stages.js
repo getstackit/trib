@@ -11,6 +11,7 @@ export default {
     ["Deploying", stream(states.deploying, { upper: false })],
     ["Two on their way to the same commit", stream(states.together, { upper: false })],
     ["Going back to an earlier commit", stream(states.goingBack, { upper: false })],
+    ["Many apps", stream(states.manyApps, { upper: false })],
     ["Many stages", stream(states.manyStages, { upper: false })],
     ["All of them", stream(states.manyStages, { upper: false, view: { open: new Set(["labels"]) } })],
     ["Broken", stream(states.broken, { upper: false })],

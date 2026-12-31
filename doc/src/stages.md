@@ -3,7 +3,7 @@
 ## Stages and channels
 
 Stages run in order. Work has to pass the first one to land. Each later one only takes commits that passed the one before, and
-never holds up landing, so it can be slow.
+never holds up landing, so it can be slow. [Several apps](#several-apps-in-one-repository) can each have stages of their own.
 
 A stage with an `environment` checks a commit where it runs. That is a URL that answers with the full hash of the commit running
 there, or [a step](release-script.md#say-what-runs-there) that finds out.
@@ -36,6 +36,36 @@ For example, a GitHub release can be public while its workflow is still updating
 
 Checks run where `trib watch` or its [workers](monitoring.md#running-checks-on-other-machines) do, so those have to reach the
 environment. One that fails there is tried again every 5 minutes.
+
+### Several apps in one repository
+
+With `after`, a stage follows the one that it names instead of the one above it. Give each app's first stage the same one, and
+they no longer wait for each other:
+
+```yaml
+stages:
+  - name: fast
+    checks: [web-test, api-test]
+  - name: web
+    after: fast
+    environment: https://www.example.com/version
+    checks: [web-up]
+  - name: api-staging
+    after: fast
+    environment: https://staging-api.example.com/version
+    checks: [api-staging-up]
+  - name: api
+    environment: https://api.example.com/version
+    checks: [api-up]
+```
+
+Here `api` follows `api-staging`, and a web app that is behind or failing holds up neither. `after` has to name a stage further up.
+
+The apps still share the first stage, so a check that fails on main holds up work on all of them. A promotion also lists every
+change since the version that runs there, whichever app it is for.
+
+If a project's watcher runs a version of trib from before `after`, update it first. An older one refuses the file, and hands back
+work that has it.
 
 ## Promoting
 

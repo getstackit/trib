@@ -2,13 +2,14 @@
 import { going, lastDeployment, refusalNews, underWay } from "./deployment.js";
 import { skipped, waitingFixes } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
+import { pathTo } from "./path.js";
 import { list, plural, short } from "./words.js";
 
 const trouble = { failed: " (failed)", stuck: " (can’t be checked)", quiet: " (gone quiet)" };
 
 // held says what the commits wait for that can't go to a stage yet, or nothing if there are none.
 export function held(data, s) {
-  const e = s.environment, before = data.stages.slice(0, data.stages.findIndex(o => o.name === e.after) + 1);
+  const e = s.environment, before = pathTo(data.stages, s.name);
   let counted = 0; // how many of the newest commits wait for an earlier stage
   const parts = before.flatMap(o => {
     const n = Math.min(o.behind, e.behind) - counted;
@@ -37,7 +38,7 @@ export function lacking(data, s) {
   if (!fix.in) return { why, wait: e.hotfix.merge?.state === "returned" ? `The hotfix has to get into ${main} first, and trib couldn’t merge it.` : `Wait until the hotfix is in ${main} and has passed ${e.after}.` };
   const at = data.commits.findIndex(c => c.sha === fix.in);
   if (at < 0) return { why, wait: `Wait for ${short(fix.in)}, which has it.` };
-  const next = data.stages.find(o => o.behind > at), lane = next && lanesOf(data).find(l => l.key === `next ${next.name}` && l.to <= at);
+  const next = pathTo(data.stages, s.name).find(o => o.behind > at), lane = next && lanesOf(data).find(l => l.key === `next ${next.name}` && l.to <= at);
   return { why, wait: `Wait for ${short(data.commits[lane ? lane.to : at].sha)}, which has it${lane ? ` (${lane.note})` : next ? ` and still has to pass ${next.name}` : ""}.` };
 }
 

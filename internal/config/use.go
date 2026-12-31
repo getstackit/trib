@@ -156,7 +156,7 @@ func (c *Config) validHotfix(at int) error {
 			if slices.ContainsFunc(c.Stages[i].Checks, func(name string) bool { return len(c.Checks[name].Needs) > 0 }) {
 				return fmt.Errorf("uses the stage %q, which has a check that needs a step, and those only run for what landed", use.Name)
 			}
-			if i >= at {
+			if !slices.ContainsFunc(c.Path(stage), func(s Stage) bool { return s.Name == use.Name }) {
 				return fmt.Errorf("uses the stage %q, which doesn't come before it", use.Name)
 			}
 			if c.Stages[i].Environment != "" {

@@ -13,6 +13,7 @@
 import { verdict } from "./dials.js";
 import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
+import { isLive, levelOf } from "./path.js";
 import { going, refusalNews } from "./deployment.js";
 import { asks, landing } from "./work.js";
 
@@ -168,7 +169,7 @@ export function why(s) {
 export function rows(data, opened = new Set()) {
   const { commits, stages } = data, gate = gateOf(data);
   const at = new Map(commits.map((c, i) => [c.sha, i]));
-  const level = i => stages.findLastIndex(s => s.tagged && i >= s.behind);
+  const level = i => levelOf(stages, i);
   const facts = commits.map((c, i) => ({ i, commit: c, lane: 0, level: level(i), meta: [] }));
   const incidents = [];
   if (gate) {
@@ -400,6 +401,3 @@ function foldQuiet(rows, stages) {
   flush();
   return folded;
 }
-
-// isLive says whether a stage is the last one and runs somewhere, so that people use it.
-export const isLive = (stages, level) => level === stages.length - 1 && Boolean(stages[level].environment);

@@ -284,6 +284,11 @@ func TestStagesBeforePeople(t *testing.T) {
 	if got := beforePeople(c); !slices.Equal(got, []string{"soak", "staging"}) {
 		t.Error(got)
 	}
+	// Another app has its own way there, which says nothing about this one.
+	apart := &Config{Stages: []Stage{{Name: "fast"}, {Name: "try"}, {Name: "web", Environment: "w"}, {Name: "soak", After: "fast"}, {Name: "api", Environment: "a"}}}
+	if got := beforePeople(apart); !slices.Equal(got, []string{"soak"}) {
+		t.Error(got)
+	}
 	c.Stages = c.Stages[:2]
 	if got := beforePeople(c); got != nil {
 		t.Error(got)

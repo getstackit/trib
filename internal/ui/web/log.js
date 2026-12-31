@@ -4,7 +4,8 @@ import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
 import { underWay } from "./deployment.js";
 import { lacking } from "./offers.js";
-import { failing, gateOf, isLive, openQuarantine, outage, quarantineOf, troubled } from "./rows.js";
+import { isLive, levelOf, pathTo } from "./path.js";
+import { failing, gateOf, openQuarantine, outage, quarantineOf, troubled } from "./rows.js";
 import { clock, el, personOf, placeName, plural } from "./words.js";
 
 // More commits than this between two stages fold up, except for the newest few.
@@ -51,15 +52,19 @@ export function logOf(data, me, picked) {
     else unknown.push({ ...is, note: `${s.name} ${e ? "isn’t known to run anything" : "has passed nothing yet"}` });
   });
   // Where each environment parts from the branch. Hotfixes on top of that come and go.
-  const homes = stages.filter(s => s.environment?.running).map(s => ({ name: s.name, at: baseOf(data, s), same: data.commits.findIndex(c => c.sha === s.environment.same) }));
+  const homes = stages.filter(s => s.environment?.running).map(s => ({ name: s.name, at: baseOf(data, s), same: data.commits.findIndex(c => c.sha === s.environment.same),
+    from: pathTo(stages, s.name).findLast(o => o.environment?.running)?.name }));
   const say = (i, labels) => {
-    const here = homes.filter(h => labels.some(l => l.key === `stage ${h.name}`)).at(-1), next = here ? homes[homes.indexOf(here) + 1] : homes[0];
+    const here = homes.filter(h => labels.some(l => l.key === `stage ${h.name}`)).at(-1);
     if (!here && !labels.some(l => l.key === "main")) return "";
     // Some commits change nothing there, such as one that brings a hotfix that it runs already.
-    const from = next && next.same >= 0 ? Math.min(next.same, next.at) : next?.at;
-    return from > i ? `${from - i} ahead of ${next.name}` : next?.at > i ? `nothing new for ${next.name}` : "";
+    const from = h => h.same >= 0 ? Math.min(h.same, h.at) : h.at;
+    // Several can come next, and the one that lacks most is named.
+    const next = homes.filter(h => h.from === here?.name).sort((a, b) => from(b) - from(a))[0];
+    if (!next) return "";
+    return from(next) > i ? `${from(next) - i} ahead of ${next.name}` : next.at > i ? `nothing new for ${next.name}` : "";
   };
-  const level = i => stages.findLastIndex(s => s.tagged && i >= s.behind);
+  const level = i => levelOf(stages, i);
   const water = i => !gate || i >= gate.behind ? "" : broken ? "bad" : "";
   const fixes = hotfixesOf(data), place = sha => commits.findIndex(c => c.sha === sha);
   for (const h of fixes) {
@@ -103,13 +108,14 @@ export const shows = (lines, key) => key !== "" && key !== "gate" && lines.some(
 const between = 4;
 
 // foldLabels returns the labels that a line has no room for in one row. Stages that nothing
-// runs go first, then the last environments. What people look for always stays: the branch,
-// what people use, what is broken, and what they picked.
+// runs go first, then the last environments, and then all but one of what people use, if that is
+// several apps. What people look for always stays: the branch, what is broken, and what they picked.
 export function foldLabels(labels, wide, room, chosen) {
   const here = labels.filter(l => !l.next && l.key !== "quarantine"), out = [];
   const width = () => here.filter(l => !out.includes(l)).reduce((sum, l) => sum + between + wide(l.name), -between) + (out.length ? between + wide(`+ ${out.length}`) : 0);
-  const free = here.filter(l => !["main", "gate"].includes(l.key) && !l.live && !l.bad && !l.hotfix && l.key !== chosen);
-  for (const l of [...free.filter(l => !l.environment), ...free.filter(l => l.environment).reverse()]) {
+  const free = here.filter(l => !["main", "gate"].includes(l.key) && !l.bad && !l.hotfix && l.key !== chosen), way = free.filter(l => !l.live);
+  const live = free.filter(l => l.live && l !== here.find(o => o.live));
+  for (const l of [...way.filter(l => !l.environment), ...way.filter(l => l.environment).reverse(), ...live.reverse()]) {
     if (width() <= room) break;
     out.push(l);
   }

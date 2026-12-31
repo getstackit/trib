@@ -155,6 +155,42 @@ func TestEnvironmentAheadOfTheStageBefore(t *testing.T) {
 	eventually(t, "production passes once staging has", func() bool { return a.shared("confidence/production") == second })
 }
 
+// Two apps in one repository, whose stages come after the same one.
+func TestEnvironmentsThatDontWaitForEachOther(t *testing.T) {
+	a, b, web, api := withEnvironments(t)
+	config := strings.ReplaceAll(strings.ReplaceAll(a.git("show", "HEAD:trib.yaml"), "name: staging", "name: web"), "name: production", "name: api\n    after: fast")
+	a.write("trib.yaml", config)
+	a.recordStaged("release the web app and the API apart")
+	a.git("push", "-q", "origin", "main")
+	first := a.git("rev-parse", "main")
+	web.running.Store(first)
+	web.sick.Store(true)
+	api.running.Store(first)
+	stop := b.watch()
+	defer stop()
+	eventually(t, "the web app fails", func() bool { return a.stage("web").State == "failed" })
+	eventually(t, "the API passes all the same", func() bool { return a.shared("confidence/api") == first })
+	a.push("x")
+	second := a.git("rev-parse", "main")
+	eventually(t, "the API's next version is ready", func() bool {
+		e := a.stage("api").Environment
+		return e.After == "fast" && e.Ready == second
+	})
+	m, err := a.Manifest("origin/main", "api", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.After != "fast" || m.Refused != "" || slices.ContainsFunc(m.Proof, func(p Proof) bool { return p.Name == "web" }) ||
+		slices.ContainsFunc(m.Look, func(why string) bool { return strings.Contains(why, "web") }) {
+		t.Errorf("the API's promotion is about the web app too: %+v", m)
+	}
+	api.running.Store(second)
+	eventually(t, "the API passes there", func() bool { return a.shared("confidence/api") == second })
+	if tag := a.shared("confidence/web"); tag != "" {
+		t.Errorf("web passed %s though it is failing", tag)
+	}
+}
+
 func TestFailingEnvironment(t *testing.T) {
 	a, b, staging, production := withEnvironments(t)
 	first := a.git("rev-parse", "main")
