@@ -19,7 +19,6 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/setup"
-	"github.com/getstackit/trib/skills"
 )
 
 type setupInfo struct {
@@ -71,7 +70,7 @@ func inspectSetup(ctx context.Context, repo git.Repository, sources []setup.Sour
 	if err != nil {
 		return nil, err
 	}
-	m.hook = existingHook(ctx, repo, top)
+	m.hook = setup.InspectPreCommit(ctx, repo, top).Existing()
 	var draft setup.Draft
 	if m.settings().Data != nil {
 		draft, m.editable, err = setup.ReadDraft(m.settings().Data)
@@ -101,31 +100,6 @@ func originLabel(remote string) string {
 		}
 	}
 	return "origin"
-}
-
-func existingHook(ctx context.Context, repo git.Repository, top *os.Root) string {
-	if cmd, _ := repo.Run(ctx, "config", "--get", "hook.trib-pre-commit.command"); cmd != "" {
-		return "TRIB"
-	}
-	if hp, _ := repo.Run(ctx, "config", "--get", "core.hooksPath"); hp != "" {
-		return hp
-	}
-	if path, err := repo.Run(ctx, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit"); err == nil {
-		if _, err := os.Lstat(path); err == nil {
-			return "pre-commit"
-		}
-	}
-	for _, mgr := range hookManagers {
-		for name := range strings.FieldsSeq(mgr.files) {
-			if _, err := top.Lstat(name); err == nil {
-				return name
-			}
-		}
-	}
-	if line, _ := repo.Run(ctx, "config", "--get-regexp", "^hook\\..*\\.event$", "^pre-commit$"); line != "" {
-		return "Git configuration"
-	}
-	return ""
 }
 
 func runGuide(ctx context.Context, repo git.Repository, sources []setup.Source) error {
@@ -189,16 +163,21 @@ func (m *guide) health(ctx context.Context) error {
 	return hookAdvice(ctx, m.repo, os.Stdout)
 }
 
+func (m *guide) plan() setup.Plan {
+	var agents []string
+	if m.installAgents && !m.local {
+		agents = m.pending
+	}
+	return m.settings().Plan(m.yaml, agents)
+}
+
 func (m *guide) apply(ctx context.Context) error {
 	file := m.settings()
-	if err := file.Save(m.yaml); err != nil {
+	if err := m.plan().Apply(); err != nil {
 		return err
 	}
 	fmt.Println("TRIB configuration ·", filepath.Join(file.Root, file.Name))
 	if m.installAgents && !m.local {
-		if err := setup.AddSkills(m.repo.Dir, m.pending); err != nil {
-			return err
-		}
 		for _, name := range m.pending {
 			fmt.Println("Added", name)
 		}
@@ -299,13 +278,9 @@ func (m *guide) tryChecks(ctx context.Context) error {
 		if _, err := m.repo.RunEnv(ctx, env, "", "read-tree", tree); err != nil {
 			return err
 		}
-		files := map[string]string{config.File: string(m.yaml)}
-		if m.installAgents {
-			for _, name := range m.pending {
-				files[name] = skills.Trib
-			}
-		}
-		for name, data := range files {
+		plan := m.plan()
+		for _, name := range plan.Names {
+			data := string(plan.Files[name])
 			sha, err := m.repo.Input(ctx, data, "hash-object", "-w", "--stdin")
 			if err != nil {
 				return err
