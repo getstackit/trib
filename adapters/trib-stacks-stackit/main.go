@@ -30,6 +30,7 @@ const (
 // all of it in docs/metadata.md.
 type metadata struct {
 	Parent string `json:"parentBranchName"`
+	Base   string `json:"parentBranchRevision"`
 	Type   string `json:"branchType"`
 	Lock   string `json:"lockReason"`
 	PR     struct {
@@ -37,7 +38,7 @@ type metadata struct {
 	} `json:"prInfo"`
 }
 
-func main() { adapter.StacksThatLand(stacks, prepare, finish) }
+func main() { adapter.StacksThatRestack(stacks, prepare, finish, restack) }
 
 func stacks(ctx context.Context, req adapter.StacksRequest) (a adapter.StacksAnswer, err error) {
 	if _, err := git(ctx, "", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--prune",
