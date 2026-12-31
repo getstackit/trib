@@ -196,8 +196,8 @@ func (r *landingRun) check(e event) {
 		c.result, c.end = success, e.Time
 	case "check-failed":
 		c.result, c.end = failure, e.Time
-	case "check-interrupted":
-		c.result, c.end = cancellation, e.Time // it starts again
+	case "check-interrupted", "check-stopped":
+		c.result, c.end = cancellation, e.Time
 	case "check-skipped":
 		c.result, c.end, c.evidence = skip, e.Time, e.Evidence
 	}

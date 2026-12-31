@@ -237,3 +237,16 @@ func TestBadSettingsArentRepeated(t *testing.T) {
 		}
 	}
 }
+
+func TestStoppedCheckEndsBeforeItsRun(t *testing.T) {
+	ts := told(t, `
+{"time":"2026-12-01T10:00:00Z","kind":"work-handed-over","branch":"a","commit":"a1","id":"x"}
+{"time":"2026-12-01T10:00:01Z","kind":"work-checking","branch":"a","commit":"a1","run":"r1"}
+{"time":"2026-12-01T10:00:02Z","kind":"check-started","run":"r1","check":"lint"}
+{"time":"2026-12-01T10:00:03Z","kind":"check-stopped","run":"r1","check":"lint"}
+{"time":"2026-12-01T10:00:08Z","kind":"run-ended","run":"r1","state":"failed"}
+{"time":"2026-12-01T10:00:09Z","kind":"work-returned","branch":"a","commit":"a1","run":"r1"}`)
+	if !strings.Contains(drawn(ts[0]), "lint 2-3 cancellation") {
+		t.Errorf("wrong stop time: %s", drawn(ts[0]))
+	}
+}
