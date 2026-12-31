@@ -22,8 +22,9 @@ trib check
 Use `trib commit -m "…"` on staged changes. With private checks, TRIB keeps passes out of commit messages and
 doesn't announce your branch. Push and open pull requests as usual. Leave `trib land` for a shared queue.
 
-All worktrees of this clone use the same private file. Delete it to stop, or copy it to `trib.yaml` at the project
-root and propose it for review. Once staged, the project's file takes precedence.
+All worktrees of this clone use the same private file. Run `trib init` again to remove it or choose **Share my checks
+with the team** to copy it to `trib.yaml` for review. Check for secrets and machine-specific paths before you stage
+the project file. Once staged, it takes precedence over the private file.
 
 ## 1. Try your existing checks
 
@@ -67,11 +68,14 @@ To share the [skill for agents](agents.md) that this adds, commit that too. Then
 [trust model](https://github.com/getstackit/trib/blob/main/SECURITY.md), and [keep credentials away from checks](monitoring.md#watching-from-a-server)
 on a shared machine.
 
-Make a clone of its own for the watcher. Its remote has to be called `origin`, support atomic pushes, and let it push tags. Leave this running there:
+The remote has to be called `origin`, support atomic pushes, and let the watcher push tags. Leave this running in
+your checkout to have TRIB [manage a separate repository](cli/services.md#trib-watch) for the watcher.
 
 ```sh
-trib watch
+trib watch -managed
 ```
+
+On a server with a dedicated clone, use `trib watch` there instead.
 
 Merge a small change as usual, and look at `trib status`. `confidence/fast` should get to the new commit. Compare that with your CI. Plain
 `trib watch` never merges anything.
@@ -87,7 +91,8 @@ If you watch several branches, give their stages different names, since a tag li
 
 ### Submit from a developer clone
 
-Start `trib watch -land` in the watcher's clone. In your own, commit something on a branch and hand it over:
+Start `trib watch -managed -land` in your checkout or `trib watch -land` in the dedicated clone.
+Commit something on a branch in your checkout and hand it over.
 
 ```sh
 trib land

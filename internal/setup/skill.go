@@ -103,9 +103,19 @@ func writeSkill(top *os.Root, name string, force bool) error {
 	if !force {
 		return create(top, name, []byte(skills.Trib))
 	}
-	// Replace the file only after the new copy is complete.
+	return replace(top, name, []byte(skills.Trib))
+}
+
+// Replace the file only after the new copy is complete.
+func replace(top *os.Root, name string, data []byte) error {
 	tmp := name + "." + rand.Text()
-	if err := create(top, tmp, []byte(skills.Trib)); err != nil {
+	mode := fs.FileMode(0o644)
+	if info, err := top.Lstat(name); err == nil {
+		mode = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := createMode(top, tmp, data, mode); err != nil {
 		return err
 	}
 	if err := top.Rename(tmp, name); err != nil {

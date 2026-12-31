@@ -19,12 +19,18 @@ go install github.com/getstackit/trib@main
 
 ## Configure your project
 
-Run `trib init` in a terminal. Choose [Just me](adopt.md#try-checks-on-your-own) for private checks, **Project** to
-add `trib.yaml` and the [skill for coding agents](agents.md#from-an-agent), or **Shared workers** to
-[join a running TRIB](add-project.md).
+Run `trib init` in a terminal. Choose [Try it myself](adopt.md#try-checks-on-your-own) for private checks or
+**Set up this project** to create a `trib.yaml` for review. To [join a running TRIB](add-project.md), use `trib init -shared`.
 
-Select checks from GitHub Actions, mise, package scripts, Go, Cargo, Python, .NET or Make, or enter a command of your own.
-Review the files before confirming. TRIB keeps existing files and commits nothing.
+1. Use the arrows to browse detected checks. Press `v` for the full command, Space to select it or `e` to edit it.
+   Choose **Add a check** to enter your own command.
+2. Choose whether to check on `git commit`. For a project you can also add the [skill for coding agents](agents.md#from-an-agent)
+   or prepare a [watcher repository](cli/services.md#trib-watch). Start the watcher separately.
+3. Review the changes. **Finish and run checks** tests staged files with the proposed settings without changing what you
+   staged. If a check fails, retry or edit the command. Your settings are saved either way.
+
+Run `trib init` again to edit checks or inspect the setup. If TRIB can't preserve a custom configuration exactly, it
+offers a read-only preview. Edit that file directly.
 
 You can also write `trib.yaml` yourself:
 

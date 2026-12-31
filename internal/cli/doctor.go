@@ -22,6 +22,13 @@ import (
 	"github.com/getstackit/trib/skills"
 )
 
+var hookManagers = []struct{ files, example string }{
+	{".pre-commit-config.yaml", "- repo: local\n  hooks:\n    - id: trib\n      name: TRIB\n      language: system\n      entry: trib guard pre-commit\n      pass_filenames: false\n      always_run: true"},
+	{".husky", "trib guard pre-commit || exit 1"},
+	{"lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml", "pre-commit:\n  jobs:\n    - run: trib guard pre-commit"},
+	{"hk.pkl hk.toml", "Add a pre-commit step with check = \"trib guard pre-commit\""},
+}
+
 // hookAdvice never runs a project's tools or edits a managed hook.
 func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
 	top, err := os.OpenRoot(repo.Dir)
@@ -30,12 +37,7 @@ func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
 	}
 	defer top.Close()
 	found := false
-	for _, manager := range []struct{ files, example string }{
-		{".pre-commit-config.yaml", "- repo: local\n  hooks:\n    - id: trib\n      name: TRIB\n      language: system\n      entry: trib guard pre-commit\n      pass_filenames: false\n      always_run: true"},
-		{".husky", "trib guard pre-commit || exit 1"},
-		{"lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml", "pre-commit:\n  jobs:\n    - run: trib guard pre-commit"},
-		{"hk.pkl hk.toml", "Add a pre-commit step with check = \"trib guard pre-commit\""},
-	} {
+	for _, manager := range hookManagers {
 		for name := range strings.FieldsSeq(manager.files) {
 			if _, err := top.Stat(name); err == nil {
 				fmt.Fprintf(out, "\nFound %s. Replace equivalent checks in pre-commit with\n%s\n", name, manager.example)
@@ -60,7 +62,7 @@ func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
 		fmt.Fprintln(out, "TRIB pre-commit hook enabled in Git configuration")
 	}
 	if !found {
-		fmt.Fprintln(out, "Optional local checks with git commit: trib guard -checks on")
+		fmt.Fprintln(out, "Optional local checks with git commit: trib guard -commit-only on")
 	}
 	return nil
 }
