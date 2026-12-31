@@ -90,8 +90,9 @@ with the expected invariant in `Landing.mutations`. Map actions to Go beside the
 
 Soak's `formal-conformance` matches five two-client simulations against Landing, Takeover and Evidence, inferring
 local steps. It also replays staging passes and a production rollback with one watcher and stable staging during
-checks. Run `script/formal --trace`, add `--stage nightly` for 16 two-client and four deployment seeds, `Deployment`
-for deployment alone or `--seed 3` for one two-client run. Find the failing `index` and `cursor` in the observations.
+checks. Two-clone fixtures compare interrupted and retried releases with step logs. Run `script/formal --trace`,
+add `--stage nightly` for 16 two-client and four deployment seeds, `Deployment` or `Rollout` for either protocol
+alone or `--seed 3` for one two-client run. Find the failing `index` and `cursor` in the observations.
 `script/formal --counterexamples` replays three Disproof mutations in Go.
 Supported fast Disproof failures print a standalone `go test` command.
 
