@@ -1,8 +1,10 @@
 package server
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestPageVersionIsAboutTheFiles(t *testing.T) {
@@ -29,5 +31,21 @@ func TestPageVersionIsAboutTheFiles(t *testing.T) {
 		if version(files) == was {
 			t.Errorf("%s files are the same version", name)
 		}
+	}
+}
+
+func TestDeskRetainsOnlyFreshDecisionsUntilTheWatcherCatchesUp(t *testing.T) {
+	var d desk[string]
+	now := time.Now()
+	distinct := func(string) bool { return false }
+	d.put("expired", now.Add(-time.Hour), distinct)
+	d.put("old", now, distinct)
+	d.put("next", now, func(s string) bool { return s == "old" })
+	if got := d.pending(); !slices.Equal(got, []string{"next"}) || d.open() {
+		t.Fatalf("pending %v, open %v", got, d.open())
+	}
+	d.take()[0] = "changed"
+	if !d.open() || !slices.Equal(d.take(), []string{"next"}) {
+		t.Fatal("a poll must leave a copy for the next one")
 	}
 }

@@ -150,11 +150,11 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 	index = withFiles(index, kept, version)
 	live := newLive()
 	cache := pageCache{trib: t, branch: branch}
-	var decided desk
+	var decided desk[engine.StageAsk]
 	var tested muteDesk
 	say := func(reply pageStatus) ([]byte, error) {
 		reply.Page, reply.Hosted = version, hosted
-		reply.Promotes, reply.Asked = decided.open(), decided.waiting(reply.Snapshot)
+		reply.Promotes, reply.Asked = decided.open(), waitingPromotions(decided.pending(), reply.Snapshot)
 		reply.Mutes, reply.Muting = tested.open(), tested.waiting(t, branch)
 		return json.Marshal(reply)
 	}
@@ -338,7 +338,8 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 			http.Error(w, why, http.StatusBadRequest)
 			return
 		}
-		decided.put(a.Stage, engine.Ask{Commit: a.Commit, With: a.With, From: a.From, By: askedBy(r), Time: time.Now().UTC()})
+		a.Ask = engine.Ask{Commit: a.Commit, With: a.With, From: a.From, By: askedBy(r), Time: time.Now().UTC()}
+		decided.put(a, a.Time, func(old engine.StageAsk) bool { return old.Stage == a.Stage })
 		live.poke()
 		live.tell(engine.PageNews{Kind: engine.NewsAsked})
 		w.WriteHeader(http.StatusAccepted)
@@ -427,60 +428,69 @@ func askedBy(r *http.Request) string {
 	return strings.ToValidUTF8(who, "") + " on the page"
 }
 
-// collectedWithin is how recently trib watch has to have asked the page for the page to
-// let people promote. Otherwise nothing would come of it.
+// Each watcher polls independently for promotions and mutes. Keep the
+// latest decision for each subject until it expires, even after a poll.
 const collectedWithin = time.Minute
 
-// desk holds what people decided on the page until trib watch has collected it.
-type desk struct {
+type decision[T any] struct {
+	ask T
+	at  time.Time
+}
+
+type desk[T any] struct {
 	mu        sync.Mutex
-	asks      map[string]engine.Ask // by stage
+	asks      []decision[T]
 	collected time.Time
 }
 
-func (d *desk) open() bool {
+func (d *desk[T]) open() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return time.Since(d.collected) < collectedWithin
 }
 
-func (d *desk) take() []engine.StageAsk {
+func (d *desk[T]) take() []T {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.collected = time.Now()
-	asks := []engine.StageAsk{}
-	for stage, a := range d.asks {
-		if time.Since(a.Time) > engine.AskFresh {
-			delete(d.asks, stage)
-			continue
-		}
-		asks = append(asks, engine.StageAsk{Stage: stage, Ask: a})
-	}
-	return asks
+	return d.fresh(d.collected)
 }
 
-// waiting returns what a snapshot says nothing about yet.
-func (d *desk) waiting(s *engine.Snapshot) (asks []engine.StageAsk) {
-	if s == nil {
+func (d *desk[T]) pending() []T {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.fresh(time.Now())
+}
+
+func (d *desk[T]) fresh(now time.Time) []T {
+	d.asks = slices.DeleteFunc(d.asks, func(a decision[T]) bool { return now.Sub(a.at) > engine.AskFresh })
+	out := make([]T, len(d.asks))
+	for i, a := range d.asks {
+		out[i] = a.ask
+	}
+	return out
+}
+
+func (d *desk[T]) put(a T, at time.Time, replaces func(T) bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.asks = append(slices.DeleteFunc(d.asks, func(old decision[T]) bool { return replaces(old.ask) }), decision[T]{a, at})
+}
+
+func waitingPromotions(pending []engine.StageAsk, s *engine.Snapshot) (asks []engine.StageAsk) {
+	if s == nil || len(pending) == 0 {
 		return nil
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
 	for _, stage := range s.Stages {
-		a, ok := d.asks[stage.Name]
-		if e := stage.Environment; ok && e != nil && time.Since(a.Time) < engine.AskFresh &&
-			!slices.ContainsFunc(e.Promotions, func(p engine.Promotion) bool { return !p.Time.Before(a.Time) }) {
-			asks = append(asks, engine.StageAsk{Stage: stage.Name, Ask: a})
+		e := stage.Environment
+		if e == nil {
+			continue
+		}
+		for _, a := range pending {
+			if a.Stage == stage.Name && !slices.ContainsFunc(e.Promotions, func(p engine.Promotion) bool { return !p.Time.Before(a.Time) }) {
+				asks = append(asks, a)
+			}
 		}
 	}
 	return asks
-}
-
-func (d *desk) put(stage string, a engine.Ask) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.asks == nil {
-		d.asks = map[string]engine.Ask{}
-	}
-	d.asks[stage] = a
 }
