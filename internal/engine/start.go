@@ -324,7 +324,7 @@ func (t *Trib) tell(ctx context.Context, branch string, next announcement, old *
 		return push(old.ref, old.id)
 	}
 	err = push(protocol.Announcements+branch, "")
-	if err == nil || ctx.Err() != nil || strings.Contains(err.Error(), "stale info") {
+	if err == nil || ctx.Err() != nil || errors.Is(err, git.ErrStaleLease) {
 		return err
 	}
 	if fallback := push("refs/heads/"+protocol.AnnouncementBranches+branch, ""); fallback != nil {

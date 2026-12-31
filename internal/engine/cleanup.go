@@ -366,42 +366,36 @@ func (b *LandedBranch) keep(why string) { b.Due, b.Kept = nil, why }
 // deleteBranches deletes branches that still are where trib saw them. One that isn't, or
 // that the remote protects, doesn't keep the others.
 func (l *lander) deleteBranches(ctx context.Context, old []LandedBranch) error {
-	args := []string{"push", "--porcelain", "--no-verify"}
-	var deletes []string
-	shas := map[string]string{}
+	var deletes []git.RefUpdate
+	shas := map[git.Ref]string{}
 	for _, b := range old {
-		ref := git.Branch(b.Branch).String()
+		ref := git.Branch(b.Branch)
 		shas[ref] = b.Commit
-		args = append(args, "--force-with-lease="+ref+":"+b.Commit)
-		deletes = append(deletes, ":"+ref)
+		deletes = append(deletes, git.Delete(ref, b.Commit))
 	}
-	out, err := l.repo.commands().Remote(ctx, append(append(args, remoteName), deletes...)...)
+	results, err := l.repo.commands().DeleteRefs(ctx, remoteName, deletes)
 	e := Event{Kind: BranchesDeleted}
 	var mirrors, said strings.Builder
 	var problems []error
 	answered := false
-	for line := range strings.Lines(out) {
-		f := strings.SplitN(strings.TrimSuffix(line, "\n"), "\t", 3)
-		if len(f) != 3 {
-			continue
-		}
-		ref := strings.TrimPrefix(f[1], ":")
-		sha, name := shas[ref], strings.TrimPrefix(ref, "refs/heads/")
+	for _, result := range results {
+		name, _ := result.Ref.BranchName()
+		sha := shas[result.Ref]
 		if sha == "" {
 			continue
 		}
 		answered = true
 		switch {
-		case f[0] == "-":
+		case result.Deleted:
 			e.Branches, e.Commits = append(e.Branches, name), append(e.Commits, sha)
 			fmt.Fprintf(&mirrors, "delete %s\n", protocol.Branches+name)
 			fmt.Fprintf(&said, "  %s was at %s\n", name, sha)
-		case strings.HasPrefix(f[2], "[remote rejected]"):
+		case result.Refused != "":
 			if l.refused == nil {
 				l.refused = map[string]string{}
 			}
 			l.refused[name] = sha // asking again wouldn't help
-			problems = append(problems, fmt.Errorf("%s: %s", name, f[2]))
+			problems = append(problems, fmt.Errorf("%s: %s", name, result.Refused))
 		}
 		// Otherwise somebody pushed to it or deleted it, which the next fetch shows.
 	}

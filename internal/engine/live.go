@@ -12,6 +12,7 @@ import (
 	"miren.dev/proof/constrain"
 
 	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -387,7 +388,7 @@ func (r Repo) publish(ctx context.Context, ref, report string, shared bool) erro
 		return err
 	}
 	if shared {
-		if _, err := r.commands().Remote(ctx, "push", "--quiet", "--no-verify", "--force", remoteName, commit+":"+ref); err != nil {
+		if err := r.commands().Push(ctx, remoteName, git.Transaction{git.Overwrite(git.Ref(ref), commit)}); err != nil {
 			return err
 		}
 	}

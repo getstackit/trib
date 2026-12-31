@@ -379,7 +379,7 @@ func (t *Trib) changeMutes(ctx context.Context, target string, change func(all [
 		if err == nil {
 			return nil
 		}
-		if try == 3 || !strings.Contains(err.Error(), "stale info") {
+		if try == 3 || !errors.Is(err, git.ErrStaleLease) {
 			return err
 		}
 		fmt.Fprintln(t.out, "somebody else changed that in the meantime, trying again")

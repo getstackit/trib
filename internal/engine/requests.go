@@ -339,7 +339,7 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 		if err == nil {
 			return RequestID(id), nil
 		}
-		if ctx.Err() != nil || strings.Contains(err.Error(), "stale info") {
+		if ctx.Err() != nil || errors.Is(err, git.ErrStaleLease) {
 			return "", err
 		}
 		failures = append(failures, err)
@@ -467,20 +467,13 @@ func (l *lander) cleanRequests(ctx context.Context, stale []staleRequest) {
 		fmt.Fprintf(l.out, "could not confirm old landing requests: %v\n", err)
 		return
 	}
-	args := []string{"push", "--quiet", "--no-verify"}
-	var deletes []string
+	var deletes []git.RefUpdate
 	for i, m := range stale {
-		if string(now[refs[i]]) != m.tip {
-			continue
+		if string(now[refs[i]]) == m.tip {
+			deletes = append(deletes, git.Delete(git.Ref(m.ref), string(m.id)))
 		}
-		args = append(args, "--force-with-lease="+m.ref+":"+string(m.id))
-		deletes = append(deletes, ":"+m.ref)
 	}
-	if len(deletes) == 0 {
-		return
-	}
-	args = append(args, remoteName)
-	if _, err := l.repo.commands().Remote(ctx, append(args, deletes...)...); err != nil {
+	if _, err := l.repo.commands().DeleteRefs(ctx, remoteName, deletes); err != nil {
 		fmt.Fprintf(l.out, "could not clean up old landing requests: %v\n", err)
 	}
 }

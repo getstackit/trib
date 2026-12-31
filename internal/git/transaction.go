@@ -55,6 +55,9 @@ func (u RefUpdate) Expects(id string) bool {
 // the local update from the same expected and replacement object IDs.
 type Transaction []RefUpdate
 
+// ErrStaleLease means a remote ref no longer holds the expected object.
+var ErrStaleLease = errors.New("stale push lease")
+
 // Push publishes a transaction atomically. Never invoke Git without a
 // refspec: that would let push.default choose what to publish.
 func (r Repository) Push(ctx context.Context, remote string, tx Transaction) error {
@@ -67,6 +70,9 @@ func (r Repository) Push(ctx context.Context, remote string, tx Transaction) err
 		}
 	}
 	_, err := r.Remote(ctx, tx.pushArgs(remote)...)
+	if err != nil && strings.Contains(err.Error(), "stale info") {
+		return fmt.Errorf("%w: %w", ErrStaleLease, err)
+	}
 	return err
 }
 
@@ -75,6 +81,10 @@ func (tx Transaction) pushArgs(remote string) []string {
 	if len(tx) > 1 {
 		args = append(args, "--atomic")
 	}
+	return tx.refspecs(args, remote)
+}
+
+func (tx Transaction) refspecs(args []string, remote string) []string {
 	for _, u := range tx {
 		if u.mode == WithLease {
 			args = append(args, "--force-with-lease="+u.Ref.String()+":"+u.old)
@@ -89,6 +99,42 @@ func (tx Transaction) pushArgs(remote string) []string {
 		args = append(args, spec)
 	}
 	return args
+}
+
+// Deletion reports one answer to a best-effort push. A changed lease
+// leaves Deleted false and Refused empty so the next fetch can resolve it.
+type Deletion struct {
+	Ref     Ref
+	Deleted bool
+	Refused string
+}
+
+// DeleteRefs attempts leased deletions independently. Return the results
+// even if Git exits unsuccessfully because another deletion failed.
+func (r Repository) DeleteRefs(ctx context.Context, remote string, deletes []RefUpdate) ([]Deletion, error) {
+	if len(deletes) == 0 {
+		return nil, nil
+	}
+	for _, u := range deletes {
+		if u.Ref == "" || u.mode != WithLease || u.old == "" || u.next != "" {
+			return nil, errors.New("expected a leased deletion")
+		}
+	}
+	args := Transaction(deletes).refspecs([]string{"push", "--porcelain", "--no-verify"}, remote)
+	out, err := r.Remote(ctx, args...)
+	var results []Deletion
+	for line := range strings.Lines(out) {
+		fields := strings.SplitN(strings.TrimSuffix(line, "\n"), "\t", 3)
+		if len(fields) != 3 || !strings.HasPrefix(fields[1], ":") {
+			continue
+		}
+		d := Deletion{Ref: Ref(fields[1][1:]), Deleted: fields[0] == "-"}
+		if strings.HasPrefix(fields[2], "[remote rejected]") {
+			d.Refused = fields[2]
+		}
+		results = append(results, d)
+	}
+	return results, err
 }
 
 // UpdateRefInput applies lease checks locally. Git only checks fast-forwards
