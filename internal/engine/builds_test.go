@@ -94,6 +94,27 @@ func TestNamedWorkerNeverFallsBack(t *testing.T) {
 	}
 }
 
+func TestBrokenWorkerDoesNotDecideOrRetryACheck(t *testing.T) {
+	a, p, _ := buildsOn(t)
+	head := a.git("rev-parse", "HEAD")
+	for name, script := range map[string]string{
+		"pass":    `echo '{"passed":true}'; exit 1`,
+		"fail":    `echo '{"passed":false}'; exit 75`,
+		"partial": `echo '{"passed":true'`,
+	} {
+		asked := builder(t, "broken-"+name, script)
+		job := built("broken-"+name, head)
+		job.Sure = true
+		res, err := p.Run(t.Context(), job.scheduled(), &bytes.Buffer{})
+		if err == nil || untold(err) != nil || res.Passed() || res.outcome == jobFailedTwice {
+			t.Errorf("%s: %+v, %v", name, res, err)
+		}
+		if said, err := os.ReadFile(asked); err != nil || bytes.Count(said, []byte("\n")) != 1 {
+			t.Errorf("%s: asked %s, %v", name, said, err)
+		}
+	}
+}
+
 func TestAFailureElsewhereRunsAgainFromNothing(t *testing.T) {
 	a, p, _ := buildsOn(t)
 	head := a.git("rev-parse", "HEAD")
