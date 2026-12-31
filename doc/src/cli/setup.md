@@ -2,7 +2,8 @@
 
 ## trib init
 
-Run [`trib init` in a terminal](../setup.md#configure-your-project) for guided setup. Press `q` to cancel.
+Run [`trib init` in a terminal](../setup.md#configure-your-project) for guided setup. Use Esc to go back or
+Ctrl+C to cancel. Use `trib init -plain` for line prompts.
 To preview project files without answering questions, run
 
 ```sh

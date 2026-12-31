@@ -81,7 +81,8 @@ type Options struct {
 	Confirm func(names []string, yaml []byte) error
 }
 
-func (o Options) discover(d *Draft, files fs.FS, out io.Writer, name string, sources []Source) error {
+// Detect prefers the project's CI over the defaults of its tools.
+func (d *Draft) Detect(files fs.FS, sources []Source) error {
 	for _, source := range sources {
 		if err := source(files, d); err != nil {
 			return err
@@ -91,6 +92,13 @@ func (o Options) discover(d *Draft, files fs.FS, out io.Writer, name string, sou
 		if err := d.tools(files); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (o Options) discover(d *Draft, files fs.FS, out io.Writer, name string, sources []Source) error {
+	if err := d.Detect(files, sources); err != nil {
+		return err
 	}
 	if o.Choose != nil {
 		selected, err := o.Choose(d.Checks)
@@ -135,7 +143,7 @@ func (o Options) DraftLocal(root, common string, out io.Writer, sources ...Sourc
 		if err := o.discover(&d, top.FS(), out, path, sources); err != nil {
 			return err
 		}
-		data, err := d.file()
+		data, err := d.YAML()
 		if err != nil {
 			return err
 		}
@@ -149,7 +157,7 @@ func (o Options) DraftLocal(root, common string, out io.Writer, sources ...Sourc
 				return err
 			}
 		}
-		if err := create(dir, name, data); err != nil {
+		if err := createMode(dir, name, data, 0o600); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "wrote %s with %s\n", path, count(len(d.Checks), "check"))
@@ -193,7 +201,7 @@ func (o Options) DraftProject(root string, out io.Writer, sources ...Source) err
 				put(name, []byte(more[name]))
 			}
 		}
-		data, err := d.file()
+		data, err := d.YAML()
 		if err != nil {
 			return err
 		}
@@ -298,10 +306,14 @@ stages:
 
 // create writes a new file, and the folders for it.
 func create(top *os.Root, name string, data []byte) error {
+	return createMode(top, name, data, 0o644)
+}
+
+func createMode(top *os.Root, name string, data []byte, mode fs.FileMode) error {
 	if err := top.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		return err
 	}
-	f, err := top.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := top.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
@@ -320,8 +332,8 @@ func (d *Draft) explain(out io.Writer) {
 	}
 }
 
-// file is the draft as a trib.yaml.
-func (d *Draft) file() ([]byte, error) {
+// YAML renders and validates a draft as a trib.yaml.
+func (d *Draft) YAML() ([]byte, error) {
 	text := func(s string) *yaml.Node {
 		n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
 		if strings.Contains(s, "\n") {

@@ -15,8 +15,9 @@ import (
 )
 
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	terminal := len(args) == 0 && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
-	interactive := flags.Bool("interactive", terminal, "")
+	terminal := term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+	interactive := flags.Bool("interactive", terminal && len(args) == 0, "")
+	plain := flags.Bool("plain", false, "")
 	dry := flags.Bool("dry-run", false, "")
 	local := flags.Bool("local", false, "")
 	shared := flags.Bool("shared", false, "")
@@ -48,7 +49,10 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	repo := git.Repository{Dir: root}
 	opts := setup.Options{DryRun: *dry}
-	if *interactive && !*dry {
+	if (*interactive || *plain) && !*dry {
+		if !*plain && terminal && os.Getenv("TERM") != "dumb" && !*local && !*shared {
+			return runGuide(ctx, repo, sources)
+		}
 		p := initPrompts{ctx, bufio.NewReader(os.Stdin), os.Stdout}
 		if !*local && !*shared {
 			*local, *shared, err = p.destination(root)

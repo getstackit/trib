@@ -76,6 +76,7 @@ var commands = []command{
 	{"init", `  trib init                              choose checks and where to keep them in a
                                          terminal, or draft project files in a script
       -interactive                       ask even with flags or redirected input
+      -plain                             use line prompts without terminal controls
       -interactive=false                 draft project files without prompting
       -dry-run                           preview files without writing them
       -local                             draft checks for trib check and trib commit
