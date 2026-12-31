@@ -386,3 +386,28 @@ func TestSlowestChecksWhereWorkLands(t *testing.T) {
 		t.Error(said)
 	}
 }
+
+func TestPrivateCommitHookLeavesPushesAlone(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	g.git(g.dir, "rm", "trib.yaml")
+	g.git(g.dir, "commit", "-qm", "No shared checks")
+	dir := filepath.Join(g.dir, ".git", "trib")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.write(filepath.Join(dir, "trib.yaml"), "checks:\n  private: grep good main.go\nstages:\n  - {name: fast, checks: [private]}\n")
+	push := filepath.Join(g.dir, ".git", "hooks", "pre-push")
+	g.write(push, "mine")
+	g.CommitOnly = true
+	g.on()
+	g.write(filepath.Join(g.dir, "main.go"), "bad")
+	if out, err := g.try(g.dir, "commit", "-qam", "bad"); err == nil || !strings.Contains(out, "private") {
+		t.Fatal(out, err)
+	}
+	g.write(filepath.Join(g.dir, "main.go"), "good")
+	g.git(g.dir, "commit", "-qam", "good")
+	g.off()
+	if data, err := os.ReadFile(push); err != nil || string(data) != "mine" {
+		t.Fatal(err, string(data))
+	}
+}

@@ -26,6 +26,9 @@ This doesn't run your tests. Use [`trib check`](branches.md#trib-check) to try t
 
 ## trib guard
 
+Run `trib guard -commit-only on` to check staged files on `git commit`, even with private checks. This leaves pushes alone.
+Undo it with `trib guard -commit-only off`.
+
 Run `trib guard` to see which hooks are active. To check staged files on `git commit` and refuse a direct push to
 the target in this clone, put the flags before `on`.
 

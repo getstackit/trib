@@ -24,6 +24,7 @@ type Guard struct {
 	// Ref is the branch to guard, and Program the one that the hooks run.
 	Ref, Program  string
 	Checks, Share bool
+	CommitOnly    bool // only change the pre-commit hook
 	Only          string
 }
 
@@ -38,6 +39,9 @@ var guards = []guardHook{
 }
 
 func (g Guard) hooks() []guardHook {
+	if g.CommitOnly {
+		return guards[2:3]
+	}
 	if g.Share {
 		return []guardHook{guards[0], guards[2], guards[3]}
 	}
@@ -177,7 +181,11 @@ func (g Guard) remove(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, h := range guards {
+	remove := guards
+	if g.CommitOnly {
+		remove = g.hooks()
+	}
+	for _, h := range remove {
 		if g.setting(ctx, guardSection(h.hook)+".command") != "" {
 			if _, err := g.Repo.Run(ctx, "config", "--local", "--remove-section", guardSection(h.hook)); err != nil {
 				return err
@@ -235,7 +243,9 @@ func (g Guard) State(ctx context.Context) error {
 		}
 		fmt.Fprintf(g.Out, "%s  %-11s  %s\n", state, h.hook, does)
 	}
-	if off && !checking {
+	if off && checking {
+		fmt.Fprintln(g.Out, "trib guard -commit-only off removes TRIB's pre-commit hook")
+	} else if off {
 		fmt.Fprintln(g.Out, "trib guard on turns them on in this clone and its worktrees")
 	} else {
 		fmt.Fprintln(g.Out, "trib guard off turns them off; git push --no-verify gets past the first one")
