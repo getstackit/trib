@@ -41,16 +41,22 @@ function workerCommand(p) {
   return `docker run -d --restart unless-stopped --name trib-${p.name} \\\n  -e TRIB_WATCHER=${at} \\\n  -e TRIB_WORK_PASSWORD=${p.work.password} \\\n  ${image}`;
 }
 
-function setup(p) {
+function worker(p) {
+  if (p.work.automatic) return el("section", "", el("h3", "", "Checks"),
+    el("p", "detail", "Workers pick up this project automatically. Commit trib.yaml to main to start checks."));
+
   const command = workerCommand(p);
   const copy = button("Copy", "", async () => {
     await navigator.clipboard.writeText(command);
     copy.textContent = "Copied";
   });
-  return el("div", "setup",
-    el("section", "", el("h3", "", "Worker"),
-      el("p", "detail", "Checks only run on workers. Start one on any machine with Docker. It gets this project's code and nothing of the others. Treat the password like a key."),
-      el("pre", "", command), copy),
+  return el("section", "", el("h3", "", "Worker"),
+    el("p", "detail", "Checks only run on workers. Start one on any machine with Docker. It gets this project's code and nothing of the others. Treat the password like a key."),
+    el("pre", "", command), copy);
+}
+
+function setup(p) {
+  return el("div", "setup", worker(p),
     el("section", "", el("h3", "", "Landing"),
       el("p", "detail", p.landing ? "trib land merges finished work into main once it passes." : "trib only checks main. If you turn landing on, trib land merges finished work into main once it passes."),
       el("div", "presses", button(p.landing ? "Turn landing off" : "Turn landing on", "", () => send("PUT", p.name, { url: p.url, landing: !p.landing, connection: p.connection })))),

@@ -29,6 +29,7 @@ import (
 	"github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/held"
+	"github.com/getstackit/trib/internal/httpx"
 	"github.com/getstackit/trib/internal/server"
 )
 
@@ -82,6 +83,10 @@ type Options struct {
 	// Watching is for a host that runs a trib watch for each project and has no page, or nil. The
 	// projects are those that it starts with, and work lands there if Flags say so.
 	Watching *Watching
+	// Workers is a separate, private listener for workers on a host with a dashboard.
+	// With -watch, workers use the main listener instead.
+	Workers      string
+	PoolPassword string // for workers that take work from all projects
 }
 
 // Watching says how to run the trib watch of each project.
@@ -95,8 +100,6 @@ type Watching struct {
 	StatusPage string
 	// PagePassword opens that page.
 	PagePassword string
-	// WorkPassword is for the workers, which take work from all projects.
-	WorkPassword string
 	// Shared is how the names of the adapters' variables begin that all projects get, such as
 	// those of the forge that has them all. The rest, such as a token that can deploy, are only
 	// for the project that Deploys names, and for none if it is empty.
@@ -143,6 +146,22 @@ const settingsFile = "host.json"
 
 // Open reads the settings in a folder, or starts with none.
 func Open(o Options) (*Host, error) {
+	if o.Workers != "" && o.fixed() {
+		return nil, errors.New("-workers doesn't go with -pages or -watch")
+	}
+	if o.Workers == "" && o.Watching == nil {
+		o.PoolPassword = ""
+	} else {
+		if o.PoolPassword == "" {
+			return nil, fmt.Errorf("workers need a password in %s", engine.WorkPasswordVariable)
+		}
+		if err := httpx.CheckPassword(o.PoolPassword, engine.WorkPasswordVariable); err != nil {
+			return nil, err
+		}
+		if o.Workers != "" && o.Password == o.PoolPassword {
+			return nil, errors.New("give the page and the workers different passwords")
+		}
+	}
 	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -198,7 +217,10 @@ func (h *Host) save(s settings) error {
 
 // WorkPassword is what a project's workers need. It says nothing about another project's.
 func (h *Host) WorkPassword(name string) string {
-	mac := hmac.New(sha256.New, []byte(h.settings.Secret)) // which never changes
+	h.mu.Lock()
+	secret := h.settings.Secret
+	h.mu.Unlock()
+	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte("work for " + name))
 	return hex.EncodeToString(mac.Sum(nil))[:40]
 }

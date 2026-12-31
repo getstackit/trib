@@ -62,7 +62,10 @@ and choose a persistent directory for the settings and clones.
 trib host -dir trib-host
 ```
 
-Add a project in the dashboard and follow its instructions to connect a worker.
+For a dedicated worker, follow the instructions on the dashboard. For workers that take checks from every project you add,
+set the same random `TRIB_WORK_PASSWORD` on the host and workers. Run `trib host -workers :7338` and
+`trib work -check-user checks -for http://host.internal:7338` on a [private network](../monitoring.md#one-watcher-for-all-projects).
+In the host image set `TRIB_WORKERS=:7338` and keep that port private.
 When [running the services separately](../monitoring.md#one-watcher-for-all-projects), put watcher flags after
 `--`, as in `trib host -watch -addr :7338 -- -land`.
 

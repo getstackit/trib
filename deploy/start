@@ -32,7 +32,9 @@ if [ "$1" = host ]; then
 		TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
 		TRIB_ADAPTER_GITHUB_TOKEN="${TRIB_ADAPTER_GITHUB_TOKEN:-}" \
 		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
-		trib host -connect github -dir "${TRIB_HOST_DIR:-/data}" -addr "0.0.0.0:${PORT:-8080}" "$@"
+		TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
+		trib host -connect github -dir "${TRIB_HOST_DIR:-/data}" -addr "0.0.0.0:${PORT:-8080}" \
+		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} "$@"
 fi
 # The pages of several projects, each of which has a watcher of its own somewhere.
 if [ "$1" = pages ]; then

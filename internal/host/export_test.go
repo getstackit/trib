@@ -1,6 +1,11 @@
 package host
 
-import "context"
+import (
+	"context"
+	"net/http"
+)
+
+func (h *Host) ForWorkers() http.Handler { return h.forWorkers() }
 
 const SettingsFile = settingsFile
 

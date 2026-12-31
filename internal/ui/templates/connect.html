@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="host.css">
 <header><h1>Connect {{.Tool}}</h1></header>
 <main class="connect">
-<p>{{.Tool}} makes an app that belongs to {{if .Owner}}{{.Owner}}{{else}}you{{end}}. Then you choose which repositories it can see.
-trib keeps its key on this server.</p>
+<p>{{.Tool}} makes an app that belongs to {{if .Owner}}{{.Owner}}{{else}}you{{end}}. Install it on the repositories you want to check, then return to the projects page to add one.
+trib keeps the app’s key on this server.</p>
 <form method="post" action="{{.Action}}">
 {{range $name, $value := .Fields}}<input type="hidden" name="{{$name}}" value="{{$value}}">
 {{end}}<button class="go" type="submit">Continue to {{.Tool}}</button>

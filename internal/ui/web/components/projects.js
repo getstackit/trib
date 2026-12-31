@@ -18,7 +18,7 @@ const project = (name, more) => ({ name, url: `https://forge.example/shop/${name
 const moments = {
   quiet: [[project("shop"), project("stock")], states.healthy, states.proven],
   busy: [[project("shop"), project("stock")], states.busy, states.healthy],
-  broken: [[project("shop"), project("stock"), project("mail", { landing: false, problem: "can’t read the repository" }), project("new", { landing: false, problem: "starting" })], states.busy, states.broken],
+  broken: [[project("shop"), project("stock"), project("mail", { work: { automatic: true }, landing: false, problem: "can’t read the repository" }), project("new", { landing: false, problem: "starting" })], states.busy, states.broken],
 };
 const [projects, shop, stock] = moments[asked.get("state")] ?? moments.broken;
 const answers = {
