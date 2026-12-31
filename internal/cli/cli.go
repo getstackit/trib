@@ -246,7 +246,7 @@ var commands = []command{
                                          overlaps with other work. Name files from the
                                          root or leave them out for the staged tree
       -graph                             compare inputs with dependencies, advice only
-      -graph-driver name                 use this driver for the preview, implies -graph
+      -graph-driver name[,name...]       try these drivers together, implies -graph
 `, impactCommand},
 	{"conflicts", `  trib conflicts [-ref main] [-json]     preview HEAD against the target and other
                                          branches, showing conflicts and shared files

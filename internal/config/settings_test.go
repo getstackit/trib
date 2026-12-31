@@ -109,3 +109,17 @@ func TestWatchMissesOnlyWhatItUses(t *testing.T) {
 		t.Errorf("missed %q, want nothing", got)
 	}
 }
+
+func TestGraphDriverNames(t *testing.T) {
+	for setting, want := range map[string]string{"one": "one", "[one, two]": "one two", "[]": ""} {
+		c, err := Parse([]byte(plain + "adapters: {graph: " + setting + "}\n"))
+		if err != nil || strings.Join(c.Adapters.Graph, " ") != want {
+			t.Fatalf("%s: %+v, %v", setting, c, err)
+		}
+	}
+	for _, bad := range []string{"[one, one]", "[one, ../two]", "[one, '']", "[one, {two: x}]"} {
+		if _, err := Parse([]byte(plain + "adapters: {graph: " + bad + "}\n")); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
