@@ -300,3 +300,20 @@ func TestAbortAfterAnInterruptedPrepare(t *testing.T) {
 		t.Fatalf("didn't restore the partial preparation: %v, %v", f.base, f.stack)
 	}
 }
+
+func TestPrepareLeavesNativeStackAlreadyOnTarget(t *testing.T) {
+	f := newFake(1)
+	f.state[2], f.state[3] = "closed", "closed"
+	repo := f.serve(t)
+	p, err := plan(t.Context(), repo, "main", "b1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.refuse = "POST /stacks/9/unstack"
+	if err := prepareWith(t.Context(), repo, "main", p, testJournal(t)); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(f.stack, []int{1}) || f.base[1] != "main" {
+		t.Fatalf("unnecessarily dissolved the native stack: %v, %v", f.base, f.stack)
+	}
+}
