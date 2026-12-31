@@ -57,6 +57,7 @@ type simOptions struct {
 	production           bool  // there is one, and somebody who promotes
 	staged               bool  // it has a staging in front of it, which gets all of main
 	automatic            bool  // trib deploys there by itself, instead
+	apart                bool  // production doesn't wait for staging, like two apps in one repository
 	fixes                int   // how many hotfixes there are
 	backs                int   // how often production goes back to what it ran before
 	rules                bool  // its hotfixes wait only for the first stage, and need an answer
@@ -879,7 +880,11 @@ func (w *world) config() string {
 			}
 			stages += "  - {name: staging, checks: [smoke], environment: \"" + w.staging.url + "\"" + by + "}\n"
 		}
-		stages += "  - {name: production, checks: [smoke], environment: \"" + address + "\", deploy: " + deploy + rules + "}\n"
+		stages += "  - {name: production, checks: [smoke], environment: \"" + address + "\", deploy: " + deploy + rules
+		if w.apart {
+			stages += ", after: " + map[bool]string{true: "slow", false: "fast"}[w.later]
+		}
+		stages += "}\n"
 	}
 	if w.steps() {
 		stages += "steps: {package: {run: sim package, gives: [id]}, before: {run: sim step, needs: [package]}"

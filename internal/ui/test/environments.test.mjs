@@ -4,7 +4,7 @@ import { states } from "../web/components/samples.js";
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { destinations } = await import("../web/environments.js");
-const { needsOf } = await import("../web/offers.js");
+const { held, needsOf } = await import("../web/offers.js");
 
 test("only deployment targets are environments, with each requirement on the way in", () => {
   const data = states.environments();
@@ -16,6 +16,14 @@ test("only deployment targets are environments, with each requirement on the way
   assert.equal(rows[1].offer.from.length, 0);
   assert.equal(rows[2].offer.from[0].commit, data.commits[0].sha);
   assert.deepEqual(destinations({ ...data, stages: data.stages.slice(0, 2) }), []);
+});
+
+test("apps that come after the same stage don’t need each other", () => {
+  const data = states.apps(), [command, shop] = destinations(data);
+  assert.deepEqual([command, shop].map(r => [r.stage.name, r.requires.map(s => s.name)]), [["command", ["fast", "soak"]], ["shop", ["fast", "soak"]]]);
+  assert.deepEqual([command, shop].map(r => r.offer.from[0].commit), [data.commits[0].sha, data.commits[0].sha]);
+  // The shop is behind, and the command doesn’t wait for that.
+  assert.equal(held({ ...data, stages: data.stages.map(s => s.name === "shop" ? { ...s, behind: 9 } : s) }, { ...command.stage, environment: { ...command.stage.environment, behind: 12 } }), "");
 });
 
 test("an external deployment can be reviewed and a rollback leaves the candidate intact", () => {

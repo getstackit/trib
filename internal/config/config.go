@@ -64,6 +64,9 @@ type Config struct {
 // Every stage but the first only takes commits that passed the one before.
 type Stage struct {
 	Name string `yaml:"name"`
+	// After names the stage that commits have to pass before this one. Without it, that is the
+	// one above. Two stages after the same one don't wait for each other.
+	After string `yaml:"after"`
 	// Uses are the checks and what each one gets here, and Checks has only their names.
 	Uses   []Use    `yaml:"checks"`
 	Checks []string `yaml:"-"`
@@ -275,6 +278,13 @@ func (c *Config) validate() error {
 		}
 		if seen[s.Name] {
 			return fmt.Errorf("stage %q is defined twice", s.Name)
+		}
+		switch {
+		case s.After == "":
+		case i == 0:
+			return fmt.Errorf("stage %q is the first, which all work has to pass to land, so it can't come after another", s.Name)
+		case !seen[s.After]:
+			return fmt.Errorf("stage %q comes after %q, which isn't a stage above it", s.Name, s.After)
 		}
 		seen[s.Name] = true
 		// A stage with no checks would pass everything.
@@ -604,5 +614,21 @@ func (c *Config) Before(stage Stage) (Stage, bool) {
 	if i < 1 {
 		return Stage{}, false
 	}
+	if after := c.Stages[i].After; after != "" {
+		i = 1 + slices.IndexFunc(c.Stages, func(s Stage) bool { return s.Name == after })
+	}
 	return c.Stages[i-1], true
+}
+
+// Path returns the stages that commits have to pass before they reach another, the first of
+// them first. For a stage that isn't in trib.yaml that is all of them, so that nothing is left out.
+func (c *Config) Path(stage Stage) (path []Stage) {
+	if _, err := c.Stage(stage.Name); err != nil || stage.Name == "" {
+		return c.Stages
+	}
+	for before, ok := c.Before(stage); ok; before, ok = c.Before(before) {
+		path = append(path, before)
+	}
+	slices.Reverse(path)
+	return path
 }

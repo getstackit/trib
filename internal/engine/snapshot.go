@@ -57,7 +57,8 @@ type Commit struct {
 
 // StageSnapshot is how far a stage has got and what is happening to the rest.
 type StageSnapshot struct {
-	Name string `json:"name"`
+	Name  string `json:"name"`
+	After string `json:"after,omitempty"` // the stage that commits pass before this one
 	// State is one of:
 	//   passed    the newest commit that reached this stage is verified
 	//   waiting   nothing is checking what is past the tag yet, or Waiting says
@@ -286,7 +287,8 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 	if err != nil {
 		return nil, err
 	}
-	s := &StageSnapshot{Name: stage.Name, State: StageStatePassed, Tagged: p.tagged, Target: p.target, Waiting: p.waiting, Checks: checkStatuses(p.checks)}
+	before, _ := config.Before(stage)
+	s := &StageSnapshot{Name: stage.Name, After: before.Name, State: StageStatePassed, Tagged: p.tagged, Target: p.target, Waiting: p.waiting, Checks: checkStatuses(p.checks)}
 	if s.Behind, err = t.repo.count(p.tagged, head); err != nil {
 		return nil, err
 	}

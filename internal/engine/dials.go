@@ -598,7 +598,7 @@ func (t *Trib) Status(ctx context.Context, branch string) (*Snapshot, error) {
 
 // beforePeople names the stages that a commit goes through once it is on the branch, until
 // it waits for a person. That is at the first environment that trib deploys only when asked, or
-// at the last one if trib deploys none. What comes after that waits for people, not for trib.
+// at the last one if trib deploys none. If stages branch, that goes by the first one. What comes after that waits for people, not for trib.
 func beforePeople(config *Config) (names []string) {
 	last := -1
 	for i, stage := range config.Stages {
@@ -610,8 +610,11 @@ func beforePeople(config *Config) (names []string) {
 			break
 		}
 	}
-	for i := 1; i < last; i++ {
-		names = append(names, config.Stages[i].Name)
+	if last < 0 {
+		return nil
+	}
+	for _, stage := range config.Path(config.Stages[last])[1:] {
+		names = append(names, stage.Name)
 	}
 	return names
 }

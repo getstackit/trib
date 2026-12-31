@@ -9,6 +9,7 @@ import { candidates, promotes } from "./parts.js";
 import { icon, mark } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
 import { needsOf, offers } from "./offers.js";
+import { pathTo } from "./path.js";
 import { canGoBack } from "./rollback.js";
 import { troubled, why } from "./rows.js";
 import { el, length, short, since } from "./words.js";
@@ -16,12 +17,10 @@ import { el, length, short, since } from "./words.js";
 export function destinations(data) {
   const stages = data.stages.filter(s => s.environment);
   const choices = offers(data, stages);
-  let start = 0;
   return stages.map((stage, i) => {
-    const end = data.stages.indexOf(stage, start);
-    const requires = data.stages.slice(start, end);
-    start = end; // the preceding environment has to pass too
-    return { stage, requires, offer: choices[i] };
+    // The preceding environment has to pass too, and what comes before that is said there.
+    const path = pathTo(data.stages, stage.name), start = path.findLastIndex(s => s.environment);
+    return { stage, requires: path.slice(Math.max(0, start)), offer: choices[i] };
   }).reverse();
 }
 

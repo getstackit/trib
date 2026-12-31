@@ -30,11 +30,51 @@ func TestConfigRejectsMistakes(t *testing.T) {
 		"ignore outside":     "ignore: [../a]\nchecks: {a: b}\nstages: [{name: x, checks: [a]}]",
 		"ignore but keep":    "ignore: [docs, \"!docs/a\"]\nchecks: {a: b}\nstages: [{name: x, checks: [a]}]",
 		"evidence of":        "evidence: everyone\nchecks: {a: b}\nstages: [{name: x, checks: [a]}]",
+		"first after":        "checks: {a: b}\nstages: [{name: x, checks: [a], after: x}]",
+		"after itself":       "checks: {a: b}\nstages: [{name: x, checks: [a]}, {name: y, checks: [a], after: y}]",
+		"after a later one":  "checks: {a: b}\nstages: [{name: x, checks: [a]}, {name: y, checks: [a], after: z}, {name: z, checks: [a]}]",
+		"after nothing":      "checks: {a: b}\nstages: [{name: x, checks: [a]}, {name: y, checks: [a], after: w}]",
 		"duplicate stage":    "checks: {a: b}\nstages: [{name: x, checks: [a]}, {name: x, checks: [a]}]",
 	} {
 		if _, err := Parse([]byte(data)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestStagesThatBranch(t *testing.T) {
+	c, err := Parse([]byte(`
+checks: {a: b}
+stages:
+  - {name: fast, checks: [a]}
+  - {name: soak, checks: [a]}
+  - {name: web, checks: [a], environment: "https://web.example"}
+  - {name: api-staging, checks: [a], after: soak, environment: "https://try.example"}
+  - {name: api, checks: [a], environment: "https://api.example", hotfix: {checks: [soak]}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"fast": "", "soak": "fast", "web": "fast soak", "api-staging": "fast soak", "api": "fast soak api-staging",
+		"gone": "fast soak web api-staging api"} {
+		var got []string
+		for _, s := range c.Path(Stage{Name: name}) {
+			got = append(got, s.Name)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("before %s: %v, want %s", name, got, want)
+		}
+	}
+	// A hotfix of one app can't go by a stage of another.
+	data := `
+checks: {a: b}
+stages:
+  - {name: fast, checks: [a]}
+  - {name: web-soak, checks: [a]}
+  - {name: api, checks: [a], after: fast, environment: "https://api.example", hotfix: {checks: [web-soak]}}
+`
+	if _, err := Parse([]byte(data)); err == nil || !strings.Contains(err.Error(), "doesn't come before it") {
+		t.Errorf("err = %v", err)
 	}
 }
 

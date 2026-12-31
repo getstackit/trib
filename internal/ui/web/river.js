@@ -1,5 +1,5 @@
 // Draws the branch beside its rows. See rows.js for what a row says about that.
-import { isLive } from "./rows.js";
+import { isLive } from "./path.js";
 
 const branchAt = 9.5, sideAt = 33.5, wide = 8, thin = 4;
 

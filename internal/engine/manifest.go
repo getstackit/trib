@@ -557,10 +557,7 @@ func (t *Trib) lookFor(m *Manifest, config *Config, stage Stage, reports map[str
 			say("%s has no recorded pass on this commit. It passed on %s, which has more in it.", p.Name, short(p.Commit))
 		}
 	}
-	for _, s := range config.Stages {
-		if s.Name == stage.Name {
-			break
-		}
+	for _, s := range config.Path(stage) {
 		rep := reports[s.Name]
 		if rep.Clean != nil && len(rep.Clean.Failed) > 0 {
 			say("%s failed when it was last run in a fresh checkout, on %s.", strings.Join(rep.Clean.Failed, " and "), short(rep.Clean.Commit))

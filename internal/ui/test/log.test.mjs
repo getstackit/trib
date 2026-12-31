@@ -14,6 +14,20 @@ test("each stage says how far it is ahead of the next environment", () => {
   assert.deepEqual(said(lines), [["main", "2 ahead of staging"], ["staging", "3 ahead of live"]]);
 });
 
+test("of two apps, main names the one that lacks most, and both are what people use", () => {
+  const app = (name, behind) => ({ ...stage(name, behind, {}), after: "fast" });
+  const lines = logOf(report(8, stage("fast", 0), app("web", 5), app("api", 2)));
+  assert.deepEqual(said(lines), [["main", "5 ahead of web"]]);
+  assert.deepEqual(lines.flatMap(l => l.labels ?? []).filter(l => l.live).map(l => l.name), ["api", "web"]);
+});
+
+test("of many apps on one commit, one keeps its name where there is little room", () => {
+  const labels = ["web", "api", "mail"].map(name => ({ key: `stage ${name}`, name, environment: true, live: true })), names = (room, chosen) => foldLabels(labels, s => 10 * s.length, room, chosen).map(l => l.name);
+  assert.deepEqual(names(200), []);
+  assert.deepEqual(names(1), ["api", "mail"]);
+  assert.deepEqual(names(1, "stage mail"), ["api"]);
+});
+
 test("a commit that changes nothing for an environment isn't ahead of it", () => {
   const live = same => said(logOf(report(8, stage("fast", 0), stage("live", 3, { same })))).map(([, say]) => say);
   assert.deepEqual(live("c0"), ["nothing new for live"]);

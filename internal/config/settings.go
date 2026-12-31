@@ -32,6 +32,7 @@ var settings = map[string]bool{
 	"stages":               false,
 	"stages.name":          false,
 	"stages.checks":        false,
+	"stages.after":         false, // it would wait for another stage
 	"stages.environment":   false,
 	"stages.deploy":        true,
 	"stages.automatic":     true,  // people promote, as without it

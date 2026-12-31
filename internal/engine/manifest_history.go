@@ -27,15 +27,12 @@ func (r Repo) manifestHistory(config *Config, until Stage) (*manifestHistory, er
 		passes:  make(map[string]stagePasses),
 		origins: make(map[string]ProofKind),
 	}
-	for _, stage := range config.Stages {
+	for _, stage := range append(slices.Clone(config.Path(until)), until) {
 		rep, err := r.report(stage.Name)
 		if err != nil {
 			return nil, err
 		}
 		h.record(stage.Name, rep)
-		if stage.Name == until.Name {
-			break
-		}
 	}
 	return h, nil
 }
@@ -122,10 +119,7 @@ func (t *Trib) proofs(config *Config, until Stage, commit string, history *manif
 			return nil, err
 		}
 	}
-	for _, s := range config.Stages {
-		if s.Name == until.Name {
-			break
-		}
+	for _, s := range config.Path(until) {
 		passes, ok := history.passes[s.Name]
 		if !ok {
 			var err error
