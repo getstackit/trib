@@ -1,6 +1,6 @@
 // Shows what went to an environment, a line for each promotion, and what each one changed there.
 // It comes from releases.json.
-import { deploymentJobs } from "./deployment.js";
+import { deploymentJobs, lastDeployment } from "./deployment.js";
 import { resource } from "./request.js";
 import { below } from "./address.js";
 import { more } from "./lists.js";
@@ -18,8 +18,8 @@ export const stageOf = (data, show) => show.startsWith("releases ") ? data.stage
 
 // newsOf changes when there is something new to ask for.
 const newsOf = (stage, data) => {
-  const e = data.stages.find(s => s.name === stage).environment, p = e.promotions?.[0];
-  return JSON.stringify([stage, most, e.running, p?.id, p?.state, p?.why, p?.url, p?.jobs]);
+  const e = data.stages.find(s => s.name === stage).environment, p = lastDeployment(e);
+  return JSON.stringify([stage, most, e.running, p?.id, p?.commit, p?.state, p?.ended, p?.why, p?.url, p?.jobs]);
 };
 
 // follow gets the list, and again once something was promoted.

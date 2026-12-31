@@ -45,13 +45,14 @@ export function candidates(o, nested = false) {
 }
 
 export function offered(o) {
-  const waiting = !o.from.length && !o.news && !o.caution;
+  const waiting = !o.from.length && !o.news && !o.refused && !o.caution;
   const note = o.current ? `${short(o.runs)} · Up to date` : waiting ? o.rest : "";
   const title = el("h2", "", o.stage, note ? el("span", "detail", note) : null);
   return el("section", "offer",
     el("div", "top", title, o.runs ? el("div", "acts", rollbackButton(o.stage)) : null),
     o.caution ? el("p", "caution", o.caution) : null,
     o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
+    o.refused ? el("p", "detail", o.refused) : null,
     ...candidates(o),
     o.rest && !waiting ? el("p", "detail", o.rest) : null);
 }
@@ -70,6 +71,7 @@ export function offeredShort(o) {
     ...o.from.map(f => line("div", { sign: dot(f.hotfix ? "hotfix" : "landed"), ...shortOf(f, o.stage), end: promotion(o, f), loud: true })),
     o.from.length ? null : promotes(line("button", { sign: dot(o.moving ? "ready" : o.bad ? "trouble" : "closed"), title: o.stage, by: o.news || o.rest || (o.runs ? `Runs ${short(o.runs)}` : ""), end: chevron(), loud: true }), o, o.runs, "other"),
     o.from.length && o.news ? el("p", o.bad ? "why trouble" : "detail", o.news) : null,
+    o.refused ? el("p", "detail", o.refused) : null,
     o.from.length && o.rest ? el("p", "detail newer", o.rest) : null);
 }
 

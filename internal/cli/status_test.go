@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/getstackit/trib/internal/engine"
 )
@@ -27,6 +29,24 @@ func TestSnapshotRendering(t *testing.T) {
 	defer w.Close()
 	if err := writeStatus(w, &s); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("write error = %v", err)
+	}
+}
+
+func TestStatusShowsActiveDeploymentAfterRefusal(t *testing.T) {
+	now := time.Now()
+	s := engine.StageSnapshot{Environment: &engine.EnvironmentSnapshot{
+		Running: "aaaaaaaaaa",
+		Promotions: []engine.Promotion{
+			{Commit: "cccccccccc", State: engine.PromotionStateRefused, Ended: &now, Why: "too late"},
+			{Commit: "bbbbbbbbbb", State: engine.PromotionStateDeploying},
+		},
+	}}
+	var out bytes.Buffer
+	writeEnvironment(&out, s)
+	for _, want := range []string{"deploying bbbbbbbb", "cccccccc was refused", "too late"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("status missing %q: %s", want, out.String())
+		}
 	}
 }
 

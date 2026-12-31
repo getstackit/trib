@@ -183,8 +183,11 @@ func writeEnvironment(out io.Writer, s engine.StageSnapshot) {
 			fmt.Fprintf(out, "  see what that would change with trib promote %s\n", s.Name)
 		}
 	}
+	if p := e.LastDeployment(); p != nil && (p.Ended == nil || p.State != engine.PromotionStateDone && time.Since(*p.Ended) < 24*time.Hour) {
+		fmt.Fprintf(out, "  %s\n", p)
+	}
 	if len(e.Promotions) > 0 {
-		if p := e.Promotions[0]; p.Ended == nil || p.State != engine.PromotionStateDone && time.Since(*p.Ended) < 24*time.Hour {
+		if p := e.Promotions[0]; p.State == engine.PromotionStateRefused && (p.Ended == nil || time.Since(*p.Ended) < 24*time.Hour) {
 			fmt.Fprintf(out, "  %s\n", p)
 		}
 	}

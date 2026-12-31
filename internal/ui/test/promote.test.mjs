@@ -54,6 +54,25 @@ test("nothing can be promoted during a deployment, or if nothing is ready, and i
   assert.equal(none.rest, "1 commit waiting for staging");
 });
 
+test("a refused request leaves deployment progress and the promotion decision intact", () => {
+  const time = new Date().toISOString();
+  const refused = { commit: at(2), state: "refused", ended: time, why: "too late" };
+  const deploying = { commit: at(1), state: "deploying", time };
+  const data = report({ promotions: [refused, deploying] });
+  const [busy] = offers(data);
+  assert.equal(busy.moving, true);
+  assert.deepEqual(busy.from, []);
+  assert.match(busy.news, /Deploying bbbbbbbb/);
+  assert.match(busy.refused, /cccccccc was refused: too late/);
+
+  data.stages.at(-1).environment.promotions.splice(1, 0, { ...deploying, state: "failed", ended: time });
+  const [failed] = offers(data);
+  assert.equal(failed.moving, false);
+  assert.equal(failed.from[0].commit, at(1));
+  assert.match(failed.news, /Deploying bbbbbbbb failed/);
+  assert.match(failed.refused, /cccccccc was refused/);
+});
+
 test("the branch isn't offered while it lacks a hotfix that is live, and it says what to wait for", () => {
   const live = { running: "f".repeat(40), hotfix: { base: at(3), fixes: [fix({ live: true, in: at(0) })] } };
   const [lacks] = offers(report(live));
