@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/held"
 )
@@ -25,11 +27,20 @@ type recorder struct {
 	sending  sync.Mutex // so that they are written down in order
 	mu       sync.Mutex
 	pending  []Event
-	previous map[requestCheck]EvidenceKey // diagnostics only, guarded by mu
-	tries    checkTries                   // guarded by mu
-	back     map[string]bool              // landings whose work came back, guarded by mu
-	over     map[string]bool              // landings that the observer ended, guarded by mu
+	previous map[requestCheck]EvidenceKey // diagnostics only
+	tries    checkTries
+	back     map[string]bool // landings whose work came back
+	over     map[string]bool // landings that the observer ended
 	wake     chan struct{}
+}
+
+func _() {
+	var r recorder
+	constrain.GuardedBy(&r.pending, &r.mu)
+	constrain.GuardedBy(&r.previous, &r.mu)
+	constrain.GuardedBy(&r.tries, &r.mu)
+	constrain.GuardedBy(&r.back, &r.mu)
+	constrain.GuardedBy(&r.over, &r.mu)
 }
 
 func newRecorder(repo Repo, branch string) *recorder {
@@ -127,6 +138,7 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 // noteReturns remembers what the lander handed back, for the observer, and the other way
 // around what the observer saw end.
 func (r *recorder) noteReturns(events []Event) {
+	constrain.Holds(func() *sync.Mutex { return &r.mu })
 	held.Must(&r.mu)
 	for _, e := range events {
 		switch {

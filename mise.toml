@@ -34,8 +34,8 @@ description = "Run go vet on every package"
 run = "script/with-engine both go vet ./..."
 
 [tasks.proof]
-description = "Check worker pool lock contracts in the production engine"
-run = "go tool proofvet -test=false -contract -locks ./internal/engine"
+description = "Check engine lock contracts and scheduler bounds"
+run = "script/proof"
 
 [tasks.lint]
 description = "Lint the full tree, including in checkouts without Git history"
@@ -129,8 +129,8 @@ description = "Test the launcher and verification scripts with Python"
 run = "python3 -B -m unittest discover -s script -p 'test_*.py'"
 
 [tasks.check]
-description = "Check formatting, vet, lint and run the Go tests"
-depends = ["fmt:check", "vet", "lint", "test"]
+description = "Check formatting, vet, lint, verify contracts and run the Go tests"
+depends = ["fmt:check", "vet", "lint", "proof", "test"]
 
 [tasks.races]
 description = "Look for data races in the quarter of the engine tests whose turn it is this hour"

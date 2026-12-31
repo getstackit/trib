@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/held"
 )
 
@@ -19,6 +21,13 @@ type bench struct {
 	jobs map[*workshop]map[string]int // what runs now, by lane
 	news map[*workshop]chan struct{}  // closed when something changes for the others
 	room chan struct{}                // closed when a job ends
+}
+
+func _() {
+	var b bench
+	constrain.GuardedBy(&b.jobs, &b.mu)
+	constrain.GuardedBy(&b.news, &b.mu)
+	constrain.GuardedBy(&b.room, &b.mu)
 }
 
 func newBench(take map[string]int, most int) *bench {
@@ -40,6 +49,7 @@ func (b *bench) elsewhere(w *workshop) (map[string]int, <-chan struct{}) {
 }
 
 func (b *bench) others(w *workshop) map[string]int {
+	constrain.Holds(func() *sync.Mutex { return &b.mu })
 	held.Must(&b.mu)
 	var sum map[string]int
 	for o, lanes := range b.jobs {
@@ -106,6 +116,7 @@ func (b *bench) end(w *workshop, lane string) {
 
 // tell lets the other projects know that something changed for them.
 func (b *bench) tell(w *workshop) {
+	constrain.Holds(func() *sync.Mutex { return &b.mu })
 	held.Must(&b.mu)
 	maps.DeleteFunc(b.news, func(o *workshop, news chan struct{}) bool {
 		if o == w {

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -61,6 +63,14 @@ type workerReporter struct {
 	checks  []CheckStatus
 	forge   *ForgeObstacles
 	wake    chan struct{}
+}
+
+func _() {
+	var w workerReporter
+	constrain.GuardedBy(&w.predict, &w.mu)
+	constrain.GuardedBy(&w.request, &w.mu)
+	constrain.GuardedBy(&w.checks, &w.mu)
+	constrain.GuardedBy(&w.forge, &w.mu)
 }
 
 func (w *workerReporter) progress(request RequestID, checks []CheckStatus) {

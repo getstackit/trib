@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
+
+	"miren.dev/proof/constrain"
 )
 
 // keepEvents is how many are kept at least. Once there are twice as many, the older
@@ -95,6 +98,7 @@ func (e Event) plain() Event {
 // batch numbers events and works out what they change, and has the reports as they are
 // after that. It leaves out what changes nothing.
 func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	now = maps.Clone(l.state)
 	by := cloneHeard(l.heard)
 	for _, e := range events {
@@ -129,6 +133,7 @@ func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
 // reports say, and what the events that are gone did about the refs. Without that, the next
 // trib watch would take what it finds there for news.
 func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	kept = make([]Event, 0, keepEvents+1)
 	for _, list := range [][]Event{batch, l.events} {
 		for i := len(list) - 1; i >= 0 && len(kept) < keepEvents; i-- {

@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"sync"
+
+	"miren.dev/proof/constrain"
 
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/held"
@@ -75,6 +78,7 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 
 // attempted notes a push that said it failed.
 func (l *eventLog) attempted(tip string, events []Event) {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
 	if tip == l.tip {
 		return
@@ -92,6 +96,7 @@ func (l *eventLog) attempted(tip string, events []Event) {
 // Until then they still can. What they brought stays in written until nobody has it to
 // write down any more.
 func (l *eventLog) settleAttempts() {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
 	l.unsure = slices.DeleteFunc(l.unsure, func(a sentEvents) bool {
 		if l.tip == a.old || l.tip == "" {
@@ -112,6 +117,7 @@ func (l *eventLog) settleAttempts() {
 // A competing writer changes the log parent and event numbers. The report
 // commits describe the same final values and can be reused across attempts.
 func (l *eventLog) preparePublication(ctx context.Context, events []Event, with git.Transaction, reports map[string]string) (*publication, error) {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	batch, now, err := l.batch(events)
 	if err != nil {
 		return nil, err
@@ -183,6 +189,7 @@ func (l *eventLog) pushPublication(ctx context.Context, tx git.Transaction, lock
 }
 
 func (l *eventLog) recoverPublication(ctx context.Context, tip string, try int, pushErr error) (retry bool, err error) {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	if err := l.repo.fetchEvents(ctx, l.ref); err != nil {
 		return false, pushErr
 	}
@@ -208,6 +215,7 @@ func publicationResult(old, tip, remote string, try int, pushErr error) (retry b
 }
 
 func (l *eventLog) applyPublication(p *publication) error {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	batch := p.batch
 	// The next fetch would do this too, but this way it has nothing to bring.
 	if err := l.repo.updateRefs(localMirrors(p.tx).UpdateRefInput()); err != nil {

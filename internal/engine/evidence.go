@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	cfg "github.com/getstackit/trib/internal/config"
 )
 
@@ -213,6 +215,12 @@ type historyIndex struct {
 	mu      sync.Mutex
 	entries map[string]*pastCommit
 	bytes   int
+}
+
+func _() {
+	var h historyIndex
+	constrain.GuardedBy(&h.entries, &h.mu)
+	constrain.GuardedBy(&h.bytes, &h.mu)
 }
 
 func (h *historyIndex) parse(out string) (past []*pastCommit) {

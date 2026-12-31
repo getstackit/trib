@@ -44,6 +44,8 @@ func BenchmarkEvents(b *testing.B) {
 			})
 			if size >= 2*keepEvents {
 				b.Run("compact", func(b *testing.B) {
+					log.mu.Lock()
+					defer log.mu.Unlock()
 					batch := []Event{{N: int64(size + 1), Kind: CheckStarted}}
 					b.ReportAllocs()
 					for b.Loop() {
@@ -58,6 +60,8 @@ func BenchmarkEvents(b *testing.B) {
 func benchmarkHistory(b *testing.B, size int) (*eventLog, []Event) {
 	b.Helper()
 	log := newEventLog(Repo{}, "main")
+	log.mu.Lock()
+	defer log.mu.Unlock()
 	history := make([]Event, 0, size)
 	for i := range size {
 		commit := fmt.Sprintf("%040x", i+1)
