@@ -54,7 +54,6 @@ jobs:
           COMMIT: ${{ inputs.commit }}
         run: test "$(git rev-parse HEAD)" = "$COMMIT"
       - uses: actions/setup-go@v7
-        if: inputs.check == 'release-rehearsal'
         with:
           go-version-file: go.mod
           cache: ${{ inputs.fresh != 'true' }}
