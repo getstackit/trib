@@ -46,6 +46,7 @@ func TestProductionWatcher(t *testing.T) {
 		onlyChecks    bool
 		want          int
 	}{
+		{"missing", version, 0, false, 75},
 		{"online", version, time.Minute, false, 0},
 		{"deploying", strings.Repeat("b", 40), time.Minute, false, 75},
 		{"quiet", version, 4 * time.Minute, false, 1},
@@ -61,8 +62,11 @@ func TestProductionWatcher(t *testing.T) {
 			}
 			git("add", "report.json")
 			git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "report")
-			git("update-ref", "refs/trib/workers/main", "HEAD")
+			if tc.name != "missing" {
+				git("update-ref", "refs/trib/workers/main", "HEAD")
+			}
 			cmd := exec.CommandContext(t.Context(), "sh", "-c", check)
+			cmd.Dir = ".."
 			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"),
 				"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url."+repo+".insteadOf", "GIT_CONFIG_VALUE_0=https://github.com/getstackit/trib.git")
 			out, err := cmd.CombinedOutput()
