@@ -73,3 +73,97 @@ func TestLocalInit(t *testing.T) {
 	trib(other, false, "check", "mine")
 	trib(other, true, "check", "test")
 }
+
+func TestInteractiveInit(t *testing.T) {
+	g := newGuarded(t, "")
+	start := func(t *testing.T, project string) (string, func(string, ...string) string) {
+		t.Helper()
+		dir := t.TempDir()
+		g.git(dir, "init", "-q", "-b", "main")
+		if project != "" {
+			g.write(filepath.Join(dir, "Makefile"), project)
+		}
+		return dir, func(input string, args ...string) string {
+			t.Helper()
+			cmd := exec.Command(g.Program, append([]string{"init"}, args...)...)
+			cmd.Dir = dir
+			cmd.Stdin = strings.NewReader(input)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("init %v: %v\n%s", args, err, out)
+			}
+			return string(out)
+		}
+	}
+	read := func(dir, name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	const makefile = "lint:\n\techo lint\ntest:\n\techo test\n"
+	const private = ".git/trib/trib.yaml"
+	t.Run("private by default", func(t *testing.T) {
+		dir, init := start(t, makefile)
+		out := init("wrong\n\n1,1\n0\n2\nmaybe\ny\n", "-interactive")
+		data := read(dir, private)
+		if !strings.Contains(out, data) || !strings.Contains(data, "make test") || strings.Contains(data, "make lint") {
+			t.Fatal(out, data)
+		}
+		if files := g.git(dir, "status", "--porcelain"); strings.TrimSpace(files) != "?? Makefile" {
+			t.Fatal(files)
+		}
+		if out := init("\n", "-interactive"); strings.Contains(out, "Detected checks") || read(dir, private) != data {
+			t.Fatal(out)
+		}
+	})
+	t.Run("custom command", func(t *testing.T) {
+		dir, init := start(t, "")
+		out := init("2\n\nxcodebuild test -scheme Example\n\n", "-interactive")
+		data := read(dir, "trib.yaml")
+		if !strings.Contains(out, data) || !strings.Contains(data, "xcodebuild test -scheme Example") {
+			t.Fatal(out)
+		}
+		for _, name := range []string{".agents/skills/trib/SKILL.md", ".claude/skills/trib/SKILL.md"} {
+			if !strings.Contains(out, name) || read(dir, name) == "" {
+				t.Fatal(out)
+			}
+		}
+	})
+	t.Run("project already configured", func(t *testing.T) {
+		dir, init := start(t, makefile)
+		g.write(filepath.Join(dir, "trib.yaml"), "mine")
+		out := init("n\n", "-interactive")
+		if strings.Contains(out, "Choose a setup") || !strings.Contains(out, "No files changed") || read(dir, "trib.yaml") != "mine" {
+			t.Fatal(out)
+		}
+	})
+	t.Run("cancel before any writes", func(t *testing.T) {
+		dir, init := start(t, makefile)
+		for _, input := range []string{"q\n", "\nq\n", "\nc\necho custom\nn\n", "2\n1,2\n", "3\n\nn\n"} {
+			out := init(input, "-interactive")
+			if !strings.Contains(out, "No files changed") || strings.HasPrefix(input, "3") && !strings.Contains(out, "scripts/tools.sh") {
+				t.Fatal(out)
+			}
+			if files := g.git(dir, "status", "--porcelain"); strings.TrimSpace(files) != "?? Makefile" {
+				t.Fatal(files)
+			}
+			if _, err := os.Stat(filepath.Join(dir, private)); !os.IsNotExist(err) {
+				t.Fatalf("private file after cancellation: %v", err)
+			}
+		}
+	})
+	t.Run("scripts", func(t *testing.T) {
+		dir, init := start(t, makefile)
+		for _, args := range [][]string{{"-dry-run"}, {"-interactive", "-dry-run"}, {}} {
+			if out := init("q\n", args...); strings.Contains(out, "Choose a setup") || !strings.Contains(out, "make lint") {
+				t.Fatal(out)
+			}
+		}
+		if !strings.Contains(read(dir, "trib.yaml"), "make test") {
+			t.Fatal("missing detected check")
+		}
+	})
+}

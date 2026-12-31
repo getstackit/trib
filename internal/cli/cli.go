@@ -73,9 +73,10 @@ func (c command) usage() string {
 }
 
 var commands = []command{
-	{"init", `  trib init                              draft a trib.yaml from what the project's CI
-                                         or its tools run, and add the skill for coding
-                                         agents; it commits nothing
+	{"init", `  trib init                              choose checks and where to keep them in a
+                                         terminal, or draft project files in a script
+      -interactive                       ask even with flags or redirected input
+      -interactive=false                 draft project files without prompting
       -dry-run                           preview files without writing them
       -local                             draft checks for trib check and trib commit
                                          in this clone, shared by its worktrees
@@ -431,7 +432,7 @@ Checks start from the files that git ignores in their own last run. Add -clean t
 check, commit, run or watch to start from nothing.
 They run as many checks at once as the machine has cores. Add -jobs 2 to run fewer, if the
 checks keep all cores busy themselves.
-Commands say what to do next, and never ask anything. Exit status is 1 if a check failed
+Only trib init asks questions. Exit status is 1 if a check failed
 or work was handed back, 2 if trib couldn't get an answer, and 3 if checks
 are still running or work is still queued.
 `)

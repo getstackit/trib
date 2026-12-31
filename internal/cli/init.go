@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -9,9 +11,12 @@ import (
 	"github.com/getstackit/trib/adapters/ci"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/setup"
+	"golang.org/x/term"
 )
 
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
+	terminal := len(args) == 0 && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+	interactive := flags.Bool("interactive", terminal, "")
 	dry := flags.Bool("dry-run", false, "")
 	local := flags.Bool("local", false, "")
 	shared := flags.Bool("shared", false, "")
@@ -23,6 +28,9 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	})
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	if *local && *shared {
+		return fmt.Errorf("choose -local or -shared")
 	}
 	root, err := git.Repository{Dir: "."}.TopLevel(ctx)
 	if err != nil {
@@ -39,21 +47,37 @@ func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		sources = []setup.Source{setup.SplitMise(*split)}
 	}
 	repo := git.Repository{Dir: root}
-	if *local {
-		if *shared {
-			return fmt.Errorf("choose -local or -shared")
+	opts := setup.Options{DryRun: *dry}
+	if *interactive && !*dry {
+		p := initPrompts{ctx, bufio.NewReader(os.Stdin), os.Stdout}
+		if !*local && !*shared {
+			*local, *shared, err = p.destination(root)
+			if err != nil {
+				return finishInit(err)
+			}
 		}
+		opts.Choose, opts.Confirm = p.checks, p.confirm
+	}
+	if *local {
 		common, err := repo.Run(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir")
 		if err != nil {
 			return err
 		}
-		return setup.DraftLocal(root, common, os.Stdout, *dry, sources...)
+		return finishInit(opts.DraftLocal(root, common, os.Stdout, sources...))
 	}
 	if *shared {
 		sources = append([]setup.Source{setup.Shared}, sources...)
 	}
-	if err := setup.DraftProject(root, os.Stdout, *dry, sources...); err != nil {
-		return err
+	if err := opts.DraftProject(root, os.Stdout, sources...); err != nil {
+		return finishInit(err)
 	}
 	return hookAdvice(ctx, repo, os.Stdout)
+}
+
+func finishInit(err error) error {
+	if errors.Is(err, errInitCanceled) {
+		fmt.Println("No files changed.")
+		return nil
+	}
+	return err
 }

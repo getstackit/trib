@@ -155,7 +155,7 @@ func TestPreviewMiseDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	var preview strings.Builder
-	if err := DraftProject(dir, &preview, true, SplitMise("check")); err != nil {
+	if err := (Options{DryRun: true}).DraftProject(dir, &preview, SplitMise("check")); err != nil {
 		t.Fatal(err)
 	}
 	if names, _ := os.ReadDir(dir); len(names) != 1 {
