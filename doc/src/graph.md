@@ -60,3 +60,22 @@ the repository root listing the packages each check tests. Use `!` to omit packa
 Use `-json` for the full lists of missing files, edits outside imports and suggested Go source patterns.
 Review these patterns whenever you add packages. They include all build tags and platforms. Keep module files, scripts,
 embedded assets, generated inputs and anything tests read at runtime. Imports alone can't tell you what a script reads.
+
+## Returning file dependencies
+
+When the request has `"supports_nodes": true`, you can give a check's starting files and the edges to their inputs.
+For older clients, include every dependency in the check's `files` or report a problem.
+
+```json
+{
+  "checks": [{"name": "web", "files": ["src/client.ts"]}],
+  "nodes": [
+    {"path": "src/client.ts", "depends_on": ["generated/user.ts"]},
+    {"path": "generated/user.ts", "depends_on": ["schema/user.proto"]}
+  ]
+}
+```
+
+Use exact file paths from the repository root for both ends of each edge. List each node once.
+A path without a node needs no further inputs. Here the check needs all three files.
+Look in `transitive` under `graph.checks` in the JSON preview for additional files reached through edges.
