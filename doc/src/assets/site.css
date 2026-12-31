@@ -123,6 +123,12 @@ body[data-md-color-scheme="slate"][data-md-color-primary] {
 .md-typeset .session code .go { color: #b3c6de; }
 .md-typeset .session code .gp { color: #4ad9d9; }
 .session .md-clipboard, .session .md-code__nav { display: none; }
+/* The embedded SVG follows the reader's choice on this site. */
+[data-md-color-scheme="default"] img[src$="/landing.svg"] { color-scheme: light; }
+[data-md-color-scheme="slate"] img[src$="/landing.svg"] { color-scheme: dark; }
+@media (max-width: 38rem) {
+  .md-typeset img[src$="/landing.svg"] { width: 100%; aspect-ratio: 440 / 996; }
+}
 /* pages.py puts the dark picture beside the light one. */
 .md-typeset a[href$="-dark.png"],
 [data-md-color-scheme="slate"] .md-typeset a:has(+ a[href$="-dark.png"]) { display: none; }
