@@ -13,6 +13,10 @@ After staging, run `trib impact` without paths. It includes commits on your bran
 and checks for merge conflicts. A pass here may need repeating if merging changes its inputs or the worker runs on another
 platform. Times add up the usual durations of individual checks. Allow for parallel runs and waiting for workers.
 
+If another request could lose a pass, consider letting it land first. Two edits can merge cleanly and still change inputs
+to the same check. The preview compares each request separately with and without your edit, using up to 16 requests
+with evidence and about two seconds. Conflicts and changes to `trib.yaml` can prevent a comparison.
+
 Use `-ref` to choose another target, `-local` to stay offline or `-json` for tools.
 
 ## Checking only what a change affects

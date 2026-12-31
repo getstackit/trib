@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/getstackit/trib/internal/engine"
 )
@@ -51,6 +52,12 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 		for _, file := range o.Shared {
 			fmt.Fprintf(w, "Also changed by %s (%s) in %q\n", o.Branch, o.State, file)
 		}
+	}
+	for _, risk := range p.AtRisk {
+		fmt.Fprintf(w, "Queued %s could lose passes for %s\n", risk.Branch, strings.Join(risk.Checks, ", "))
+	}
+	if p.Uncompared > 0 {
+		fmt.Fprintf(w, "Could not compare passes for %s.\n", plural(p.Uncompared, "queued request"))
 	}
 	for _, file := range p.Approval {
 		fmt.Fprintf(w, "Needs review for %q\n", file)

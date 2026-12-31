@@ -14,7 +14,9 @@ func TestWriteImpact(t *testing.T) {
 			{Name: "build", Affected: true, TypicalSeconds: 7},
 			{Name: "style", Reuse: "local"},
 		},
-		Approval: []string{"one"}, Overlaps: []engine.ConflictComparison{
+		AtRisk:     []engine.QueueImpact{{Branch: "other", Checks: []string{"compile", "test"}}},
+		Uncompared: 2,
+		Approval:   []string{"one"}, Overlaps: []engine.ConflictComparison{
 			{Branch: "topic", State: "waiting", Shared: []string{"one"}},
 		},
 	}
@@ -22,7 +24,7 @@ func TestWriteImpact(t *testing.T) {
 	if err := writeImpact(&out, p); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"1 committed and staged file against main", "topic (waiting)", "Needs review", "local pass", "inputs changed", "about 7s", "1 of 2 checks affected, 1 with evidence"} {
+	for _, want := range []string{"1 committed and staged file against main", "topic (waiting)", "Needs review", "local pass", "inputs changed", "about 7s", "1 of 2 checks affected, 1 with evidence", "Queued other could lose passes for compile, test", "Could not compare passes for 2 queued requests"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("missing %q in %s", want, out.String())
 		}
