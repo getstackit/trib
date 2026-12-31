@@ -14,6 +14,7 @@ import (
 
 func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := repositoryFlags(flags)
+	graph := flags.Bool("graph", false, "")
 	asJSON := flags.Bool("json", false, "")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -22,7 +23,11 @@ func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	if err != nil {
 		return err
 	}
-	p, err := t.Impact(ctx, repo.ref, flags.Args())
+	preview := t.Impact
+	if *graph {
+		preview = t.ImpactWithGraph
+	}
+	p, err := preview(ctx, repo.ref, flags.Args())
 	if err != nil {
 		return err
 	}
@@ -113,5 +118,30 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "The queue may rerun checks after merging.")
+	if p.Graph != nil {
+		writeGraph(w, p.Graph)
+	}
 	return w.Flush()
+}
+
+func writeGraph(w io.Writer, g *engine.GraphAdvice) {
+	fmt.Fprintln(w, "\nGo imports (advice only, checks unchanged)")
+	if g.Problem != "" {
+		fmt.Fprintln(w, g.Problem)
+		return
+	}
+	for _, c := range g.Checks {
+		fmt.Fprintf(w, "  %s  %s\n", c.Name, strings.Join(c.Packages, " "))
+		switch {
+		case c.Problem != "":
+			fmt.Fprintf(w, "    Cannot compare inputs (%s)\n", c.Problem)
+		case len(c.Missing) > 0:
+			fmt.Fprintf(w, "    Check inputs omit %s, including %q\n", plural(len(c.Missing), "Go source"), c.Missing[0])
+		case len(c.Outside) > 0:
+			fmt.Fprintf(w, "    Review %s outside imports, including %q\n", plural(len(c.Outside), "changed file"), c.Outside[0])
+		default:
+			fmt.Fprintln(w, "    All known Go sources included.")
+		}
+	}
+	fmt.Fprintln(w, "Use -json for Go source patterns. Keep module files, scripts, embedded assets and files read at runtime.")
 }

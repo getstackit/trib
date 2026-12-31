@@ -38,3 +38,20 @@ func TestWriteImpact(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestWriteImpactGraph(t *testing.T) {
+	p := &engine.ImpactPreview{Graph: &engine.GraphAdvice{Checks: []engine.GraphCheck{
+		{Name: "api", Packages: []string{"./api"}, Outside: []string{"web/ui.go"}},
+		{Name: "web", Packages: []string{"./web"}, Missing: []string{"lib/core.go"}},
+		{Name: "broken", Problem: "unresolved import"},
+	}}}
+	var out strings.Builder
+	if err := writeImpact(&out, p); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"advice only", "./api", "web/ui.go", "omit", "lib/core.go", "unresolved import", "-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s in %s", want, out.String())
+		}
+	}
+}

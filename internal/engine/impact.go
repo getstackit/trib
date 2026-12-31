@@ -26,6 +26,7 @@ type ImpactPreview struct {
 	Overlaps    []ConflictComparison `json:"overlaps,omitempty"`
 	AtRisk      []QueueImpact        `json:"at_risk,omitempty"`
 	Uncompared  int                  `json:"uncompared,omitempty"`
+	Graph       *GraphAdvice         `json:"graph,omitempty"`
 	Restack     string               `json:"restack,omitempty"`
 }
 
@@ -40,6 +41,15 @@ type ImpactCheck struct {
 // Impact uses the same input selection, evidence and doubt rules as commit.
 // Nothing runs and the watcher may still need checks on the eventual merge.
 func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
+	return t.impact(ctx, branch, paths, false)
+}
+
+// ImpactWithGraph adds advice without changing check or evidence selection.
+func (t *Trib) ImpactWithGraph(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
+	return t.impact(ctx, branch, paths, true)
+}
+
+func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph bool) (*ImpactPreview, error) {
 	s, err := t.Snapshot(ctx, branch)
 	if err != nil {
 		return nil, err
@@ -138,6 +148,9 @@ func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*Impa
 	}
 	if s.Queue != nil && len(p.Files) != 0 {
 		task.impactOnQueue(ctx, p, rules, s.Queue.Requests, tips.Against, candidate, after)
+	}
+	if graph {
+		p.Graph = task.graphAdvice(ctx, p, settings, after)
 	}
 	return p, ctx.Err()
 }
