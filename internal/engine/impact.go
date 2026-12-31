@@ -24,6 +24,8 @@ type ImpactPreview struct {
 	Approval    []string             `json:"approval,omitempty"`
 	ReviewPulls bool                 `json:"review_pulls,omitempty"`
 	Overlaps    []ConflictComparison `json:"overlaps,omitempty"`
+	AtRisk      []QueueImpact        `json:"at_risk,omitempty"`
+	Uncompared  int                  `json:"uncompared,omitempty"`
 	Restack     string               `json:"restack,omitempty"`
 }
 
@@ -58,6 +60,7 @@ func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*Impa
 	}
 	p := &ImpactPreview{Target: s.Branch, Base: target, Planned: len(paths) > 0, ReviewPulls: rules.Adapters.Forge != ""}
 	base, after, settings := target, "", rules
+	var candidate string
 	if p.Planned {
 		after, err = r.impactTree(ctx, target, paths)
 		if err != nil {
@@ -73,7 +76,7 @@ func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*Impa
 			return nil, fmt.Errorf("finding the common history with %s: %w", branch, err)
 		}
 		after, settings = staged.tree, staged.config
-		candidate, err := r.commitTree(ctx, "trib: preview staged changes\n", after, staged.head)
+		candidate, err = r.commitTree(ctx, "trib: preview staged changes\n", after, staged.head)
 		if err != nil {
 			return nil, err
 		}
@@ -121,18 +124,22 @@ func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*Impa
 			p.Overlaps = append(p.Overlaps, c)
 		}
 	}
+	before := rules
 	if !p.Planned {
-		rules, err = r.config(base)
+		before, err = r.config(base)
 		if err != nil {
 			return nil, err
 		}
 	}
 	task := t.watchTask(t.backend)
 	task.mutes.of(branch)
-	if err := task.impactChecks(p, rules, settings, base, after, head, branch, s.Stages[0].Timings); err != nil {
+	if err := task.impactChecks(p, before, settings, base, after, head, branch, s.Stages[0].Timings); err != nil {
 		return nil, err
 	}
-	return p, nil
+	if s.Queue != nil && len(p.Files) != 0 {
+		task.impactOnQueue(ctx, p, rules, s.Queue.Requests, tips.Against, candidate, after)
+	}
+	return p, ctx.Err()
 }
 
 func (t *Trib) impactChecks(p *ImpactPreview, before, after *Config, base, tree, head, branch string, timings []Timing) error {
