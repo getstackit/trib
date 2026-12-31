@@ -77,8 +77,8 @@ Scan(w, s) ==
 Cleanup(w, s) ==
     \/ /\ s.pc = "confirm" /\ (Fault = "partial" \/ s.id = B \/ s.saw = tip)
        /\ Local(w, [pc |-> "delete", id |-> s.id])
-    \/ /\ s.pc = "delete" /\ s.id \in refs
-       /\ refs' = refs \ {s.id} /\ Set(w, Idle)
+    \/ /\ s.pc = "delete" /\ (s.id \in refs \/ Fault = "cleanup")
+       /\ refs' = refs \ Slot(s.id) /\ Set(w, Idle)
        /\ UNCHANGED <<tip, clients, main, owed, history, error>>
 
 \* prepareLanding, guardRequests and apply. Branches are observed again
@@ -100,14 +100,14 @@ Landed == UNION {history[j] : j \in DOMAIN history}
 Push(w, s) ==
     /\ s.pc = "push"
     /\ main = s.base \/ Fault = "base"
-    /\ s.batch \subseteq refs \/ Fault = "marker"
+    /\ s.batch \subseteq refs \/ (Fault = "marker" /\ Works(s.batch) \subseteq Works(refs))
     /\ main' = Tree(s.base, s.batch)
     /\ refs' = refs \ {i \in refs : Work(i) \in Works(s.batch)}
     /\ owed' = owed \ s.batch
     /\ history' = Append(history, s.batch)
     /\ error' = CASE main # s.base -> "main"
                    [] ~(s.batch \subseteq refs) -> "marker"
-                   [] s.passed # Tree(main, s.batch) -> "check"
+                   [] s.passed # main' -> "check"
                    [] OTHER -> error
     /\ UNCHANGED <<clients, tip>>
     /\ Set(w, Idle) \/ Set(w, [pc |-> "lost", batch |-> s.batch, base |-> s.base])
@@ -145,5 +145,5 @@ MarkerMatched == error # "marker"
 MainMatched == error # "main"
 FinalTreeChecked == error # "check"
 NoSuccessYet == ~(\E w \in 1..Watchers :
-    workers[w].pc = "lost" /\ Cardinality(workers[w].batch) = 2 /\ tip = "ahead")
+    workers[w].pc = "resolve" /\ workers[w].found /\ Cardinality(workers[w].batch) = 2 /\ tip = "ahead")
 ======================================================================
