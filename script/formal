@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Run TLC in an isolated directory, with one worker for repeatable traces."""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1] / "formal"
+JAVA = "java@temurin-21.0.11+10.0.LTS"
+URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
+SHA256 = "649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf"
+
+
+def tools():
+    cache = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache")) / "trib/formal"
+    cache.mkdir(parents=True, exist_ok=True)
+    jar = cache / (SHA256 + ".jar")
+    try:
+        if not jar.exists():
+            with urllib.request.urlopen(URL, timeout=60) as response:
+                data = response.read()
+            if hashlib.sha256(data).hexdigest() != SHA256:
+                sys.exit("Wrong TLC download checksum")
+            with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
+                tmp.write(data)
+            os.replace(tmp.name, jar)
+        if hashlib.sha256(jar.read_bytes()).hexdigest() != SHA256:
+            sys.exit(f"Wrong TLC checksum in {jar}")
+        subprocess.run(["mise", "install", "--quiet", JAVA], check=True)
+        home = subprocess.check_output(["mise", "where", JAVA], text=True).strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(75)  # TRIB retries unavailable tools
+    return [str(Path(home) / "bin/java"), "-Xmx768m", "-XX:+UseParallelGC",
+            "-cp", str(jar.resolve()), "tlc2.TLC", "-workers", "1", "-fp", "0", "-seed", "1"]
+
+
+def run(tlc, model, stage, case):
+    config = (ROOT / f"{model}.cfg").read_text()
+    config += (ROOT / f"{model}.{stage}").read_text()
+    fault, expected = case
+    config += f'CONSTANT Fault = "{fault}"\n'
+    if fault == "witness":
+        config += "INVARIANT NoSuccessYet\n"
+    print(f"{model} {stage} {fault}", flush=True)
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copy(ROOT / f"{model}.tla", tmp)
+        Path(tmp, f"{model}.cfg").write_text(config)
+        result = subprocess.run([*tlc, model], cwd=tmp, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+    out = result.stdout
+    if expected:
+        ok = result.returncode == 12 and f"Invariant {expected} is violated." in out
+    else:
+        ok = result.returncode == 0 and "No error has been found" in out
+    if not ok or expected:
+        print(out)
+    else:
+        for line in out.splitlines():
+            if "distinct states found" in line and not line.startswith("Progress"):
+                print(line)
+    print(f"{time.monotonic() - start:.2f}s", flush=True)
+    if not ok:
+        sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    models = sorted(p.stem for p in ROOT.glob("*.tla"))
+    parser.add_argument("model", nargs="?", choices=models)
+    parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
+    parser.add_argument("--examples", action="store_true", help="show success and regression traces")
+    args = parser.parse_args()
+    tlc = tools()
+    for model in [args.model] if args.model else models:
+        cases = [("none", None)]
+        if args.examples:
+            cases = [("witness", "NoSuccessYet")]
+            cases.extend(line.split() for line in (ROOT / f"{model}.mutations").read_text().splitlines())
+        for case in cases:
+            run(tlc, model, args.stage, case)
+
+
+if __name__ == "__main__":
+    main()

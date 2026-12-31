@@ -9,6 +9,21 @@ permissions:
   contents: read
 
 jobs:
+  formal:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3
+        with:
+          version: 2026.12.16
+          install: false
+      - run: script/formal --examples
+      - run: script/formal --stage nightly
+
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

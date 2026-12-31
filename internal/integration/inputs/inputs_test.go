@@ -24,6 +24,8 @@ const root = "../../.."
 // be here, even if it has none.
 var packagesOf = map[string][]string{
 	"format":          nil,
+	"formal":          nil,
+	"formal-soak":     nil,
 	"docs":            nil,
 	"other-projects":  {"./internal/integration/readable"},
 	"inputs":          {"./internal/integration/inputs"},

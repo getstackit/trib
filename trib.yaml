@@ -11,6 +11,14 @@ predict_checks: true
 # landing reuses comes from agents' machines, which needn't run Linux. The page check leaves it
 # out, since browsers differ, and hardly any of its passes come from there.
 checks:
+  formal:
+    run: script/formal
+    anywhere: true
+    files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.fast"]
+  formal-soak:
+    run: script/formal --stage soak
+    anywhere: true
+    files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.soak"]
   format:
     mise: fmt:check
     anywhere: true
@@ -141,9 +149,9 @@ checks:
 
 stages:
   - name: fast
-    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page]
+    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page, formal]
   - name: soak
-    checks: [soak, races]
+    checks: [soak, races, formal-soak]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page, other-projects]
