@@ -12,10 +12,14 @@ export default {
     Object.assign(production.environment, { after: "performance", ready: at(2), newer: 3 });
     d.stages = [fast, soak, dev, qa, back(uat, 2, at(2)), back(performance, 2, at(2)), production];
   }),
-  releaseProof: (passed = false) => snapshot((d, { production, at }) => {
-    const name = "proven-landing", state = passed ? "passed" : "pending";
-    const reason = `Landing passed on ${at(0).slice(0, 8)} · Fresh verification ${passed ? "passed in fast" : "pending"}`;
-    Object.assign(production.environment, { ready: at(0), hooks: [{ name, state, reason }], refused: passed ? "" : `${name} ${state} — ${reason}` });
+  releaseProof: (passed = false, needs) => snapshot((d, { production, at }) => {
+    const name = "proven-landing", state = passed ? "passed" : "pending", build = at(0).slice(0, 8);
+    needs ??= [
+      { name: "A landed change", state: passed ? "passed" : "waiting", reason: passed ? `Production landed a change while it ran ${build}.` : `Production has to land a change while it runs ${build}. Any change will do, but somebody has to land one.` },
+      { name: "A full check", ...passed ? { state: "passed", reason: `Production ran it in fast on ${build}.` }
+        : { state: "running", started: ago(1100), reason: "Production is running every check again, without earlier results: 5 of 14 done, now test-3. You needn’t do anything." } }];
+    const reason = passed ? "done" : `waiting for a change to land on ${build}`;
+    Object.assign(production.environment, { ready: at(0), requires: [name], hooks: [{ name, state, reason, needs }], refused: passed ? "" : `${name} ${state} — ${reason}` });
   }),
   drift: () => snapshot((d, { production, staging, at }) => {
     Object.assign(staging, { state: "stuck", checks: [], error: "The version endpoint didn’t answer." });

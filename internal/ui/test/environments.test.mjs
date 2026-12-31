@@ -4,6 +4,7 @@ import { states } from "../web/components/samples.js";
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { destinations } = await import("../web/environments.js");
+const { needsOf } = await import("../web/offers.js");
 
 test("only deployment targets are environments, with each requirement on the way in", () => {
   const data = states.environments();
@@ -31,14 +32,17 @@ test("the production row offers both the hotfix and the branch", () => {
   assert.deepEqual(production.offer.from.map(f => f.name), ["hotfix", "main"]);
 });
 
-test("Releases shows each condition once, and only offers a candidate after the watcher approves", () => {
+test("Releases names everything that a version needs, and only offers it once the watcher approves", () => {
   for (const passed of [false, true]) {
-    const [production] = destinations(states.releaseProof(passed));
+    const data = states.releaseProof(passed), [production] = destinations(data), e = production.stage.environment;
     assert.equal(production.offer.from.length, passed ? 1 : 0);
-    const [status, landing, verification] = production.notes;
-    assert.match(status, passed ? /proven-landing passed/ : /proven-landing pending/);
-    assert.equal(status.includes("Landing passed"), false);
-    assert.match(landing, /^Landing passed on /);
-    assert.equal(verification, passed ? "Fresh verification passed in fast" : "Fresh verification pending");
+    assert.deepEqual(needsOf(e).map(n => [n.name, n.state]), [["A landed change", passed ? "passed" : "waiting"], ["A full check", passed ? "passed" : "running"]]);
+    if (!passed) assert.match(production.offer.rest, /passed staging, but still needs a landed change and a full check \(running\)\.$/);
   }
+});
+
+test("a hook that names no needs is one itself, and advice isn’t", () => {
+  const e = { ready: "a", hooks: [{ name: "sign-off", state: "pending", reason: "Awaiting QA" }, { name: "risk", state: "failed", advisory: true }] };
+  assert.deepEqual(needsOf(e), [{ name: "sign-off", state: "waiting", reason: "Awaiting QA" }]);
+  assert.deepEqual(needsOf({ ...e, ready: "" }), []);
 });

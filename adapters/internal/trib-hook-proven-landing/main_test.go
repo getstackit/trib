@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getstackit/trib/adapter"
 )
@@ -138,7 +139,11 @@ func TestProductionCheckedAnEquivalentRelease(t *testing.T) {
 
 func cleanReport(t *testing.T, git func(...string) string, stage, build, commit, passed, failed string) {
 	t.Helper()
-	data := fmt.Sprintf(`{"clean":{"verified_by":%q,"commit":%q,"passed":%q,"failed":%s}}`, build, commit, passed, failed)
+	report(t, git, stage, fmt.Sprintf(`{"clean":{"verified_by":%q,"commit":%q,"passed":%q,"failed":%s}}`, build, commit, passed, failed))
+}
+
+func report(t *testing.T, git func(...string) string, stage, data string) {
+	t.Helper()
 	if err := os.WriteFile("report.json", []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -157,13 +162,14 @@ func TestSeparateProof(t *testing.T) {
 	check := func(want adapter.PromotionVerdict, landing, verification string) {
 		t.Helper()
 		a, err := review(t.Context(), req)
-		if err != nil || a.Verdict() != want || !strings.Contains(a.Reason, "Landing "+landing) || !strings.Contains(a.Reason, "Fresh verification "+verification) {
+		if err != nil || a.Verdict() != want || len(a.Needs) != 2 || string(a.Needs[0].State) != landing ||
+			!strings.HasPrefix(string(a.Needs[1].State)+" "+a.Needs[1].Reason, verification) {
 			t.Fatalf("want %s, landing %s and verification %s, got %+v, %v", want, landing, verification, a, err)
 		}
 	}
-	check(adapter.PromotionPending, "pending", "pending")
+	check(adapter.PromotionPending, "waiting", "waiting")
 	cleanReport(t, git, "fast", build, build, build, "[]")
-	check(adapter.PromotionPending, "pending", "passed")
+	check(adapter.PromotionPending, "waiting", "passed")
 	git("commit", "--allow-empty", "-qm", "work")
 	side := git("rev-parse", "HEAD")
 	land := func(trailer string) string {
@@ -173,9 +179,9 @@ func TestSeparateProof(t *testing.T) {
 		return id
 	}
 	land("checked=bad")
-	check(adapter.PromotionPending, "pending", "passed")
+	check(adapter.PromotionPending, "waiting", "passed")
 	tip := land("checked=0")
-	check(adapter.PromotionPassed, "passed", "passed in fast")
+	check(adapter.PromotionPassed, "passed", "passed Production ran it in fast")
 	// Neither another build, a side branch, nor a retained pass on an older
 	// commit proves that this watcher ran a successful clean verification.
 	for _, c := range []struct{ watcher, commit, passed, failed string }{
@@ -183,8 +189,19 @@ func TestSeparateProof(t *testing.T) {
 		{build, tip, build, "[]"}, {build, tip, tip, `["test"]`}, {build, "", "", "[]"},
 	} {
 		cleanReport(t, git, "fast", c.watcher, c.commit, c.passed, c.failed)
-		check(adapter.PromotionPending, "passed", "pending")
+		check(adapter.PromotionPending, "passed", "waiting")
 	}
 	cleanReport(t, git, "soak", build, tip, tip, "[]")
-	check(adapter.PromotionPassed, "passed", "passed in soak")
+	check(adapter.PromotionPassed, "passed", "passed Production ran it in soak")
+
+	// A full check that runs now is named, unless another build runs it or went quiet.
+	for _, c := range []struct {
+		by, want string
+		updated  time.Time
+	}{{build, "running", time.Now()}, {side, "waiting", time.Now()}, {build, "waiting", time.Now().Add(-time.Hour)}} {
+		git("update-ref", "-d", "refs/trib/live/soak")
+		report(t, git, "fast", fmt.Sprintf(`{"updated":%q,"cleaning":{"commit":%q,"by":%q,"started":%q,"check":"test","done":2,"of":5}}`,
+			c.updated.Format(time.RFC3339), tip, c.by, c.updated.Format(time.RFC3339)))
+		check(adapter.PromotionPending, "passed", c.want)
+	}
 }

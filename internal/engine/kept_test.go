@@ -304,10 +304,17 @@ func TestACleanCheckGivesWay(t *testing.T) {
 	b.schedule.interval = time.Hour
 	stop := b.watch()
 	eventually(t, "it is checked from nothing", func() bool { return a.runs() == 2 })
+	eventually(t, "the status says so", func() bool {
+		c := a.see().Cleaning
+		return c != nil && c.Commit == a.git("rev-parse", "main") && c.Check != "" && c.Done == 0 && c.Of == 1
+	})
 	a.push("two")
 	two := a.git("rev-parse", "main")
 	eventually(t, "the next commit is verified", func() bool { return a.sharedTag() == two })
 	eventually(t, "that one is checked from nothing instead", func() bool { c := a.see().Clean; return c != nil && c.Commit == two })
+	if c := a.see().Cleaning; c != nil {
+		t.Errorf("it is over, but the status has %+v", c)
+	}
 	stop()
 	if out := b.out.String(); strings.Count(out, "has to wait") != 1 || strings.Contains(out, "couldn't") {
 		t.Errorf("didn't give way as it should:\n%s", out)

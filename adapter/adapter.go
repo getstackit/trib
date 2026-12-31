@@ -511,4 +511,26 @@ type PromotionAnswer struct {
 	Passed  *bool  `json:"passed,omitempty"`
 	Pending bool   `json:"pending,omitempty"`
 	Reason  string `json:"reason,omitempty"`
+	// Needs has each thing that the verdict depends on, if there are several.
+	Needs []PromotionNeed `json:"needs,omitempty"`
 }
+
+// PromotionNeed is one thing that has to be so before a commit can go somewhere. trib only shows
+// it. The verdict alone decides.
+type PromotionNeed struct {
+	Name  string    `json:"name"`
+	State NeedState `json:"state"`
+	// Reason says what it waits for, and whether somebody has to do anything.
+	Reason  string     `json:"reason,omitempty"`
+	Started *time.Time `json:"started,omitempty"` // if it is running
+}
+
+// NeedState is how far one need has got.
+type NeedState string
+
+const (
+	NeedWaiting NeedState = "waiting"
+	NeedRunning NeedState = "running"
+	NeedPassed  NeedState = "passed"
+	NeedFailed  NeedState = "failed"
+)

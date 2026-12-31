@@ -31,6 +31,8 @@ type PromotionHook struct {
 	State    adapter.PromotionVerdict `json:"state"` // checking, passed, failed, pending or unanswered
 	Reason   string                   `json:"reason,omitempty"`
 	Checked  time.Time                `json:"checked"`
+	// Needs are what the verdict depends on, if the hook says so.
+	Needs []adapter.PromotionNeed `json:"needs,omitempty"`
 }
 
 func (h PromotionHook) String() string {
@@ -102,6 +104,7 @@ type hookCall struct {
 const (
 	reviewLimit = 50
 	hookRetry   = 30 * time.Second
+	needLimit   = 20
 )
 
 func (p *promoter) runHook(ctx context.Context, job hookJob) {
@@ -124,12 +127,16 @@ func (p *promoter) runHook(ctx context.Context, job hookJob) {
 		hook.Reason = oneLine(a.Reason, 300)
 		if err != nil {
 			// An adapter's stderr may contain credentials. Keep it out of Git.
-			hook.State, hook.Reason = adapter.PromotionUnanswered, "no valid answer"
+			hook.State, hook.Reason, hook.Needs = adapter.PromotionUnanswered, "no valid answer", nil
 			if ctx.Err() == nil {
 				fmt.Fprintf(p.out, "%s: promotion hook %s: %v\n", call.request.Stage, hook.Name, err)
 			}
 		} else {
-			hook.State = a.Verdict()
+			hook.State, hook.Needs = a.Verdict(), a.Needs[:min(needLimit, len(a.Needs))]
+			for i := range hook.Needs {
+				n := &hook.Needs[i]
+				n.Name, n.Reason = oneLine(n.Name, 80), oneLine(n.Reason, 300)
+			}
 		}
 		done <- hook
 	})

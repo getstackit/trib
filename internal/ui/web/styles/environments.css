@@ -12,3 +12,6 @@
 .environment summary > .icon { position: absolute; left: -.25rem; }
 .environment details[open] > summary > .icon { rotate: 90deg; }
 .environment .requirements > li + li { margin-top: var(--beside); }
+.environment .needs > li { display: grid; grid-template-columns: auto auto 1fr; column-gap: var(--near); align-items: baseline; }
+.environment .needs { margin-bottom: var(--beside); }
+.environment .needs p { grid-column: 2 / -1; }

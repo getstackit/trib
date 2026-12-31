@@ -89,6 +89,14 @@ func (a PromotionAnswer) check() error {
 	if a.Verdict() == PromotionUnanswered {
 		return errors.New("expected passed (true or false) or pending (true)")
 	}
+	for i, n := range a.Needs {
+		switch {
+		case n.Name == "":
+			return fmt.Errorf("need %d has no name", i+1)
+		case !slices.Contains([]NeedState{NeedWaiting, NeedRunning, NeedPassed, NeedFailed}, n.State):
+			return fmt.Errorf("%s is %q, which isn't %s, %s, %s or %s", n.Name, n.State, NeedWaiting, NeedRunning, NeedPassed, NeedFailed)
+		}
+	}
 	return nil
 }
 
