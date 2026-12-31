@@ -204,7 +204,7 @@ export function runsOf(data, pieces) {
   // If several failed together, they are checked again in parts, and nobody knows how often.
   const usual = runLength(data), took = waiting || active.some(beside) || elapsed >= usual || broke.length && checking.length > 1 ? 0 : usual;
   const gate = data.stages.find(s => !s.environment);
-  const blocked = q?.stopped || q?.error || q?.pause?.landing || gate?.state === "failed" && !(q?.quarantine && !q.quarantine.ended);
+  const blocked = q?.worker?.state === "quiet" || q?.stopped || q?.error || q?.pause?.landing || gate?.state === "failed" && !(q?.quarantine && !q.quarantine.ended);
   const left = checking.length && !broke.length ? Math.max(0, took - elapsed) : 0;
   const runs = [], size = q?.together || 64;
   for (let i = 0; i < ready.length; i += size) {
@@ -275,7 +275,7 @@ export function stretches(data, pieces) {
   const stacks = stacksOf(pieces).map(group => group.filter(p => p.state === "review")).filter(group => group.length > 1);
   const members = new Set(stacks.flat()), singles = of("review").filter(p => !members.has(p));
   const review = [...members, ...singles];
-  const held = stacksOf(of("held")).flat(), aside = of("aside"), stuck = q?.stopped || q?.error, paused = q?.pause?.landing;
+  const held = stacksOf(of("held")).flat(), aside = of("aside"), stuck = q?.stopped || q?.error || q?.worker?.state === "quiet", paused = q?.pause?.landing;
   const { runs, left, broke } = runsOf(data, pieces), active = tried(pieces), checking = active.filter(p => !beside(p));
   return [
     { key: "drafts", name: placeHeading("drafts"), pieces: drafts, blocks: [drafts], note: q?.pause?.new ? "new work is paused" : asleep ? `${asleep} quiet for a day` : "" },

@@ -178,6 +178,20 @@ func TestPageDesign(t *testing.T) {
 		{"trib host, quiet dark phone", "host/page/components/projects.html?check&state=quiet&theme=dark", phone},
 	}
 
+	// A file in journeys is what one kind of person comes to the page for.
+	journeys, err := filepath.Glob("../web/components/journeys/*.js")
+	if err != nil || len(journeys) == 0 {
+		t.Fatalf("found no journeys: %v", err)
+	}
+	for _, file := range journeys {
+		name := strings.TrimSuffix(filepath.Base(file), ".js")
+		path := "components/whole.html?check&journey=" + name
+		if strings.HasPrefix(name, "host-") {
+			path = "host/page/components/projects.html?check&journey=" + name
+		}
+		looks = append(looks, look{"journey, " + name, path, full}, look{"journey, " + name + ", phone", path, phone})
+	}
+
 	// Some pages take many more frames than others. Give the next one to whichever
 	// browser finishes first. Separate browsers keep both tabs in the foreground
 	// and prevent the pages from changing each other's local storage.

@@ -1,6 +1,7 @@
 // Says which hotfixes there are, so that log.js and flow.js can draw them beside the branch.
 // They are on top of what an environment runs, and the branch gets them later.
 import { underWay } from "./deployment.js";
+import { isLive } from "./path.js";
 import { length, list, pieceIs, short, since } from "./words.js";
 
 // baseOf is the place in data.commits that an environment parts from. That is what it runs,
@@ -8,6 +9,14 @@ import { length, list, pieceIs, short, since } from "./words.js";
 export function baseOf(data, s) {
   const i = data.commits.findIndex(c => c.sha === s.environment.hotfix?.base);
   return i < 0 ? s.environment.behind : i;
+}
+
+// runsIn says how far the commit at a place in data.commits got: what people use, or else the last
+// environment that has it.
+export function runsIn(data, at) {
+  const all = data.stages.filter(s => s.environment?.running), has = all.filter(s => at >= baseOf(data, s));
+  const live = has.filter(s => isLive(data.stages, data.stages.indexOf(s)));
+  return !all.length ? "" : has.length ? `in ${list((live.length ? live : has.slice(-1)).map(s => s.name))}` : "not deployed yet";
 }
 
 export const runsHotfix = s => Boolean(s.environment?.hotfix?.fixes.some(f => f.sha === s.environment.running));

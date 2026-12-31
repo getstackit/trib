@@ -24,7 +24,7 @@ have yet.
 [![Stage labels along the commit history](assets/demos/stages.png)](assets/demos/stages.png)
 
 - Pick the name of a check that runs to see what it prints. That needs `trib watch -page`.
-- Press `/` to search. A link shows somebody else what you are looking at.
+- Press `/` to search work, also by pull request or hash. What has landed says which environment has it. A link shows somebody else what you are looking at.
 - Work shows up once it was pushed or [announced](landing.md#showing-what-you-work-on). It is left out after two weeks without a change,
   unless it has an open pull request.
 

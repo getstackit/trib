@@ -3,6 +3,7 @@
 import { clashes, sheetsAt } from "./clashes.js";
 import { faultsOf, filled, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
+import { journey, walked } from "./journeys.js";
 import { states } from "./samples.js";
 
 const asked = new URLSearchParams(location.search), broken = [];
@@ -20,7 +21,8 @@ const moments = {
   busy: [[project("shop"), project("stock")], states.busy, states.healthy],
   broken: [[project("shop"), project("stock"), project("mail", { work: { automatic: true }, landing: false, problem: "can’t read the repository" }), project("new", { landing: false, problem: "starting" })], states.busy, states.broken],
 };
-const [projects, shop, stock] = moments[asked.get("state")] ?? moments.broken;
+const trip = await journey(asked);
+const [projects, shop, stock] = moments[trip?.state ?? asked.get("state")] ?? moments.broken;
 const answers = {
   "projects.json": projects,
   "p/shop/status.json": shop(),
@@ -33,7 +35,10 @@ globalThis.fetch = async path => path in answers ? new Answer(JSON.stringify(ans
 
 for (const image of document.images) image.src = new URL(`../../${image.getAttribute("src")}`, import.meta.url);
 await import("../../host.js");
-if (asked.has("check")) {
+if (asked.has("check") && trip) {
+  await drawn();
+  report([...broken, ...await walked(trip)]);
+} else if (asked.has("check")) {
   await drawn();
   if (!document.querySelectorAll("#projects > li").length) broken.push("Broken: it lists no projects");
   if (asked.get("state") === "busy" && document.querySelector("#needed .by > :first-child")?.textContent !== "Blocks 2 others")
