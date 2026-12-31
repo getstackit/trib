@@ -32,8 +32,15 @@ nav:
       - How releases work: releasing.md
       - Release with your own script: release-script.md
       - Stages and promotion: stages.md
+  - CLI reference:
+      - Find a command: cli.md
+      - Check and land a branch: cli/branches.md
+      - Inspect work and checks: cli/inspect.md
+      - Repairs and queue controls: cli/queue.md
+      - Setup and integrations: cli/setup.md
+      - Verification and servers: cli/services.md
+      - Promotions and releases: cli/releases.md
   - Reference:
-      - CLI commands: cli.md
       - Events: events.md
       - Adapters: adapters.md
       - Developing TRIB: development.md
@@ -78,7 +85,7 @@ plugins:
         Guides:
           - checks.md: What a check sees, when a pass is reused, caches, time limits
           - landing.md: The queue, conflicts, stacks, approvals, commands on pull requests
-          - agents.md: The skill, exit statuses, sandboxes, who made each change
+          - agents.md: The skill, sandboxes, who made each change
           - monitoring.md: The dashboard, servers, workers, GitHub Actions, finding what is slow
           - recovery.md: Work that came back, a broken main, reverting, quarantine
           - hooks.md: Run something of yours when trib does something, say how risky work is
@@ -87,8 +94,15 @@ plugins:
           - releasing.md: Which way to release fits, and approvals before it
           - release-script.md: Steps, secrets, versions, packages, waiting for a review
           - stages.md: Channels, promoting, going back, hotfixes
+        CLI reference:
+          - cli.md: Find a command by task, read flags and handle exit statuses
+          - cli/branches.md: start, conflicts, check, commit, land, reconcile and drop
+          - cli/inspect.md: status, tui, events, evidence, times, tests and bottlenecks
+          - cli/queue.md: explain, failures, claim, release, prioritize, pause, resume and cleanup
+          - cli/setup.md: init, doctor, guard, agent install, skill, version, adapter check and hook risk
+          - cli/services.md: run, watch, work, serve, host and profile
+          - cli/releases.md: promote, releases and hotfix
         Reference:
-          - cli.md: Every command and flag
           - events.md: Every kind, field and reason of trib events -json
           - adapters.md: Connect a tool of yours, and settings of the ones there are
           - development.md: Work on TRIB itself

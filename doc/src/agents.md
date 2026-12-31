@@ -15,15 +15,8 @@ updating trib, `--force` replaces the old copy and any edits in it.
 For everybody on a project, `trib init` adds it to the repository for Claude Code, Codex, Gemini CLI and GitHub Copilot. For
 another agent, put what `trib skill` prints where it looks for skills.
 
-**Exit statuses.** Agents often have to end a command within a few minutes, so give `trib land` and `trib commit` a
-`-wait 90s`:
-
-| Status | Meaning | Next |
-|---|---|---|
-| 0 | it landed, or was handed over or committed | go on with other work |
-| 1 | it was handed back, or a check failed | fix what the output says, and run it again |
-| 2 | trib couldn't get an answer | the output says why |
-| 3 | it is still queued, or the checks still run | run the same command again |
+**Time limits.** If an agent has to end a command within a few minutes, give `trib land` and `trib commit`
+a `-wait 90s`. On [exit status 3](cli.md#exit-statuses), run the same command again to keep waiting.
 
 If the sandbox also ends what a command started, a check that takes longer than that never passes. Have the agent use
 `git commit` there, and `trib land` to run the checks elsewhere.
