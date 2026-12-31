@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,18 +19,24 @@ import (
 // fake does what GitHub did on 2026-12-24: it refuses to change the base of a pull request in
 // a stack, and only makes a stack of a chain.
 type fake struct {
-	base   map[int]string
-	state  map[int]string
-	stack  []int  // the only one
-	refuse string // a request that fails once
+	base       map[int]string
+	state      map[int]string
+	stack      []int  // the only one
+	refuse     string // a request that fails once
+	head       map[int]string
+	afterPatch func(int)
 }
 
 func sha(n int) string { return strings.Repeat(fmt.Sprint(n), 40) }
 
 func (f *fake) pull(n int) map[string]any {
 	repo := map[string]any{"full_name": "o/r"}
+	head := f.head[n]
+	if head == "" {
+		head = sha(n)
+	}
 	p := map[string]any{"number": n, "state": f.state[n], "html_url": fmt.Sprint("u", n),
-		"head": map[string]any{"ref": fmt.Sprint("b", n), "sha": sha(n), "repo": repo}, "base": map[string]any{"ref": f.base[n], "repo": repo}}
+		"head": map[string]any{"ref": fmt.Sprint("b", n), "sha": head, "repo": repo}, "base": map[string]any{"ref": f.base[n], "repo": repo}}
 	if f.state[n] == "merged" {
 		p["state"], p["merged_at"] = "closed", "2026-12-24T14:00:00Z"
 	}
@@ -64,7 +72,7 @@ func (f *fake) serve(t *testing.T) github.Repo {
 		var n int
 		switch what {
 		case "GET /pulls":
-			var all []any
+			all := []any{}
 			for n := 3; n > 0; n-- {
 				if (f.state[n] == "open") == (r.URL.Query().Get("state") == "open") {
 					all = append(all, f.pull(n))
@@ -94,6 +102,9 @@ func (f *fake) serve(t *testing.T) github.Repo {
 					return
 				}
 				f.base[n] = sent.Base
+				if f.afterPatch != nil {
+					f.afterPatch(n)
+				}
 			}
 			json.NewEncoder(w).Encode(f.pull(n))
 		}
@@ -106,6 +117,13 @@ func newFake(stack ...int) *fake {
 	return &fake{base: map[int]string{1: "main", 2: "b1", 3: "b2"}, state: map[int]string{1: "open", 2: "open", 3: "open"}, stack: stack}
 }
 
+func testJournal(t *testing.T) *journal {
+	t.Helper()
+	j := &journal{path: filepath.Join(t.TempDir(), "changes")}
+	j.initChanges()
+	return j
+}
+
 func TestLanding(t *testing.T) {
 	ctx := context.Background()
 	chain, flat := map[int]string{1: "main", 2: "b1", 3: "b2"}, map[int]string{1: "main", 2: "main", 3: "main"}
@@ -113,30 +131,31 @@ func TestLanding(t *testing.T) {
 		f := newFake(stack...)
 		repo := f.serve(t)
 		p, err := plan(ctx, repo, "main", "b3")
-		if err != nil || len(p.Members) != 3 || p.Combines || (p.Keep == inStack) != (stack != nil) ||
+		if err != nil || len(p.Members) != 3 || p.Combines || (p.Keep != "") != (stack != nil) ||
 			p.Members[2] != (adapter.StackMember{Branch: "b3", Commit: sha(3), Into: "b2", Number: 3, URL: "u3"}) {
 			t.Fatalf("%+v, %v", p, err)
 		}
 		if !reflect.DeepEqual(f.base, chain) {
 			t.Fatal("looking changed something")
 		}
+		j := testJournal(t)
 		f.refuse = "PATCH /pulls/3"
-		if err := flatten(ctx, repo, "main", p); err == nil || !strings.Contains(err.Error(), "not now") {
+		if err := flatten(ctx, repo, "main", p, j); err == nil || !strings.Contains(err.Error(), "not now") {
 			t.Fatal(err)
 		}
-		if err := flatten(ctx, repo, "main", p); err != nil || !reflect.DeepEqual(f.base, flat) {
+		if err := flatten(ctx, repo, "main", p, j); err != nil || !reflect.DeepEqual(f.base, flat) {
 			t.Fatalf("going on: %v, %v", err, f.base)
 		}
 		for range 2 {
-			if a, err := finishWith(ctx, repo, adapter.FinishRequest{Plan: p}); err != nil || !a.Done || !reflect.DeepEqual(f.base, chain) || !reflect.DeepEqual(f.stack, stack) {
+			if a, err := finishWith(ctx, repo, adapter.FinishRequest{Target: "main", Plan: p}, j); err != nil || !a.Done || !reflect.DeepEqual(f.base, chain) || !reflect.DeepEqual(f.stack, stack) {
 				t.Fatalf("putting it back: %v, %v, %v", err, f.base, f.stack)
 			}
 		}
-		if err := flatten(ctx, repo, "main", p); err != nil {
+		if err := flatten(ctx, repo, "main", p, j); err != nil {
 			t.Fatal(err)
 		}
 		f.state = map[int]string{1: "merged", 2: "merged", 3: "merged"}
-		if a, err := finishWith(ctx, repo, adapter.FinishRequest{Plan: p, Landed: true}); err != nil || !a.Done || a.Why != "" {
+		if a, err := finishWith(ctx, repo, adapter.FinishRequest{Target: "main", Plan: p, Landed: true}, j); err != nil || !a.Done || a.Why != "" {
 			t.Errorf("%+v, %v", a, err)
 		}
 	}
@@ -159,5 +178,125 @@ func TestPlan(t *testing.T) {
 	}
 	if _, err := plan(ctx, repo, "main", "other"); err == nil || !strings.Contains(err.Error(), "no open pull request") {
 		t.Errorf("without one: %v", err)
+	}
+}
+
+func TestPrepareRejectsNewBaseBeforeMakingAnyChanges(t *testing.T) {
+	f := newFake(1, 2, 3)
+	repo := f.serve(t)
+	p, err := plan(t.Context(), repo, "main", "b3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"main", "other"} {
+		f.base[3] = base
+		if err := prepareWith(t.Context(), repo, "main", p, testJournal(t)); err == nil {
+			t.Error("accepted a base changed after preview")
+		}
+		if f.base[2] != "b1" || f.base[3] != base || !reflect.DeepEqual(f.stack, []int{1, 2, 3}) {
+			t.Fatalf("changed bases or dissolved the stack: %v, %v", f.base, f.stack)
+		}
+	}
+}
+
+func TestPrepareRestoresOnlyConfirmedChanges(t *testing.T) {
+	f := newFake()
+	repo := f.serve(t)
+	p, err := plan(t.Context(), repo, "main", "b3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.afterPatch = func(n int) {
+		if n == 2 {
+			f.base[3] = "other"
+		}
+	}
+	if err := prepareWith(t.Context(), repo, "main", p, testJournal(t)); err == nil {
+		t.Fatal("accepted a retarget during preparation")
+	}
+	if want := (map[int]string{1: "main", 2: "b1", 3: "other"}); !reflect.DeepEqual(f.base, want) {
+		t.Fatalf("bases = %v, want %v", f.base, want)
+	}
+}
+
+func TestAbortPreservesNewBaseAndHead(t *testing.T) {
+	for _, changeHead := range []bool{false, true} {
+		f := newFake(1, 2, 3)
+		repo := f.serve(t)
+		p, err := plan(t.Context(), repo, "main", "b3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		j := testJournal(t)
+		if err := prepareWith(t.Context(), repo, "main", p, j); err != nil {
+			t.Fatal(err)
+		}
+		f.base[1] = "bottom-retargeted"
+		want := "other"
+		if changeHead {
+			f.head = map[int]string{3: sha(4)}
+			want = "main"
+		}
+		f.base[3] = want
+		a, err := finishWith(t.Context(), repo, adapter.FinishRequest{Target: "main", Plan: p}, j)
+		if err != nil || !a.Done || !strings.Contains(a.Why, "#3") {
+			t.Fatalf("abort: %+v, %v", a, err)
+		}
+		if f.base[1] != "bottom-retargeted" || f.base[2] != "b1" || f.base[3] != want || f.stack != nil {
+			t.Fatalf("overwrote new work: %v, %v", f.base, f.stack)
+		}
+	}
+}
+
+func TestFinishNamesClosedUnmergedPulls(t *testing.T) {
+	f := newFake()
+	repo := f.serve(t)
+	p, err := plan(t.Context(), repo, "main", "b3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.state = map[int]string{1: "merged", 2: "closed", 3: "closed"}
+	a, err := finishWith(t.Context(), repo, adapter.FinishRequest{Target: "main", Plan: p, Landed: true}, testJournal(t))
+	if err != nil || !a.Done || strings.Contains(a.Why, "#1") || !strings.Contains(a.Why, "#2 as closed without merging") || !strings.Contains(a.Why, "#3 as closed without merging") {
+		t.Fatalf("finish: %+v, %v", a, err)
+	}
+}
+
+func TestAbortAfterAnInterruptedPrepare(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if out, err := exec.Command("git", "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v, %s", err, out)
+	}
+	f := newFake(1, 2, 3)
+	repo := f.serve(t)
+	p, err := plan(t.Context(), repo, "main", "b3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func() *journal {
+		t.Helper()
+		j, err := openJournal(t.Context(), repo, "main", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	j := open()
+	f.refuse = "PATCH /pulls/3"
+	if err := flatten(t.Context(), repo, "main", p, j); err == nil {
+		t.Fatal("the partial preparation should have failed")
+	}
+	j.close()
+	if f.base[2] != "main" || f.stack != nil {
+		t.Fatalf("expected a partially flattened stack: %v, %v", f.base, f.stack)
+	}
+	j = open()
+	defer j.close()
+	a, err := finishWith(t.Context(), repo, adapter.FinishRequest{Target: "main", Plan: p}, j)
+	if err != nil || !a.Done || a.Why != "" {
+		t.Fatalf("abort: %+v, %v", a, err)
+	}
+	if f.base[2] != "b1" || !reflect.DeepEqual(f.stack, []int{1, 2, 3}) {
+		t.Fatalf("didn't restore the partial preparation: %v, %v", f.base, f.stack)
 	}
 }
