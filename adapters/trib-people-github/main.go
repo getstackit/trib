@@ -141,8 +141,8 @@ func (a app) may(ctx context.Context, path, id, name string) (answer adapter.Per
 	} else if err != nil {
 		return answer, err
 	}
-	var to struct{ Token string }
-	if err := as.Send(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", place.ID), map[string]any{"permissions": map[string]string{"metadata": "read"}}, &to); err != nil {
+	to, err := as.IssueToken(ctx, place.ID, github.TokenScope{Permissions: map[string]string{"metadata": "read"}})
+	if err != nil {
 		return answer, err
 	}
 	as.Token = to.Token

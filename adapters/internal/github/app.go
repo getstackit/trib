@@ -1,6 +1,7 @@
 package github
 
 import (
+	"context"
 	"crypto"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -9,6 +10,8 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
+	"net/http"
 	"time"
 )
 
@@ -37,4 +40,32 @@ func SignApp(issuer, key string, now time.Time) (string, error) {
 	sum := sha256.Sum256([]byte(text))
 	signature, err := rsa.SignPKCS1v15(nil, private, crypto.SHA256, sum[:])
 	return text + "." + part(signature), err
+}
+
+// TokenScope specifies which repositories and permissions an installation token needs.
+type TokenScope struct {
+	Repositories  []string          `json:"repositories,omitempty"`
+	RepositoryIDs []int64           `json:"repository_ids,omitempty"`
+	Permissions   map[string]string `json:"permissions"`
+}
+
+type InstallationToken struct {
+	Token string
+	Ends  time.Time `json:"expires_at"`
+}
+
+// IssueToken uses the app's signed credentials. Callers choose their own scope.
+func (r Repo) IssueToken(ctx context.Context, installation int64, scope TokenScope) (InstallationToken, error) {
+	var to InstallationToken
+	if len(scope.Permissions) == 0 {
+		return to, errors.New("missing installation token permissions")
+	}
+	path := fmt.Sprintf("/app/installations/%d/access_tokens", installation)
+	if err := r.Send(ctx, http.MethodPost, path, scope, &to); err != nil {
+		return InstallationToken{}, err
+	}
+	if to.Token == "" {
+		return InstallationToken{}, errors.New("GitHub did not issue an installation token")
+	}
+	return to, nil
 }
