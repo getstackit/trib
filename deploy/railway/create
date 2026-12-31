@@ -1,0 +1,25 @@
+#!/bin/sh
+# Always create a new project. A template made from an existing project could include its secrets.
+set -eu
+cd "$(dirname "$0")"
+workspace=${1:?supply the Railway workspace name or ID}
+case ${2:-} in
+	""|--template) ;;
+	*) echo "usage: deploy/railway/create WORKSPACE [--template]" >&2; exit 2 ;;
+esac
+tag=$(git describe --exact-match --tags --match 'v[0-9]*' HEAD 2>/dev/null || true)
+if ! printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+	echo "Check out a tagged release of trib first." >&2
+	exit 1
+fi
+dir=$(mktemp -d)
+sed "s/@VERSION@/${tag#v}/" railway.ts >"$dir/railway.ts"
+cd "$dir"
+echo "Keeping the Railway project files in $dir"
+npm install --ignore-scripts --no-audit --no-fund --save-exact railway@3.26.0
+railway init --name TRIB --workspace "$workspace" --json
+railway config apply --file railway.ts --yes
+railway domain --service Host --port 8080
+if [ "${2:-}" = --template ]; then
+	railway templates create --json
+fi
