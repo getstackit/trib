@@ -19,6 +19,10 @@ checks:
     run: script/formal --stage soak
     anywhere: true
     files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.soak"]
+  formal-conformance:
+    run: script/formal --trace
+    anywhere: true
+    files: [go.mod, go.sum, mise.toml, script/formal, formal/trace, formal/Landing.tla, formal/Takeover.tla, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   format:
     mise: fmt:check
     anywhere: true
@@ -151,7 +155,7 @@ stages:
   - name: fast
     checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page, formal]
   - name: soak
-    checks: [soak, races, formal-soak]
+    checks: [soak, races, formal-soak, formal-conformance]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page, other-projects]
