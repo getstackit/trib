@@ -23,10 +23,11 @@ lands what passes and sends back failures with steps to reproduce them.
 
 ## Get started
 
-[![Deploy on Railway](https://railway.com/button.svg)](doc/src/railway.md)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/trib)
+
 [Set up a GitHub repository on Railway](doc/src/railway.md) with landing off.
 
-Use Linux or macOS with Git 2.38 or newer.
+To run TRIB locally, use Linux or macOS with Git 2.38 or newer.
 
 ```sh
 brew install getstackit/tap/trib

@@ -6,19 +6,12 @@ Checks run code from the repository. Only put projects whose contributors trust 
 
 ## Deploy a release
 
-**On 0.3.0**, use the [manual setup](#manual-setup-for-030). Automatic worker setup needs a release that includes
-`deploy/railway/create`. The marketplace template is pending that release.
+[Deploy on Railway →](https://railway.com/deploy/trib){ .md-button .md-button--primary }
 
-From a checkout of that [release tag](https://github.com/getstackit/trib/releases), with Node.js 22 or newer, npm and
-the [Railway CLI](https://docs.railway.com/cli) signed in, run the following with your workspace name or ID.
-
-```sh
-deploy/railway/create "My Workspace"
-```
-
-This creates a billable project with two services from the same release. **Host** has a public HTTPS address, a volume
-at `/data` and a generated password. **Worker** connects over Railway's private network. There are no keys to exchange.
-Leave Host at one replica. Add Worker replicas for more capacity.
+Choose **Deploy** and keep the generated variables. The template starts both services from the published
+TRIB 0.4.0 images. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
+**Worker** connects over Railway's private network and picks up each repository you add.
+Leave Host at one replica. Each Worker replica runs up to two checks at a time.
 
 ## Check a GitHub repository
 
@@ -42,15 +35,6 @@ If checks wait, look for the project name in Worker's logs. If the stage fails b
 
 Landing starts off. [Try your own checks](adopt.md#1-try-your-existing-checks) and
 [review branch protection and cleanup](adopt.md#3-try-the-queue-on-one-branch) before choosing **Set up → Turn landing on**.
-
-### Manual setup for 0.3.0
-
-Create **Host** from `ghcr.io/getstackit/trib:0.3.0`. Set the start command to `tini -- trib-start host`, mount a volume at
-`/data`, set `PORT=8080` and give `TRIB_PASSWORD` at least 20 random characters. Generate a public domain for port 8080.
-
-After adding the repository above, open **Set up**. Create **Worker** from `ghcr.io/getstackit/trib-worker:0.3.0`.
-Copy the project's `TRIB_WORK_PASSWORD` and set `TRIB_WATCHER` to `http://host.railway.internal:8080/p/NAME`,
-replacing `NAME` with the project's name. Give each repository its own Worker service on this release.
 
 ## Upgrade both services
 
@@ -77,7 +61,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PATH="/usr/lib/postgresql/17/bin:${PATH}"
 ```
 
-Publish that image and change only Worker's source. Keep its default start command. In your check, start a temporary
+Publish that image and change only Worker's source. Keep the template's start command and variables. In your check, start a temporary
 database and run `CREATE EXTENSION postgis` in it. After installing the project's dependencies run
 [`npx playwright install chromium`](https://playwright.dev/docs/browsers) as the check user.
 Rebuild when you upgrade TRIB or Playwright.

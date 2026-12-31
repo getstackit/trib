@@ -1,9 +1,9 @@
 # Your first verified commit
 
 Run one check in a new local repository, and see TRIB skip it when it verifies `main`. To use a project that you have, go to
-[Adopt TRIB](adopt.md) or follow the Railway setup guide.
+[Adopt TRIB](adopt.md) or [connect a GitHub repository on Railway](railway.md#check-a-github-repository).
 
-[Deploy on Railway →](railway.md){ .md-button }
+[Deploy on Railway →](https://railway.com/deploy/trib){ .md-button }
 
 ## Install the CLI
 

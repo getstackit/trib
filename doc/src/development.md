@@ -192,15 +192,15 @@ The watcher's login has to be able to write contents and actions on GitHub. The 
 
 ### Publishing the Railway template
 
-After both images are public, run `deploy/railway/create WORKSPACE --template` from the tagged checkout with
-[the Railway prerequisites](railway.md#deploy-a-release). This creates a billable project and an unpublished draft.
-In the template editor verify that both Host passwords default to independent `${{secret(40)}}` generators, never the
-source project's values. Check that Worker references Host's private domain and worker password, and only Host port 8080 is public.
+After both images are public, update their tags together in the [TRIB template](https://railway.com/deploy/trib).
+To try changes to its settings in a separate draft, run `deploy/railway/create WORKSPACE --template` from a tagged
+checkout with Node.js 22.6 or newer, npm and the [Railway CLI](https://docs.railway.com/cli) signed in.
+This creates a billable project and an unpublished draft.
 
-Deploy the draft in a fresh project. Follow [the first check](railway.md#check-a-github-repository), redeploy Host
-and check another commit. Verify that the two installations have different passwords. After accepting
-[Railway's publishing terms](https://docs.railway.com/templates/publish-and-share), publish it and replace the guide targets
-of the README and quickstart buttons with Railway's share URL. Update both image tags in that template on subsequent releases.
+Verify that both Host passwords default to independent `${{secret(40)}}` generators and Worker references Host's
+private domain and worker password. Only Host port 8080 should be public. Deploy in a fresh project without
+entering variables, run [the first check](railway.md#check-a-github-repository), redeploy Host and check another
+commit. Remove the test projects after verifying the [published template](https://docs.railway.com/templates/publish-and-share).
 
 ## The Git protocol
 
