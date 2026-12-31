@@ -415,13 +415,18 @@ def takeover_case(edges, invariant, fault):
             raise ValueError(f"unsupported takeover operation {kind}")
         steps.append(name + str(i+1))
 
-    actions = []
     # The only interruption we can reproduce inside a publication is
     # the second watcher reading the old log just before the repair push.
     groups = {("Plan1",): "PlanRepair", ("Read1",): "ReadOld", ("Read2",): "ReadNew",
               ("Allow2", "Publish2", "Recover2"): "ClaimAndRestore",
               ("Allow1", "Publish1"): "Repair", ("Allow2", "Publish2"): "Claim",
               ("Allow1", "Read2", "Publish1"): "ReadDuringRepair"}
+    return grouped_case(steps, groups, fault)
+
+
+def grouped_case(steps, groups, fault):
+    """Collapse only adjacent steps the fixture can run in one call."""
+    actions = []
     while steps:
         for group, action in groups.items():
             if tuple(steps[:len(group)]) == group:
@@ -429,11 +434,45 @@ def takeover_case(edges, invariant, fault):
                 del steps[:len(group)]
                 break
         else:
-            raise ValueError(f"cannot interrupt takeover at {steps}")
+            raise ValueError(f"cannot interrupt {fault} at {steps}")
     return dict(Fault=fault, Actions=actions)
 
 
+def deployment_case(edges, invariant, fault):
+    """One verifier with three commits. A site change can interrupt verification."""
+    fast = sorted(edges[0][0][1]["fast"])
+    steps = [{(0, 2): "SkipMiddle", (0, 1, 2): "PassAll"}[tuple(fast)]]
+    transitions = {("idle", "check"): "Begin", ("check", "confirm"): "Check",
+                   ("confirm", "archive"): "Confirm", ("archive", "push"): "Archive",
+                   ("push", "idle"): "Publish"}
+    for before, action, after in edges:
+        name = action["name"]
+        a, b = before[1], after[1]
+        if name == "Next":
+            if len(a["local"]) != 1 or len(b["local"]) != 1:
+                raise ValueError("expected one verifier")
+            name = transitions[a["local"][0]["pc"], b["local"][0]["pc"]]
+        elif name == "Change":
+            name = "Site" + str(b["site"])
+        elif name == "Request":
+            name = {(0, 1): "AskMiddle", (0, 2): "AskLatest"}[b["ask"]["from"], b["ask"]["target"]]
+        elif name == "ObserveProd" and b["prod"] == 2:
+            name = "ProductionLatest"
+        elif name not in ("ReadPass", "Review", "Accept"):
+            raise ValueError(f"unsupported Deployment action {name}")
+        steps.append(name)
+
+    groups = {("Check", "Confirm", "Archive", "Publish"): "Verify",
+              ("Check", "Confirm", "Site1", "Archive", "Publish"): "VerifyThenRollBack",
+              ("ReadPass", "Review", "Accept"): "Consider"}
+    for step in ("SkipMiddle", "PassAll", "Begin", "Site0", "Site1", "Site2",
+                 "AskMiddle", "AskLatest", "ProductionLatest"):
+        groups[step,] = step
+    return grouped_case(steps, groups, fault)
+
+
 REPLAYS = {
+    "Deployment": deployment_case,
     "Takeover": takeover_case,
     "Evidence": evidence_case,
     "Disproof": disproof_case,

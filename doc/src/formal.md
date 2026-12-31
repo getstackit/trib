@@ -2,7 +2,9 @@
 
 When you change a protocol, check which promises depend on the change. Look at what another watcher can
 read between writes, what survives a crash and what happens if Git accepts a push but loses the reply.
-Use the [development commands](development.md#checking-protocols-with-tla) to check your change.
+If the change introduces a decision or an interleaving the model misses, extend the model and the Go replay
+in the same change. Use the [development commands](development.md#checking-protocols-with-tla) to run both.
+For a refactor that preserves those decisions, run the existing checks.
 
 ## Changing a guarantee
 
@@ -38,6 +40,16 @@ advance main or try to land a failing tree. Check the surviving request ID as we
 For Rollout, check the step log against the attempt in the published report. The fixture starts with an accepted
 promotion. It injects a lost worker result after a real effect and advances the confirmation deadline to test
 an environment still running the old commit. A fresh fetch shows which report survived a competing update.
+
+For Takeover, compare the repair commit with the queue restored by the new watcher. In `lease`, the new
+watcher reads the log just before the repair push. Check that its first claim fails and the retry keeps the repair.
+
+For Evidence, compare the selected pass with the check that actually ran. The fixture supplies a trusted trailer
+or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
+whether that decision reaches other watchers.
+
+For Deployment, compare the confidence tag and archived passes from a second clone. A change before confirmation
+must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
 
 When extending replay in `script/formal`, keep operations separate where Go allows an interruption. Reject a
 schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,

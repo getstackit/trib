@@ -57,6 +57,12 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "two rollout workers"):
             formal["rollout_case"]([change], "Once", "identical")
 
+    def test_evidence_restart_requires_another_plan(self):
+        initial = {"worker": "linux", "anywhere": False, "source": "commit", "on": "linux"}
+        steps = [edge("Deliver", initial), edge("Plan"), edge("Restart"), edge("Use")]
+        with self.assertRaisesRegex(ValueError, "unsupported Evidence action Restart"):
+            formal["evidence_case"](steps, "Platform", "platform")
+
     def test_interruption_inside_claim(self):
         def step(name, actor):
             state = [{"kind": "repair"}, {"kind": "claim"}]
@@ -64,8 +70,14 @@ class ReplayTest(unittest.TestCase):
             return edge(name, {"local": state}, {"local": changed})
 
         steps = [step("Allow", 1), step("Read", 0), step("Publish", 1)]
-        with self.assertRaisesRegex(ValueError, "cannot interrupt takeover"):
+        with self.assertRaisesRegex(ValueError, "cannot interrupt lease"):
             formal["takeover_case"](steps, "LinearLog", "lease")
+
+    def test_production_moves_inside_refusal(self):
+        first = edge("ReadPass", {"fast": [0, 2]})
+        steps = [first, edge("Review"), edge("ObserveProd", after={"prod": 2}), edge("Accept")]
+        with self.assertRaisesRegex(ValueError, "cannot interrupt"):
+            formal["deployment_case"](steps, "ExpectedFrom", "from")
 
     def test_ambiguous_watcher(self):
         both = edge("Next", workers("idle", "idle"), workers("ready", "ready"))
