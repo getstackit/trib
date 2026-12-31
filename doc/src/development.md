@@ -111,6 +111,10 @@ fair scheduling and an unmuted fresh pass after disproof. Disproof races two pub
 over two keys, adding repeated failure in soak and a third key nightly. Validity depends on the latest observed log.
 Unseen failures cannot recall completed decisions.
 
+Deployment checks staging and production requests along one line of three commits (four nightly), with one verifier
+(two from soak). Progress assumes stable staging on the newest commit, fair verification and successful checks.
+An environment reading can age before publication.
+
 ## Trying the queue under load
 
 `go run ./load` copies the repository, and lets made-up agents land work there with a real `trib watch`. It prints how long they waited,
