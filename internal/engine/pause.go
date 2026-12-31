@@ -251,24 +251,15 @@ func (t *Trib) changePause(ctx context.Context, target string, change func(p *Qu
 	if isHotfixBranch(target) {
 		return errors.New("hotfixes can't be paused")
 	}
-	for try := 1; ; try++ {
-		ref, shared, err := t.sync(ctx, target)
-		if err != nil {
-			return err
-		}
-		if !shared {
-			return fmt.Errorf("pausing needs a remote named %s", remoteName)
-		}
-		w, err := t.repo.readWorker(target)
-		if err != nil {
-			return err
-		}
+	var changed *QueuePause
+	var worker Worker
+	err := t.changeSetting(ctx, target, "pausing", protocol.PauseBranch(target), pauseTrailer, func(w Worker) (*branchChange, error) {
 		if err := heedsPauses(w, target); err != nil {
-			return err
+			return nil, err
 		}
 		p, err := t.repo.pause(target)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		old := ""
 		if p == nil {
@@ -277,34 +268,21 @@ func (t *Trib) changePause(ctx context.Context, target string, change func(p *Qu
 			old = p.id
 		}
 		if !change(p, &Paused{By: t.asker(opts.By), Why: oneLine(opts.Why, longestWhy), Time: time.Now().Truncate(time.Second)}) {
-			return nil
+			changed = nil
+			return nil, nil
 		}
-		data, err := json.Marshal(p)
-		if err != nil {
-			return err
-		}
-		head, err := t.repo.commit(ref)
-		if err != nil {
-			return err
-		}
+
 		title := "Resume " + target
 		if p.any() {
 			title = "Pause " + target
 		}
-		id, err := t.repo.emptyCommit(ctx, head, t.by.message(title+"\n\n"+pauseTrailer+": "+string(data)+"\n"))
-		if err != nil {
-			return err
-		}
-		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Branch(protocol.PauseBranch(target)), old, id)})
-		if err == nil {
-			t.sayPause(p, w)
-			return nil
-		}
-		if try == 3 || !errors.Is(err, git.ErrStaleLease) {
-			return err
-		}
-		fmt.Fprintln(t.out, "somebody else changed that in the meantime, trying again")
+		changed, worker = p, w
+		return &branchChange{old, title, p}, nil
+	})
+	if err == nil && changed != nil {
+		t.sayPause(changed, worker)
 	}
+	return err
 }
 
 // heedsPauses returns an error if trib watch wouldn't do what a pause says.
