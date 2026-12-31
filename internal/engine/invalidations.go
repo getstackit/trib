@@ -67,6 +67,28 @@ func evidenceReport(repo Repo, stage string, events *recorder) (Report, bool, er
 	return last, !slices.Equal(last.Disproved, saved.Disproved), nil
 }
 
+// A surviving watcher can learn of another writer's disproof after
+// opening the stage. Consult the log again only after such a replay.
+// A failure discovered here is binding even if our local checks passed.
+func (r *reporter) refreshDisproofs(repo Repo) {
+	if r.unreadable || r.events == nil || r.events.log.writer == nil {
+		return
+	}
+	version := r.events.log.replayed.Load()
+	if version == r.replayed {
+		return
+	}
+	var saved *invalidations
+	if err := r.events.readClaimed(repo, protocol.Disproved+r.stage, &saved); err != nil || saved != nil && saved.Disproved == nil {
+		r.unreadable = true
+		return
+	}
+	if saved != nil {
+		r.report.Disproved = disproving(r.report.Disproved, saved.Disproved)
+	}
+	r.replayed = version
+}
+
 // Publish in the same Git transaction as the stage report and event log.
 func (r *reporter) invalidations(before []Disproof) []Event {
 	if r.events.log.writer == nil || !r.migrate && slices.Equal(before, r.report.Disproved) {

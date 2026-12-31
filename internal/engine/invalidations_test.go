@@ -120,6 +120,9 @@ func TestDisproofOutlivesWatcherSilence(t *testing.T) {
 		old.live.trust(plannedCheck{key: "first"})
 		time.Sleep(quietAfter + time.Second)
 		flush(old)
+		if !old.disproved("fast", "second") {
+			t.Error("watcher still trusts a pass disproved in the events it just read")
+		}
 		restarted := open(b)
 		if restarted.disproved("fast", "first") || !restarted.disproved("fast", "again") {
 			t.Fatal("must retire the first disproof and preserve the repeated failure")

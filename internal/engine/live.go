@@ -103,8 +103,9 @@ type reporter struct {
 	stage      string
 	shared     bool
 	report     Report
-	migrate    bool // copy legacy disproofs on the first publication
-	unreadable bool // preserve a report whose disproofs we could not load
+	replayed   uint64 // last disproof replay included in this report
+	migrate    bool   // copy legacy disproofs on the first publication
+	unreadable bool   // preserve a report whose disproofs we could not load
 	wake       chan struct{}
 	events     *recorder
 }
@@ -155,6 +156,9 @@ func (r *reporter) open(repo Repo, stage string, shared bool) {
 	defer r.mu.Unlock()
 	if r.stage != "" {
 		return
+	}
+	if r.events != nil {
+		r.replayed = r.events.log.replayed.Load()
 	}
 	last, migrate, err := evidenceReport(repo, stage, r.events)
 	r.migrate = migrate
