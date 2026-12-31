@@ -22,6 +22,14 @@ const stack = () => [
 export const failed = more => request("stock/api", "Read stock from the new API", "lee", "returned", { why: "test failed", checks: ["test"], output: "--- FAIL: TestStock (0.31s)\n    stock_test.go:42: got 3, want 4", since: minutes(12), ...more });
 const conflict = more => request("cart/rows", "Draw the basket as a table", "sam", "returned", { why: "conflicts with main at 0001ab12 in checkout/basket.go", since: minutes(260), ...more });
 
+export const repairs = () => snapshot((d, { queue }) => {
+  queue.requests = [
+    failed({ repair: { request: sha(), owner: "codex/01a2b3c4-8d59-7cee-9876-e51c31008aaf", until: minutes(-12), available: false } }),
+    conflict({ repair: { request: sha(), owner: "kim", until: minutes(30), available: true } }),
+    request("docs/setup", "Document the setup", "ann", "returned", { why: "links failed", checks: ["links"], repair: { request: sha(), available: true } }),
+  ];
+});
+
 export const toReview = () => [branch("pay/errors", "Explain declined cards", "lee", { time: minutes(130), pull: pull(27, "Explain declined cards", "changed", "jo") }),
   branch("docs/api", "Describe the stock API", "kim", { time: minutes(20), pull: pull(35, "Describe the stock API", "review") })];
 

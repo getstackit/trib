@@ -91,7 +91,7 @@ export function piecesOf(data) {
     p.madeWay = madeWay(p);
     p.putFirst = putFirst(p, names);
     p.mends = mends(p, data);
-    p.forgotten = p.state === "back" && since(p.at) > forgottenAfter;
+    p.forgotten = p.state === "back" && since(p.at) > forgottenAfter && (!p.repair || p.repair.available);
   }
   for (const group of stacksOf(pieces.filter(p => p.state !== "closed"))) if (group.length > 1) for (const p of group) p.group = group;
   return pieces;
