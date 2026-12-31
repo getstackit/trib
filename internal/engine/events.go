@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -167,6 +169,16 @@ type eventLog struct {
 	eventHistory
 }
 
+func _() {
+	var l eventLog
+	constrain.GuardedBy(&l.tip, &l.mu)
+	constrain.GuardedBy(&l.said, &l.mu)
+	constrain.GuardedBy(&l.others, &l.mu)
+	constrain.GuardedBy(&l.unsure, &l.mu)
+	constrain.GuardedBy(&l.written, &l.mu)
+	constrain.GuardedBy(&l.eventHistory, &l.mu)
+}
+
 func newEventLog(repo Repo, branch string) *eventLog {
 	return &eventLog{repo: repo, ref: protocol.Events + branch, said: map[string]any{}, eventHistory: newEventHistory()}
 }
@@ -181,6 +193,7 @@ func (l *eventLog) read() ([]Event, error) {
 }
 
 func (l *eventLog) catchUp() error {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
 	tip, err := l.repo.ref(l.ref)
 	if err != nil || tip == l.tip {
@@ -225,6 +238,7 @@ func (l *eventLog) knownWork() (*knownWork, error) {
 }
 
 func (l *eventLog) clear() {
+	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	l.tip, l.eventHistory = "", newEventHistory()
 }
 

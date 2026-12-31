@@ -8,6 +8,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/held"
 )
 
@@ -45,6 +47,7 @@ func (t *Tape) Write(p []byte) (int, error) {
 }
 
 func (t *Tape) add(p []byte) {
+	constrain.Holds(func() *sync.Mutex { return &t.mu })
 	held.Must(&t.mu)
 	t.end += int64(len(p))
 	t.data = append(t.data, p...)
@@ -129,6 +132,11 @@ func (t *Tape) Since(at int64) (text string, from, to int64, more <-chan struct{
 type tapes struct {
 	mu   sync.Mutex
 	last []*Tape // the one that started last is at the end
+}
+
+func _() {
+	var ts tapes
+	constrain.GuardedBy(&ts.last, &ts.mu)
 }
 
 // open returns the tape for a job. The same job has the same one each time, so that everyone

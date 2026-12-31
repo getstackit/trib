@@ -1,0 +1,18 @@
+#!/bin/sh
+# go vet caches Proof's facts package by package. Loading the whole engine and
+# its dependencies into proofvet at once takes too much memory on a worker.
+set -efu
+cd "$(dirname "$0")/../internal/engine"
+export GOMAXPROCS=2 GOMEMLIMIT="${GOMEMLIMIT:-640MiB}"
+tool=$(go tool -n proofvet)
+check() {
+    go vet -vettool="$tool" -contract -locks -effects -obligations "$@"
+}
+
+# Check both the scheduler's promises and the engine calls that rely on them.
+check ./scheduler
+# Engine test helpers pass locks between goroutines, which Proof can't track.
+files=$(go list -f '{{range .GoFiles}}{{println .}}{{end}}' .)
+IFS='
+'
+check $files

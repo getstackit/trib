@@ -498,6 +498,8 @@ func TestHeldWorkIsNamedWhileOtherWorkIsChecked(t *testing.T) {
 
 func TestShortenKeepsNewestVisibleEvents(t *testing.T) {
 	log := newEventLog(Repo{}, "main")
+	log.mu.Lock()
+	defer log.mu.Unlock()
 	log.events = []Event{{N: 1, Kind: WorkLanded}}
 	batch := make([]Event, keepEvents+1)
 	for i := range batch {
@@ -534,6 +536,8 @@ func TestStageAttemptAndWorkerInVisibleEvents(t *testing.T) {
 	events = append(events, stageEvents("soak", &report, &Report{Target: "abc", State: "failed", Checks: []CheckStatus{{Name: "test", State: CheckStateFailed}}})...)
 	publish := func(events []Event) []Event {
 		t.Helper()
+		log.mu.Lock()
+		defer log.mu.Unlock()
 		batch, _, err := log.batch(events)
 		if err != nil {
 			t.Fatal(err)

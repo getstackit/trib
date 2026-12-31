@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	cfg "github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -42,6 +44,12 @@ type makers struct {
 	failed map[EvidenceKey]*badStep
 
 	keeping sync.Mutex // held while the answers change
+}
+
+func _() {
+	var m makers
+	constrain.GuardedBy(&m.by, &m.mu)
+	constrain.GuardedBy(&m.failed, &m.mu)
 }
 
 type maker struct {

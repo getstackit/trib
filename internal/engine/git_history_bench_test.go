@@ -23,8 +23,10 @@ func BenchmarkGitReplay(b *testing.B) {
 			log, history := benchmarkHistory(b, n)
 			if n == 2*keepEvents {
 				b.Run("compacted", func(b *testing.B) {
+					log.mu.Lock()
 					added := []Event{{Kind: CheckStarted, N: log.last + 1}}
 					events := log.shorten(added, log.state)
+					log.mu.Unlock()
 					benchmarkReplay(b, repo, events, len(events), keepEvents)
 				})
 			}

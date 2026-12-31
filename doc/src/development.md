@@ -29,11 +29,12 @@ To trim Go's shared build cache, run `git config --local trib.goCacheGiB 15`. Th
 
 If you suspect the code that reads Git's files without starting Git, compare with `TRIB_DIRECT_READS=off trib status`.
 
-## Checking worker pool locks
+## Checking engine contracts
 
-Run `mise run proof` after changing the worker pool. It checks the production engine for calls that need the pool lock
-and access to fields guarded by it. The pilot is optional. To exercise callers in tests too, run
-`go test -tags proofcheck ./internal/engine`. Review any new assumptions with `go tool proofreport ./internal/engine`.
+Run `mise run proof` to repeat the part of `static-analysis` that checks engine locks and scheduler bounds.
+It leaves out the engine's test helpers. To exercise their calls with runtime checks, run
+`go test -tags proofcheck ./internal/engine ./internal/engine/scheduler`.
+Review new assumptions with `go tool proofreport ./internal/engine ./internal/engine/scheduler`.
 
 ## Changing how the page looks
 

@@ -1,7 +1,11 @@
 // Package scheduler orders checks and decides which can give way to others.
 package scheduler
 
-import "time"
+import (
+	"time"
+
+	"miren.dev/proof/constrain"
+)
 
 type Priority struct {
 	Rank           int  // stage order, starting at zero
@@ -21,6 +25,7 @@ func Quick(typical, longest float64) bool { return typical > 0 && typical*4 <= l
 // first, the quickest before the others. After that it prefers long ones, so the
 // last free worker is less likely to delay the whole stage.
 func (p Priority) Before(other Priority) bool {
+	constrain.NoPanic()
 	if p.Urgent != other.Urgent {
 		return p.Urgent
 	}
@@ -55,6 +60,8 @@ const (
 
 // Level determines preemption, independently of the order among jobs that fit.
 func (p Priority) Level() Level {
+	constrain.NoPanic()
+	constrain.Ensures(func(level Level) bool { return Foreground <= level && level <= Background })
 	switch {
 	case p.Aside:
 		return Background
@@ -65,7 +72,12 @@ func (p Priority) Level() Level {
 	}
 }
 
-func (l Level) StopCost() int { return int(Background-l) + 1 }
+func (l Level) StopCost() int {
+	constrain.Requires(func() bool { return Foreground <= l && l <= Background })
+	constrain.NoOverflow()
+	constrain.Ensures(func(cost int) bool { return 1 <= cost && cost <= 3 })
+	return int(Background-l) + 1
+}
 
 // Yields limits how long ordinary checks can be starved by new work.
 func (l Level) Yields(age, patience time.Duration) bool {

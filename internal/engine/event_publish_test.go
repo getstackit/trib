@@ -37,6 +37,8 @@ func TestPublicationStoresOnePack(t *testing.T) {
 				t.Fatal(err)
 			}
 			log := newEventLog(r, "main")
+			log.mu.Lock()
+			defer log.mu.Unlock()
 			reports := map[string]string{}
 			prepare := func(events []Event, runs int) *publication {
 				t.Helper()

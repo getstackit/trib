@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"miren.dev/proof/constrain"
 )
 
 // SlotVariable tells a check on a worker which of the jobs at once it is, from 0. Checks that
@@ -155,6 +157,12 @@ type workshop struct {
 	mu      sync.Mutex
 	running map[*SentJob]int // peak concurrent jobs during each assignment, including itself
 	trouble time.Time        // when this machine last couldn't run something
+}
+
+func _() {
+	var w workshop
+	constrain.GuardedBy(&w.running, &w.mu)
+	constrain.GuardedBy(&w.trouble, &w.mu)
 }
 
 // workClient has no time limit, since a job has none.
@@ -450,6 +458,11 @@ func (w *workshop) get(ctx context.Context, sent *SentJob) error {
 type slotNumbers struct {
 	mu   sync.Mutex
 	used []bool
+}
+
+func _() {
+	var n slotNumbers
+	constrain.GuardedBy(&n.used, &n.mu)
 }
 
 func (n *slotNumbers) take() int {

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/held"
 	"github.com/getstackit/trib/internal/protocol"
@@ -110,6 +112,15 @@ type reporter struct {
 	events     *recorder
 }
 
+func _() {
+	var r reporter
+	constrain.GuardedBy(&r.stage, &r.mu)
+	constrain.GuardedBy(&r.shared, &r.mu)
+	constrain.GuardedBy(&r.report, &r.mu)
+	constrain.GuardedBy(&r.migrate, &r.mu)
+	constrain.GuardedBy(&r.unreadable, &r.mu)
+}
+
 func (r *reporter) update(change func(*Report)) {
 	if r == nil {
 		return
@@ -133,6 +144,7 @@ func (r *reporter) update(change func(*Report)) {
 
 // recorded says whether the reports reach the others along with the events.
 func (r *reporter) recorded() bool {
+	constrain.Holds(func() *sync.Mutex { return &r.mu })
 	held.Must(&r.mu)
 	return r.events != nil && r.shared && r.stage != ""
 }

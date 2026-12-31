@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+
+	"miren.dev/proof/constrain"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -91,6 +94,7 @@ func (r *reporter) refreshDisproofs(repo Repo) {
 
 // Publish in the same Git transaction as the stage report and event log.
 func (r *reporter) invalidations(before []Disproof) []Event {
+	constrain.Holds(func() *sync.Mutex { return &r.mu })
 	if r.events.log.writer == nil || !r.migrate && slices.Equal(before, r.report.Disproved) {
 		return nil
 	}

@@ -36,9 +36,9 @@ checks:
   # folder that it builds in, but not what is in them, so these are ones that hardly ever change.
   # Without one for a new go:embed, vet fails here.
   static-analysis:
-    mise: [vet, lint]
+    mise: [vet, lint, proof]
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, script/lint, script/lint.yml, script/with-engine, "**/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates, "internal/setup/*.sh", skills/trib/SKILL.md]
+    files: [go.mod, go.sum, mise.toml, script/lint, script/lint.yml, script/proof, script/with-engine, "**/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates, "internal/setup/*.sh", skills/trib/SKILL.md]
   # Engine tests use the server in external tests and exercise the Stackit
   # adapter when installed. Keep all four pieces on the same set of inputs. They ask the
   # server only for data, never for the page's own files.
