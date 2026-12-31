@@ -302,6 +302,7 @@ func (w *world) worker(lifetime context.Context, who string, first bool) {
 		elsewhere := func() {}
 		if pick(w.seed, who, "other projects")%2 == 0 {
 			shop.bench = newBench(take, shop.offer.Most)
+			shop.bench.alone = map[string]bool{"private": pick(w.seed, who, "private project")%2 == 0}
 			elsewhere = func() { w.elsewhere(ctx, shop, n) }
 		}
 		go func() {
@@ -337,7 +338,7 @@ func (w *world) worker(lifetime context.Context, who string, first bool) {
 
 // elsewhere has a worker do jobs for another project now and then.
 func (w *world) elsewhere(ctx context.Context, shop *workshop, n int) {
-	other := &workshop{}
+	other := &workshop{project: "private"}
 	for k := 0; ; k++ {
 		draw := func(what string, most time.Duration) time.Duration {
 			return time.Duration(pick(w.seed, shop.offer.Name, n, what, k) % uint64(most))

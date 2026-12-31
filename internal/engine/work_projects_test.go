@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -77,6 +78,40 @@ func TestAWorkerSharesItsRoomBetweenProjects(t *testing.T) {
 	for range 8 {
 		if o := <-results; o.err != nil || !o.res.Passed() {
 			t.Errorf("%+v, %v\n%s", o.res, o.err, o.output)
+		}
+	}
+}
+
+func TestAProjectLeavesRoomForOthers(t *testing.T) {
+	a, one, two, first, second, address, _ := twoProjects(t)
+	dir := t.TempDir()
+	started := func(name string) int { found, _ := filepath.Glob(dir + "/" + name + "-*"); return len(found) }
+	hold := func(f *fixture, name string) Job {
+		return f.unpushed("echo > "+dir+"/"+name+"-$TRIB_SLOT; until test -e "+dir+"/go; do sleep 0.02; done", "fast")
+	}
+	results := make(chan outcome, 8)
+	run := func(p *Pool, job Job) {
+		go func() {
+			res, err := p.Run(context.Background(), job, &bytes.Buffer{})
+			results <- outcome{res: res, err: err}
+		}()
+	}
+	for range 3 {
+		run(first, hold(one, "one"))
+	}
+	eventually(t, "they wait", func() bool { return len(first.status().Waiting) == 1 && first.status().Waiting["fast"] == 3 })
+	sharingWorker(t, a, address, "fast=3", 3, Sharing{MostOf: map[string]int{"one": 2, "gone": 1}})
+	eventually(t, "the first project has as much as it may", func() bool { return started("one") == 2 })
+	time.Sleep(100 * time.Millisecond)
+	if n := started("one"); n != 2 {
+		t.Errorf("runs %d of the first project, want 2", n)
+	}
+	run(second, hold(two, "two"))
+	eventually(t, "the second one still finds room", func() bool { return started("two") == 1 })
+	os.WriteFile(dir+"/go", nil, 0o644)
+	for range 4 {
+		if o := <-results; o.err != nil || !o.res.Passed() {
+			t.Errorf("%+v, %v", o.res, o.err)
 		}
 	}
 }
@@ -241,7 +276,7 @@ func TestAJobThatFindsNoRoomGoesBack(t *testing.T) {
 		res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{})
 		ended <- outcome{res: res, err: err}
 	}()
-	sent, err := w.next(t.Context(), nil) // which says nothing of the other project
+	sent, err := w.next(t.Context(), w.offer) // which says nothing of the other project
 	if err != nil || sent == nil {
 		t.Fatal(sent, err)
 	}
@@ -250,11 +285,98 @@ func TestAJobThatFindsNoRoomGoesBack(t *testing.T) {
 		t.Errorf("doesn't say that it came back:\n%s", said)
 	}
 	bench.end(other, "fast")
-	if sent, err = w.next(t.Context(), nil); err != nil || sent == nil {
+	if sent, err = w.next(t.Context(), w.offer); err != nil || sent == nil {
 		t.Fatal(sent, err)
 	}
 	w.do(t.Context(), t.Context(), sent)
 	if o := <-ended; o.err != nil || !o.res.Passed() {
 		t.Errorf("%+v, %v", o.res, o.err)
+	}
+}
+
+func TestAProjectThatRunsAlone(t *testing.T) {
+	a, one, two, first, second, address, _ := twoProjects(t)
+	dir := t.TempDir()
+	started := func(name string) int { found, _ := filepath.Glob(dir + "/" + name + "-*"); return len(found) }
+	hold := func(f *fixture, name string) Job {
+		return f.unpushed("echo > "+dir+"/"+name+"-$TRIB_SLOT; until test -e "+dir+"/end-"+name+"; do sleep 0.02; done", "fast")
+	}
+	end := func(name string) { os.WriteFile(dir+"/end-"+name, nil, 0o644) }
+	results := make(chan outcome, 8)
+	run := func(p *Pool, job Job) {
+		go func() {
+			res, err := p.Run(context.Background(), job, &bytes.Buffer{})
+			results <- outcome{res: res, err: err}
+		}()
+	}
+	sharingWorker(t, a, address, "fast=3", 3, Sharing{Alone: []string{"two"}})
+	run(first, hold(one, "one"))
+	eventually(t, "the first project's check runs", func() bool { return started("one") == 1 })
+	run(second, hold(two, "two"))
+	run(second, hold(two, "two"))
+	eventually(t, "the worker has the check that runs alone", func() bool {
+		s := second.status()
+		return len(s.Workers) == 1 && s.Workers[0].Running["fast"] == 2
+	})
+	eventually(t, "it takes nothing else of the first project", func() bool {
+		s := first.status()
+		return len(s.Workers) == 1 && s.Workers[0].Elsewhere["fast"] == 2 && s.Workers[0].Most == 2
+	})
+	run(first, hold(one, "one"))
+	time.Sleep(100 * time.Millisecond)
+	if one, two := started("one"), started("two"); one != 1 || two != 0 {
+		t.Errorf("runs %d of the first project and %d of the one that runs alone, want 1 and 0", one, two)
+	}
+	end("one")
+	eventually(t, "both checks of the second project run", func() bool { return started("two") == 2 })
+	if n := first.status().Waiting["fast"]; n != 1 {
+		t.Errorf("%d of the first project wait, want 1", n)
+	}
+	end("two")
+	for range 4 {
+		if o := <-results; o.err != nil || !o.res.Passed() {
+			t.Errorf("%+v, %v", o.res, o.err)
+		}
+	}
+}
+
+// Projects of both kinds start and stop jobs in any order, and none ends up waiting for ever.
+func TestNothingRunsBesideAProjectThatRunsAlone(t *testing.T) {
+	b := newBench(map[string]int{"fast": 3}, 3)
+	b.alone = map[string]bool{"private": true, "secret": true}
+	var mu sync.Mutex
+	runs := map[string]int{}
+	var wg sync.WaitGroup
+	for _, name := range []string{"private", "secret", "open", "public"} {
+		w := &workshop{project: name}
+		for i := range 60 {
+			wg.Go(func() {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				if i%7 == 0 {
+					cancel() // nobody wants the answer any more
+				}
+				if !b.begin(ctx, w, "fast", 0) {
+					return
+				}
+				mu.Lock()
+				runs[name]++
+				for other, n := range runs {
+					if other != name && n > 0 && (b.alone[name] || b.alone[other]) {
+						t.Errorf("%s runs beside %s", name, other)
+					}
+				}
+				mu.Unlock()
+				time.Sleep(time.Millisecond)
+				mu.Lock()
+				runs[name]--
+				mu.Unlock()
+				b.end(w, "fast")
+			})
+		}
+	}
+	wg.Wait()
+	if len(b.line) != 0 {
+		t.Errorf("%d still in line", len(b.line))
 	}
 }

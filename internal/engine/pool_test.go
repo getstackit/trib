@@ -36,11 +36,21 @@ func pooled(t *testing.T, f *fixture) (p *Pool, address string) {
 // called or the test ends.
 func worker(t *testing.T, a *fixture, address, take string, most int) (stop func()) {
 	t.Helper()
-	return closingWorker(t, a, context.Background(), address, take, most)
+	return sharingWorker(t, a, address, take, most, Sharing{})
+}
+
+func sharingWorker(t *testing.T, a *fixture, address, take string, most int, sharing Sharing) (stop func()) {
+	t.Helper()
+	return startWorker(t, a, context.Background(), address, take, most, sharing)
 }
 
 // closingWorker takes no more work once closing is cancelled.
 func closingWorker(t *testing.T, a *fixture, closing context.Context, address, take string, most int) (stop func()) {
+	t.Helper()
+	return startWorker(t, a, closing, address, take, most, Sharing{})
+}
+
+func startWorker(t *testing.T, a *fixture, closing context.Context, address, take string, most int, sharing Sharing) (stop func()) {
 	t.Helper()
 	dir := t.TempDir()
 	if _, err := (Repo{Dir: dir}).run("clone", "-q", a.git("remote", "get-url", "origin"), "."); err != nil {
@@ -58,7 +68,7 @@ func closingWorker(t *testing.T, a *fixture, closing context.Context, address, t
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- w.Work(ctx, closing, address, testPassword, limits, most) }()
+	go func() { done <- w.Work(ctx, closing, address, testPassword, limits, most, sharing) }()
 	stopped := false
 	stop = func() {
 		if stopped {
@@ -332,7 +342,7 @@ func TestAJobThatStopsWorkersFails(t *testing.T) {
 	// The first two are the same worker, which is there again, so it only lost its connection.
 	for _, name := range []string{"a", "a", "b"} {
 		w.offer = Offer{Name: name, Take: map[string]int{"fast": 1}, Most: 1}
-		sent, err := w.next(context.Background(), nil)
+		sent, err := w.next(context.Background(), w.offer)
 		if err != nil || sent == nil {
 			t.Fatal(sent, err)
 		}
@@ -375,7 +385,7 @@ func TestWorkersNeedThePassword(t *testing.T) {
 	a, b := twoMachines(t)
 	_, address := pooled(t, b)
 	w := &workshop{Trib: a.Trib, client: workClient, base: address, password: "another one", offer: Offer{Name: "w", Most: 1}}
-	if job, err := w.next(context.Background(), nil); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
+	if job, err := w.next(context.Background(), w.offer); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
 		t.Errorf("got %v, %v", job, err)
 	}
 	if err := b.Workers("127.0.0.1:0", "short"); err == nil {

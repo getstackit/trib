@@ -105,7 +105,7 @@ func TestWorkerJobLogs(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- a.Work(ctx, ctx, address, testPassword, map[string]int{"fast": 1}, 1) }()
+	go func() { done <- a.Work(ctx, ctx, address, testPassword, map[string]int{"fast": 1}, 1, Sharing{}) }()
 	job := b.unpushed("echo private-output; exit 1", "fast")
 	var out bytes.Buffer
 	res, err := p.Run(ctx, job, &out)
@@ -218,7 +218,7 @@ func TestReleaseOnlyWorker(t *testing.T) {
 			}))
 			defer server.Close()
 			w := workshop{offer: offer, base: server.URL, client: server.Client()}
-			job, err := w.next(t.Context(), nil)
+			job, err := w.next(t.Context(), w.offer)
 			if name == "step" {
 				if err != nil || job == nil {
 					t.Fatalf("step refused: %v", err)

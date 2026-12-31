@@ -246,7 +246,7 @@ func TestWhyAWorkerCouldntMerge(t *testing.T) {
 
 	p, address = pooled(t, b)
 	w := &workshop{base: address, password: testPassword, client: workClient, offer: Offer{Name: "old", Take: map[string]int{"fast": 1}, Most: 1}}
-	go w.next(t.Context(), nil)
+	go w.next(t.Context(), w.offer)
 	eventually(t, "it is there", p.connected)
 	merge("no worker has trib-merge-" + name)
 

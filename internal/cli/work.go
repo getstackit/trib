@@ -15,12 +15,14 @@ import (
 )
 
 func workCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var watcher, taking, checkUser, with string
+	var watcher, taking, mostOf, alone, checkUser, with string
 	var most int
 	jobs := runtime.GOMAXPROCS(0) // which knows of a container's limit
 	flags.StringVar(&watcher, "for", "", "")
 	flags.StringVar(&taking, "take", "", "")
 	flags.IntVar(&most, "most", 0, "")
+	flags.StringVar(&mostOf, "most-of", "", "")
+	flags.StringVar(&alone, "alone", "", "")
 	flags.StringVar(&checkUser, "check-user", "", "")
 	flags.StringVar(&with, "with", "", "")
 	if err := parse(flags, args); err != nil {
@@ -45,6 +47,17 @@ func workCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 			most += n
 		}
 	}
+	var sharing engine.Sharing
+	if mostOf != "" {
+		if sharing.MostOf, err = engine.ParseMostOf(mostOf); err != nil {
+			return err
+		}
+	}
+	for name := range strings.SplitSeq(alone, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			sharing.Alone = append(sharing.Alone, name)
+		}
+	}
 	out := serviceOutput("work")
 	t, err := engine.Open(".", out, engine.Options{Jobs: jobs, CheckUser: checkUser, With: strings.Fields(with)})
 	if err != nil {
@@ -52,7 +65,7 @@ func workCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	ctx, closing := closing(ctx)
 	defer offerProfiles(t, "work", out)()
-	return t.Work(ctx, closing, watcher, os.Getenv(engine.WorkPasswordVariable), take, most)
+	return t.Work(ctx, closing, watcher, os.Getenv(engine.WorkPasswordVariable), take, most, sharing)
 }
 
 // closing returns a context that is cancelled when somebody asks this program to stop, and one
