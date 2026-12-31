@@ -27,7 +27,7 @@ func withPromotionHooks(t *testing.T) (a, b *fixture, staging, prod *host, first
 
 func TestPromotionHooksRefuseDirectRequests(t *testing.T) {
 	a, b, _, _, first, next := withPromotionHooks(t)
-	b.answers("review", `{"passed":false,"reason":"QA declined"}`)
+	b.answers("review", `{"passed":false,"reason":"QA declined","needs":[{"name":"QA","state":"failed","reason":"See the report"}]}`)
 	if m := a.preview(next); m.Refused == "" || m.Verification != VerificationVerified {
 		t.Fatalf("no hook result yet: %+v", m)
 	}
@@ -37,7 +37,7 @@ func TestPromotionHooksRefuseDirectRequests(t *testing.T) {
 		return strings.Contains(m.Refused, "QA declined") && slices.Contains(m.Look, "warn (advisory) failed — inspect the diff")
 	})
 	env := a.stage("production").Environment
-	if env.Refused != a.refusal(next) || len(env.Hooks) != 2 || env.Hooks[0].State != "failed" {
+	if env.Refused != a.refusal(next) || len(env.Hooks) != 2 || env.Hooks[0].State != "failed" || len(env.Hooks[0].Needs) != 1 || !slices.Equal(env.Requires, []string{"review"}) {
 		t.Fatalf("status disagrees with the preview: %+v", env)
 	}
 	data, err := os.ReadFile(filepath.Join(b.repo.Dir, ".git", "asked-review"))

@@ -81,7 +81,7 @@ func (g *groups) useful(head string, waiting []Request) bool {
 		head != l.retry.commit && !l.batch.isolating(head) && head != g.broken &&
 		!slices.ContainsFunc(waiting, func(q Request) bool {
 			_, first := l.first[q.Branch]
-			return first || q.special() // it goes by itself
+			return first || !q.ordinary() // it goes by itself
 		})
 }
 
@@ -463,7 +463,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 	if r.primary() && g.preview != nil {
 		runChecks.early = g.takePreview(r)
 	}
-	if why == nil && run.From == "" && !g.clean && g.hotfix == "" {
+	if why == nil && run.From == "" && g.canReuseBatch() {
 		runChecks.onPass = r.completed
 		runChecks.retryTimeouts = len(r.work) > 1
 	}

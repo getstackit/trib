@@ -26,41 +26,32 @@ func (r Repo) announcements(branch string) (map[string]*announcement, error) {
 	if list, err := r.listRefs(refs...); err != nil || list == "" {
 		return nil, err
 	}
-	const format = "--format=%(authorname)%00" + markerRefFields
-	out, err := r.git("for-each-ref", "--sort=committerdate", format, refs[0], refs[1])
+	records, err := r.gitMarkers("--sort=committerdate", refs...)
 	if err != nil {
 		return nil, err
 	}
 	all := map[string]*announcement{}
-	for entry := range strings.SplitSeq(out, "\x01") {
-		f := strings.SplitN(strings.TrimPrefix(entry, "\n"), "\x00", 7)
-		if len(f) != 7 || !isID(f[2]) || !isID(f[3]) {
-			continue
-		}
-		name, shared := strings.CutPrefix(f[1], protocol.Announcements)
-		ref := f[1]
+	for _, rec := range records {
+		name, shared := strings.CutPrefix(rec.ref, protocol.Announcements)
+		ref := rec.ref
 		if !shared {
-			name = strings.TrimPrefix(f[1], fallback)
+			name = strings.TrimPrefix(rec.ref, fallback)
 			ref = "refs/heads/" + protocol.AnnouncementBranches + name
 		}
-		dropped := slices.Contains(said(f[6], dropTrailer), name)
-		if !dropped && !slices.Contains(said(f[6], startTrailer), name) {
+		dropped := slices.Contains(said(rec.body, dropTrailer), name)
+		if !dropped && !slices.Contains(said(rec.body, startTrailer), name) {
 			continue
 		}
-		when, err := time.Parse(time.RFC3339, f[4])
-		if err != nil {
-			return nil, err
-		}
-		a := &announcement{id: f[2], head: f[3], ref: ref, title: f[5], author: f[0], when: when, began: when, dropped: dropped,
-			by: readMakers(said(f[6], agentTrailer), said(f[6], personTrailer))}
-		if values := said(f[6], beganTrailer); len(values) > 0 {
+		a := &announcement{id: rec.id, head: rec.parent, ref: ref, title: rec.title, author: rec.author, when: rec.when, began: rec.when, dropped: dropped,
+			by: rec.makers()}
+		if values := said(rec.body, beganTrailer); len(values) > 0 {
 			if began, err := time.Parse(time.RFC3339, values[0]); err == nil {
 				a.began = began
 			}
 		} else if dropped {
 			a.title = ""
 		}
-		if values := said(f[6], hotfixForTrailer); len(values) > 0 {
+		if values := said(rec.body, hotfixForTrailer); len(values) > 0 {
 			a.hotfix = values[0]
 		}
 		all[name] = a

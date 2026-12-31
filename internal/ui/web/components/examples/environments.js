@@ -8,7 +8,9 @@ export default {
   code: "environments.js",
   examples: [
     ["Four channels", () => listed(environments.view(states.environments()))],
-    ["Waiting for fresh verification", () => listed(environments.view(states.releaseProof()))],
+    ["Waiting for a landing, with a full check running", () => listed(environments.view(states.releaseProof()))],
+    ["What each channel requires, before a version is up for it", () => listed(opened("details", environments.view(states.releaseProof())))],
+    ["Waiting for somebody’s answer", () => listed(environments.view(states.releaseProof(false, [])))],
     ["Both requirements passed", () => listed(environments.view(states.releaseProof(true)))],
     ["Publishing a version", () => listed(environments.view(states.publishing()))],
     ["Requirements", () => listed(opened("details", environments.view(states.environments())))],

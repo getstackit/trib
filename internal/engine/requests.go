@@ -67,44 +67,31 @@ const submittedTrailer = "Submitted"
 // inherit the previous verdict.
 func submittedNow() string { return fmt.Sprintf("%s: %d", submittedTrailer, time.Now().UnixNano()) }
 
-const markerFormat = "--format=%(authorname)%00" + markerRefFields
-const markerRefFields = "%(refname)%00%(objectname)%00%(parent)%00%(committerdate:iso-strict)%00%(contents:subject)%00%(contents:body)%01"
-
 // markers lists the requests to land on a branch, newest first.
 func (r Repo) markers(target string) ([]marker, error) {
 	refs, branches := protocol.RequestPrefix(target), protocol.Branches+protocol.RequestBranchPrefix(target)
-	// It asks for the whole text, because git mixes up the trailers if a format has several.
-	out, err := r.git("for-each-ref", "--sort=-committerdate", markerFormat, refs, branches)
+	records, err := r.requestRecords(refs, branches)
 	if err != nil {
 		return nil, err
 	}
 	var found []marker
-	for entry := range strings.SplitSeq(out, "\x01") {
-		as, entry, _ := strings.Cut(strings.TrimPrefix(entry, "\n"), "\x00")
-		f := strings.SplitN(entry, "\x00", 6)
-		if len(f) != 6 || !isID(f[2]) {
-			continue
-		}
-		when, err := time.Parse(time.RFC3339, f[3])
-		if err != nil {
-			return nil, err
-		}
-		m := marker{proofs: parseTrailers(f[5]), id: RequestID(f[1]), head: f[2], title: f[4], ref: f[0], when: readPlace(f[5], when), first: readFirst(f[5], when),
-			by: readMakers(said(f[5], agentTrailer), said(f[5], personTrailer)), as: as}
-		if branch, ok := strings.CutPrefix(f[0], branches); ok {
-			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(f[0], protocol.Branches)
+	for _, rec := range records {
+		m := marker{proofs: parseTrailers(rec.body), id: RequestID(rec.id), head: rec.parent, title: rec.title, ref: rec.ref,
+			when: readPlace(rec.body, rec.when), first: readFirst(rec.body, rec.when), by: rec.makers(), as: rec.author}
+		if branch, ok := strings.CutPrefix(rec.ref, branches); ok {
+			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(rec.ref, protocol.Branches)
 		} else {
-			m.name = strings.TrimPrefix(f[0], refs)
+			m.name = strings.TrimPrefix(rec.ref, refs)
 		}
-		if ids := said(f[5], pullTrailer); len(ids) > 0 {
+		if ids := said(rec.body, pullTrailer); len(ids) > 0 {
 			m.pull, _ = strconv.Atoi(ids[0])
 		}
 		m.branch = m.name
-		if of := said(f[5], branchTrailer); len(of) > 0 {
+		if of := said(rec.body, branchTrailer); len(of) > 0 {
 			m.branch = of[0]
 		}
 		var plan adapter.StackPlan
-		if stack := said(f[5], stackTrailer); len(stack) > 0 && adapter.Read([]byte(stack[0]), &plan) == nil {
+		if stack := said(rec.body, stackTrailer); len(stack) > 0 && adapter.Read([]byte(stack[0]), &plan) == nil {
 			m.stack = landingOf(plan)
 		}
 		found = append(found, m)
@@ -484,10 +471,10 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 	want := map[git.Ref]git.CommitID{} // what refs have to hold
 	below := map[string][]string{}     // what branches need to have, below what came later
 	for _, q := range work {
-		if q.reverts != "" || len(q.restores) > 0 {
+		if q.generated() {
 			continue
 		}
-		if q.autoPull != 0 || q.consolidated() || l.hotfix != "" {
+		if l.needsExactTip(q) {
 			want[git.Branch(q.Branch)] = git.CommitID(q.SHA)
 		} else {
 			below[q.work()] = append(below[q.work()], q.SHA)

@@ -52,7 +52,7 @@ func (l *lander) push(ctx context.Context, head, commit string, work ...Request)
 // watch may still finish that after a newer one took over. What it does about a broken branch
 // only makes sense along with its report.
 func landsOnly(work []Request) bool {
-	return len(work) > 0 && !slices.ContainsFunc(work, func(q Request) bool { return q.reverts != "" || len(q.restores) > 0 })
+	return len(work) > 0 && !slices.ContainsFunc(work, Request.generated)
 }
 
 // afterLanding builds the report to publish atomically with a landing.

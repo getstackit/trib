@@ -8,6 +8,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/engine"
 )
 
@@ -150,6 +151,9 @@ func writeClean(out io.Writer, s engine.StageSnapshot) {
 			fmt.Fprintln(out, "  trib explain has the output and how to reproduce it")
 		}
 	}
+	if s.Cleaning != nil {
+		fmt.Fprintf(out, "  %s\n", s.Cleaning)
+	}
 	for _, name := range s.Short {
 		fmt.Fprintf(out, "  %s\n", engine.ShortCheckWarning(name))
 	}
@@ -177,6 +181,18 @@ func writeEnvironment(out io.Writer, s engine.StageSnapshot) {
 		fmt.Fprintf(out, "  %s passed %s and is %s newer\n", short(e.Ready), e.After, commits(e.Newer))
 		if e.Refused != "" {
 			fmt.Fprintf(out, "  it can't be promoted: %s\n", e.Refused)
+			for _, h := range e.Hooks {
+				if h.Advisory || h.State == adapter.PromotionPassed {
+					continue
+				}
+				for _, n := range h.Needs {
+					fmt.Fprintf(out, "    %-8s %s", n.State, n.Name)
+					if n.Reason != "" {
+						fmt.Fprintf(out, ": %s", n.Reason)
+					}
+					fmt.Fprintln(out)
+				}
+			}
 		} else if e.Automatic {
 			fmt.Fprintln(out, "  trib deploys it by itself")
 		} else if e.Deploys {

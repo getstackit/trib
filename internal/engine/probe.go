@@ -193,7 +193,7 @@ func (l *lander) insist(ctx context.Context, p *probe, run func() error) error {
 // canWait says whether some work can be tried once more beside the line. trib's own work
 // can't, since everything else depends on that.
 func (l *lander) canWait(a *attempt) bool {
-	return l.hotfix == "" && l.report.Stopped == nil && len(a.work) == 1 && !a.work[0].special()
+	return len(a.work) == 1 && l.canStepAside(a.work[0])
 }
 
 // tryAgain does that for work that failed by itself.

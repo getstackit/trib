@@ -20,8 +20,9 @@ type answers struct {
 	dirs        git.Directories
 	known       map[string]answer // by arguments and what those refer to
 	size        int
-	plainPacked os.FileInfo // last packed-refs verified to have no replacements
-	direct      bool        // read objects without git, see objects
+	markers     markerListing // last small request listing, keyed by its exact ref names and IDs
+	plainPacked os.FileInfo   // last packed-refs verified to have no replacements
+	direct      bool          // read objects without git, see objects
 }
 
 type answer struct {
@@ -208,14 +209,21 @@ func (r Repo) about(args []string) (about string, ok bool) {
 	if !found {
 		return "", false
 	}
-	if command == "rev-parse" || command == "cat-file" || command == "log" && localLogFormat(args) {
-		// Replacements can change the tree or its contents without
-		// moving the named commit. Leave these repositories to Git.
-		if command == "log" && args[0] == "--first-parent" && (args[1] == cleanupFormat || len(args) == 6) {
+	// Replacements can change the tree or its contents without moving the named commit.
+	if command == "rev-parse" || command == "cat-file" {
+		return said.String(), r.plainHistory()
+	}
+	if command == "log" {
+		switch classifyLog(args) {
+		case logCleanup, logHistory:
+			// These queries interpret trailers using the repository's configuration.
 			config, ok := r.shared("config")
 			return said.String() + "\x00" + config, ok && r.plainHistory()
+		case logOther:
+			// Ordinary Git history depends on the shallow boundary below.
+		case logMessage, logPasses, logStack, logMends, logRecent:
+			return said.String(), r.plainHistory()
 		}
-		return said.String(), r.plainHistory()
 	}
 	// This says where a history ends that wasn't fetched in full, and that can change.
 	shallow, ok := r.shared("shallow")
@@ -225,9 +233,6 @@ func (r Repo) about(args []string) (about string, ok bool) {
 // Read simple revisions and root files directly. Reuse the same pack
 // indexes for the commit, its tree and the requested blob.
 func (r Repo) read(args []string) (string, bool) {
-	if len(args) == 5 && args[0] == "for-each-ref" && args[1] == "--sort=-committerdate" && args[2] == markerFormat {
-		return r.readMarkers(args[3:]...)
-	}
 	if args[0] == "log" {
 		return r.localLog(args[1:])
 	}

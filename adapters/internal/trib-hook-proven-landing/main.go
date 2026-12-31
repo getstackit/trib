@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/config"
@@ -65,26 +66,60 @@ type releaseProof struct {
 	build    string
 	landed   bool
 	verified string
+	running  *cleaning // a full check that this build has under way
+}
+
+type cleaning struct {
+	Commit  string    `json:"commit"`
+	By      string    `json:"by"`
+	Started time.Time `json:"started"`
+	Check   string    `json:"check"`
+	Done    int       `json:"done"`
+	Of      int       `json:"of"`
 }
 
 func (p releaseProof) complete() bool { return p.landed && p.verified != "" }
 
 func (p releaseProof) answer(candidate string) adapter.PromotionAnswer {
-	landing, verification := "Landing pending", "Fresh verification pending"
-	if p.landed {
-		landing = "Landing passed"
+	build := fmt.Sprintf("%.8s", p.build)
+	landing := adapter.PromotionNeed{Name: "A landed change", State: adapter.NeedPassed, Reason: "Production landed a change while it ran " + build + "."}
+	if !p.landed {
+		landing.State = adapter.NeedWaiting
+		landing.Reason = "Production has to land a change while it runs " + build + ". Any change will do, but somebody has to land one."
 	}
-	if p.verified != "" {
-		verification = "Fresh verification passed " + p.verified
+	check := adapter.PromotionNeed{Name: "A full check", State: adapter.NeedPassed, Reason: "Production ran it " + p.verified + "."}
+	switch {
+	case p.verified != "":
+	case p.running != nil:
+		check.State, check.Started = adapter.NeedRunning, &p.running.Started
+		check.Reason = fmt.Sprintf("Production is running every check again, without earlier results: %d of %d done, now %s. You needn’t do anything, but work that lands can make it start over, for up to an hour.",
+			p.running.Done, p.running.Of, p.running.Check)
+	default:
+		check.State = adapter.NeedWaiting
+		check.Reason = "Production has to run every check again, without earlier results. It starts by itself, usually within an hour of new work landing."
 	}
-	reason := fmt.Sprintf("%s on %.8s · %s", landing, p.build, verification)
+	answer := adapter.PromotionAnswer{Needs: []adapter.PromotionNeed{landing, check}}
+	var waits []string
+	if !p.landed {
+		waits = append(waits, "a change to land on "+build)
+	}
+	if p.verified == "" {
+		what := "a full check by " + build
+		if p.running != nil {
+			what += ", which is running"
+		}
+		waits = append(waits, what)
+	}
+	if answer.Pending = len(waits) > 0; answer.Pending {
+		answer.Reason = "waiting for " + strings.Join(waits, " and ")
+	} else {
+		answer.Passed = new(true)
+		answer.Reason = build + " landed a change and ran a full check " + p.verified
+	}
 	if candidate != p.build {
-		reason += " · Only ignored files changed since"
+		answer.Reason += " · Only ignored files changed since"
 	}
-	if p.complete() {
-		return adapter.PromotionAnswer{Passed: new(true), Reason: reason}
-	}
-	return adapter.PromotionAnswer{Pending: true, Reason: reason}
+	return answer
 }
 
 // Production's confidence tag can advance past the running watcher without
@@ -150,17 +185,17 @@ func proofFor(ctx context.Context, repo git.Repository, branch, watcher string) 
 			}
 		}
 	}
-	proof.verified, err = cleanVerification(ctx, repo, branch, watcher)
+	proof.verified, proof.running, err = cleanVerification(ctx, repo, branch, watcher)
 	return proof, err
 }
 
 // Only a complete clean run can stand in for running checks during landing.
 // The heartbeat may already describe a different watcher when a report arrives.
-func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher string) (string, error) {
+func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher string) (verified string, running *cleaning, err error) {
 	const fast, soak = protocol.Live + "fast", protocol.Live + "soak"
 	refs, err := repo.Run(ctx, "for-each-ref", "--format=%(refname) %(objectname)", fast, soak)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	for line := range strings.Lines(refs) {
 		ref, id, _ := strings.Cut(strings.TrimSpace(line), " ")
@@ -169,7 +204,7 @@ func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher
 		}
 		data, err := repo.Blob(ctx, id+":report.json")
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		var report struct {
 			Clean struct {
@@ -178,9 +213,15 @@ func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher
 				Passed     string   `json:"passed"`
 				Failed     []string `json:"failed"`
 			} `json:"clean"`
+			Cleaning *cleaning `json:"cleaning"`
+			Updated  time.Time `json:"updated"`
 		}
 		if err := json.Unmarshal([]byte(data), &report); err != nil {
-			return "", err
+			return "", nil, err
+		}
+		// A watcher that stopped may not have lived to take this back. It repeats it each minute.
+		if now := report.Cleaning; now != nil && now.By == watcher && running == nil && time.Since(report.Updated) < 3*time.Minute {
+			running = now
 		}
 		c := report.Clean
 		if c.VerifiedBy != watcher || !git.IsID(c.Commit) || c.Commit != c.Passed || len(c.Failed) != 0 {
@@ -189,11 +230,11 @@ func cleanVerification(ctx context.Context, repo git.Repository, branch, watcher
 		// Stage refs are shared. Exclude checks of unrelated work.
 		history, err := repo.Run(ctx, "rev-list", "--first-parent", "--end-of-options", "refs/remotes/origin/"+branch, "--")
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		if slices.Contains(strings.Fields(history), c.Commit) {
-			return fmt.Sprintf("in %s on %.8s", strings.TrimPrefix(ref, protocol.Live), c.Commit), nil
+			return fmt.Sprintf("in %s on %.8s", strings.TrimPrefix(ref, protocol.Live), c.Commit), nil, nil
 		}
 	}
-	return "", nil
+	return "", running, nil
 }

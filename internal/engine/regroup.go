@@ -20,7 +20,7 @@ type groupPass struct {
 // the group's inherited history, failures, or answers from isolation probes.
 func (g *groups) keepGroupPasses(r *group) {
 	saved := r.checkpoint.Load()
-	if saved == nil || r.why != nil || r.run.From != "" || g.clean || g.hotfix != "" {
+	if saved == nil || r.why != nil || r.run.From != "" || !g.canReuseBatch() {
 		return
 	}
 	for _, c := range r.checks {
@@ -41,7 +41,7 @@ func (g *groups) keepGroupPasses(r *group) {
 // A changed batch may still select the same files for one check. Import
 // only an exact match into normal watcher history, never a request verdict.
 func (l *lander) reuseGroupPasses(checks []plannedCheck) {
-	if len(l.regrouped) == 0 || l.clean || l.hotfix != "" || l.back != nil {
+	if len(l.regrouped) == 0 || !l.canReuseBatch() || l.back != nil {
 		return
 	}
 	for _, c := range checks {

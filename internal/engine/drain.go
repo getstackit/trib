@@ -71,7 +71,7 @@ func progressOf(a *attempt) *interruptedBatch {
 }
 
 func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
-	if l.hotfix != "" || l.clean {
+	if !l.canReuseBatch() {
 		return
 	}
 	saved := progressOf(a)
@@ -88,7 +88,7 @@ func (l *lander) saveChecks(a *attempt, checks []plannedCheck) {
 func (l *lander) recoverChecks(a *attempt, checks []plannedCheck) *interruptedBatch {
 	saved := l.report.Interrupted
 	l.report.Interrupted = nil
-	if saved == nil || l.clean || l.hotfix != "" || saved.Tree != a.tree || !slices.Equal(saved.Requests, batchIDs(a.work)) {
+	if saved == nil || !l.canReuseBatch() || saved.Tree != a.tree || !slices.Equal(saved.Requests, batchIDs(a.work)) {
 		return nil
 	}
 	if age := time.Since(saved.At); age < 0 || age > 30*time.Minute {

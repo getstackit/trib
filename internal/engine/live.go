@@ -43,6 +43,8 @@ type Report struct {
 	Timings  []Timing       `json:"timings,omitempty"` // of earlier commits too, newest first
 	Outages  []Outage       `json:"outages,omitempty"` // newest first
 	Clean    *CleanCheck    `json:"clean,omitempty"`   // the last one, whichever commit that was
+	// Cleaning is the check from nothing that runs now, which can be on another commit than Target.
+	Cleaning *Cleaning `json:"cleaning,omitempty"`
 	// Short has the checks that turned out to need files they don't declare, with what
 	// they asked then. They get all files until that changes.
 	Short map[string]string `json:"short,omitempty"`
@@ -240,7 +242,7 @@ func (r *reporter) timed(commit string) {
 // reset takes back what was said about the commit being checked.
 func (r *reporter) reset() {
 	r.update(func(rep *Report) {
-		*rep = Report{Timings: rep.Timings, Outages: rep.Outages, Clean: rep.Clean, Short: rep.Short, Skipped: rep.Skipped, Disproved: rep.Disproved, Flaky: rep.Flaky, Early: rep.Early}
+		*rep = Report{Timings: rep.Timings, Outages: rep.Outages, Clean: rep.Clean, Cleaning: rep.Cleaning, Short: rep.Short, Skipped: rep.Skipped, Disproved: rep.Disproved, Flaky: rep.Flaky, Early: rep.Early}
 	})
 }
 
@@ -372,7 +374,7 @@ func (t *Trib) startReporting(ctx context.Context) (stop func()) {
 func (r *reporter) busy() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.report.State == "checking" ||
+	return r.report.State == "checking" || r.report.Cleaning != nil ||
 		slices.ContainsFunc(r.report.Searches, func(s SearchStatus) bool { return s.Answer == "" })
 }
 

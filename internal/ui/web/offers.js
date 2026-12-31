@@ -2,7 +2,7 @@
 import { going, lastDeployment, refusalNews, underWay } from "./deployment.js";
 import { skipped, waitingFixes } from "./hotfixes.js";
 import { lanesOf } from "./lanes.js";
-import { plural, short } from "./words.js";
+import { list, plural, short } from "./words.js";
 
 const trouble = { failed: " (failed)", stuck: " (can’t be checked)", quiet: " (gone quiet)" };
 
@@ -19,12 +19,19 @@ export function held(data, s) {
   return parts.map(([n, what], i) => i ? `${n} for ${what}` : `${plural(n)} waiting for ${what}`).join(", ");
 }
 
-// lacking says why the newest commit that passed can't replace what a stage runs, because that
-// has a hotfix which the commit lacks, and what to wait for. It says nothing if it can.
+const verdicts = { pending: "waiting", unanswered: "waiting", checking: "running" };
+
+// needsOf lists what has to agree before the newest version can go to a stage, and how far each has got.
+export const needsOf = e => !e?.ready ? [] : (e.hooks ?? []).filter(h => !h.advisory)
+  .flatMap(h => h.needs?.length ? h.needs : [{ name: h.name, state: verdicts[h.state] ?? h.state, reason: h.reason }]);
+
+// Explain the engine’s refusal, including any outstanding requirements or missing hotfix.
 export function lacking(data, s) {
   const e = s.environment, main = data.branch.replace(/^origin\//, "");
   if (!e?.ready || !e.refused) return null;
   const fix = e.hotfix?.fixes.find(f => f.live && f.sha === e.missingHotfix);
+  const open = needsOf(e).filter(n => n.state !== "passed");
+  if (!fix && open.length) return { why: `${short(e.ready)} passed ${e.after}, but still needs ${list(open.map(n => `${/^An? /.test(n.name) ? n.name[0].toLowerCase() + n.name.slice(1) : n.name}${n.state === "waiting" ? "" : ` (${n.state})`}`))}.`, wait: "", needs: true };
   if (!fix) return { why: `${short(e.ready)} passed ${e.after}, but ${e.refused}.`, wait: "" };
   const why = `${short(e.ready)} passed ${e.after}, but it doesn’t have the hotfix “${fix.title}” that ${s.name} runs. Promoting it would take that out again.`;
   if (!fix.in) return { why, wait: e.hotfix.merge?.state === "returned" ? `The hotfix has to get into ${main} first, and trib couldn’t merge it.` : `Wait until the hotfix is in ${main} and has passed ${e.after}.` };
@@ -56,7 +63,7 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
     const current = Boolean(e.running) && e.running === data.commits[0]?.sha && ["passed", "waiting"].includes(s.state)
       && !e.strays?.length && !e.ready && !fixes.length && !news && !refused && !busy;
     const rest = lacks ? `${lacks.why} ${lacks.wait}`.trim() : held(data, s) || (!from.length && e.same ? "No deployment needed." : "");
-    return { stage: s.name, runs: e.running, current, moving: Boolean(busy), from, news, refused, caution, bad: !busy && lastDeployment(e)?.state === "failed",
+    return { stage: s.name, needs: Boolean(lacks?.needs), runs: e.running, current, moving: Boolean(busy), from, news, refused, caution, bad: !busy && lastDeployment(e)?.state === "failed",
       rest: busy || current ? "" : rest };
   });
 }

@@ -20,3 +20,13 @@ checked out may be of another commit. Store an approval by all of these fields, 
 
 A bare `true` or `false` works too. Yes and no are final until another commit runs there or `trib.yaml` changes. Keep secrets out of `reason`,
 which goes into Git. An approval never starts a deployment.
+
+If the answer depends on several things, name each in `needs`, so that people see what is there and what is missing:
+
+```json
+{"pending":true,"reason":"waiting for QA","needs":[
+  {"name":"A backtest","state":"running","started":"2026-12-31T18:50:55Z"},
+  {"name":"QA","state":"waiting","reason":"Ann or Sam has to sign off in the QA sheet."}]}
+```
+
+`state` is `waiting`, `running`, `passed` or `failed`. In `reason`, say what it takes and whether somebody has to act.
