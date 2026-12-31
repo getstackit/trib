@@ -29,6 +29,9 @@ func (s protocolCase) replayDeployment(t *testing.T) {
 		}
 	}
 	b.earlyRun("fast", "staging", "production")
+	if s.Fault == "deploying" {
+		a.write("trib.yaml", strings.Replace(a.git("show", "HEAD:trib.yaml"), "    checks: [up]", "    checks: [up]\n    deploy: test", 1)+"\n")
+	}
 	middle := a.pushed("middle")
 	if s.Actions[0] == "PassAll" {
 		b.earlyRun("fast")
@@ -62,11 +65,27 @@ func (s protocolCase) replayDeployment(t *testing.T) {
 	for i, action := range s.Actions[1:] {
 		t.Logf("%d %s", i+1, action)
 		switch action {
+		case "StartDeploy":
+			_, err := a.ask(ctx, stage.Name, Ask{Commit: latest, From: first, Time: time.Now()})
+			must(err)
+			must(b.repo.fetch(ctx, "main"))
+			b.events = asWatch(b, time.Hour)
+			b.deploying("deploying")
+			p := promoter{Trib: b.Trib, branch: "main"}
+			must(p.advance(ctx, config, latest, stage))
 		case "Site0", "Site1", "Site2":
 			site.running.Store([]string{first, middle, latest}[action[4]-'0'])
 		case "Begin":
 			pending, _, err = b.next(ctx, "main", "staging")
 			must(err)
+			if s.Fault == "deploying" {
+				if pending.pending != 0 || !strings.Contains(pending.waiting, "deploying") || a.shared("env/staging") != latest {
+					t.Fatalf("expected to wait for distribution: %+v", pending)
+				}
+				history(first, false)
+				verified = true
+				continue
+			}
 			if s.Fault == "early" {
 				if !strings.Contains(pending.waiting, "no recorded pass for fast") || a.shared("env/staging") != middle {
 					t.Fatalf("expected to wait on the skipped commit: %+v", pending)

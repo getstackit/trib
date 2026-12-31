@@ -31,6 +31,9 @@ trib moves two tags for each:
 A tag says something about one commit only. If staging passed A, skipped B and passed C, you can promote C or go back to A, but not
 B: a fix in C might be what made the checks pass.
 
+If a commit shows up while trib is still deploying it, checks for that commit wait until the deployment ends.
+For example, a GitHub release can be public while its workflow is still updating the Homebrew formula.
+
 Checks run where `trib watch` or its [workers](monitoring.md#running-checks-on-other-machines) do, so those have to reach the
 environment. One that fails there is tried again every 5 minutes.
 

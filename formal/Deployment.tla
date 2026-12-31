@@ -6,28 +6,41 @@ CONSTANTS Last, Watchers, Fault
 \* commit passed fast. A skipped intermediate commit might run anyway.
 \* Site changes include automatic rollout, manual rollback and outside
 \* deployments. An environment tag reports a sample, not a lock on a site.
-VARIABLES fast, site, tag, past, recorded, local, prod, ask, error
-stage == <<fast, site, tag, past, recorded, local>>
+VARIABLES fast, site, tag, past, recorded, local, deploying, prod, ask, error
+stage == <<fast, site, tag, past, recorded, local, deploying>>
 vars == <<stage, prod, ask, error>>
 Idle == [pc |-> "idle"]
 Init ==
     /\ fast \in {0..Last, (0..Last) \ {1}}
+    /\ deploying = FALSE
     /\ site = 0 /\ tag = 0 /\ past = {} /\ recorded = {0}
     /\ local = [w \in 1..Watchers |-> Idle]
     /\ prod = 0 /\ ask = Idle /\ error = ""
 
-\* environment.go observe, eligible and passedBefore. A failed check
+\* promote.go advance publishes an active promotion before deploying Last.
+\* The site can report Last before the adapter finishes distribution.
+StartDeploy ==
+    /\ ~deploying /\ site = 0 /\ deploying' = TRUE
+    /\ UNCHANGED <<fast,site,tag,past,recorded,local,prod,ask,error>>
+FinishDeploy ==
+    /\ deploying /\ deploying' = FALSE
+    /\ UNCHANGED <<fast,site,tag,past,recorded,local,prod,ask,error>>
+
+\* environment.go observe, reached, eligible and passedBefore. A failed check
 \* or an unreadable service makes no progress. Checks here eventually
 \* succeed. Verify the observed identity again after the checks.
 Change ==
     /\ site' \in 0..Last /\ site' # site
-    /\ UNCHANGED <<fast,tag,past,recorded,local,prod,ask,error>>
+    /\ UNCHANGED <<fast,tag,past,recorded,local,deploying,prod,ask,error>>
 Set(w,s) == local' = [local EXCEPT ![w] = s]
-Move(w,s) == Set(w,s) /\ UNCHANGED <<fast,site,tag,past,recorded,prod,ask,error>>
+Move(w,s) == Set(w,s) /\ UNCHANGED <<fast,site,tag,past,recorded,deploying,prod,ask,error>>
 Begin(w,s) ==
     /\ s = Idle /\ site # tag /\ site \notin past
     /\ site \in fast \/ Fault = "early"
-    /\ Move(w,[pc |-> "check", target |-> site, old |-> tag])
+    /\ ~deploying \/ site # Last \/ Fault = "deploying"
+    /\ error' = IF deploying /\ site = Last THEN "deploying" ELSE error
+    /\ Set(w,[pc |-> "check", target |-> site, old |-> tag])
+    /\ UNCHANGED <<fast,site,tag,past,recorded,deploying,prod,ask>>
 Check(w,s) ==
     /\ s.pc = "check" /\ Move(w,[s EXCEPT !.pc = "confirm"])
 Confirm(w,s) ==
@@ -51,7 +64,7 @@ Publish(w,s) ==
                          ELSE s.tip \cup {IF back THEN s.target ELSE s.old}
                /\ recorded' = recorded \cup {s.target}
                /\ error' = IF s.seen # s.target THEN "moved" ELSE error
-               /\ Set(w,Idle) /\ UNCHANGED <<fast,site,prod,ask>>
+               /\ Set(w,Idle) /\ UNCHANGED <<fast,site,deploying,prod,ask>>
 Verify(w) ==
     LET s == local[w] IN Begin(w,s) \/ Check(w,s) \/ Confirm(w,s) \/ Archive(w,s) \/ Publish(w,s)
 
@@ -85,9 +98,10 @@ Accept ==
                          [] OTHER -> error
     /\ UNCHANGED <<stage,prod>>
 
-Next == Change \/ ObserveProd \/ Request \/ ReadPass \/ Review \/ Accept
+Next == StartDeploy \/ FinishDeploy \/ Change \/ ObserveProd \/ Request \/ ReadPass \/ Review \/ Accept
         \/ (\E w \in DOMAIN local : Verify(w)) \/ UNCHANGED vars
-Spec == Init /\ [][Next]_vars /\ WF_vars(Verify(1))
+Spec == Init /\ [][Next]_vars /\ WF_vars(Verify(1)) /\ WF_vars(FinishDeploy)
+DeploymentFinished == error # "deploying"
 PreviousStage == recorded \subseteq fast
 CheckedThere == error # "moved"
 Remembered == past \cup {tag} = recorded

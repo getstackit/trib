@@ -478,14 +478,14 @@ func (s *schedule) deployment(edges []edge) error {
 				return errors.New("unexpected production commit")
 			}
 			name = "ProductionLatest"
-		case "ReadPass", "Review", "Accept":
+		case "ReadPass", "Review", "Accept", "StartDeploy":
 		default:
 			return fmt.Errorf("unsupported Deployment action %s", name)
 		}
 		steps = append(steps, name)
 	}
 	groups := []group{{"Check Confirm Archive Publish", "Verify"}, {"Check Confirm Site1 Archive Publish", "VerifyThenRollBack"}, {"ReadPass Review Accept", "Consider"}}
-	for step := range strings.FieldsSeq("SkipMiddle PassAll Begin Site0 Site1 Site2 AskMiddle AskLatest ProductionLatest") {
+	for step := range strings.FieldsSeq("SkipMiddle PassAll StartDeploy Begin Site0 Site1 Site2 AskMiddle AskLatest ProductionLatest") {
 		groups = append(groups, group{step, step})
 	}
 	return s.grouped(steps, groups)

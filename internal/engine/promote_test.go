@@ -143,9 +143,24 @@ func TestPromoteFromTrib(t *testing.T) {
 	if !strings.HasPrefix(string(asked), `{"version":1,"ask":"deploy","stage":"production","commit":"`+second+`","since":"`) {
 		t.Errorf("asked %s", asked)
 	}
+	if s := a.stage("production"); s.State != StageStatePassed || s.Tagged != first {
+		t.Fatalf("deploying another commit changed the current one: %+v", s)
+	}
 	// trib can be what is being deployed, so another one has to go on from there.
 	stop()
+
+	// GitHub can publish a release before its workflow updates the Homebrew tap.
+	// A fresh watcher must observe the commit without checking it yet.
 	production.running.Store(second)
+	production.sick.Store(true)
+	b.earlyRun("production")
+	if got := a.shared("env/production"); got != second {
+		t.Fatalf("running %s, want %s", got, second)
+	}
+	if s := a.stage("production"); s.State != StageStateWaiting || !strings.Contains(s.Waiting, "deploying") || s.Tagged != first {
+		t.Fatalf("checked an unfinished deployment: %+v", s)
+	}
+	production.sick.Store(false)
 	b.deploying("deployed")
 	stop = b.watch()
 	defer stop()
@@ -155,6 +170,8 @@ func TestPromoteFromTrib(t *testing.T) {
 	if p := a.promoted(); p.State != "done" || p.Commit != second || p.From != first || p.By == "" || len(a.stage("production").Environment.Promotions) != 1 {
 		t.Errorf("promotion = %+v", p)
 	}
+
+	eventually(t, "production passes after deployment", func() bool { return a.shared("confidence/production") == second })
 
 	// Going back works the same way.
 	back := a.preview(first)
