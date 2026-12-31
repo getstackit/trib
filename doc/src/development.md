@@ -88,34 +88,28 @@ a watcher sees a missing branch, then a new marker, then deletes it without conf
 Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.cfg` and pair a guard's fault name
 with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
-TLC exhausts bounded models. Soak's `formal-conformance` matches five two-client simulations against Landing, Takeover
-and Evidence, inferring local steps. Run `script/formal --trace`, add `--stage nightly` for 16 seeds or `--seed 3`
-to reproduce one. Match a failing `index` to the printed observation.
+Soak's `formal-conformance` matches five two-client simulations against Landing, Takeover and Evidence, inferring
+local steps. Run `script/formal --trace`, add `--stage nightly` for 16 seeds or `--seed 3` for one. Find the failing
+`index` in the printed observations. `script/formal --counterexamples` replays three Disproof mutations in Go.
+Supported fast Disproof failures print a standalone `go test` command.
 
-`script/formal --counterexamples` replays three Disproof mutations with two clones and a simulated clock.
-Supported fast failures print a standalone `go test` command.
+TLC exhausts bounded models. Counts below follow fast, soak, nightly order. Progress assumes fair scheduling
+and eventual availability.
 
-Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
-soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
-tree must pass. Progress assumes continued scanning, eventual retries without interruption and fair choice among
-passing batches. Broken work can wait.
-
-Takeover starts two watchers with one request and at most one repair. Soak adds a replacement. Nightly allows two
-interruptions instead of one. Progress needs a survivor, weakly fair scheduling, eventual Git availability and
-timeouts after silence. Only an active newer report owner excludes older writers.
-
-Evidence varies one to three inputs (files, command, parameters) across two platforms and one restart. It trusts
-producers, declared dependencies, legacy platformless passes and distinct keys. Reuse needs stable compatible inputs,
-fair scheduling and an unmuted fresh pass after disproof. Disproof races two publishers and a restarting reader
-over two keys, adding repeated failure in soak and a third key nightly. Validity depends on the latest observed log.
-Unseen failures cannot recall completed decisions.
-
-Deployment covers three commits (four nightly) and one verifier (two from soak). Progress assumes stable staging
-on the newest commit, fair verification and passing checks. Environment readings can age before publication.
-
-Quarantine allows two, three or four breaks and one fewer restart. Each break mixes independent good work with
-a culprit. Recovery assumes a fair queue owner, waiting work, reproducible checks, conflict-free replay and Git availability.
-Run `script/formal Quarantine --examples` to reproduce the second-repair crash (`late`).
+- **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
+  withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
+- **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
+  Only an active newer report owner excludes older writers. Progress needs a survivor and timeouts after silence.
+- **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
+  legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
+- **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
+  Validity depends on the latest observed log.
+- **Deployment** has 3/3/4 commits and 1/2/2 verifiers. A later repair cannot qualify a skipped commit for
+  rollback. Progress needs stable staging on the latest passing commit. Environment observations can age before publication.
+- **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
+  once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
+- **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
+  repeatable failures and conflict-free replay. Reproduce the second-repair crash with `script/formal Quarantine --examples`.
 
 ## Trying the queue under load
 
