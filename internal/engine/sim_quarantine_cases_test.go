@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"flag"
 	"slices"
 	"testing"
@@ -9,27 +8,8 @@ import (
 
 var quarantineCases = flag.String("sim.quarantine", "", "Quarantine counterexamples from script/formal")
 
-type protocolCase struct {
-	Fault   string
-	Actions []string
-}
-
 func TestQuarantineCounterexamples(t *testing.T) {
 	runCounterexamples(t, *quarantineCases, protocolCase.replayQuarantine)
-}
-
-func runCounterexamples(t *testing.T, data string, replay func(protocolCase, *testing.T)) {
-	t.Helper()
-	if data == "" {
-		t.Skip("run with script/formal --counterexamples")
-	}
-	var cases []protocolCase
-	if err := json.Unmarshal([]byte(data), &cases); err != nil || len(cases) == 0 {
-		t.Fatalf("invalid schedules: %v", err)
-	}
-	for _, schedule := range cases {
-		t.Run(schedule.Fault, func(t *testing.T) { replay(schedule, t) })
-	}
 }
 
 // Only the order of operations comes from TLC. Derive the suspects

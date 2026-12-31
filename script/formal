@@ -330,7 +330,55 @@ def landing_case(edges, invariant, fault):
     return dict(Fault=fault, Actions=actions)
 
 
-REPLAYS = {"Disproof": disproof_case, "Quarantine": quarantine_case, "Landing": landing_case}
+def rollout_case(edges, invariant, fault):
+    """TLC calls the quantified worker action Next. Recover its actor from the changed PC."""
+    actions = []
+    for before, action, after in edges:
+        name = action["name"]
+        old, new = before[1], after[1]
+        if name == "Next":
+            # Release an accepted plan, collect the result, then confirm it.
+            changes = [(i, x["pc"], y["pc"]) for i, (x, y) in enumerate(
+                zip(old["workers"], new["workers"]), 1) if x != y]
+            if len(changes) != 1:
+                raise ValueError(f"ambiguous worker transition {changes}")
+            actor, src, dst = changes[0]
+            if (src, dst) == ("idle", "ready"):
+                name = f"Read{actor}"
+            elif (src, dst) == ("ready", "start"):
+                name = f"Claim{actor}"
+            elif (src, dst) == ("start", "result"):
+                if not actions or actions.pop() != f"Claim{actor}":
+                    raise ValueError("interruption inside rollOut")
+                name = f"Start{actor}"
+            elif actor != 1:
+                raise ValueError("unexpected second worker after release")
+            elif (src, dst) == ("result", "idle"):
+                name = {"confirm": "Finish", "unknown": "Timeout"}[new["phase"]]
+            elif (src, dst) == ("idle", "confirm"):
+                name = "ReadResult"
+            elif (src, dst) == ("confirm", "publish") and not new["workers"][0]["match"]:
+                name = "ObserveOld"
+            elif (src, dst) == ("publish", "idle"):
+                name = "Publish"
+            else:
+                raise ValueError(f"unsupported rollout transition {src} -> {dst}")
+        elif name == "Retry" and action["context"]["auto"]:
+            name = "Automatic"
+        elif name not in ("ChangePlan", "Refuse"):
+            raise ValueError(f"unsupported Rollout action {name}")
+        actions.append(name)
+    if any(a.startswith("Claim") for a in actions):
+        raise ValueError("incomplete claim")
+    return dict(Fault=fault, Actions=actions)
+
+
+REPLAYS = {
+    "Disproof": disproof_case,
+    "Quarantine": quarantine_case,
+    "Landing": landing_case,
+    "Rollout": rollout_case,
+}
 
 
 def replay_command(model, cases):
