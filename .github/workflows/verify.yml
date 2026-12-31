@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: script/formal --trace
+      - run: script/formal --trace --stage nightly
         env:
           GIT_AUTHOR_NAME: Simulator
           GIT_COMMITTER_NAME: Simulator

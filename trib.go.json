@@ -2,6 +2,7 @@
   "docs": [],
   "events-doc": ["./doc"],
   "formal": [],
+  "formal-conformance": ["./internal/engine"],
   "formal-soak": [],
   "format": [],
   "inputs": ["./internal/integration/inputs"],

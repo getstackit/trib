@@ -77,34 +77,37 @@ if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
-Run `script/formal` for all fast models or `script/formal Landing --stage soak` for one larger run. Python 3 and mise
-download Java and checksum the TLC jar on first use. Use `--stage nightly` for progress checks.
-`script/formal Landing --examples` asks TLC to reach a successful execution and then break each named guard in turn.
-It succeeds only for the expected violations.
+Run `script/formal` for the fast `formal` check or `script/formal --stage soak` for `formal-soak`.
+Name one model with `script/formal Landing`. Use `--stage nightly` for progress checks.
+Python 3 and mise download Java and checksum TLC on first use.
+`script/formal Landing --examples` requires a successful execution and the expected violation for each weakened guard.
 
-`script/formal --trace` matches the simulator’s main and marker pushes against Landing, then rejects a split transaction.
+Read from State 1. Each heading names the action producing that state. Compare saved and remote refs. In `partial`,
+a watcher sees a missing branch, then a new marker, then deletes it without confirming the branch (acd706604).
+Rerun the command for the trace. Reproduce suspected bugs in Go.
 
-Read a counterexample from State 1. Each heading names the action that produced the state below it. Compare the watcher's
-saved values with the remote refs. For example, in `partial` it sees a missing branch, then a new marker, then deletes it
-without confirming the branch (acd706604). Rerun the same command for the trace. Reproduce suspected bugs in Go.
+Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.cfg` and pair a guard's fault name
+with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
-Add a predicate to `formal/Landing.tla` and name it under `INVARIANTS` in `Landing.cfg`. Give a guard a fault name and
-pair it with the expected invariant in `Landing.mutations`. Keep the mapping to Go beside the actions.
+TLC exhausts bounded models. Soak's `formal-conformance` runs `script/formal --trace` on five two-client simulations
+(16 with `--stage nightly`). TLC matches successful pushes against Landing and each landing with ownership claims
+against Takeover, inferring local steps. It must reject corrupted traces. Replay a failure with the printed command,
+such as `script/formal --trace --seed 3`.
 
-TLC exhausts the model within its bounds. The simulations exercise Go. Landing covers ordinary requests for two tips,
-one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A, soak two watchers and one attempt,
-nightly two of each. Rewriting withdraws work until resubmission. Only the final tree must pass. Progress assumes a watcher
-keeps scanning, eventually stops abandoning viable steps and fairly chooses passing batches. Broken work can wait.
+Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
+soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
+tree must pass. Progress assumes continued scanning, eventual retries without interruption and fair choice among
+passing batches. Broken work can wait.
 
 Takeover starts two watchers with one request and at most one repair. Soak adds a replacement. Nightly allows two
-interruptions instead of one. Progress needs a surviving watcher, weakly fair scheduling, eventual Git availability
-and timeouts after silence. Only an active newer report owner excludes older writers.
+interruptions instead of one. Progress needs a survivor, weakly fair scheduling, eventual Git availability and
+timeouts after silence. Only an active newer report owner excludes older writers.
 
-Evidence varies one, two or three inputs among files, command and parameters, with two platforms and one restart.
-It trusts pass producers, declared dependencies, legacy platformless passes and distinct keys. Reuse needs stable
-compatible inputs and fair scheduling, including an unmuted fresh pass after disproof. Disproof races two publishers
-and a restarting reader over two keys, adding repeated failure in soak and a third key nightly. Check validity at the
-watcher's latest observed log. An unseen failure cannot recall a completed decision.
+Evidence varies one to three inputs (files, command, parameters) across two platforms and one restart. It trusts
+producers, declared dependencies, legacy platformless passes and distinct keys. Reuse needs stable compatible inputs,
+fair scheduling and an unmuted fresh pass after disproof. Disproof races two publishers and a restarting reader
+over two keys, adding repeated failure in soak and a third key nightly. Validity depends on the latest observed log.
+Unseen failures cannot recall completed decisions.
 
 ## Trying the queue under load
 
