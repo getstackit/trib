@@ -35,6 +35,21 @@ type CleanCheck struct {
 	VerifiedBy string `json:"verified_by,omitempty"`
 }
 
+// Cleaning is how far a check from nothing has got. Its checks run one at a time.
+type Cleaning struct {
+	Commit  string    `json:"commit"`
+	By      string    `json:"by,omitempty"` // the version of trib that runs it
+	Started time.Time `json:"started"`
+	Check   string    `json:"check"` // the one that runs now
+	Done    int       `json:"done"`
+	Of      int       `json:"of"`
+}
+
+func (c Cleaning) String() string {
+	return fmt.Sprintf("checking %s again from nothing for %s, %d of %d checks done, now %s",
+		short(c.Commit), time.Since(c.Started).Round(time.Second), c.Done, c.Of, c.Check)
+}
+
 // checkClean starts a clean check of a stage's newest verified commit in the
 // background, if there hasn't been one for a while and there is something new to
 // check. The tag stays where it is whatever the answer, but a check that fails has to
@@ -56,12 +71,15 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 	side := t.independentChecks(backend)
 	t.searches.wg.Go(func() {
 		defer finish()
+		defer t.live.cleaning(nil)
+		began := time.Now()
 		result := CleanCheck{Commit: p.target, Passed: last.Passed}
 		lacking := map[string]string{} // checks that need files they don't declare, with what they ask
 		var wrong []Disproof
 		timing := Timing{Commit: p.target, By: "clean"}
 		// One at a time, to leave room for whatever arrives in the meantime.
-		for _, c := range p.checks {
+		for i, c := range p.checks {
+			t.live.cleaning(&Cleaning{Commit: p.target, By: t.version, Started: began, Check: c.name, Done: i, Of: len(p.checks)})
 			job := c.jobFor(p.target)
 			job.Aside, job.Muted = true, t.mutedOf(c)
 			var output bytes.Buffer
@@ -230,9 +248,22 @@ func (r *reporter) lastClean() CleanCheck {
 	return *r.report.Clean
 }
 
+// cleaning says how far a check from nothing has got, or with nil that it is over.
+func (r *reporter) cleaning(c *Cleaning) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	same := c == nil && r.report.Cleaning == nil
+	r.mu.Unlock()
+	if !same {
+		r.update(func(rep *Report) { rep.Cleaning = c })
+	}
+}
+
 func (r *reporter) cleaned(c CleanCheck, timing Timing, short map[string]string, wrong []Disproof) {
 	r.update(func(rep *Report) {
-		rep.Clean = &c
+		rep.Clean, rep.Cleaning = &c, nil
 		rep.Disproved = disproving(rep.Disproved, wrong)
 		all := maps.Clone(rep.Short) // the old one may be on its way out
 		if all == nil {

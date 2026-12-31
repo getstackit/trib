@@ -6,12 +6,12 @@ import { runsHotfix } from "./hotfixes.js";
 import { more, releasesButton, rollbackButton } from "./lists.js";
 import { checksOf } from "./parts/checks.js";
 import { candidates, promotes } from "./parts.js";
-import { icon } from "./parts/icon.js";
+import { icon, mark } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
-import { offers } from "./offers.js";
+import { needsOf, offers } from "./offers.js";
 import { canGoBack } from "./rollback.js";
 import { troubled, why } from "./rows.js";
-import { el, short } from "./words.js";
+import { el, length, short, since } from "./words.js";
 
 export function destinations(data) {
   const stages = data.stages.filter(s => s.environment);
@@ -21,25 +21,22 @@ export function destinations(data) {
     const end = data.stages.indexOf(stage, start);
     const requires = data.stages.slice(start, end);
     start = end; // the preceding environment has to pass too
-    return { stage, requires, offer: choices[i], notes: promotionNotes(stage.environment, choices[i]) };
+    return { stage, requires, offer: choices[i] };
   }).reverse();
 }
 
-// Keep the watcher's verdict. A hook can give several reasons, including
-// requirements already met while another one still holds up the candidate.
-function promotionNotes(e, offer) {
-  const notes = offer.rest ? [offer.rest] : [];
-  if (!e.ready || offer.moving) return notes;
-  for (const h of e.hooks ?? []) {
-    if (h.advisory || !h.reason) continue;
-    const status = `${h.name} ${h.state}`;
-    if (e.refused === `${status} — ${h.reason}` && offer.rest.includes(e.refused)) {
-      notes[0] = offer.rest.replace(e.refused, status);
-    } else if (h.state !== "passed") continue;
-    else notes.push(`${status} for ${short(e.ready)}`);
-    notes.push(...h.reason.split(" · "));
-  }
-  return notes;
+// need is one thing that a version waits for or has, with what it takes to get it.
+function need(n) {
+  const how = n.state === "running" && n.started ? `running for ${length(since(n.started))}` : n.state;
+  return el("li", n.state, mark(n.state), el("b", "", n.name), el("span", "detail", ` · ${how}`), n.reason ? el("p", "detail", n.reason) : null);
+}
+
+// needed lists everything between the newest version and a destination, whether or not it is there yet.
+function needed(e, name, offer) {
+  const needs = offer.moving ? [] : needsOf(e);
+  if (!needs.length) return [];
+  return [el("p", "part", `Needed before ${short(e.ready)} can go to ${name}`),
+    el("ul", "requirements needs", need({ name: `A pass in ${e.after}`, state: "passed" }), ...needs.map(need))];
 }
 
 const states = { passed: "Passed", checking: "Checking", waiting: "Waiting", failed: "Failed", stuck: "Can’t check", quiet: "Gone quiet" };
@@ -52,6 +49,12 @@ function requirement(s) {
     why(s) ? el("p", "detail", why(s)) : null, checksOf(s.checks));
 }
 
+// asks names a program or person that has to agree, also while there is no version to ask about.
+function asks(e, name) {
+  const h = e.ready ? e.hooks?.find(h => h.name === name && !h.advisory) : null;
+  return el("li", "", el("b", "", name), el("span", "detail", ` · ${h ? `${h.state} for ${short(e.ready)}` : "Asked once a newer version is ready"}`));
+}
+
 // waits is for a deployment that something else started and the cloud holds.
 function waits(h) {
   const see = /^https:\/\//.test(h.url ?? "") ? el("a", "", "Look at it there") : null;
@@ -62,7 +65,7 @@ function waits(h) {
   return el("p", "why", `A deployment of ${short(h.commit)} for ${h.service}, which trib didn’t start, waits for a person’s approval. `, see);
 }
 
-function destination(data, { stage: s, requires, offer: o, notes }) {
+function destination(data, { stage: s, requires, offer: o }) {
   const e = s.environment;
   const live = e.running ? `${s.state === "stuck" ? "Last seen" : runsHotfix(s) ? "Running hotfix" : "Running"} ${short(e.running)}` : "Running version unknown";
   const tagged = s.tagged && s.tagged !== e.running ? `Newest pass ${short(s.tagged)}` : "";
@@ -70,7 +73,7 @@ function destination(data, { stage: s, requires, offer: o, notes }) {
   const checks = more(`checks ${s.name}`, el("summary", "", icon("more"), "Checks"),
     el("p", "", el("b", "", s.target ? `Checks on ${short(s.target)}` : "Channel checks")),
     checksOf(s.checks) ?? el("p", "detail", "No results yet"),
-    el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement)));
+    el("p", "part", "Required for promotion"), el("ul", "requirements", ...requires.map(requirement), ...(e.requires ?? []).map(name => asks(e, name))));
   return el("section", "environment",
     line("div", { sign: dot(look), heading: true, title: s.name, loud: true, time: states[s.state], by: [live, tagged, !e.deploys && "Deployed externally"].filter(Boolean).join(" · ") }),
     el("div", "versions",
@@ -83,7 +86,8 @@ function destination(data, { stage: s, requires, offer: o, notes }) {
       o.refused ? el("p", "why", o.refused) : null,
       o.caution ? el("p", "caution", o.caution) : null,
       ...candidates(o, true),
-      ...notes.map(note => el("p", "detail", note)),
+      o.rest && !o.needs ? el("p", "detail", o.rest) : null,
+      ...needed(e, s.name, o),
       el("div", "acts", checks, e.deploys || e.promotions?.length ? releasesButton(s.name) : null, canGoBack(s) ? rollbackButton(s.name) : null)));
 }
 

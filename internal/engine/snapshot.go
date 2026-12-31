@@ -79,8 +79,10 @@ type StageSnapshot struct {
 	Outages  []Outage       `json:"outages,omitempty"` // when its checks were failing, newest first
 	Waiting  string         `json:"waiting,omitempty"`
 	Clean    *CleanCheck    `json:"clean,omitempty"` // the last time a verified commit was checked from nothing
-	Short    []string       `json:"short,omitempty"` // checks that need files that they don't declare
-	Flaky    []Flake        `json:"flaky,omitempty"` // checks that failed and then passed on the same files, newest first
+	// Cleaning is the check from nothing that runs now.
+	Cleaning *Cleaning `json:"cleaning,omitempty"`
+	Short    []string  `json:"short,omitempty"` // checks that need files that they don't declare
+	Flaky    []Flake   `json:"flaky,omitempty"` // checks that failed and then passed on the same files, newest first
 	// Environment is where the stage's commits run, if its checks need them running.
 	Environment *EnvironmentSnapshot `json:"environment,omitempty"`
 }
@@ -93,6 +95,8 @@ type EnvironmentSnapshot struct {
 	Ready   string `json:"ready,omitempty"`   // the newest commit that passed it, if that is newer
 	Newer   int    `json:"newer,omitempty"`   // how many commits newer
 	Refused string `json:"refused,omitempty"` // why Ready can't come here, if it can't
+	// Requires names the hooks that have to agree before anything comes here.
+	Requires []string `json:"requires,omitempty"`
 	// Hooks are about Ready, not the checks of what runs here.
 	Hooks []PromotionHook `json:"hooks,omitempty"`
 	// Same is the newest commit that needn't be put here, because all since Running only
@@ -222,6 +226,9 @@ func (r PromotionReport) snapshotPromotions() []Promotion {
 func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*EnvironmentSnapshot, error) {
 	before, _ := config.Before(stage)
 	e := &EnvironmentSnapshot{After: before.Name, Deploys: stage.Deploys(), Automatic: stage.Automatic, Asks: stage.Asks}
+	if stage.Promotion != nil {
+		e.Requires = stage.Promotion.Required
+	}
 	rep, err := t.repo.promotions(stage.Name)
 	if err != nil {
 		return nil, err
@@ -293,6 +300,9 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 		s.Outages = s.Outages[1:] // it is over, but whoever reported it hasn't noticed
 	}
 	s.Timings, s.Clean = stageTimings(p.stage, p.timings, rep.Timings), rep.Clean
+	if rep.Cleaning != nil && time.Since(rep.Updated) <= quietAfter {
+		s.Cleaning = rep.Cleaning
+	}
 	if s.Flaky, err = t.flakes(head, stage, rep.Flaky); err != nil {
 		return nil, err
 	}
