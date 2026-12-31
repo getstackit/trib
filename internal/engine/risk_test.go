@@ -161,6 +161,43 @@ func TestWorkWaitsForARequiredAnswer(t *testing.T) {
 	eventually(t, "it lands", func() bool { turn(); return a.landed() == "work" })
 }
 
+func TestSwitchingRiskHooks(t *testing.T) {
+	for _, old := range []struct{ name, hook, prior string }{
+		{"unread answer", "risk", ""},
+		{"unread empty answer", "gate", ""},
+		{"retry after failure", "absent", "trib-hook-absent isn't installed"},
+	} {
+		t.Run(old.name, func(t *testing.T) {
+			a, b := risky(t, "{use: "+old.hook+", required: true}", "pay")
+			if old.hook == "gate" {
+				b.answers("silent-gate", "")
+			}
+			l, turn := b.watcher()
+			turn()
+			select {
+			case <-l.risk.done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the first hook did not answer")
+			}
+			if old.prior != "" {
+				turn()
+				a.wantState("held", old.prior)
+			}
+			a.git("switch", "-q", "main")
+			a.write("trib.yaml", strings.ReplaceAll(talks, "LOG", a.log)+"hooks: {risk: {use: careful, required: true}}\n")
+			a.git("commit", "-qam", "require a different risk hook")
+			a.git("push", "-q", "origin", "main")
+			turn()
+			a.wantLanded("")
+			eventually(t, "the new hook holds the work for approval", func() bool {
+				turn()
+				q := a.queued().Requests
+				return len(q) == 1 && strings.Contains(q[0].Why, "the risk hook holds it: it is about money")
+			})
+		})
+	}
+}
+
 // Work that could land while other checks run is asked about first.
 func TestNothingOvertakesPastTheRiskHook(t *testing.T) {
 	a, b := twoMachines(t)
