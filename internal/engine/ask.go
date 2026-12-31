@@ -54,10 +54,20 @@ func (r Repo) runAdapter(ctx context.Context, limit time.Duration, program strin
 		return nil, fmt.Errorf("%s didn't answer within %s", program, limit)
 	}
 	if failure.Stderr != "" {
-		return nil, errors.New(tail(failure.Stderr))
+		return nil, &adapterDiagnostic{tail(failure.Stderr), failure.Err}
 	}
 	return nil, fmt.Errorf("%s: %w", program, failure.Err)
 }
+
+// Keep the exit status when showing the adapter's explanation. A contract
+// check needs to tell an explicit refusal from a process killed by a signal.
+type adapterDiagnostic struct {
+	message string
+	cause   error
+}
+
+func (d *adapterDiagnostic) Error() string { return d.message }
+func (d *adapterDiagnostic) Unwrap() error { return d.cause }
 
 // adapterEnv is the part of the environment that only adapters get. The one that logs in runs
 // elsewhere.

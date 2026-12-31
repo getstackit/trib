@@ -52,8 +52,9 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 	}
 	c := &adapterCheck{Trib: t, program: "trib-" + seam + "-" + name}
 	nonsense := question{ask: "nothing"}.json(nil)
-	if _, err := t.repo.runAdapter(ctx, adapterTimeout, c.program, nonsense, adapterEnv()); errors.Is(err, errNotInstalled) {
-		return err
+	c.refuses(ctx, "a question it can't know", nonsense)
+	if c.silent != nil {
+		return c.silent
 	}
 	var questions []question
 	switch seam {
@@ -89,7 +90,6 @@ func (t *Trib) CheckAdapter(ctx context.Context, seam, name, branch, stage strin
 			questions = append(questions, question{"running", map[string]any{"stage": s}, func() adapter.Answer { return &adapter.RunningAnswer{} }})
 		}
 	}
-	c.refuses(ctx, "a question it can't know", nonsense)
 	for _, q := range questions {
 		c.refuses(ctx, fmt.Sprintf("%q in a version from the future", q.ask), q.json(map[string]any{"version": 1 << 30}))
 		c.answers(ctx, q)
@@ -127,9 +127,24 @@ func (c *adapterCheck) wrong(format string, args ...any) {
 	c.say("wrong", fmt.Sprintf(format, args...))
 }
 
+// Only a nonzero exit status can count as a refusal. A timeout, signal
+// or other failure to run the adapter says nothing about its answer.
+func (c *adapterCheck) interrupted(what string, err error) bool {
+	if err == nil || exitCode(err) > 0 {
+		return false
+	}
+	c.silent = err
+	c.say("not tried", fmt.Sprintf("%s: %v", what, err))
+	return true
+}
+
 // refuses checks that the adapter fails, instead of answering something else.
 func (c *adapterCheck) refuses(ctx context.Context, what string, input []byte) {
-	if said, err := c.repo.runAdapter(ctx, adapterTimeout, c.program, input, adapterEnv()); err == nil {
+	said, err := c.repo.runAdapter(ctx, adapterTimeout, c.program, input, adapterEnv())
+	if c.interrupted(what, err) {
+		return
+	}
+	if err == nil {
 		c.wrong("%s: it has to exit with another status than 0, and it answered %s", what, quoted(said))
 		return
 	}
@@ -157,7 +172,11 @@ func (c *adapterCheck) answers(ctx context.Context, q question) {
 		c.wrong("%q: %v, in %s", q.ask, wrong, quoted(said))
 	default:
 		c.say("ok", fmt.Sprintf("%q is answered in %s, with %s", q.ask, took.Round(time.Millisecond), quoted(said)))
-		if _, said, failed, wrong := ask(q.json(map[string]any{"new-in-trib": true}), adapterEnv()); failed != nil || wrong != nil {
+		_, said, failed, wrong = ask(q.json(map[string]any{"new-in-trib": true}), adapterEnv())
+		if c.interrupted(fmt.Sprintf("%q with a field it doesn't know", q.ask), failed) {
+			return
+		}
+		if failed != nil || wrong != nil {
 			c.wrong("%q again, with a field it doesn't know: %v, in %s", q.ask, errors.Join(failed, wrong), quoted(said))
 		} else {
 			c.say("ok", fmt.Sprintf("%q is answered again, with a field it doesn't know", q.ask))
@@ -168,6 +187,8 @@ func (c *adapterCheck) answers(ctx context.Context, q question) {
 		return
 	}
 	switch _, said, failed, wrong := ask(q.json(nil), nil); {
+	case c.interrupted(fmt.Sprintf("%q without its settings", q.ask), failed):
+		return
 	case failed != nil:
 		c.say("ok", fmt.Sprintf("%q without its settings fails", q.ask))
 	case wrong != nil:
@@ -183,6 +204,9 @@ func (c *adapterCheck) doubtsNews(ctx context.Context) {
 		"headers": map[string]string{"content-type": "application/json", "x-github-event": "push"},
 		"body":    []byte(`{"ref": "refs/heads/work"}`)}}
 	said, err := c.repo.runAdapter(ctx, adapterTimeout, c.program, q.json(nil), adapterEnv())
+	if c.interrupted(`"news" that nobody signed`, err) {
+		return
+	}
 	if err != nil {
 		c.say("ok", fmt.Sprintf(`"news" that nobody signed isn't believed: %v`, err))
 		return
