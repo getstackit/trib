@@ -114,7 +114,7 @@ func awayOf(events []Event, requests []Request, limit time.Duration, from, to ti
 			}
 			f := &a.Fixed[i]
 			f.Times, f.Landed = f.Times+len(before), e.Time
-			f.Conflict = f.Conflict && !slices.ContainsFunc(before, func(e Event) bool { return !strings.HasPrefix(e.Why, "conflicts with ") })
+			f.Conflict = f.Conflict && !slices.ContainsFunc(before, func(e Event) bool { return !e.conflict() })
 		case HotfixLanded:
 			hotfixes[e.Commit] = e.Title
 		case EnvironmentChanged:

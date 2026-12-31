@@ -1,5 +1,16 @@
 package engine
 
+import "strings"
+
+// Older reports predate Reason. Only those need the original wording.
+func (v Verdict) branchBroken() bool {
+	return v.Reason == ReasonMainBroken || v.Reason == "" && strings.Contains(v.Why, brokenAnyway)
+}
+
+func (e Event) conflict() bool {
+	return e.Reason == ReasonConflict || e.Reason == "" && strings.HasPrefix(e.Why, "conflicts with ")
+}
+
 // Reason says in one word why work waits or came back, or why something ended, for programs.
 // Why says it for people, and its wording can change. EVENTS.md explains each of these.
 type Reason string
