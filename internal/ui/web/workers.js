@@ -149,10 +149,10 @@ function what(data, job) {
   return job.kind === gateOf(data)?.name ? "work about to land" : job.commit ? short(job.commit) : "";
 }
 
-function jobLine(data, job, runs) {
+function jobLine(data, job, runs, waits = false) {
   const usual = usualOf(data, job), slow = runs && isSlow(data, job);
   return line("li", { sign: runs ? placeOf(data, job) : el("i", "place queued"), title: [jobLink(job.check, job.url) ?? printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
-    by: [runs ? "" : "queued", job.step, what(data, job), usual ? `${slow ? "far longer than the usual" : "usually"} ${length(Math.max(1, Math.round(usual)))}` : ""].filter(Boolean).join(" · "), time: length(Math.max(1, Math.floor(since(job.since)))), loud: true }, slow ? "slow" : "");
+    by: [runs || waits ? "" : "queued", job.step, what(data, job), usual ? `${slow ? "far longer than the usual" : "usually"} ${length(Math.max(1, Math.round(usual)))}` : ""].filter(Boolean).join(" · "), time: length(Math.max(1, Math.floor(since(job.since)))), loud: true }, slow ? "slow" : "");
 }
 
 // crewLine is one worker among many: its places, and what it runs.
@@ -188,7 +188,7 @@ export function namesOf(workers) {
 const demandKey = "on-demand/";
 const missing = w => !w.installed && !w.observed;
 const demandState = w => [missing(w) && "Adapter missing", busyOf(w) && `${busyOf(w)} running`, w.queued?.length && `${w.queued.length} queued`]
-  .filter(Boolean).join(" · ") || (w.observed ? "Reported by deployment" : "Adapter installed");
+  .filter(Boolean).join(" · ");
 
 function jobList(data, w) {
   const jobs = [...(w.jobs ?? []).map(j => jobLine(data, j, true)), ...(w.queued ?? []).map(j => jobLine(data, j, false))];
@@ -198,9 +198,8 @@ function jobList(data, w) {
 function onDemand(data, workers) {
   if (!workers?.length) return [];
   return [el("h3", "part", "On demand", el("span", "detail", ` ${workers.length}`)),
-    el("p", "detail", "Each job starts a new worker."),
     ...workers.map(w => el("section", "",
-      el("h3", "part", opener(w, w.name, true), el("span", missing(w) ? "detail trouble" : "detail", " · " + demandState(w))),
+      el("h3", "part", opener(w, w.name, true), demandState(w) ? el("span", missing(w) ? "detail trouble" : "detail", ` ${demandState(w)}`) : null),
       jobList(data, w) ?? (w.done?.length ? el("ul", "jobs", doneLine(data, w.done[0])) : null)))];
 }
 
@@ -217,12 +216,12 @@ export function view(data) {
   const about = w => ` ${busyOf(w)} of ${w.most} busy${same ? "" : ` · takes ${takes(w)}`}`;
   return [el("h2", "", "Workers"),
     pool.workers.length || !demand.length || waiting ? el("h3", "part", "Connected", el("span", "detail", ` ${pool.workers.length}`)) : null,
-    pool.workers.length ? el("p", "detail", `${busy} of ${room} places busy${same ? `. ${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}` : ""}.`)
+    pool.workers.length ? el("p", "detail", [pool.workers.length > 1 || !busy ? `${busy} of ${room} places busy.` : "", same ? `${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}.` : ""].filter(Boolean).join(" "))
       : demand.length && !waiting ? null : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected to take jobs from the default pool."),
     waiting ? el("h3", "part", "Waiting for a worker", el("span", "detail", ` ${waiting}`)) : null,
     untaken(pool).length ? el("p", "why trouble", `No worker takes ${list(untaken(pool))}, so ${untaken(pool).length > 1 ? "those wait" : "that waits"} until one does.`) : null,
     pool.crowded ? el("p", "why trouble", `TRIB can run up to ${pool.crowded} parts of a failed batch at once on ${plural(pool.room, "worker")}. Lower -split-concurrency or allow more workers.`) : null,
-    waiting ? el("ul", "jobs", ...named.map(j => jobLine(data, j, false))) : null,
+    waiting ? el("ul", "jobs", ...named.map(j => jobLine(data, j, false, true))) : null,
     waiting > named.length ? el("p", "detail", `and ${waiting - named.length} more`) : null,
     working.length && pool.workers.length > mostApart ? el("h3", "part", "Running", el("span", "detail", ` ${busy}`)) : null,
     working.length && pool.workers.length > mostApart ? el("ul", "crew", ...working.map(w => crewLine(data, w, names.get(w), same ? "" : `takes ${takes(w)}`)))
@@ -245,7 +244,7 @@ export function viewOne(data, name) {
   const done = w.done ?? [];
   const type = demand ? "On demand" : w.on ? `Connected · ${w.on}` : "Connected";
   return [title, el("p", "detail", el("span", "worker-type", workerIcon(demand), type),
-    demand ? ` · ${demandState(w)}. Each job starts a new worker.` : ` · ${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
+    demand ? demandState(w) ? ` · ${demandState(w)}` : "" : ` · ${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
     w.queued?.length ? el("h3", "part", "Running and queued") : el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
     jobList(data, w) ?? el("p", "none", "Nothing to do"),
     done.length ? el("h3", "part", "Ran before") : null,

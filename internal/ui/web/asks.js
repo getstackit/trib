@@ -31,11 +31,11 @@ const undeployed = data => data.stages.flatMap(s => {
 
 const promotable = data => offers(data).flatMap(o => o.from.map(f => ({ kind: "ready", key: `ready ${o.stage} ${f.commit}`, promote: o.stage, commit: f.commit,
   ...f.hotfix ? { title: f.title, note: `to ${o.stage} · hotfix`, look: "hotfix", action: "Review" }
-    : { title: `${f.newer ? plural(f.newer) : "A new version"} for ${o.stage}`, note: `${short(f.commit)} · passed ${f.passed}`, look: "landed", action: "Review" } })));
+    : { title: `${f.newer ? plural(f.newer) : "A new version"} for ${o.stage}`, note: `${short(f.commit)} · ${f.note}`, look: "landed", action: "Review" } })));
 
 export function asksOf(data, pieces = piecesOf(data)) {
   const stranded = strandedFixes(data), branches = new Set(stranded.map(f => f.branch));
   const work = [...stranded, ...needs(data, pieces.filter(p => !branches.has(p.name)))].map(n => ({ kind: "work", look: n.pull ? "review" : "trouble", ...n }));
   const flaky = n => n.key === "flaky";
-  return [...brokenIn(data), ...undeployed(data), ...work.filter(n => !flaky(n)), ...promotable(data), ...work.filter(flaky)];
+  return [...brokenIn(data), ...undeployed(data), ...work.filter(n => !flaky(n)), ...promotable(data), ...work.filter(flaky).map(n => ({ ...n, look: "closed" }))];
 }

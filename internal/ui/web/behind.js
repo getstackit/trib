@@ -200,7 +200,7 @@ function onTheWay(stages) {
 export function view(data, dial, releases, now = Date.now()) {
   const d = dialsOf(data).find(o => o.key === dial), past = answer.value, later = data.stages.slice(1);
   if (!d) return [el("p", "none", "trib doesn’t measure this here.")];
-  const top = part(d.name, `Now: ${d.value}. ${rangeOf(d)}`), about = part("What this measures", d.about);
+  const top = part(d.name, rangeOf(d)), about = part("What this measures", d.about);
   const waits = past ? null : el("p", "none", answer.problem || "Loading");
   const all = { landing: () => [past && eachHour(past, now), past && withReview(past, now), ...outages(data.stages.slice(0, 1))], wait: () => past ? [everyLanding(past, now), whereItGoes(past)] : [], checks: () => past ? [beforeLanding(past, data.stages[0].name, now), afterLanding(past, now), whatEvidenceSaved(past), ...withoutEvidence(past, data.commits, now)] : [],
     first: () => [past && whatFailed(past), ...data.stages.map(flakes)], ready: () => [versions(data, releases), onTheWay(untilPeople(data.stages)), ...outages(later)] };

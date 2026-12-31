@@ -14,7 +14,7 @@ import { verdict } from "./dials.js";
 import { age, day, placeHeading, length, list, placeName, plural, short, since } from "./words.js";
 import { baseOf, hotfixesOf, runsHotfix } from "./hotfixes.js";
 import { isLive, levelOf } from "./path.js";
-import { going, refusalNews } from "./deployment.js";
+import { going, refusalNews, underWay } from "./deployment.js";
 import { asks, landing } from "./work.js";
 
 // Something is news for an hour. After that, it folds up.
@@ -154,6 +154,9 @@ export function headline(data) {
 
 const lacks = check => `${check} needs files that it doesn’t declare, so it gets all of them until its files or what to ignore in trib.yaml change.`;
 
+// deploying says that a stage only waits for its own deployment, which has a line of its own.
+export const deploying = (data, s) => s.state === "waiting" && Boolean(going(data, s) && underWay(data, s));
+
 // why says what stands in a stage's way.
 export function why(s) {
   if (s.state === "stuck") return s.error;
@@ -201,7 +204,7 @@ export function rows(data, opened = new Set()) {
   }
   if (beyond.length) rows.push({ key: "beyond", title: "", meta: beyond.map(t => `${t.name} ${t.text}`), stages: beyond });
 
-  const top = [{ key: "branch", group: data.branch, note: "" }];
+  const top = [{ key: "branch", group: data.branch.replace(/^origin\//, ""), note: "" }];
   if (gate && gate.behind > 0 && gate.state !== "passed") top.push(now(gate, commits));
   const quarantine = openQuarantine(data);
   if (quarantine) {
@@ -254,7 +257,7 @@ function tagOf(s, n, data) {
   const there = e.behind >= data.commits.length ? ` ${short(e.running)}` : "";
   // What else passed or could go there is said where people promote.
   return tag(baseOf(data, s), `${hotfix || `running${there}`}${how && `, ${how}`}`, { state: s.state, hotfix: Boolean(hotfix),
-    notes: [going(data, s), refusalNews(e), named(s)?.replace(`it is running ${short(e.running)}, which `, "it ")] });
+    notes: [going(data, s), refusalNews(e), !deploying(data, s) && named(s)?.replace(`it is running ${short(e.running)}, which `, "it ")] });
 }
 
 // quarantines moves what was quarantined to its own lane.

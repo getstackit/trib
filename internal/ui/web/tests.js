@@ -128,7 +128,7 @@ function muted(data, t) {
 
 function random(data, t) {
   const always = t.failed - t.flaky;
-  const d = more(`test ${t.check} ${t.name}`, line("summary", { sign: dot("trouble"), title: broken(t.name), by: `${often(t)} · cost ${cost(t.wasted).replace("under ", "<")}`, time: day(t.last.time) }),
+  const d = more(`test ${t.check} ${t.name}`, line("summary", { sign: dot("trouble"), title: broken(t.name), by: [often(t), t.wasted >= 60 && `cost ${cost(t.wasted)}`].filter(Boolean).join(" · "), time: day(t.last.time) }),
     el("p", "detail", `It passed on the same files each time. ${lastTime(t.last)}${always ? ` It also failed ${always === 1 ? "once" : `${always} times`} without that.` : ""}`),
     history(t), t.last.said ? el("pre", "", t.last.said) : null,
     el("p", "detail", `In ${t.check}${t.group ? `, ${t.group}` : ""}`), decide(data, t));
@@ -145,7 +145,9 @@ function inactive(t) {
 }
 
 const slower = t => line("div", { sign: dot("late"), title: broken(t.name), by: `${length(t.usually)} before · ${t.check}`, time: length(t.lately) });
-const skipped = ([t, ...rest]) => line("div", { sign: dot("closed"), title: broken(t.name), by: [t.why, [t, ...rest].map(o => o.check).join(", ")].filter(Boolean).join(" · "), loud: true });
+// reason is what a test said when it was skipped, without what Go prints around that.
+export const reason = said => (said ?? "").replace(/=== RUN\s+\S+|--- SKIP: \S+ \([\d.]+s\)|\b\S+\.go:\d+:/g, "").replace(/\s+/g, " ").trim();
+const skipped = ([t, ...rest]) => line("div", { sign: dot("closed"), title: broken(t.name), by: [reason(t.why), [t, ...rest].map(o => o.check).join(", ")].filter(Boolean).join(" · "), loud: true });
 
 // skips lists those that never run, once each with all checks that skip them.
 function skips(all) {
@@ -160,7 +162,7 @@ export function listOf(report, data) {
   const muting = report.muted ?? [], previous = report.inactive ?? [];
   const nodes = [el("h2", "", "Tests"), el("p", "detail", `${plural(report.known, "test")} in ${plural(report.checks.length, "check")}. In 14 days ${report.flaky || "none"} of ${plural(report.runs, "run")} failed at random${report.wasted ? `, which cost ${cost(report.wasted)} of worker time` : ""}.`),
     ...part("Muted", "can fail without holding up work", muting, t => muted(data, t)),
-    ...part("Fail at random", "failed, then passed on the same files", report.random, t => random(data, t)),
+    ...part("Fail at random", "", report.random, t => random(data, t)),
     ...part("Got slower", "", report.slower, slower),
     ...part("Never run", "", report.skipped.length ? [report.skipped] : [], skips).flat(),
     // Nobody has to do anything about these.
