@@ -144,6 +144,17 @@ func (t *Trib) reached(config *Config, stage Stage, head string) (stageTarget, e
 	if running == "" {
 		return waitingStage("nobody has asked it what it is running yet"), nil
 	}
+	// An environment can expose the new commit before deployment finishes,
+	// for example while a release workflow is still updating its packages.
+	if stage.Deploys() {
+		rep, err := t.repo.promotions(stage.Name)
+		if err != nil {
+			return nil, err
+		}
+		if active := rep.active(); active != nil && active.Commit == running {
+			return waitingStage("still deploying " + short(running)), nil
+		}
+	}
 	return t.eligible(config, stage, head, passes, running)
 }
 

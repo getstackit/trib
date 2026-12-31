@@ -48,7 +48,8 @@ For Evidence, compare the selected pass with the check that actually ran. The fi
 or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
 whether that decision reaches other watchers.
 
-For Deployment, compare the confidence tag and archived passes from a second clone. A change before confirmation
+For Deployment, compare the confidence tag and archived passes from a second clone. In `deploying`, the environment
+tag must advance while checks wait for the deployment to finish. A change before confirmation
 must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
 
 When extending replay in `script/internal/formal`, keep operations separate where Go allows an interruption. Reject a
@@ -71,7 +72,8 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
   Validity depends on the latest observed log.
 - **Deployment** has 3/3/4 commits and 1/2/2 verifiers. A later repair cannot qualify a skipped commit for
-  rollback. Progress needs stable staging on the latest passing commit. Environment observations can age before publication.
+  rollback. Progress needs deployments to end and staging to stay on the latest passing commit.
+  Environment observations can age before publication.
 - **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
   once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
 - **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
