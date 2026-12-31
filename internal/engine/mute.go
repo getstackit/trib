@@ -327,63 +327,35 @@ func (t *Trib) changeMutes(ctx context.Context, target string, change func(all [
 	if isHotfixBranch(target) {
 		return errors.New("hotfixes go by the mutes of the branch that they are off")
 	}
-	for try := 1; ; try++ {
-		ref, shared, err := t.sync(ctx, target)
-		if err != nil {
-			return err
-		}
-		if !shared {
-			return fmt.Errorf("muting needs a remote named %s", remoteName)
-		}
-		w, err := t.repo.readWorker(target)
-		if err != nil {
-			return err
-		}
+	name := protocol.MuteBranch(target)
+	return t.changeSetting(ctx, target, "muting", name, muteTrailer, func(w Worker) (*branchChange, error) {
 		if !slices.Contains(w.Capabilities, muting) {
-			return fmt.Errorf("%w: the trib watch that lands work on %s doesn't know mutes, so failures would still count; it needs a newer version", ErrNotMuted, target)
+			return nil, fmt.Errorf("%w: the trib watch that lands work on %s doesn't know mutes, so failures would still count; it needs a newer version", ErrNotMuted, target)
 		}
-		name := protocol.MuteBranch(target)
+
 		old, err := t.repo.ref(protocol.Branches + name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var all []Mute
 		if old != "" {
 			if all, err = t.repo.readMutes(old); err != nil {
-				return fmt.Errorf("reading %s: %w", name, err)
+				return nil, fmt.Errorf("reading %s: %w", name, err)
 			}
 		}
 		var book TestBook
 		if err := t.repo.readReport(protocol.TestsOf(target), &book); err != nil {
-			return err
+			return nil, err
 		}
 		book.forget(time.Now())
 		all, title, err := change(stillMuted(all, time.Now()), book)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		slices.SortFunc(all, func(a, b Mute) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Check, b.Check)) })
-		data, err := json.Marshal(all)
-		if err != nil {
-			return err
-		}
-		head, err := t.repo.commit(ref)
-		if err != nil {
-			return err
-		}
-		id, err := t.repo.emptyCommit(ctx, head, t.by.message(title+"\n\n"+muteTrailer+": "+string(data)+"\n"))
-		if err != nil {
-			return err
-		}
-		err = t.repo.commands().Push(ctx, remoteName, git.Transaction{git.Update(git.Branch(name), old, id)})
-		if err == nil {
-			return nil
-		}
-		if try == 3 || !errors.Is(err, git.ErrStaleLease) {
-			return err
-		}
-		fmt.Fprintln(t.out, "somebody else changed that in the meantime, trying again")
-	}
+
+		return &branchChange{old, title, all}, nil
+	})
 }
 
 // tidyMutes deletes the branch of the mutes once none is left on it.
