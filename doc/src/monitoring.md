@@ -303,8 +303,8 @@ checks passed. The connection isn't encrypted, so keep it on a private network o
 other stage, and never more than five. Without it, a worker takes everything, as many as it has cores. Work that somebody waits for goes
 first, but a slow check that runs isn't stopped for it at once, so leave room. If no worker takes a stage, its checks wait.
 
-**What checks on a worker share.** The home directory, and so the caches of build tools. Each has its own checkout and `TMPDIR`. For a
-port or a database, use `TRIB_SLOT`, a number from 0 that no other check there has at the time.
+**What checks on a worker share.** The home directory, and so the caches of build tools. Each has its own checkout and `TMPDIR`. With
+`-check-user`, each [project](#one-watcher-for-all-projects) also has its own user and home. For a port or a database, use `TRIB_SLOT`, a number from 0 that no other check there has at the time.
 
 **Stopping one.** On SIGTERM it finishes what it runs, so allow time for that: on Railway, set the draining time to 600 seconds. If it
 stops at once or goes quiet for 30 seconds, another worker gets its checks. One that did that to two workers counts as failed.
@@ -455,6 +455,10 @@ The image does this for `trib-start watch` and `trib-start serve` once `TRIB_PRO
 order. What comes after `--` goes to each `trib watch`.
 
 - **Only put projects together whose people trust each other.** Their checks run on the same machines, which need the tools of all.
+- **Start workers as root with `-check-user checks`,** as the image does. Each project's checks then run as a user of their own, such as
+  `checks-one`, and can't read or change another project's files, caches or programs. Its home starts as a copy of that of `checks`, so put
+  tools and warm caches there. They still share `/tmp`, the network and local ports. trib makes the users with `useradd`. Without that, make
+  them yourself.
 - What adapters are told in `TRIB_ADAPTER_...`, such as the token that deploys, only goes to the project in `-deploys one`, or
   `TRIB_DEPLOYS`. `-share TRIB_ADAPTER_GITHUB_` gives what begins like that to all.
 - With `-people github`, people see the projects whose repositories they can push to, or can read if they are private. Install the
