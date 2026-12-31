@@ -98,3 +98,60 @@ func TestStackitProgressiveLanding(t *testing.T) {
 		t.Fatalf("landed files = %q", got)
 	}
 }
+
+func TestHealQueuedStack(t *testing.T) {
+	if _, err := exec.LookPath("stackit"); err != nil {
+		t.Skip("needs Stackit")
+	}
+	buildAdapter(t, "trib-stacks-stackit", "trib-stacks-stackit")
+	a, b := stackedOn(t, "stackit")
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "stackit", append(args, "--no-interactive")...)
+		cmd.Dir = a.repo.Dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("stackit %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "--trunk", "main")
+	run("create", "parent")
+	a.write("broken", "")
+	a.git("commit", "-qm", "broken parent")
+	a.handOver()
+	b.mustTick()
+	for _, name := range []string{"middle", "top"} {
+		run("create", name)
+		a.write(name, "")
+		a.git("commit", "-qm", "add "+name)
+		a.handOver()
+	}
+	a.git("push", "-q", "origin", "+refs/stackit/metadata/*:refs/stackit/metadata/*")
+	b.mustTick()
+	a.git("switch", "-q", "parent")
+	a.git("rm", "-q", "broken")
+	a.write("fixed", "")
+	a.git("commit", "-q", "--amend", "-m", "fix parent")
+	old := a.git("rev-parse", "top")
+	before := a.atRemote("refs/heads/parent")
+	if err := a.HealStack(t.Context(), "main", "top", true); err != nil {
+		t.Fatal(err)
+	}
+	if old != a.git("rev-parse", "top") || before != a.atRemote("refs/heads/parent") {
+		t.Fatal("preview moved branches")
+	}
+	if err := a.HealStack(t.Context(), "main", "top", false); err != nil {
+		t.Fatal(err)
+	}
+	if now := a.git("rev-parse", "top"); now == old || now != a.atRemote("refs/heads/top") || a.git("rev-parse", "top^^") != a.git("rev-parse", "parent") {
+		t.Fatal("wrong stack")
+	}
+	const metadata = "refs/stackit/metadata/top"
+	if a.atRemote(metadata) != a.git("rev-parse", metadata) {
+		t.Fatal("published metadata no longer matches")
+	}
+	b.mustTick()
+	a.wantLanded("parent middle top")
+	if got := a.git("ls-tree", "--name-only", a.remoteMain()); got != "fixed\nmiddle\ntop\ntrib.yaml" {
+		t.Fatalf("landed files: %s", got)
+	}
+}
