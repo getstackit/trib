@@ -44,7 +44,7 @@
 </header>
 <p id="problem" hidden></p>
 <main>
-  <section id="state" aria-live="polite"></section>
+  <section id="state" aria-live="polite"><p id="reading">Reading the project. This takes longer the first time.</p></section>
   <section id="dials" aria-label="How work goes through"></section>
   <section id="away" aria-label="While you were away"></section>
   <div id="tracking" aria-live="polite"></div>
@@ -84,6 +84,7 @@
           <option value="session" data-name="Session">By session</option>
           <option value="folder" data-name="Folder">By folder</option>
         </select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
+        <div id="lane-names" role="group" aria-label="Names of the lanes"></div>
         <div id="heads" role="group" aria-label="Lanes"></div>
       </div>
       <svg id="dots" aria-hidden="true"></svg>

@@ -51,7 +51,7 @@ export function riverControls(layout, mobile, show) {
   $("flow").addEventListener("pointermove", e => { cursor = ""; tip(under(e)); });
   $("flow").addEventListener("pointerleave", () => { if (!cursor) tip(); });
   // A lane leads to its group in the list. Picking the same again lets go of it.
-  $("heads").addEventListener("click", e => {
+  for (const place of [$("heads"), $("lane-names")]) place.addEventListener("click", e => {
     const head = e.target.closest("[data-lane]"), key = head?.dataset.lane;
     if (!head) return;
     show(mobile.matches ? "groups" : "events", null, { lane: key });

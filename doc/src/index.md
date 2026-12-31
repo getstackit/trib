@@ -91,7 +91,7 @@ $ trib explain -only stock-api
 
 ## You see what needs you
 
-What your agents have in progress, queued, landing and live is on one page. The **Inbox** starts with the review that holds up the most work.
+What your agents have in progress, queued, landing and live is on one page. The **Inbox** has what is broken, the reviews that hold up the most work, and what is ready to promote.
 
 [![The TRIB dashboard: work flows down a river from in progress to production. The inbox asks for a review that two more changes wait for.](assets/demos/dashboard.png)](assets/demos/dashboard.png)
 

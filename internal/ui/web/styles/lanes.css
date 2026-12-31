@@ -5,6 +5,14 @@
 #lanes.grouped { display: grid; grid-template-columns: auto 1fr; grid-template-rows: repeat(2, var(--press-height)); row-gap: 0; min-height: 5.25rem; }
 #lanes.grouped #key { justify-self: start; }
 #lanes.grouped .pick { grid-area: 2 / 1 / 3 / -1; justify-self: start; margin-left: -.5rem; }
+/* On a phone lanes are too narrow for names and no list is beside them, so the names are above the numbers. */
+#lane-names { display: none; }
+@media (max-width: 899px) {
+  #lane-names:not(:empty) { display: block; grid-area: 2 / 1 / 3 / -1; min-width: 0; }
+  #lane-names .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lanes.grouped:has(#lane-names:not(:empty)) { grid-template-rows: var(--press-height) auto var(--press-height); }
+  #lanes.grouped:has(#lane-names:not(:empty)) .pick { grid-row: 3 / 4; }
+}
 #symbols { padding: var(--around); }
 #symbols h3 { font-weight: 600; }
 #symbols > * + * { margin-top: var(--beside); }

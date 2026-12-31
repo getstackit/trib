@@ -7,9 +7,11 @@ const key = [
 ];
 
 export const phone = [
-  ["Group by session", sessions, () => !sheet() && $("heads").children.length > 2],
+  ["Group by session", sessions, () => !sheet() && $("heads").children.length > 2 && $("lane-names").children.length === $("heads").children.length],
   ...key,
   ["a lane", "#heads .lane", () => sheet() && Boolean($("list").querySelector(".group-of[open]"))],
+  ["Close", "#close", () => !sheet()],
+  ["the name of another lane", "#lane-names :nth-child(2)", () => sheet() && $("list").querySelectorAll(".group-of[open]").length === 1],
   ["Close", "#close", () => !sheet()],
 ];
 

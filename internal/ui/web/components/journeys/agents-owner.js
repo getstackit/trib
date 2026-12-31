@@ -4,6 +4,6 @@ export default {
     { type: "01a2b3c4-lee", sees: ["Read stock from the new API", "test failed"] },
     { press: "Close" },
     { choose: ["by", "session"], sees: ["By session"] },
-    { press: "3", sees: ["Read stock from the new API", "codex …000f7e · 1 handed back · 1 landed"] },
+    { press: "Read stock from the new API", sees: ["Read stock from the new API", "codex …000f7e · 1 handed back · 1 landed"] },
   ],
 };
