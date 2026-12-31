@@ -239,6 +239,15 @@ func TestRestartImmediatelyAfterSecondQuarantine(t *testing.T) {
 		t.Fatalf("before restart: %v", want)
 	}
 
+	next := restartQuarantine(t, b)
+	if q := next.report.Quarantine; !q.open() || !slices.Equal(q.undecided(), want) {
+		t.Fatalf("restored %+v, want all four suspects %v", q, want)
+	}
+}
+
+func restartQuarantine(t *testing.T, b *fixture) *lander {
+	t.Helper()
+	ctx := t.Context()
 	next := &lander{Trib: newTrib(b.repo, b.backend, b.out), branch: "main"}
 	ref, _, err := next.sync(ctx, "main")
 	if err != nil {
@@ -252,9 +261,7 @@ func TestRestartImmediatelyAfterSecondQuarantine(t *testing.T) {
 	if err := next.resume(ref); err != nil {
 		t.Fatal(err)
 	}
-	if q := next.report.Quarantine; !q.open() || !slices.Equal(q.undecided(), want) {
-		t.Fatalf("restored %+v, want all four suspects %v", q, want)
-	}
+	return next
 }
 
 func TestMainBreaksAgainBeforeTheQuarantineIsOver(t *testing.T) {

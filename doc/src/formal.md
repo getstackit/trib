@@ -25,6 +25,16 @@ the bug back. For example, after a second quarantine, losing the queue report us
 from the first. Compare `TestRestartImmediatelyAfterSecondQuarantine` with the `late` fault in `Quarantine.tla`
 and the [fix](https://github.com/getstackit/trib/commit/5762f069a).
 
+### Replaying a counterexample in Go
+
+Run `script/formal Quarantine --examples` and look for the Go command after the violation. For example, `lease`
+inserts a push between preparing a restoration and publishing it. Check that the competing commit remains on main.
+The fixture gets the order of operations from TLC and the expected commits from its own Git history.
+
+When extending replay in `script/formal`, keep operations separate where Go allows an interruption. Reject a
+schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,
+fast bounds and mutations in the inputs to `formal-conformance`.
+
 ## Choosing a model
 
 TLC explores the reachable states within the bounds below. A replay checks only the observed schedules.
