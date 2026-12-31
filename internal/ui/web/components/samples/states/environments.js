@@ -17,7 +17,7 @@ export default {
     needs ??= [
       { name: "A landed change", state: passed ? "passed" : "waiting", reason: passed ? `Production landed a change while it ran ${build}.` : `Production has to land a change while it runs ${build}. Any change will do, but somebody has to land one.` },
       { name: "A full check", ...passed ? { state: "passed", reason: `Production ran it in fast on ${build}.` }
-        : { state: "running", started: ago(1100), reason: "Production is running every check again, without earlier results: 5 of 14 done, now test-3. You needn’t do anything." } }];
+        : { state: "running", started: ago(1100), reason: "Production is running every check again, without earlier results: 5 of 14 done, now test-3. You needn’t do anything, but work that lands can make it start over, for up to an hour." } }];
     const reason = passed ? "done" : `waiting for a change to land on ${build}`;
     Object.assign(production.environment, { ready: at(0), requires: [name], hooks: [{ name, state, reason, needs }], refused: passed ? "" : `${name} ${state} — ${reason}` });
   }),

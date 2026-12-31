@@ -92,7 +92,7 @@ func (p releaseProof) answer(candidate string) adapter.PromotionAnswer {
 	case p.verified != "":
 	case p.running != nil:
 		check.State, check.Started = adapter.NeedRunning, &p.running.Started
-		check.Reason = fmt.Sprintf("Production is running every check again, without earlier results: %d of %d done, now %s. You needn’t do anything.",
+		check.Reason = fmt.Sprintf("Production is running every check again, without earlier results: %d of %d done, now %s. You needn’t do anything, but work that lands can make it start over, for up to an hour.",
 			p.running.Done, p.running.Of, p.running.Check)
 	default:
 		check.State = adapter.NeedWaiting
