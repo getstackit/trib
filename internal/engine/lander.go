@@ -755,7 +755,8 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	head, p, a := batch.head, batch.verification, batch.result
 	tip := p.target
 	l.recoverChecks(a, p.checks)
-	if a.work[0].reverts == "" {
+	reverting := a.work[0].reverts != ""
+	if !reverting {
 		l.reuseGroupPasses(p.checks)
 	}
 	if slices.ContainsFunc(p.checks, func(c plannedCheck) bool { return c.evidence == "" }) {
@@ -767,15 +768,15 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 	note := l.noteChecks(a.run, a.work, p)
 	checks, stopLooking := l.giveWay(ctx, head, a.work)
 	stop := func() string { return head }
-	if a.work[0].reverts == "" && l.hotfix == "" {
+	if !reverting && l.hotfix == "" {
 		stop = l.overtake(ctx, head, tip, p.checks)
 	}
 	began := time.Now()
 	run := l.runLanding
-	if len(a.work) > 1 && a.run.From == "" && !l.clean && l.hotfix == "" {
+	if len(a.work) > 1 && a.run.From == "" && l.canReuseBatch() {
 		run = checkRun{Trib: l.Trib, grace: l.grace, retryTimeouts: true}.execute
 	}
-	if a.work[0].reverts != "" {
+	if reverting {
 		run = l.runChecks // it can land if others fail, so all of them have to finish
 	}
 	trailers, err := run(checks, tip, p.checks, note)
@@ -789,12 +790,12 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 		return nil, nil
 	}
 	var f *failure
-	if errors.As(err, &f) && f.untold != nil && a.work[0].reverts != "" {
+	if errors.As(err, &f) && f.untold != nil && reverting {
 		return nil, f.untold // the check that it is for may be among those
 	}
 	// A revert has already got its own check to pass. If others were failing before
 	// it, they have their own culprits.
-	if errors.As(err, &f) && (a.work[0].reverts == "" || !l.knownBroken(head, f.checks)) {
+	if errors.As(err, &f) && (!reverting || !l.knownBroken(head, f.checks)) {
 		if l.quarantines && head != l.retry.commit && head != p.tagged && slices.ContainsFunc(f.checks, func(c plannedCheck) bool { return !l.passes(head, c) }) {
 			// It may be the branch that is broken. Verifying it comes next, and if it
 			// fails, the work can land without what broke it.
@@ -845,7 +846,7 @@ func (l *lander) prepareLanding(ctx context.Context, batch *landingPlan) (*prepa
 					last = l.lastTry(tip, p.checks, f)
 				}
 				failure.probe, err = l.suspectEnvironment(ctx, head, f.checks, a.before, last)
-				if probe := failure.probe; probe != nil && a.work[0].reverts != "" {
+				if probe := failure.probe; probe != nil && reverting {
 					// Nothing is worth checking before the branch is mended.
 					<-probe.done
 					err = probe.err

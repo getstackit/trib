@@ -179,7 +179,7 @@ func (rep *QueueReport) inLine(u *unlanded, requests []Request) (ordered []Reque
 		}
 	}
 	rank := func(q Request) int {
-		if len(q.mends) > 0 {
+		if q.bringsHotfix() {
 			return 0
 		}
 		if _, ok := first[q.Branch]; ok {
@@ -232,7 +232,7 @@ func (l *lander) line(u *unlanded, requests []Request) []Request {
 
 // makesWay holds work that conflicts with what goes first.
 func (l *lander) makesWay(u *unlanded, head string, q Request) (*Verdict, error) {
-	if _, ok := l.first[q.Branch]; ok || len(q.mends) > 0 {
+	if _, ok := l.first[q.Branch]; ok || q.bringsHotfix() {
 		return nil, nil
 	}
 	for _, branch := range slices.Sorted(maps.Keys(l.report.First)) {
@@ -298,7 +298,7 @@ func (r Repo) clash(head, one, other string) ([]string, error) {
 // failures would only hold it up.
 func (l *lander) choose(head string, waiting []Request) []Request {
 	var lead []Request
-	if len(waiting) > 0 && !waiting[0].special() {
+	if len(waiting) > 0 && waiting[0].ordinary() {
 		for _, q := range waiting {
 			if _, ok := l.first[q.Branch]; ok {
 				lead = append(lead, q)
@@ -328,17 +328,12 @@ func (r *QueueReport) firstWithout(work []Request) map[string]First {
 	return left
 }
 
-// special says whether trib made this work itself, or it brings a hotfix to the branch.
-func (q Request) special() bool {
-	return q.reverts != "" || len(q.restores) > 0 || len(q.mends) > 0
-}
-
 // giveWay returns a context for the checks of some work. It ends early if somebody puts
 // other work first that conflicts with this, since landing this would only make that harder
 // to land. The returned function stops looking, and says for which branch it ended.
 func (l *lander) giveWay(ctx context.Context, head string, work []Request) (checks context.Context, stop func() string) {
 	checks, cancel := context.WithCancel(ctx)
-	if l.hotfix != "" || slices.ContainsFunc(work, Request.special) {
+	if l.hotfix != "" || slices.ContainsFunc(work, func(q Request) bool { return !q.ordinary() }) {
 		return checks, func() string { cancel(); return "" }
 	}
 	known := map[RequestID]bool{} // the others were there when this was chosen

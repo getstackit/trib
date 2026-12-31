@@ -39,7 +39,7 @@ func (g *groups) configurePrediction(head string) {
 		return
 	}
 	config, err := g.repo.config(head)
-	enabled := err == nil && config.PredictChecks && !g.clean && g.hotfix == ""
+	enabled := err == nil && config.PredictChecks && g.canReuseBatch()
 	if err == nil {
 		g.predictionHead = head
 	}

@@ -88,7 +88,7 @@ func (p *QueuePause) any() bool     { return p.landing() || p.refuses() }
 // closedTo holds work that was handed over although nobody should, which takes an older trib
 // or bad timing. It goes on by itself later. A hotfix that main lacks isn't new work.
 func (p *QueuePause) closedTo(q Request) *Verdict {
-	if !p.refuses() || q.special() || !q.Time.After(p.New.Time) {
+	if !p.refuses() || !q.ordinary() || !q.Time.After(p.New.Time) {
 		return nil
 	}
 	return &Verdict{Why: p.NewText() + ". This came after that, so it waits until trib resume", Reason: ReasonPaused}
