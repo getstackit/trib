@@ -35,6 +35,39 @@ func TestOpenPullsReadsEveryPage(t *testing.T) {
 	}
 }
 
+func TestListsRequireAnArrayOnEveryPage(t *testing.T) {
+	for _, invalid := range []string{"", "null", "{}"} {
+		t.Run(fmt.Sprintf("body %q", invalid), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("page") == "1" {
+					fmt.Fprint(w, "["+strings.Repeat("{},", perPage-1)+"{}]")
+					return
+				}
+				fmt.Fprint(w, invalid)
+			}))
+			defer srv.Close()
+			if pulls, err := (Repo{API: srv.URL}).OpenPulls(t.Context()); err == nil {
+				t.Fatalf("incomplete open pull list accepted with %d entries", len(pulls))
+			}
+		})
+	}
+}
+
+func TestMutationMayHaveNoResponseBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	repo := Repo{API: srv.URL}
+	if err := repo.Send(t.Context(), http.MethodDelete, "/resource", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	var answer struct{ ID int }
+	if err := repo.Send(t.Context(), http.MethodPost, "/resource", nil, &answer); err == nil {
+		t.Fatal("accepted a missing JSON answer")
+	}
+}
+
 func TestFindingTheRepository(t *testing.T) {
 	for remote, want := range map[string]string{
 		"https://github.com/o/r.git":           "https://api.github.com/repos/o/r",
