@@ -47,7 +47,7 @@ test("find a person's work by tool and partial session ID", () => {
 
 const { landing, piecesOf, stretches } = await import("../web/work.js");
 const { states } = await import("../web/components/samples.js");
-const { placeHeading } = await import("../web/words.js");
+const { clock, placeHeading } = await import("../web/words.js");
 
 // titles lists the work that is drawn, and folded the lines that open the rest of a stack.
 const all = (node, wanted) => !(node instanceof Node) ? [] : wanted(node) ? [node] : node.children.flatMap(c => all(c, wanted));
@@ -73,6 +73,25 @@ test("a stretch lists exactly the work that it counts, once", () => {
 
 const section = (data, key) => listStretch(data, stretches(data, piecesOf(data)).find(s => s.key === key), piecesOf(data), "").filter(Boolean);
 const find = (nodes, name) => nodes.flatMap(n => all(n, c => c.className?.split(" ").includes(name)));
+
+test("a repair has its own owner while the claim lasts", () => {
+  const until = new Date(Date.now() + 600000).toISOString(), since = new Date(Date.now() - 14400000).toISOString();
+  const returned = repair => {
+    const data = { ...spread, queue: { ...spread.queue, requests: [work("topic", "returned", { since, why: "test failed", repair })] } };
+    const [p] = piecesOf(data), [row] = find(section(data, "back"), "piece");
+    return [row.firstElementChild.textContent, p.forgotten, matcher("codex/42")(p)];
+  };
+  const active = { request: "a", owner: "codex/42", until, available: false };
+  const [summary, forgotten, found] = returned(active);
+  assert.ok(summary.includes(`ann · test failed · repair reserved for codex/42 until ${clock(until)}`));
+  assert.deepEqual([forgotten, found], [false, true]);
+  const [expired, ...rest] = returned({ ...active, until: since, available: true });
+  assert.match(expired, /claim expired, available to fix/);
+  assert.deepEqual(rest, [true, false]);
+  assert.match(returned({ request: "a", available: true })[0], /available to fix/);
+  assert.ok(!/available|repair/.test(returned()[0]));
+  assert.equal(returned()[1], true);
+});
 
 test("closed pull requests stay reachable when there is no work in progress", () => {
   const nodes = section(states.closedOnly(), "drafts");
