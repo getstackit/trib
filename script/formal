@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def tools():
             "-cp", str(jar.resolve()), "tlc2.TLC", "-workers", "1", "-fp", "0", "-seed", "1"]
 
 
-def run(tlc, model, stage, case, dump=False):
+def run(tlc, model, stage, case, quiet=False):
     config = (ROOT / f"{model}.cfg").read_text()
     config += (ROOT / f"{model}.{stage}").read_text()
     fault, expected = case
@@ -55,11 +56,9 @@ def run(tlc, model, stage, case, dump=False):
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(ROOT / f"{model}.tla", tmp)
         Path(tmp, f"{model}.cfg").write_text(config)
-        if dump:
+        if model == "Disproof" and stage == "fast":
             tlc = [*tlc, "-dumpTrace", "json", "error.json"]
-        check(tlc, tmp, model, expected, quiet=dump)
-        if dump:
-            return json.loads(Path(tmp, "error.json").read_text())
+        return check(tlc, tmp, model, expected, quiet=quiet)
 
 
 def check(tlc, tmp, model, expected=None, quiet=False):
@@ -78,8 +77,20 @@ def check(tlc, tmp, model, expected=None, quiet=False):
             if "distinct states found" in line and not line.startswith("Progress"):
                 print(line)
     print(f"{time.monotonic() - start:.2f}s", flush=True)
+    schedule = None
+    trace = Path(tmp, "error.json")
+    if model == "Disproof" and result.returncode == 12 and trace.exists():
+        for invariant, fault in (("Recorded", "snapshot"), ("Refreshed", "cache"), ("Survives", "progress")):
+            if f"Invariant {invariant} is violated." in out:
+                try:
+                    schedule = disproof_case(json.loads(trace.read_text()), invariant, fault)
+                except ValueError as error:
+                    sys.exit(f"Cannot replay Disproof in Go: {error}")
+                if not quiet or not ok:
+                    replay_command([schedule])
     if not ok:
         sys.exit(f"{model} failed" + (f", expected a violation of {expected}" if expected else ""))
+    return schedule
 
 
 def corruptions(trace):
@@ -132,39 +143,43 @@ def check_reuse(tlc, tmp, traces, requests):
         check(tlc, tmp, "Reuse", "Allowed")
 
 
-def disproof_cases(tlc):
+def disproof_case(result, invariant, fault):
     """Project TLC's action graph onto the two-clone fixture."""
-    cases = []
-    for line in (ROOT / "Disproof.mutations").read_text().splitlines():
-        fault, invariant = line.split()
-        result = run(tlc, "Disproof", "fast", (fault, invariant), dump=True)
-        edges = sorted(result["counterexample"]["action"], key=lambda edge: edge[0][0])
-        actions = []
-        failure = 0
-        # flush and openStage each contain two model steps. Never silently
-        # reorder a counterexample that intervenes between them.
-        pairs = {"Stage": "Publish", "Prepare": "Retire", "Restart": "ReadProgress"}
-        for i, (before, action, after) in enumerate(edges, 1):
-            if before[0] != i or after[0] != i + 1:
-                sys.exit(f"{fault}: expected a linear Disproof trace")
-            name = action["name"]
-            if actions and actions[-1] in pairs:
-                if pairs[actions[-1]] != name:
-                    sys.exit(f"{fault}: cannot replay {name} after {actions[-1]}")
-                actions[-1] += "/" + name
-            else:
-                actions.append(name)
-            if name == "Fail":
-                failure = action["context"]["k"]
-        state = edges[-1][2][1]
-        # Compare with obligations at the modeled read, independently
-        # of the corrupted snapshot, cache or restart decision.
-        needed = {"Recorded": state["needed"], "Refreshed": state["old"].get("due"),
-                  "Survives": state["reader"].get("due")}[invariant]
-        if not needed or not set(needed) <= {1, 2}:
-            sys.exit(f"{fault}: expected outstanding Disproof.fast keys")
-        cases.append(dict(Fault=fault, Actions=actions, Failure=failure, Needed=sorted(needed)))
-    return json.dumps(cases, separators=(",", ":"))
+    edges = sorted(result["counterexample"]["action"], key=lambda edge: edge[0][0])
+    actions = []
+    failure = 0
+    # flush and openStage each contain two model steps. Never silently
+    # reorder a counterexample that intervenes between them.
+    pairs = {"Stage": "Publish", "Prepare": "Retire", "Restart": "ReadProgress"}
+    for i, (before, action, after) in enumerate(edges, 1):
+        if before[0] != i or after[0] != i + 1:
+            raise ValueError(f"{fault}: expected a linear Disproof trace")
+        name = action["name"]
+        if actions and actions[-1] in pairs:
+            if pairs[actions[-1]] != name:
+                raise ValueError(f"{fault}: cannot replay {name} after {actions[-1]}")
+            actions[-1] += "/" + name
+        else:
+            actions.append(name)
+        if name == "Fail":
+            failure = action["context"]["k"]
+    if not actions or actions[-1] in pairs or "Retry" in actions:
+        raise ValueError("incomplete publication or retry inside a Go operation")
+    state = edges[-1][2][1]
+    # Compare with obligations at the modeled read, independently
+    # of the corrupted snapshot, cache or restart decision.
+    needed = {"Recorded": state["needed"], "Refreshed": state["old"].get("due"),
+              "Survives": state["reader"].get("due")}[invariant]
+    if not needed or not set(needed) <= {1, 2}:
+        raise ValueError(f"{fault}: expected outstanding Disproof.fast keys")
+    return dict(Fault=fault, Actions=actions, Failure=failure, Needed=sorted(needed))
+
+
+def replay_command(cases):
+    data = json.dumps(cases, separators=(",", ":"))
+    print("go test ./internal/engine -count=1 -run '^TestDisproofCounterexamples$' "
+          f"-sim.disproof {shlex.quote(data)}", flush=True)
+    return data
 
 
 def simulator(tlc, path=None, seed=None, nightly=False):
@@ -178,10 +193,11 @@ def simulator(tlc, path=None, seed=None, nightly=False):
             flags.append("-sim.traceNightly")
     if not seed:
         tests.append("DisproofCounterexamples")
-        cases = disproof_cases(tlc)
-        print(f"go test ./internal/engine -count=1 -run '^TestDisproofCounterexamples$' "
-              f"-sim.disproof '{cases}'", flush=True)
-        flags += ["-sim.disproof", cases]
+        cases = [run(tlc, "Disproof", "fast", line.split(), quiet=True)
+                 for line in (ROOT / "Disproof.mutations").read_text().splitlines()]
+        if not cases or not all(cases):
+            sys.exit("Missing Disproof counterexample")
+        flags += ["-sim.disproof", replay_command(cases)]
     cmd = ["script/with-engine", "tests", "go", "test", "-vet=off", "./internal/engine",
            "-count=1", "-run", "^Test(" + "|".join(tests) + ")$", *flags]
     subprocess.run(cmd, cwd=ROOT.parent, check=True)
