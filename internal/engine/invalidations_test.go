@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -79,6 +80,54 @@ func TestDisproofOutlivesProgress(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDisproofOutlivesWatcherSilence(t *testing.T) {
+	a, b := twoMachines(t)
+	onFakeClock(t, func(t *testing.T) {
+		ctx := t.Context()
+		open := func(f *fixture) *Trib {
+			t.Helper()
+			w := newTrib(f.repo, f.backend, f.out)
+			if _, _, err := w.sync(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			w.events = newRecorder(w.repo, "main")
+			w.events.log.writer = newWriter()
+			w.live = &reporter{events: w.events}
+			if err := w.openStage(ctx, "fast", true); err != nil {
+				t.Fatal(err)
+			}
+			return w
+		}
+		flush := func(w *Trib) {
+			t.Helper()
+			if err := w.events.flush(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		old := open(a)
+		old.live.cleaned(CleanCheck{}, Timing{}, nil, []Disproof{{Key: "first", Time: time.Now()}, {Key: "again", Time: time.Now()}})
+		flush(old)
+		time.Sleep(time.Second)
+		next := open(b)
+		next.live.cleaned(CleanCheck{}, Timing{}, nil, []Disproof{{Key: "second", Time: time.Now()}, {Key: "again", Time: time.Now()}})
+		flush(next)
+
+		// Both recoveries were for the original failures. They share one publication.
+		old.live.trust(plannedCheck{key: "again"})
+		old.live.trust(plannedCheck{key: "first"})
+		time.Sleep(quietAfter + time.Second)
+		flush(old)
+		restarted := open(b)
+		if restarted.disproved("fast", "first") || !restarted.disproved("fast", "again") {
+			t.Fatal("must retire the first disproof and preserve the repeated failure")
+		}
+		if !restarted.disproved("fast", "second") {
+			t.Fatal("retiring the first disproof erased the second")
+		}
+	}, a, b)
 }
 
 func TestUnreadableInvalidationsRequireFreshEvidence(t *testing.T) {
