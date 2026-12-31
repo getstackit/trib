@@ -83,6 +83,12 @@ type Options struct {
 	// Watching is for a host that runs a trib watch for each project and has no page, or nil. The
 	// projects are those that it starts with, and work lands there if Flags say so.
 	Watching *Watching
+	// Shared is how the names of the adapters' variables begin that all projects get, such as
+	// those of the forge that has them all. The rest, such as a token that can deploy, are only
+	// for the watcher that Deploys names, and for none if it is empty. Use the exact
+	// repository address on a host whose projects can change, a project name with -watch.
+	Shared  string
+	Deploys string
 	// Workers is a separate, private listener for workers on a host with a dashboard.
 	// With -watch, workers use the main listener instead.
 	Workers      string
@@ -100,11 +106,6 @@ type Watching struct {
 	StatusPage string
 	// PagePassword opens that page.
 	PagePassword string
-	// Shared is how the names of the adapters' variables begin that all projects get, such as
-	// those of the forge that has them all. The rest, such as a token that can deploy, are only
-	// for the project that Deploys names, and for none if it is empty.
-	Shared  string
-	Deploys string
 	// Scale is how many workers there may be for all projects together, and ScaleWith the
 	// adapter that starts and stops them, or empty.
 	Scale     engine.Scale
@@ -328,10 +329,14 @@ func (h *Host) Run(ctx context.Context) {
 }
 
 // environment is what the programs get: what this one has, but not its own passwords.
-func (h *Host) environment(p Project, l *login) []string {
+func (h *Host) environment(p Project, l *login, watch bool) []string {
 	env := slices.DeleteFunc(withoutPasswords(), func(kv string) bool { return strings.HasPrefix(kv, adapter.LoginPrefix) })
-	if h.Watching != nil && p.Name != h.Watching.Deploys {
-		env = slices.DeleteFunc(env, h.Watching.toDeploy)
+	withhold := h.Watching != nil && p.Name != h.Deploys
+	if h.scoped() {
+		withhold = !watch || h.Deploys == "" || p.URL != h.Deploys
+	}
+	if withhold {
+		env = slices.DeleteFunc(env, h.toDeploy)
 	}
 	if l != nil {
 		env = append(env, l.env...)
@@ -347,6 +352,12 @@ func (h *Host) environment(p Project, l *login) []string {
 	return append(env, "TRIB_WORK_PASSWORD="+h.WorkPassword(p.Name))
 }
 
+// scoped keeps the old environment of a dashboard host unless it asks to
+// separate credentials. A project name can be reused for another repository.
+func (h *Host) scoped() bool {
+	return !h.fixed() && (h.Shared != "" || h.Deploys != "")
+}
+
 // isFirst says whether a project is the one that addresses without a name lead to.
 func (h *Host) isFirst(name string) bool {
 	all := h.Projects()
@@ -355,17 +366,17 @@ func (h *Host) isFirst(name string) bool {
 
 // toDeploy is for what adapters are told, such as a token that can deploy: what one project
 // deploys is no business of the others.
-func (w *Watching) toDeploy(kv string) bool {
-	return strings.HasPrefix(kv, adapter.PrivatePrefix) && (w.Shared == "" || !strings.HasPrefix(kv, w.Shared))
+func (h *Host) toDeploy(kv string) bool {
+	return strings.HasPrefix(kv, adapter.PrivatePrefix) && (h.Shared == "" || !strings.HasPrefix(kv, h.Shared))
 }
 
 // Withheld names the variables that no project gets, because Deploys names none.
-func (w *Watching) Withheld() (names []string) {
-	if w.Deploys != "" {
+func (h *Host) Withheld() (names []string) {
+	if h.Deploys != "" {
 		return nil
 	}
 	for _, kv := range os.Environ() {
-		if name, value, _ := strings.Cut(kv, "="); value != "" && w.toDeploy(kv) && !strings.HasPrefix(name, adapter.LoginPrefix) {
+		if name, value, _ := strings.Cut(kv, "="); value != "" && h.toDeploy(kv) && !strings.HasPrefix(name, adapter.LoginPrefix) {
 			names = append(names, name)
 		}
 	}
@@ -382,7 +393,7 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 		}
 		// It may have come without this connection.
 		cmd := exec.CommandContext(ctx, "git", "config", "--replace-all", "credential.helper", l.helper())
-		cmd.Dir = dir
+		cmd.Dir, cmd.Env = dir, h.environment(p, l, false)
 		return cmd.Run()
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
@@ -399,7 +410,7 @@ func (h *Host) get(ctx context.Context, p Project, l *login) error {
 		args = append(args, "--config", "credential.helper="+l.helper())
 	}
 	cmd := exec.CommandContext(ctx, "git", append(args, "--", p.URL, part)...)
-	cmd.Env = h.environment(p, l)
+	cmd.Env = h.environment(p, l, false)
 	if said, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("couldn't clone %s: %s", p.URL, firstOf(strings.TrimSpace(string(said)), err.Error()))
 	}

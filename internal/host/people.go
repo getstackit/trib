@@ -69,5 +69,5 @@ func (h *Host) askPeople(ctx context.Context, project string, question any, answ
 			return errors.New("it isn't cloned yet")
 		}
 	}
-	return askAdapter(ctx, h.People, dir, question, answer)
+	return h.askAdapter(ctx, h.People, dir, question, answer)
 }

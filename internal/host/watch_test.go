@@ -112,8 +112,7 @@ func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 	t.Setenv("TRIB_ADAPTER_LOGIN_KEY", "logs in")
 	t.Setenv("TRIB_WORK_PASSWORD", forWorkers)
 	for _, deploys := range []string{"one", "two", ""} {
-		w := &host.Watching{Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys}
-		h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: w, PoolPassword: forWorkers})
+		h, err := host.Open(host.Options{Dir: t.TempDir(), Out: new(output), Watching: &host.Watching{}, PoolPassword: forWorkers, Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +131,7 @@ func TestOnlyTheNamedProjectCanDeploy(t *testing.T) {
 				t.Errorf("%s has the wrong secrets", name)
 			}
 		}
-		withheld := slices.DeleteFunc(w.Withheld(), func(name string) bool {
+		withheld := slices.DeleteFunc(h.Withheld(), func(name string) bool {
 			return name != "TRIB_ADAPTER_RAILWAY_TOKEN" && !strings.Contains(name, "LOGIN") && name != "TRIB_ADAPTER_RAILWAY_SERVICES"
 		})
 		if got := strings.Join(withheld, " "); deploys == "" && got != "TRIB_ADAPTER_RAILWAY_TOKEN" || deploys != "" && got != "" {
@@ -194,5 +193,26 @@ func TestPrivateWorkersOnDashboardHost(t *testing.T) {
 	}
 	if _, said := ask(t, "GET", list, forWorkers, ""); strings.TrimSpace(said) != `["two"]` {
 		t.Error(said)
+	}
+}
+
+func TestDashboardDeploymentFollowsRepository(t *testing.T) {
+	const url = "https://example.invalid/one/shop.git"
+	t.Setenv("TRIB_ADAPTER_RAILWAY_TOKEN_STAGING", "deploys")
+	t.Setenv("TRIB_ADAPTER_GITHUB_HOST", "forge")
+	for _, deploys := range []string{"", url} {
+		h, err := host.Open(host.Options{Dir: t.TempDir(), Shared: "TRIB_ADAPTER_GITHUB_", Deploys: deploys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, address := range []string{url, "https://example.invalid/two/shop.git"} {
+			for _, watch := range []bool{true, false} {
+				env := h.ProjectEnvironment(host.Project{Name: "shop", URL: address}, watch)
+				if !slices.Contains(env, "TRIB_ADAPTER_GITHUB_HOST=forge") ||
+					slices.Contains(env, "TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=deploys") != (watch && address == deploys) {
+					t.Errorf("wrong credentials for %s, watch=%t, deploys=%q", address, watch, deploys)
+				}
+			}
+		}
 	}
 }

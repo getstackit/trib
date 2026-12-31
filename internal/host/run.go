@@ -133,7 +133,7 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 	}
 	for _, args := range programs {
 		cmd := exec.CommandContext(ctx, h.Program, args...)
-		cmd.Dir, cmd.Env = h.clone(p.Name), h.environment(p, l)
+		cmd.Dir, cmd.Env = h.clone(p.Name), h.environment(p, l, args[0] == "watch")
 		out := h.out.of(p.Name)
 		cmd.Stdout, cmd.Stderr = out, out
 		// It passes the signal on to its own programs, which would otherwise get it twice.

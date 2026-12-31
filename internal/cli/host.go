@@ -49,8 +49,14 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
 	}
-	if !watch && (page != "" || statusPage != "" || share != "" || deploys != "" || scale != "" || scaleWith != "" || forWatch != nil) {
-		return errors.New("-page, -forge-status, -share, -deploys, -scale, -scale-with and what comes after -- only go with -watch")
+	if !watch && (page != "" || statusPage != "" || scale != "" || scaleWith != "" || forWatch != nil) {
+		return errors.New("-page, -forge-status, -scale, -scale-with and what comes after -- only go with -watch")
+	}
+	if pages && (share != "" || deploys != "") {
+		return errors.New("-share and -deploys don't go with -pages")
+	}
+	if !watch && deploys != "" && !strings.HasPrefix(deploys, "https://") {
+		return errors.New("-deploys needs the exact https:// repository address from the dashboard")
 	}
 	if watch && pages {
 		return errors.New("-watch doesn't go with -pages")
@@ -61,7 +67,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	var watching *host.Watching
 	if watch {
 		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable),
-			Shared: share, Deploys: deploys, ScaleWith: scaleWith}
+			ScaleWith: scaleWith}
 		if scale != "" {
 			limits, err := engine.ParseScale(scale)
 			if err != nil {
@@ -83,7 +89,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		return err
 	}
 	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching,
-		Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
+		Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
 	if err != nil {
 		return err
 	}
@@ -106,11 +112,11 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if (pages || watch) && len(h.Projects()) == 0 {
 		return fmt.Errorf("-pages and -watch need the projects in %s", projectsVariable)
 	}
-	if watch {
-		if deploys != "" && !slices.ContainsFunc(h.Projects(), func(p host.Project) bool { return p.Name == deploys }) {
-			return fmt.Errorf("-deploys %s: %s has no project with that name", deploys, projectsVariable)
-		}
-		if names := watching.Withheld(); len(names) > 0 {
+	if watch && deploys != "" && !slices.ContainsFunc(h.Projects(), func(p host.Project) bool { return p.Name == deploys }) {
+		return fmt.Errorf("-deploys %s: %s has no project with that name", deploys, projectsVariable)
+	}
+	if watch || share != "" {
+		if names := h.Withheld(); len(names) > 0 {
 			fmt.Printf("trib: no project gets %s; name the one that does with -deploys\n", strings.Join(names, ", "))
 		}
 	}
