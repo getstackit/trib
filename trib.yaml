@@ -14,15 +14,15 @@ checks:
   formal:
     run: script/formal
     anywhere: true
-    files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.fast"]
+    files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.fast", "formal/*.mutations"]
   formal-soak:
     run: script/formal --stage soak
     anywhere: true
     files: [script/formal, "formal/*.tla", "formal/*.cfg", "formal/*.soak"]
   formal-conformance:
-    run: script/formal --trace
+    run: python3 -B -m unittest script/test_formal.py && script/formal --trace
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, script/formal, formal/trace, formal/Landing.tla, formal/Landing.cfg, formal/Landing.fast, formal/Landing.mutations, formal/Takeover.tla, formal/Evidence.tla, formal/Deployment.tla, formal/Rollout.tla, formal/Rollout.cfg, formal/Rollout.fast, formal/Rollout.mutations, formal/Quarantine.tla, formal/Quarantine.cfg, formal/Quarantine.fast, formal/Quarantine.mutations, formal/Disproof.tla, formal/Disproof.cfg, formal/Disproof.fast, formal/Disproof.mutations, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
+    files: [go.mod, go.sum, mise.toml, script/formal, script/test_formal.py, formal/trace, formal/Landing.tla, formal/Landing.cfg, formal/Landing.fast, formal/Landing.mutations, formal/Takeover.tla, formal/Evidence.tla, formal/Deployment.tla, formal/Rollout.tla, formal/Rollout.cfg, formal/Rollout.fast, formal/Rollout.mutations, formal/Quarantine.tla, formal/Quarantine.cfg, formal/Quarantine.fast, formal/Quarantine.mutations, formal/Disproof.tla, formal/Disproof.cfg, formal/Disproof.fast, formal/Disproof.mutations, script/with-engine, adapter, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   format:
     mise: fmt:check
     anywhere: true
