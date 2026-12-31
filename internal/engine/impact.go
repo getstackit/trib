@@ -41,15 +41,23 @@ type ImpactCheck struct {
 // Impact uses the same input selection, evidence and doubt rules as commit.
 // Nothing runs and the watcher may still need checks on the eventual merge.
 func (t *Trib) Impact(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
-	return t.impact(ctx, branch, paths, false)
+	return t.impact(ctx, branch, paths, false, "")
 }
 
 // ImpactWithGraph adds advice without changing check or evidence selection.
 func (t *Trib) ImpactWithGraph(ctx context.Context, branch string, paths []string) (*ImpactPreview, error) {
-	return t.impact(ctx, branch, paths, true)
+	return t.impact(ctx, branch, paths, true, "")
 }
 
-func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph bool) (*ImpactPreview, error) {
+// ImpactWithDriver lets the caller try a driver before adopting it on the target.
+func (t *Trib) ImpactWithDriver(ctx context.Context, branch string, paths []string, driver string) (*ImpactPreview, error) {
+	if !config.ValidName(driver) {
+		return nil, fmt.Errorf("invalid graph driver name %q", driver)
+	}
+	return t.impact(ctx, branch, paths, true, driver)
+}
+
+func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph bool, driver string) (*ImpactPreview, error) {
 	s, err := t.Snapshot(ctx, branch)
 	if err != nil {
 		return nil, err
@@ -150,7 +158,11 @@ func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph 
 		task.impactOnQueue(ctx, p, rules, s.Queue.Requests, tips.Against, candidate, after)
 	}
 	if graph {
-		p.Graph = task.graphAdvice(ctx, p, settings, after)
+		// A staged change may describe tasks, but cannot select an executable.
+		if driver == "" {
+			driver = rules.Adapters.Graph
+		}
+		p.Graph = task.graphAdvice(ctx, p, settings, after, driver)
 	}
 	return p, ctx.Err()
 }

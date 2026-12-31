@@ -22,6 +22,7 @@ nav:
       - Add a project to a running TRIB: add-project.md
   - Guides:
       - Checks and evidence: checks.md
+      - Dependency graphs: graph.md
       - Landing and approvals: landing.md
       - Coding agents: agents.md
       - Monitoring: monitoring.md
@@ -84,6 +85,7 @@ plugins:
           - add-project.md: One more repository for a watcher that already runs
         Guides:
           - checks.md: What a check sees, when a pass is reused, caches, time limits
+          - graph.md: Choose or write a dependency graph driver for trib impact
           - landing.md: The queue, conflicts, stacks, approvals, commands on pull requests
           - agents.md: The skill, sandboxes, who made each change
           - monitoring.md: The dashboard, servers, workers, GitHub Actions, finding what is slow

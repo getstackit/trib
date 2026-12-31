@@ -1,4 +1,5 @@
-package engine
+// Package gograph supplies the built-in Go dependency driver for impact.
+package gograph
 
 import (
 	"context"
@@ -13,6 +14,9 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+
+	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // Read imports from Git, never the worktree. In particular don't run a build
@@ -43,8 +47,56 @@ func visibleToGo(file string) bool {
 	return true
 }
 
-func (r Repo) goGraph(ctx context.Context, tree string, planned []string) (*goGraph, error) {
-	out, err := r.commands().Run(ctx, "ls-tree", "-rlz", tree)
+// Analyze uses the same question and answer as an installed graph driver.
+func Analyze(ctx context.Context, repo git.Repository, q adapter.GraphRequest) (adapter.GraphAnswer, error) {
+	var planned []string
+	if q.Planned {
+		planned = q.Files
+	}
+	g, err := read(ctx, repo, q.Tree, planned)
+	if err != nil {
+		return adapter.GraphAnswer{}, err
+	}
+	answer := adapter.GraphAnswer{Checks: []adapter.GraphInputs{}}
+	for _, c := range q.Checks {
+		targets := g.targets(c.Name, c.Run)
+		if len(targets) == 0 {
+			continue
+		}
+		item := adapter.GraphInputs{Name: c.Name, Packages: targets}
+		in, err := g.inputs(targets)
+		if err != nil {
+			item.Problem = err.Error()
+		} else {
+			item.Files = slices.Sorted(maps.Keys(in.files))
+			item.SourcePatterns = in.patterns
+			item.CoversChanges = in.covers(q.Files)
+		}
+		answer.Checks = append(answer.Checks, item)
+	}
+	if len(answer.Checks) == 0 {
+		return answer, fmt.Errorf("no simple go test commands or package lists in trib.go.json for this stage")
+	}
+	return answer, nil
+}
+
+// A go:embed directive could read any source under its directory.
+func (in *goInputs) covers(changed []string) bool {
+	for _, file := range changed {
+		if !goPath(file) {
+			return false
+		}
+		for _, dir := range in.embeds {
+			if dir == "." || strings.HasPrefix(file, dir+"/") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func read(ctx context.Context, r git.Repository, tree string, planned []string) (*goGraph, error) {
+	out, err := r.Run(ctx, "ls-tree", "-rlz", tree)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +124,7 @@ func (r Repo) goGraph(ctx context.Context, tree string, planned []string) (*goGr
 		total += size
 		names, ids = append(names, file), append(ids, fields[2])
 	}
-	data, err := r.commands().Blobs(ctx, ids)
+	data, err := r.Blobs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

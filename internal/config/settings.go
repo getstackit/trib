@@ -43,6 +43,7 @@ var settings = map[string]bool{
 	"steps":                false, // it would look for adapters with those names
 	"ignore":               true,
 	"adapters":             false,
+	"adapters.graph":       true, // local advice only
 	"adapters.stacks":      true,
 	"adapters.forge":       false, // pull requests wait for an approval
 	"adapters.merge":       true,  // conflicts are handed back
@@ -71,7 +72,7 @@ func init() {
 // commandsOnly has the settings that only trib's commands use, so that trib watch misses
 // nothing if it doesn't know them. trib status doesn't warn about these. Add a new one here if
 // trib watch never reads it.
-var commandsOnly = []string{"announce"}
+var commandsOnly = []string{"announce", "adapters.graph"}
 
 // MissedByWatch returns the settings that matter to trib watch, out of those that it doesn't
 // know. One that is new here too may matter.
