@@ -9,7 +9,7 @@ const fileFocus = ["focus stays inside the file", () => $("code").querySelector(
 }];
 
 export const phone = [
-  ["the line about promoting", "#offers .line", () => sheet() && text($("list")).includes("to production")],
+  ["Releases", "#sections [data-show=environments]", () => sheet() && Boolean($("list").querySelector(".environment"))],
   ["All releases", "#list [data-show^=releases]", () => sheet() && text($("list")).includes("production history")],
   ["one release", "#list .piece > summary", () => Boolean($("list").querySelector(".piece[open] .change"))],
   ["its code", "#list .piece[open] > [data-code]", drawn],
@@ -44,7 +44,8 @@ export const wide = [
   ["Close", "#code .above .fold:last-child", () => !$("code").open && !location.search.includes("code=")],
   ["Releases from release history", "#parent", () => Boolean($("list").querySelector(".environment"))],
   ["Back to River", "#close", () => !$("list").querySelector(".environment")],
-  ["Roll back", "#offers [data-show='rollback production']", () => text($("list")).includes("Roll back production") && $("list").querySelectorAll("[data-promote]").length === 2],
+  ["Releases, once more", "#sections [data-show=environments]", () => Boolean($("list").querySelector(".environment"))],
+  ["Roll back", "#list [data-show='rollback production']", () => text($("list")).includes("Roll back production") && $("list").querySelectorAll("[data-promote]").length === 2],
   ["Review going back", "#list .go[data-promote]", () => text($("list")).includes("Takes away 2 changes") && text($("list").querySelector("[data-do=sure]")) === "Roll back production"],
   ["Another version to go back to", "#list [data-show='rollback production']", () => location.pathname === "/rollback/production" && $("list").querySelectorAll(".go").length === 2],
   ["Releases from rolling back", "#parent", () => Boolean($("list").querySelector(".environment"))],
@@ -54,7 +55,7 @@ export const wide = [
 // It starts from Releases.
 export const release = [
   ["River", "#close", () => !$("list").querySelector(".environment")],
-  ["Review release", "#offers .go[data-promote]", () => text($("list")).includes("Review what goes to production")],
+  ["Review release", "#list .go[data-promote]", () => text($("list")).includes("Review what goes to production")],
   ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
   ["Other versions", "#list .others summary", () => Boolean($("list").querySelector(".others[open] [data-promote]"))],
@@ -67,7 +68,7 @@ export const release = [
 
 let sent;
 export const versioned = [
-  ["Version fields", "#offers [data-promote]", () => Boolean($("list").querySelector("input[name=release_train]"))],
+  ["Version fields", "#list [data-promote]", () => Boolean($("list").querySelector("input[name=release_train]"))],
   ["Missing answers", "#list form button", () => !$("list").querySelector("[data-do=yes]")],
   ["Enter answers", () => {
     $("list").querySelector("input[name=version]").value = "0.3.0";

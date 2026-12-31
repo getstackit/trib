@@ -1,33 +1,17 @@
 #dials { container-type: inline-size; padding-block: var(--beside); border-bottom: 1px solid var(--line); }
 #dials:empty { display: none; }
-/* What can be promoted, and from where. */
-#offers { margin-top: var(--apart); }
-#offers:empty { display: none; }
-.offer + .offer { margin-top: var(--around); }
-.offer .top h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--near) var(--between); overflow-wrap: anywhere; }
-.offer .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--between); }
-.offer .fold { flex: none; }
-.acts { display: flex; flex: none; flex-wrap: wrap; gap: 0 var(--around); }
+/* What runs in a channel and what can be promoted to it, under Speed. */
 .caution { margin-block: var(--near) var(--beside); color: var(--hotfix); font-size: var(--small); }
-.offer .title { font-size: var(--text); font-weight: 500; }
 .offer .go { min-width: 9.5rem; justify-content: center; white-space: nowrap; }
+.offer > .line > .title { font-weight: 600; }
+.acts { display: flex; flex: none; flex-wrap: wrap; gap: 0 var(--around); }
 @media (max-width: 480px) { .offer .go { min-width: 0; } }
-#offers { container-type: inline-size; }
 @container (max-width: 29rem) {
-  .offer .top h2 .detail { flex-basis: 100%; }
   .candidate-row { grid-template: "sign title" auto "sign by" auto "sign action" auto / var(--sign, var(--indent)) minmax(0, 1fr); }
   .candidate-row > .go { grid-area: action; justify-self: start; margin: var(--beside) 0 0; }
-}
-@media (min-width: 900px) {
-  #offers { grid-area: offers; margin-top: 0; padding-block: var(--near) var(--beside); border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 899px) {
   main > #dials { border-top: 1px solid var(--line); }
   .sheet #dials { padding-top: 0; margin-bottom: var(--between); }
   #away { margin-top: var(--beside); padding-top: var(--near); }
-  #state.bad ~ #work .offer > .newer { display: none; } /* What newer commits wait for is in the headline then. */
-  #work > #offers { margin-top: 0; }
-  .offer > .line { --pad: .5rem; border-top: 1px solid var(--line); border-radius: 0; }
-  .offer > .line > .title { font-weight: 600; }
-  .offer + .offer { margin-top: 0; }
 }

@@ -251,14 +251,9 @@ export function calmFaults(root) {
 
 // pageFaults is about what only the whole page has: its sections and its columns.
 export function pageFaults() {
-  const $ = id => document.getElementById(id), found = [], style = getComputedStyle(document.documentElement);
-  const gap = name => parseFloat(style.getPropertyValue(name)) * 16, box = node => node.getBoundingClientRect();
+  const $ = id => document.getElementById(id), found = [];
+  const box = node => node.getBoundingClientRect();
   const wide = matchMedia("(min-width: 900px)").matches;
-  const sections = (wide ? ["offers", "pane"] : []).map($).filter(n => shown(n) && box(n).height > 0);
-  sections.slice(1).forEach((node, i) => {
-    const is = box(node).top + parseFloat(getComputedStyle(node).paddingTop) - box(sections[i]).bottom, should = gap("--apart");
-    if (Math.abs(is - should) > near) found.push(`Positioning: #${node.id} is ${px(is)} below #${sections[i].id}, and that is ${px(should)}`);
-  });
   // The river is the main view, so a phone shows its start at once, whatever is above it. The font of this check is wide.
   const river = $("flow"), lowest = .8;
   if (!wide && shown(river) && box(river).top + scrollY > lowest * innerHeight) found.push(`Positioning: the river starts ${px(box(river).top + scrollY)} down, and has to within ${px(lowest * innerHeight)}`);
@@ -268,7 +263,7 @@ export function pageFaults() {
     const a = box(node), hit = bar.slice(i + 1).find(n => { const b = box(n); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > near && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > near; });
     if (hit) found.push(`Alignment: ${called(hit)} covers a part of ${called(node)} in the header`);
   }
-  const first = $("key"), beside = sections[0]?.querySelector("h2");
+  const first = $("key"), beside = [...$("pane").querySelectorAll("h2")].find(shown);
   if (shown(river) && !shown(first)) found.push("The River key is missing");
   if (wide && shown(first) && beside) {
     const firstLine = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects()[0]; };

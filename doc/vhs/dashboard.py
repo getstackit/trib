@@ -13,12 +13,12 @@ assets = here.parent / "src/assets/demos"
 
 def check_navigation(browser, url):
     """Exercise the river and inspector against the same example as the screenshots."""
-    page = browser.new_page(viewport={"width": 1360, "height": 800})
+    page = browser.new_page(viewport={"width": 1440, "height": 800})
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
     page.set_default_timeout(5000)
     page.goto(url)
-    page.locator("#pane .piece").first.wait_for()
+    page.locator("#flow .band").first.wait_for()
     before = page.locator("#find").bounding_box()
     page.locator("#log .label").last.click()
     page.locator("#rows .labels").first.wait_for()
@@ -79,13 +79,13 @@ def capture_examples(browser, url, scheme):
             "x": box["x"] - 16, "y": box["y"] - 16,
             "width": box["width"] + 32, "height": box["height"] + 32})
 
-    show("busy")
+    show("busy", "queued")
     page.locator("#list").get_by_text("Remember recent searches").first.wait_for()
     page.screenshot(path=save("review", scheme), scale="css")
 
     # The first picture that visitors of the site see.
     page.set_viewport_size({"width": 1440, "height": 900})
-    show("busy", "needs")
+    show("busy")
     page.locator("#list .attention .line").first.wait_for()
     page.screenshot(path=save("dashboard", scheme))
     page.set_viewport_size({"width": 1190, "height": 1600})  # a part can be no taller than this
@@ -104,7 +104,7 @@ def capture_examples(browser, url, scheme):
         part(name)
 
     show("healthy")
-    page.locator("#offers [data-promote]").first.click()
+    page.locator("#list [data-promote]").first.click()
     pane.get_by_text("View all code").wait_for()
     part("promotion")
     page.close()

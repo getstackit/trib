@@ -13,11 +13,10 @@
 </div>
 <header>
   <div class="side">
-    <img src="./favicon.svg" alt="" width="24" height="24">
+    <a id="front" data-show="events" aria-label="River"><img src="./favicon.svg" alt="" width="24" height="24"></a>
     <h1 id="repo">trib</h1>
     <span id="hosted" class="pick plain" hidden><select id="project" aria-label="Project" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
     <nav id="sections" aria-label="Sections"></nav>
-    <nav id="more-sections" class="pop" aria-label="More sections" popover></nav>
   </div>
   <div id="browse">
     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0 -9zM10.3 10.3l3.4 3.4"/></svg>
@@ -27,7 +26,6 @@
     <span id="result-count" role="status"></span>
   </div>
   <div class="side">
-    <a id="inbox" data-show="needs"></a>
     <span id="whose" class="pick plain"><svg class="icon filter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m3 0h6M2 12h6m3 0h3"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
     <button id="panel" class="fold" type="button" aria-controls="events" aria-expanded="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-9a1 1 0 0 1 1 -1zM9.8 2.5v11"/></svg><span>Events</span></button>
     <p id="fresh" role="status">Loading</p>
@@ -49,7 +47,6 @@
   <section id="away" aria-label="While you were away"></section>
   <div id="tracking" aria-live="polite"></div>
   <div id="work" hidden>
-    <div id="offers" aria-label="What can be promoted" role="group"></div>
     <section id="pane" aria-label="Details" hidden>
       <div id="tools">
         <strong id="sheet-title"></strong>
@@ -70,6 +67,7 @@
     <div id="flow">
       <div id="lanes">
         <h2>River</h2>
+        <span id="pace" class="detail"></span>
         <button class="fold" type="button" id="key" aria-label="River key" popovertarget="symbols">Key</button>
         <div class="pop" id="symbols" popover aria-labelledby="key-title">
           <h3 id="key-title">River key</h3>

@@ -156,7 +156,6 @@ export function needs(data, pieces) {
     .map(p => ({ key: `ask ${p.name}`, title: p.title, piece: p, pull: p.state === "review" ? p.pull : null, to: "back",
       // The stack itself has the step count and approval progress.
       note: [p.author, p.forgotten ? `${pieceIs("back")} ${age(since(p.at))} ago` : p.pull.state === "changed" ? linkOf(p.pull).note : `waiting ${age(since(p.at))}`].filter(Boolean).join(" · "),
-      action: p.trouble === "conflicts" ? "View conflict" : "",
       why: [p.above.length ? `Blocks ${plural(p.above.length, "other")}` : "", p.forgotten ? p.trouble === "conflicts" ? "Merge conflict" : p.trouble || "Not picked up" : ""].filter(Boolean).join(" · ") })), ...unsteady(data)];
 }
 

@@ -54,7 +54,7 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
     const lacks = busy ? null : lacking(data, s);
     if (e.ready && !busy && !lacks) {
       const has = fixes.length && e.includesHotfixes;
-      from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready),
+      from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready), newer: e.newer, passed: e.after,
         note: [e.newer ? plural(e.newer) : "", `passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
     }
     const news = going(data, s), refused = refusalNews(e), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];

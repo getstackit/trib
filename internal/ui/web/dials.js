@@ -50,6 +50,12 @@ export function dialsOf(data) {
   return [...all.filter(d => !d.last), ...all.filter(d => d.last)];
 }
 
+// paceOf says how long work takes to land, unless its dial is there to say so.
+export function paceOf(measured) {
+  const d = measured.find(d => d.key === "wait");
+  return d && !d.none && !d.off ? `lands in ${d.brief}` : "";
+}
+
 // verdict sums them up in a title, and if something is off since when, why and what to do. It is
 // bad if work can't go on, and not just because it is slow. It is null when nothing is off.
 export function verdict(data) {

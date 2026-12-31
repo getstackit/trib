@@ -5,13 +5,10 @@ import { icon } from "./parts/icon.js";
 import { el } from "./words.js";
 import { poolOf } from "./workers.js";
 
-// has says which views are part of a section, apart from the one that it opens. What none of
-// them has is about work on its way, which is the river. A section only shows if there is
-// something in it, given the page, and opens says what that is.
+// has says which views are part of a section. What none of them has is about work on its way, which
+// is the river. A section only shows if there is something in it, given the page, and opens says
+// what that is.
 const sections = [
-  { name: "River", opens: () => "events" },
-  // It has its own place in the header, on every page.
-  { name: "Inbox", has: /^needs$/, opens: () => null },
   { name: "History", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
   { name: "Releases", has: /^(environments|promote|(releases|rollback) .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
   // What is off is what people want to know about.
@@ -24,28 +21,21 @@ const sections = [
   { name: "Workers", has: /^workers?( .+)?$/, opens: page => poolOf(page.data) && "workers" },
 ];
 
-const sectionOf = show => sections.find(s => s.has?.test(show)) ?? sections[0];
+const river = { name: "River" };
+const sectionOf = show => sections.find(s => s.has.test(show)) ?? river;
 
 // links draws them all, with the one that somebody is in marked. They are real links, so that
 // one can be opened in another tab.
-export function sectionsFor(page, show, limit = 4) {
+export function sectionsFor(page, show) {
   const here = sectionOf(show);
-  const links = sections.map(s => {
+  return { name: here.name, links: sections.map(s => {
     const to = s.opens(page, show);
     if (!to) return null;
     const a = el("a", "", icon(s.name.toLowerCase()), s.name);
-    a.href = below(s === sections[0] ? "" : write({ show: to, open: [], unfold: [] }));
+    a.href = below(write({ show: to, open: [], unfold: [] }));
     a.dataset.show = to;
     a.dataset.key = `section ${s.name}`;
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
-  });
-  // Inbox has its own place. At the narrowest widths, Releases goes under More too.
-  const primary = links.slice(0, limit).filter(Boolean), more = links.slice(limit).filter(Boolean);
-  if (!page.mobile || primary.length + more.length <= limit) return { primary: [...primary, ...more], more: [], name: here.name };
-  const button = el("button", "", "More", icon("down"));
-  button.type = "button";
-  button.id = button.dataset.key = "more-button";
-  button.setAttribute("popovertarget", "more-sections");
-  return { primary: [...primary, button], more, name: here.name };
+  }) };
 }

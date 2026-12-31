@@ -20,7 +20,6 @@ import dial from "./views/dial.js";
 import environments from "./views/environments.js";
 import events from "./views/events.js";
 import groups from "./views/groups.js";
-import needs from "./views/needs.js";
 import output from "./views/output.js";
 import promote from "./views/promote.js";
 import releases from "./views/releases.js";
@@ -42,7 +41,7 @@ import workers from "./views/workers.js";
  *   draw: (page: PageModel, name: string) => (HTMLElement | null)[]}} DashboardView
  */
 /** @type {DashboardView[]} */
-const views = [away, dial, environments, events, groups, needs, output, promote, releases, rollback, run, tests, worker, workers];
+const views = [away, dial, environments, events, groups, output, promote, releases, rollback, run, tests, worker, workers];
 
 // history is the river of what landed. It is on the page itself, not in the list.
 export const history = { key: "main", draw: () => [] };

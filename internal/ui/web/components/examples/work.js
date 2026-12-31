@@ -1,5 +1,5 @@
 import { runsIn } from "../../hotfixes.js";
-import { listMatches, matcher, overview } from "../../lists.js";
+import { listMatches, matcher } from "../../lists.js";
 import { view } from "../../view.js";
 import { listStretch } from "../../views/stretch.js";
 import { placeHeading } from "../../words.js";
@@ -35,6 +35,5 @@ export default {
     ["By author", stretch("drafts", "", { by: "author" })],
     ["What a search finds", () => looking({ find: "search" }, () => { const d = busy(); return listed(listMatches(upperOf(d, piecesOf(d)), d.commits.map((c, i) => ({ ...c, where: runsIn(d, i) })), matcher("search"), "")); })],
     ["A search without matches", () => looking({ find: "x" }, () => listed(listMatches([], [], () => false, "")))],
-    ["All work at a glance", () => looking({}, () => { const d = busy(), pieces = piecesOf(d); return listed(overview(upperOf(d, pieces), pieces)); })],
   ],
 };

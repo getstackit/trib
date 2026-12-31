@@ -1,5 +1,5 @@
 // Searching, which stays beside its field on a phone.
-import { $, search, sheet } from "./tools.js";
+import { $, search, sheet , text } from "./tools.js";
 
 // In a compact header search replaces the other controls, including in keyboard order.
 export const everywhere = matchMedia("(max-width: 1399px)").matches ? [
@@ -20,5 +20,5 @@ export const phone = [
     const links = $("happened").querySelector(".links");
     return links && !links.offsetHeight && $("happened").offsetHeight <= $("events").offsetHeight;
   }],
-  ["clear search", () => search(""), () => $("pane").hidden],
+  ["clear search", () => search(""), () => text($("list")).startsWith("Needs you")],
 ];

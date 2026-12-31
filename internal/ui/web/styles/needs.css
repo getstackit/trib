@@ -1,0 +1,16 @@
+/* The same action column for every item that needs a person. */
+.attention { margin-top: var(--near); background: var(--surface); border-radius: var(--soft); box-shadow: -.5rem 0 var(--surface), .5rem 0 var(--surface); }
+.attention li + li { border-top: 1px solid var(--line); border-radius: 0; }
+.attention .line { padding-block: var(--between); }
+.attention .line .title { font-size: var(--body); font-weight: 600; }
+@media (max-width: 899px) { #work:not(.picked) > #pane { margin-top: var(--beside); } }
+.attention ~ h2 { margin-top: var(--apart); }
+#work:not(.picked) > #pane > #list > h2:first-child { line-height: var(--press-height); }
+.attention .go { min-width: 9.5rem; justify-content: center; }
+/* The dot corresponds to the river. Only the action gets a focus ring. */
+.attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
+@container (max-width: 27rem) {
+  .attention .line:has(.go) { grid-template: "sign title action" auto "sign by action" 1fr / var(--indent) minmax(0, 1fr) auto; }
+  .attention .line > .go { grid-area: action; align-self: center; min-width: 6rem; padding-inline: var(--between); margin: 0 0 0 var(--between); }
+}
+.attention + .fold { margin: var(--beside) 0 0 var(--indent); }

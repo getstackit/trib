@@ -4,7 +4,6 @@ import { states } from "../web/components/samples.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const { asksOf } = await import("../web/asks.js");
-const { idOf } = await import("../web/inbox.js");
 
 const kinds = state => [...new Set(asksOf(states[state]()).map(n => n.kind))];
 
@@ -22,11 +21,13 @@ test("a failed deployment says what runs instead", () => {
   assert.match(n.note, /never answered · production runs /);
 });
 
-test("a newer version of the branch isn't news again, but what is broken is once somebody can fix it", () => {
-  const before = states.healthy(), after = states.healthy(), stage = after.stages.findLast(s => s.environment?.ready);
-  stage.environment.ready = after.commits[1].sha;
-  const ready = d => asksOf(d).filter(n => n.kind === "ready").map(idOf);
-  assert.equal(ready(before).length, 1);
-  assert.deepEqual(ready(after), ready(before));
-  assert.ok(idOf(asksOf(states.found())[0]) !== idOf(asksOf(states.broken())[0]));
+test("the page leaves out what its headline says already", () => {
+  assert.deepEqual(asksOf(states.found()).filter(n => n.said).map(n => n.kind), ["broken"]);
+  assert.equal(asksOf(states.deployFailed())[0].said, undefined);
+});
+
+test("a refused promotion says why", () => {
+  const n = asksOf(states.deployRefused()).find(n => n.title.includes("refused"));
+  assert.match(n.title, /^Promoting [0-9a-f]{8} to production was refused$/);
+  assert.ok(n.note);
 });
