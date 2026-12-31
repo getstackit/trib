@@ -114,6 +114,43 @@ def corruptions(trace):
         yield field, altered
 
 
+def check_rows(tlc, tmp, model, rows, reject=""):
+    path = Path(tmp, "trace.json")
+    print(model, "reject " + reject if reject else "match", flush=True)
+    path.write_text(json.dumps(rows))
+    try:
+        check(tlc, tmp, model, "Allowed" if reject else None)
+    except SystemExit:
+        for i, row in enumerate(rows, 1):
+            print(f"index {i}: {row}", file=sys.stderr)
+        raise
+
+
+def check_deployment(tlc, tmp):
+    traces = json.loads(Path(tmp, "deployment.json").read_text())
+    check_rows(tlc, tmp, "Promotion", traces)
+    rows = traces[0]["Rows"]
+    rollback = next((r for r in rows if r["Kind"] == "accept" and r["Target"] < r["From"]), None)
+    passed = {r["Target"] for r in rows if r["Kind"] == "stage"}
+    skipped = set(range(max(passed))) - passed
+    if not rollback or not skipped or not any(
+            r["Kind"] == "prod" and r["Target"] == rollback["Target"]
+            for r in rows[rows.index(rollback)+1:]):
+        sys.exit("Expected a rollback and a skipped staging pass in the first simulation")
+    for fault in ("archive", "from", "skipped"):
+        trace = copy.deepcopy(traces[0])
+        for r in trace["Rows"]:
+            if fault == "archive" and r["Past"]:
+                r["Past"].clear()
+                break
+            if r["ID"] == rollback["ID"]:
+                if fault == "from":
+                    r["From"] = max(passed)
+                elif fault == "skipped":
+                    r["Target"] = min(skipped)
+        check_rows(tlc, tmp, "Promotion", [trace], fault)
+
+
 def check_reuse(tlc, tmp, traces, requests):
     """Each observed selection and rejection must be enabled in Evidence."""
     skips = [skip for trace in traces for skip in trace["Reuse"] or []]
@@ -121,14 +158,7 @@ def check_reuse(tlc, tmp, traces, requests):
         sys.exit("No cross-commit stage skips in the simulator")
     observations = [*skips, *requests]
     print(f"Reuse {len(skips)} stage skips and request recovery", flush=True)
-    path = Path(tmp, "trace.json")
-    path.write_text(json.dumps(observations))
-    try:
-        check(tlc, tmp, "Reuse")
-    except SystemExit:
-        for i, row in enumerate(observations, 1):
-            print(f"index {i}: {row}", file=sys.stderr)
-        raise
+    check_rows(tlc, tmp, "Reuse", observations)
     for field in ("Target", "On", "restart", "fresh"):
         corrupted = copy.deepcopy(requests[-1])
         if field == "restart":
@@ -138,9 +168,7 @@ def check_reuse(tlc, tmp, traces, requests):
             corrupted["Steps"].remove("fresh")
         else:
             corrupted[field] = "different"
-        print("Reuse reject", field, flush=True)
-        path.write_text(json.dumps([corrupted]))
-        check(tlc, tmp, "Reuse", "Allowed")
+        check_rows(tlc, tmp, "Reuse", [corrupted], field)
 
 
 def disproof_case(result, invariant, fault):
@@ -182,16 +210,20 @@ def replay_command(cases):
     return data
 
 
-def simulator(tlc, path=None, seed=None, nightly=False):
+def simulator(tlc, tmp=None, seed=None, nightly=False, only=None):
     tests, flags = [], []
-    if path:
-        tests.append("SimulationLandingTrace")
-        flags += ["-sim.trace", str(path)]
+    if tmp:
+        if not only:
+            tests.append("SimulationLandingTrace")
+            flags += ["-sim.trace", str(Path(tmp, "landing.json"))]
+        if not seed:
+            tests.append("SimulationDeploymentTrace")
+            flags += ["-sim.deployTrace", str(Path(tmp, "deployment.json"))]
         if seed:
             flags += ["-sim.seed", str(seed)]
         if nightly:
             flags.append("-sim.traceNightly")
-    if not seed:
+    if not seed and not only:
         tests.append("DisproofCounterexamples")
         cases = [run(tlc, "Disproof", "fast", line.split(), quiet=True)
                  for line in (ROOT / "Disproof.mutations").read_text().splitlines()]
@@ -203,14 +235,18 @@ def simulator(tlc, path=None, seed=None, nightly=False):
     subprocess.run(cmd, cwd=ROOT.parent, check=True)
 
 
-def replay(tlc, seed, nightly):
+def replay(tlc, seed, nightly, only):
     with tempfile.TemporaryDirectory() as tmp:
         for src in [ROOT / "Landing.tla", ROOT / "Takeover.tla", ROOT / "Evidence.tla",
-                    *ROOT.glob("trace/*")]:
+                    ROOT / "Deployment.tla", *ROOT.glob("trace/*")]:
             shutil.copy(src, tmp)
         path = Path(tmp, "trace.json")
-        simulator(tlc, path, seed, nightly)
-        data = json.loads(path.read_text())
+        simulator(tlc, tmp, seed, nightly, only)
+        if not seed:
+            check_deployment(tlc, tmp)
+        if only:
+            return
+        data = json.loads(Path(tmp, "landing.json").read_text())
         traces = data["Simulations"]
         if not traces:
             sys.exit("Simulator returned no traces")
@@ -254,7 +290,7 @@ def main():
     parser.add_argument("--stage", choices=["fast", "soak", "nightly"], default="fast")
     parser.add_argument("--examples", action="store_true", help="show success and regression traces")
     parser.add_argument("--counterexamples", action="store_true", help="replay Disproof mutations in Go")
-    parser.add_argument("--trace", action="store_true", help="match Go simulations against Landing, Takeover and Evidence")
+    parser.add_argument("--trace", action="store_true", help="match Go traces against the protocol models")
     parser.add_argument("--seed", type=int, help="one two-client trace schedule")
     args = parser.parse_args()
     if args.counterexamples:
@@ -262,11 +298,11 @@ def main():
             parser.error("use --counterexamples alone")
         return simulator(tools())
     if args.trace:
-        if args.model or args.examples:
-            parser.error("use --trace with --seed or --stage nightly")
+        if args.model not in (None, "Deployment") or args.examples or (args.model and args.seed):
+            parser.error("use --trace alone, with Deployment or with --seed")
         if args.seed is not None and (not 0 < args.seed < 2**64 or args.stage == "nightly"):
             parser.error("use a positive seed without --stage nightly")
-        return replay(tools(), args.seed, args.stage == "nightly")
+        return replay(tools(), args.seed, args.stage == "nightly", args.model)
     if args.seed is not None:
         parser.error("--seed needs --trace")
     tlc = tools()

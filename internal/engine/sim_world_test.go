@@ -24,6 +24,7 @@ import (
 
 // simOptions says what happens in a simulation. Zero values are a quiet one.
 type simOptions struct {
+	deploymentTrace      *deploymentTrace
 	trace                *simulationTrace // optional observations for TLC
 	seed                 uint64
 	crashEventKind       EventKind

@@ -89,8 +89,10 @@ Add a predicate to `formal/Landing.tla`, list it under `INVARIANTS` in `Landing.
 with the expected invariant in `Landing.mutations`. Map actions to Go beside their definitions.
 
 Soak's `formal-conformance` matches five two-client simulations against Landing, Takeover and Evidence, inferring
-local steps. Run `script/formal --trace`, add `--stage nightly` for 16 seeds or `--seed 3` for one. Find the failing
-`index` in the printed observations. `script/formal --counterexamples` replays three Disproof mutations in Go.
+local steps. It also replays staging passes and a production rollback with one watcher and stable staging during
+checks. Run `script/formal --trace`, add `--stage nightly` for 16 two-client and four deployment seeds, `Deployment`
+for deployment alone or `--seed 3` for one two-client run. Find the failing `index` and `cursor` in the observations.
+`script/formal --counterexamples` replays three Disproof mutations in Go.
 Supported fast Disproof failures print a standalone `go test` command.
 
 TLC exhausts bounded models. Counts below follow fast, soak, nightly order. Progress assumes fair scheduling
