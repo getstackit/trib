@@ -58,6 +58,9 @@ func fixtureTransport(run func(*exec.Cmd) error) func(*exec.Cmd) error {
 				return nil
 			}
 		case "push":
+			if hook, ok := landingPushHooks.Load(cmd.Dir); ok {
+				hook.(func([]string))(args)
+			}
 			if handled, err := pushFixture(here, args); handled {
 				return err
 			}

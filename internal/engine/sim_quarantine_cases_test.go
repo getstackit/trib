@@ -9,27 +9,32 @@ import (
 
 var quarantineCases = flag.String("sim.quarantine", "", "Quarantine counterexamples from script/formal")
 
-type quarantineCase struct {
+type protocolCase struct {
 	Fault   string
 	Actions []string
 }
 
 func TestQuarantineCounterexamples(t *testing.T) {
-	if *quarantineCases == "" {
-		t.Skip("run with script/formal --counterexamples Quarantine")
+	runCounterexamples(t, *quarantineCases, protocolCase.replayQuarantine)
+}
+
+func runCounterexamples(t *testing.T, data string, replay func(protocolCase, *testing.T)) {
+	t.Helper()
+	if data == "" {
+		t.Skip("run with script/formal --counterexamples")
 	}
-	var cases []quarantineCase
-	if err := json.Unmarshal([]byte(*quarantineCases), &cases); err != nil || len(cases) == 0 {
-		t.Fatalf("invalid Quarantine schedules: %v", err)
+	var cases []protocolCase
+	if err := json.Unmarshal([]byte(data), &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("invalid schedules: %v", err)
 	}
 	for _, schedule := range cases {
-		t.Run(schedule.Fault, schedule.replay)
+		t.Run(schedule.Fault, func(t *testing.T) { replay(schedule, t) })
 	}
 }
 
 // Only the order of operations comes from TLC. Derive the suspects
 // from the writer's commits and inspect the remote after publication.
-func (s quarantineCase) replay(t *testing.T) {
+func (s protocolCase) replayQuarantine(t *testing.T) {
 	a, b := quarantining(t, twoWays)
 	ctx := t.Context()
 	l := &lander{Trib: b.Trib, branch: "main"}
