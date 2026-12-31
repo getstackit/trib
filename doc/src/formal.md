@@ -35,6 +35,10 @@ For the partial fetch in acd706604, run `script/formal --counterexamples Landing
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
 advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
 
+For Rollout, check the step log against the attempt in the published report. The fixture starts with an accepted
+promotion. It injects a lost worker result after a real effect and advances the confirmation deadline to test
+an environment still running the old commit. A fresh fetch shows which report survived a competing update.
+
 When extending replay in `script/formal`, keep operations separate where Go allows an interruption. Reject a
 schedule if it needs to pause inside a call that the fixture cannot split. Include the model's configuration,
 fast bounds and mutations in the inputs to `formal-conformance`.

@@ -15,6 +15,25 @@ import (
 var simTrace = flag.String("sim.trace", "", "write successful transactions for TLC")
 var traceNightly = flag.Bool("sim.traceNightly", false, "include more schedules in the TLC trace suite")
 
+type protocolCase struct {
+	Fault   string
+	Actions []string
+}
+
+func runCounterexamples(t *testing.T, data string, replay func(protocolCase, *testing.T)) {
+	t.Helper()
+	if data == "" {
+		t.Skip("run with script/formal --counterexamples")
+	}
+	var cases []protocolCase
+	if err := json.Unmarshal([]byte(data), &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("invalid schedules: %v", err)
+	}
+	for _, schedule := range cases {
+		t.Run(schedule.Fault, func(t *testing.T) { replay(schedule, t) })
+	}
+}
+
 type simulationTrace struct {
 	Seed    uint64
 	Initial string
