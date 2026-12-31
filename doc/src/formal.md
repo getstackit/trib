@@ -30,8 +30,7 @@ and the [fix](https://github.com/getstackit/trib/commit/5762f069a).
 TLC explores the reachable states within the bounds below. A replay checks only the observed schedules.
 Neither establishes correctness of the whole Go implementation.
 
-TLC exhausts bounded models. Counts below follow fast, soak, nightly order. Progress assumes fair scheduling
-and eventual availability.
+The bounds below follow fast, soak, nightly order. Progress assumes fair scheduling and eventual availability.
 
 - **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
   withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
@@ -46,4 +45,6 @@ and eventual availability.
 - **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
   once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
 - **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
-  repeatable failures and conflict-free replay. Reproduce the second-repair crash with `script/formal Quarantine --examples`.
+  repeatable failures and conflict-free replay. `script/formal --trace Quarantine` compares commit trailers, the queue
+  published with each repair and the actual files. It infers local checks between pushes. Reproduce the historical crash
+  with `script/formal Quarantine --examples`.

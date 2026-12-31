@@ -24,6 +24,7 @@ import (
 
 // simOptions says what happens in a simulation. Zero values are a quiet one.
 type simOptions struct {
+	repairTrace          *repairTrace
 	deploymentTrace      *deploymentTrace
 	trace                *simulationTrace // optional observations for TLC
 	seed                 uint64
@@ -485,6 +486,10 @@ func (p *party) moved(kind, ref, commit string) {
 			p.seen["quarantines while one was open"]++
 		}
 		p.sorting = true
+		if p.repairTrace != nil && p.number == 0 {
+			// Arm the existing crash injection once the first repair is durable.
+			p.dieAt = p.repairTrace.After
+		}
 	}
 }
 
@@ -1075,6 +1080,9 @@ func (w *world) watch() {
 		t.quarantines, t.reverts, t.schedule.interval = w.quarantines, w.reverts, 20*time.Minute
 		w.say("watcher", "starts")
 		w.mu.Lock()
+		if w.repairTrace != nil && n > 0 {
+			w.repairTrace.restart = len(w.publications)
+		}
 		if w.sorting {
 			w.seen["restarts while a quarantine was open"]++
 		}
