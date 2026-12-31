@@ -93,7 +93,7 @@ Evidence checks stage skips and request recovery after restart. For mismatches, 
 the seed, for example `script/formal --trace --seed 3`.
 
 The suite also runs `script/formal --counterexamples`. It replays three Disproof mutation schedules against Go
-using two clones and a simulated clock. Copy the printed `go test` command to reproduce them without TLC.
+using two clones and a simulated clock. Supported fast Disproof failures also print a standalone `go test` command.
 
 Landing covers two tips, one unrelated main advance and fresh markers. Fast has one watcher and two attempts at A,
 soak two watchers and one attempt, nightly two of each. Rewrites withdraw work until resubmission. Only the final
