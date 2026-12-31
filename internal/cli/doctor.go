@@ -19,15 +19,9 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
+	"github.com/getstackit/trib/internal/setup"
 	"github.com/getstackit/trib/skills"
 )
-
-var hookManagers = []struct{ files, example string }{
-	{".pre-commit-config.yaml", "- repo: local\n  hooks:\n    - id: trib\n      name: TRIB\n      language: system\n      entry: trib guard pre-commit\n      pass_filenames: false\n      always_run: true"},
-	{".husky", "trib guard pre-commit || exit 1"},
-	{"lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml", "pre-commit:\n  jobs:\n    - run: trib guard pre-commit"},
-	{"hk.pkl hk.toml", "Add a pre-commit step with check = \"trib guard pre-commit\""},
-}
 
 // hookAdvice never runs a project's tools or edits a managed hook.
 func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
@@ -36,32 +30,25 @@ func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
 		return err
 	}
 	defer top.Close()
-	found := false
-	for _, manager := range hookManagers {
-		for name := range strings.FieldsSeq(manager.files) {
-			if _, err := top.Stat(name); err == nil {
-				fmt.Fprintf(out, "\nFound %s. Replace equivalent checks in pre-commit with\n%s\n", name, manager.example)
-				found = true
-				break
-			}
+	h := setup.InspectPreCommit(ctx, repo, top)
+	for _, m := range h.Managers {
+		fmt.Fprintf(out, "\nFound %s. Replace equivalent checks in pre-commit with\n%s\n", m.File, m.Example)
+	}
+	if h.File != "" {
+		if h.Managed {
+			fmt.Fprintln(out, "TRIB is in", h.File)
+		} else {
+			fmt.Fprintln(out, "Existing hook at", h.File)
+			fmt.Fprintln(out, "Run trib guard pre-commit after staging fixes. Replace any duplicate checks.")
 		}
 	}
-	if path, err := repo.Run(ctx, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit"); err == nil {
-		if data, err := os.ReadFile(path); err == nil {
-			found = true
-			if strings.Contains(string(data), "guard ") {
-				fmt.Fprintln(out, "TRIB is in", path)
-			} else {
-				fmt.Fprintln(out, "Existing hook at", path)
-				fmt.Fprintln(out, "Run trib guard pre-commit after staging fixes. Replace any duplicate checks.")
-			}
-		}
-	}
-	if line, err := repo.Run(ctx, "config", "--get", "hook.trib-pre-commit.command"); err == nil && line != "" {
-		found = true
+	if h.Configured {
 		fmt.Fprintln(out, "TRIB pre-commit hook enabled in Git configuration")
 	}
-	if !found {
+	if len(h.Managers) == 0 && h.File == "" && !h.Configured && h.Existing() != "" {
+		fmt.Fprintln(out, "Existing hooks in", h.Existing())
+	}
+	if h.Existing() == "" {
 		fmt.Fprintln(out, "Optional local checks with git commit: trib guard -commit-only on")
 	}
 	return nil

@@ -141,7 +141,7 @@ func (g Guard) On(ctx context.Context) error {
 // room makes sure that hook files can go in a folder without getting in anybody's way.
 func (g Guard) room(ctx context.Context, dir string) error {
 	why := ""
-	if path, _ := g.Repo.Run(ctx, "config", "--get", "core.hooksPath"); path != "" {
+	if path := hooksPath(ctx, g.Repo); path != "" {
 		why = "another tool keeps this clone's hooks in " + path
 	} else {
 		for _, h := range g.hooks() {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -117,33 +118,82 @@ func ReadDraft(data []byte) (Draft, bool, error) {
 	return d, err == nil && bytes.Equal(data, out), nil
 }
 
-// MissingSkills lists just the agent files that can be added without
-// replacing instructions the project already has.
+// MissingSkills returns the agent files that can be added to a project.
 func MissingSkills(root string) ([]string, error) {
 	top, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, err
 	}
 	defer top.Close()
+	return missingSkills(top, io.Discard)
+}
+
+func missingSkills(top *os.Root, out io.Writer) ([]string, error) {
 	var missing []string
 	for _, name := range skillFiles {
-		if _, err := top.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+		info, err := top.Lstat(name)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
 			missing = append(missing, name)
-		} else if err != nil {
+		case err != nil:
 			return nil, err
+		default:
+			if info.Mode().IsRegular() {
+				have, err := top.ReadFile(name)
+				if err != nil {
+					return nil, err
+				}
+				if string(have) == skills.Trib {
+					continue
+				}
+			}
+			fmt.Fprintf(out, "%s differs from this version of trib's, so it stays as it is; trib skill prints this one\n", name)
 		}
 	}
 	return missing, nil
 }
 
-func AddSkills(root string, names []string) error {
-	top, err := os.OpenRoot(root)
+// Plan holds the files that setup previews, writes and tries in a temporary index.
+// Only the reviewed settings may replace an existing file.
+type Plan struct {
+	settings Settings
+	Names    []string
+	Files    map[string][]byte
+}
+
+func (s Settings) Plan(data []byte, agents []string) Plan {
+	p := Plan{settings: s, Files: map[string][]byte{}}
+	p.include(data, agents)
+	return p
+}
+
+func (p *Plan) include(data []byte, agents []string) {
+	if data != nil {
+		p.add(p.settings.Name, data)
+	}
+	for _, name := range agents {
+		p.add(name, []byte(skills.Trib))
+	}
+}
+
+func (p *Plan) add(name string, data []byte) {
+	p.Names = append(p.Names, name)
+	p.Files[name] = data
+}
+
+func (p Plan) Apply() error {
+	top, err := os.OpenRoot(p.settings.Root)
 	if err != nil {
 		return err
 	}
 	defer top.Close()
-	for _, name := range names {
-		if err := create(top, name, []byte(skills.Trib)); err != nil {
+	for _, name := range p.Names {
+		if name == p.settings.Name {
+			err = p.settings.Save(p.Files[name])
+		} else {
+			err = create(top, name, p.Files[name])
+		}
+		if err != nil {
 			return err
 		}
 	}

@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/getstackit/trib/internal/config"
-	"github.com/getstackit/trib/skills"
+
 	"go.yaml.in/yaml/v3"
 )
 
@@ -157,7 +157,8 @@ func (o Options) DraftLocal(root, common string, out io.Writer, sources ...Sourc
 				return err
 			}
 		}
-		if err := createMode(dir, name, data, 0o600); err != nil {
+		settings := Settings{Root: common, Name: name}
+		if err := settings.Plan(data, nil).Apply(); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "wrote %s with %s\n", path, count(len(d.Checks), "check"))
@@ -173,12 +174,9 @@ func (o Options) DraftProject(root string, out io.Writer, sources ...Source) err
 		return err
 	}
 	defer top.Close()
-	var wrote, notes []string
-	pending := make(map[string][]byte)
-	put := func(name string, data []byte) {
-		wrote = append(wrote, name)
-		pending[name] = data
-	}
+	var notes []string
+	var settings []byte
+	var extra map[string]string
 	var own []Check
 	var d Draft
 	if _, err := top.Lstat(config.File); err == nil {
@@ -191,33 +189,28 @@ func (o Options) DraftProject(root string, out io.Writer, sources ...Source) err
 		}
 		own = slices.Clone(d.Checks)
 		if d.Shared {
-			var more map[string]string
-			more, notes = d.share(top.FS())
-			for _, name := range slices.Sorted(maps.Keys(more)) {
-				if _, err := top.Lstat(name); err == nil {
-					fmt.Fprintf(out, "%s is there already, so it stays as it is\n", name)
-					continue
-				}
-				put(name, []byte(more[name]))
-			}
+			extra, notes = d.share(top.FS())
 		}
 		data, err := d.YAML()
 		if err != nil {
 			return err
 		}
-		put(config.File, data)
+		settings = data
 	}
-	for _, name := range skillFiles {
-		switch have, err := top.ReadFile(name); {
-		case err == nil && string(have) != skills.Trib:
-			fmt.Fprintf(out, "%s differs from this version of trib's, so it stays as it is; trib skill prints this one\n", name)
-		case err == nil:
-		case !errors.Is(err, fs.ErrNotExist):
-			return err
-		default:
-			put(name, []byte(skills.Trib))
+	agents, err := missingSkills(top, out)
+	if err != nil {
+		return err
+	}
+	plan := Settings{Root: root, Name: config.File}.Plan(nil, nil)
+	for _, name := range slices.Sorted(maps.Keys(extra)) {
+		if _, err := top.Lstat(name); err == nil {
+			fmt.Fprintf(out, "%s is there already, so it stays as it is\n", name)
+			continue
 		}
+		plan.add(name, []byte(extra[name]))
 	}
+	plan.include(settings, agents)
+	wrote, pending := plan.Names, plan.Files
 	d.explain(out)
 	if o.DryRun {
 		for _, name := range wrote {
@@ -244,10 +237,10 @@ func (o Options) DraftProject(root string, out io.Writer, sources ...Source) err
 			return err
 		}
 	}
+	if err := plan.Apply(); err != nil {
+		return err
+	}
 	for _, name := range wrote {
-		if err := create(top, name, pending[name]); err != nil {
-			return err
-		}
 		switch {
 		case name == config.File:
 			fmt.Fprintf(out, "wrote %s with %s:\n", name, count(len(own), "check"))
