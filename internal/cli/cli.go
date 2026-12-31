@@ -170,7 +170,8 @@ var commands = []command{
                                          for that; -landing or -new ends just one
       -by "Ann"                          who asked for it
 `, pauseCommand},
-	{"hotfix", `  trib hotfix [-ref main] stage [branch] make a branch for a hotfix, off what the stage's
+	{"hotfix", `  trib hotfix [-ref main] stage [branch]
+                                         make a branch for a hotfix, off what the stage's
                                          environment runs; without a branch, show the
                                          hotfixes there and whether main has them
 `, branchCommand},

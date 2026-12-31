@@ -36,18 +36,25 @@ def command_help():
         return {name: subprocess.check_output([trib, "help", name], text=True) for name in dict.fromkeys(names)}
 
 
-def help_rows(text):
-    """The left column has a usage line, then one row per option. Long usages get a line of their own."""
-    usage, *rows = re.split(r"\n      (?=\S)", text.rstrip())
-    first = usage.splitlines()[0]
-    # Descriptions start in column 42, including when only one space separates them.
-    if first[40:41] == " " and first[41:42].islower():
-        first = first[:41]
-    options = []
-    for row in rows:
-        flag, description = re.split(r"\s{2,}", row, maxsplit=1)
-        options.append((flag, " ".join(description.split())))
-    return first.strip(), options
+def help_section(text, heading, example=""):
+    """Split the two columns of help, keeping wrapped descriptions together."""
+    rows = []
+    for row in re.split(r"\n      (?=\S)", text.strip()):
+        label, description = re.split(r"\s{2,}", row, maxsplit=1)
+        rows.append((label, escape(" ".join(description.split()), quote=False)))
+
+    (usage, summary), *options = rows
+    result = f"{heading}\n\n"
+    if usage != heading.removeprefix("## "):
+        result += f"`{usage}`\n\n"
+    if not example:
+        example = summary[0].upper() + summary[1:].rstrip(".") + "."
+    result += example.strip() + "\n\n"
+    if options:
+        result += "| Option | Effect |\n| --- | --- |\n"
+        for option, effect in options:
+            result += f"| `{option}` | {effect} |\n"
+    return result + "\n"
 
 
 def add_help(files):
@@ -55,16 +62,7 @@ def add_help(files):
 
     def section(match):
         heading, name, example = match.groups()
-        usage, options = help_rows(commands.pop(name))
-        result = f"{heading}\n\n"
-        if usage != heading.removeprefix("## "):
-            result += f"`{usage}`\n\n"
-        result += example.strip() + "\n\n"
-        if options:
-            result += "| Option | Effect |\n| --- | --- |\n"
-            for option, effect in options:
-                result += f"| `{option}` | {escape(effect, quote=False)} |\n"
-        return result + "\n"
+        return help_section(commands.pop(name), heading, example)
 
     for page in files.documentation_pages():
         if page.src_uri.startswith("cli/"):
@@ -73,9 +71,12 @@ def add_help(files):
             )
 
     # A new command is searchable even before it gets a worked example.
-    index = files.get_file_from_path("cli.md")
-    for name, text in commands.items():
-        index.content_string += f"\n## trib {name}\n\n```text\n{text}```\n"
+    if commands:
+        index = files.get_file_from_path("cli.md")
+        links = " ".join(f"[`{name}`](#trib-{name})" for name in commands)
+        index.content_string = index.content_string.replace("<!-- more commands -->", f"| Other commands | {links} |")
+        for name, text in commands.items():
+            index.content_string += "\n" + help_section(text, f"## trib {name}")
 
 
 def on_serve(server, **_):
