@@ -40,6 +40,7 @@ type workflow struct {
 type defaults struct {
 	Run struct {
 		Directory string `yaml:"working-directory"`
+		Shell     string `yaml:"shell"`
 	} `yaml:"run"`
 }
 
@@ -144,14 +145,15 @@ func (w workflow) read(file string, d *setup.Draft) {
 					env, store = strings.ReplaceAll(env, port, `'"$PGPORT"'`), false
 				}
 			}
+			shell := firstOf(s.Shell, j.Defaults.Run.Shell, w.Defaults.Run.Shell)
 			why := ""
 			switch {
 			case strings.Contains(run+needs, "${{"):
 				why = "it uses values that only GitHub has"
 			case s.If != "" || j.If != "" && !strings.Contains(j.If, "pull_request"):
 				why = "it only runs under some conditions"
-			case s.Shell != "" && s.Shell != "bash" && s.Shell != "sh":
-				why = "it needs the shell " + s.Shell
+			case shell != "" && shell != "bash" && shell != "sh":
+				why = "it needs the shell " + shell
 			case background.MatchString(run):
 				why = "it starts something in the background, which can get in the way of other checks"
 			case store:
@@ -165,7 +167,7 @@ func (w workflow) read(file string, d *setup.Draft) {
 				}
 				continue
 			}
-			run = wrap(run, firstOf(s.Directory, j.Defaults.Run.Directory, w.Defaults.Run.Directory), env, s.Shell == "bash")
+			run = wrap(run, firstOf(s.Directory, j.Defaults.Run.Directory, w.Defaults.Run.Directory), env, shell == "bash")
 			if isSetup {
 				before = append(before, run)
 				if db != nil {
@@ -224,20 +226,20 @@ func (s step) environment(outer ...map[string]string) (prefix, values string) {
 
 // wrap makes a step's command one that doesn't affect the ones after it.
 func wrap(run, dir, env string, bash bool) string {
-	lines := strings.Contains(run, "\n")
+	compound := strings.ContainsAny(run, "\n;&|")
 	// GitHub stops at the first command that fails, and uses bash. trib uses sh.
 	if bash || bashOnly.MatchString(run) {
 		run = "bash -eo pipefail -c " + quote(run)
-		lines = false
+		compound = false
 	}
 	if dir = path.Clean(dir); dir != "." {
-		if lines {
+		if compound {
 			run = "cd " + quote(dir) + "\n" + run
 		} else {
 			run = "cd " + quote(dir) + " && " + run
 		}
 	}
-	if lines {
+	if compound {
 		run = "set -e\n" + run
 	}
 	if env != "" {
@@ -254,19 +256,9 @@ func join(runs []string) string {
 	if len(runs) == 1 {
 		return runs[0]
 	}
-	lines := false
-	for i, r := range runs {
-		if strings.Contains(r, "\n") || strings.Contains(r, " #") { // a comment ends with its line
-			lines = true
-			runs[i] = "(\n" + r + "\n)"
-		} else if strings.HasPrefix(r, "cd ") || strings.HasPrefix(r, "export ") {
-			runs[i] = "(" + r + ")"
-		}
-	}
-	if lines {
-		return "set -e\n" + strings.Join(runs, "\n")
-	}
-	return strings.Join(runs, " && ")
+	// A step on the left of && loses errexit, even in a subshell. Run
+	// each as a separate command so its exit status decides whether to go on.
+	return "set -e\n(\n" + strings.Join(runs, "\n)\n(\n") + "\n)"
 }
 
 var plain = regexp.MustCompile(`^[\w./-]+$`)
