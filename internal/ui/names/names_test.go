@@ -12,6 +12,6 @@ func TestThePageHasTheNamesOfPlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(script) != names() {
-		t.Error("web/names.js isn't what internal/engine/places.go says, run go generate ./internal/ui")
+		t.Error("web/names.js is out of date, run go generate ./internal/ui")
 	}
 }

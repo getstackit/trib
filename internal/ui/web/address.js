@@ -2,7 +2,7 @@
 // such as promote/production/74d9a485df14 or landing. The rest is in the query: a search, how
 // work is grouped, whose stands out, and what is open.
 
-import { names } from "./names.js";
+import { names, places as fixed, kinds, former as aliases } from "./names.js";
 
 // root is where the page is. The path of the address is below it, so nothing can be asked for
 // relative to that. trib serve puts the version in front of the page's files, see files.go.
@@ -12,14 +12,12 @@ export const below = path => new URL(path, root);
 // What `show` in the view is, and its path. The page of all releases is environments here, because
 // "releases production" is what went to one of its channels. trib serve has the paths too, in address.go.
 const places = {
-  main: "history", events: "events", needs: "needs", groups: "groups", away: "away", environments: "releases", workers: "workers", tests: "tests", quarantine: "quarantine",
+  ...fixed,
   ...Object.fromEntries(Object.entries(names).filter(([, n]) => n.path).map(([key, n]) => [key, n.path])),
 };
-// The same for one thing of many, whose name follows.
-const kinds = { stage: "stages", commit: "commits", run: "runs", dial: "dials", worker: "workers", output: "output", releases: "releases", rollback: "rollback" };
 const reversed = of => Object.fromEntries(Object.entries(of).map(([key, path]) => [path, key]));
 // Links to what a place was called before still work.
-const former = { environments: "environments", ...Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key]))) };
+const former = { ...aliases, ...Object.fromEntries(Object.entries(names).flatMap(([key, n]) => n.former.map(path => [path, key]))) };
 const placeAt = { ...former, ...reversed(places) }, kindAt = reversed(kinds);
 
 // How much of a hash is in an address.
@@ -30,7 +28,7 @@ const hash = commit => /^[0-9a-f]{40,}$/.test(commit) ? commit.slice(0, enough) 
 const readable = text => text.replaceAll("%2F", "/");
 
 function pathOf({ show, stage, commit }) {
-  if (show === "promote") return ["promote", stage, hash(commit)].filter(Boolean).join("/");
+  if (show === "promote") return [kinds.promote, stage, hash(commit)].filter(Boolean).join("/");
   if (places[show]) return places[show];
   const [, kind, name] = show.match(/^(\S+) (.+)$/s) ?? [];
   return kinds[kind] ? `${kinds[kind]}/${readable(encodeURIComponent(kind === "commit" ? hash(name) : name))}` : "";
@@ -62,7 +60,7 @@ export function parse(url) {
     open: new Set([...query.getAll("work").map(name => `piece ${name}`), ...query.getAll("open")]) };
   for (const name of single) view[name] = query.get(name) ?? "";
   const name = rest.join("/");
-  if (first === "promote" && name) [view.show, view.stage, view.commit] = ["promote", rest[0], rest[1] ?? ""];
+  if (first === kinds.promote && name) [view.show, view.stage, view.commit] = ["promote", rest[0], rest[1] ?? ""];
   else if (Object.hasOwn(kindAt, first) && name) view.show = `${kindAt[first]} ${name}`; // workers is also a place
   else if (Object.hasOwn(placeAt, first)) view.show = placeAt[first];
   // A landing run opened in the list of events before it had a view.
