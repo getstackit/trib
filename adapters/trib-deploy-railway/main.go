@@ -273,6 +273,11 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 	if !only(stage.EnvironmentStageChanges.Patch, change) {
 		return errors.New("the patch returned by Railway differs from the requested commits, possibly because somebody staged changes at the same time")
 	}
+	if verify != nil {
+		if err := verify(ctx); err != nil {
+			return err
+		}
+	}
 	// A second writer may have edited the environment since the merge.
 	// The commit below applies the whole environment without a version check.
 	var latest struct{ EnvironmentStagedChanges stagedChanges }
@@ -282,11 +287,6 @@ func (r railway) pin(ctx context.Context, environment string, services []string,
 	}
 	if staged := latest.EnvironmentStagedChanges; staged.Status == "" || staged.Status == "COMMITTED" || !only(staged.Patch, change) {
 		return errors.New("staged changes no longer match the requested commits")
-	}
-	if verify != nil {
-		if err := verify(ctx); err != nil {
-			return err
-		}
 	}
 	var applied struct{ EnvironmentPatchCommitStaged string }
 	return r.Ask(ctx, `mutation ($environment: String!, $message: String) {

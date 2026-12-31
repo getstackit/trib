@@ -392,3 +392,19 @@ func TestRunningRequiresRevisionOfPreviouslyDeployedService(t *testing.T) {
 		})
 	}
 }
+
+func TestRailwayRechecksStagedPatchAfterVerifyingDeployments(t *testing.T) {
+	f := newFake(t)
+	now := time.Now()
+	f.add("s-page", "wanted", "SUCCESS", now)
+	f.saved["s-page"] = "old"
+	f.beforeRead = func(service string) {
+		if len(f.next) > 0 {
+			f.staged = `{"sharedVariables":{"A":{"value":"b"}}}`
+		}
+	}
+	a, err := f.deploy(t.Context(), adapter.DeployRequest{Stage: "production", Commit: "wanted", Since: now.Add(-time.Minute)}, []string{"page"})
+	if err != nil || a.State != adapter.Deployed || !strings.Contains(a.Why, "staged changes no longer match") || f.applied > 0 {
+		t.Fatalf("answer %+v, error %v, applied %d", a, err, f.applied)
+	}
+}
