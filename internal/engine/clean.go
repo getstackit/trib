@@ -30,6 +30,9 @@ type CleanCheck struct {
 	Random []string `json:"random,omitempty"`
 	Log    string   `json:"output,omitempty"` // the end of what those printed
 	Passed string   `json:"passed,omitempty"` // the last commit on which none failed
+	// VerifiedBy identifies the watcher that ran this entire clean check successfully.
+	// A failed run can retain Passed and later lose its Failed list as checks recover.
+	VerifiedBy string `json:"verified_by,omitempty"`
 }
 
 // checkClean starts a clean check of a stage's newest verified commit in the
@@ -135,6 +138,9 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 		result.Log = tail(result.Log)
 		if len(result.Failed) == 0 && !slices.ContainsFunc(timing.Checks, func(c CheckTime) bool { return c.State != CheckStatePassed }) {
 			result.Passed = p.target
+			if len(timing.Checks) > 0 && isID(t.version) {
+				result.VerifiedBy = t.version
+			}
 		}
 		t.live.cleaned(result, timing, lacking, wrong)
 		fmt.Fprintf(t.out, "%s\n", result)

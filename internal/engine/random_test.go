@@ -63,10 +63,18 @@ func verifyClean(t *testing.T, a, b *fixture, verify int) (*fixture, *CleanCheck
 	if a.sharedTag() != a.git("rev-parse", "main") {
 		t.Fatalf("it wasn't verified:\n%s", b.out)
 	}
+	b.version = strings.Repeat("b", 40)
 	b.schedule.interval = time.Hour
 	stop := b.watch()
 	eventually(t, "it is checked from nothing", func() bool { c = a.see().Clean; return c != nil })
 	stop()
+	want := ""
+	if c.Passed == c.Commit && len(c.Failed) == 0 {
+		want = b.version
+	}
+	if c.VerifiedBy != want {
+		t.Fatalf("expected clean verification by %q, got %+v", want, c)
+	}
 	return a, c, b.out.String()
 }
 
