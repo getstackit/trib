@@ -95,6 +95,9 @@ type EnvironmentSnapshot struct {
 	Ready   string `json:"ready,omitempty"`   // the newest commit that passed it, if that is newer
 	Newer   int    `json:"newer,omitempty"`   // how many commits newer
 	Refused string `json:"refused,omitempty"` // why Ready can't come here, if it can't
+	// These describe Ready even when the relevant commits are outside the snapshot.
+	MissingHotfix    string `json:"missingHotfix,omitempty"`
+	IncludesHotfixes bool   `json:"includesHotfixes,omitempty"`
 	// Requires names the hooks that have to agree before anything comes here.
 	Requires []string `json:"requires,omitempty"`
 	// Hooks are about Ready, not the checks of what runs here.
@@ -265,6 +268,7 @@ func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*E
 			return nil, err
 		}
 		e.Refused = decision.refused
+		e.MissingHotfix, e.IncludesHotfixes = decision.missingHotfix, decision.includesHotfixes
 		if e.Refused == "" && stage.Promotion != nil {
 			review, err := t.repo.reviewPromotion(head, rep, e.Running, passed)
 			if err != nil {
