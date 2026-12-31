@@ -100,7 +100,7 @@ func (t *Trib) TryRisk(ctx context.Context, target string, try RiskTrial) (*Risk
 	if i := slices.IndexFunc(scan.requests, func(q Request) bool { return q.SHA == sha }); i >= 0 {
 		q = scan.requests[i]
 	}
-	if q.special() {
+	if !q.ordinary() {
 		return nil, errors.New("trib doesn't ask the hook about hotfixes, or about what it reverts itself")
 	}
 	report := &QueueReport{}

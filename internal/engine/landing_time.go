@@ -76,7 +76,7 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 	// Without this nobody could tell work without a pull request from work of an older trib, or
 	// of a project where trib doesn't know. What trib does by itself has none to begin with.
 	asked := ""
-	if l.report.Pulls != nil && !q.special() {
+	if l.report.Pulls != nil && q.ordinary() {
 		asked = fmt.Sprintf(" pulls=%d", len(pulls))
 	}
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])

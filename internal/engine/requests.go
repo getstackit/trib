@@ -484,10 +484,10 @@ func (l *lander) guardRequests(ctx context.Context, work []Request) (deletes git
 	want := map[git.Ref]git.CommitID{} // what refs have to hold
 	below := map[string][]string{}     // what branches need to have, below what came later
 	for _, q := range work {
-		if q.reverts != "" || len(q.restores) > 0 {
+		if q.generated() {
 			continue
 		}
-		if q.autoPull != 0 || q.consolidated() || l.hotfix != "" {
+		if l.needsExactTip(q) {
 			want[git.Branch(q.Branch)] = git.CommitID(q.SHA)
 		} else {
 			below[q.work()] = append(below[q.work()], q.SHA)

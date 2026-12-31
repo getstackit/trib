@@ -36,7 +36,7 @@ type unanswered struct {
 
 // noAnswer notes that some work was tried alone and neither landed nor was handed back.
 func (l *lander) noAnswer(q Request, head string, why error) {
-	if l.hotfix != "" || q.special() || l.report.Stopped != nil {
+	if !l.canStepAside(q) {
 		return
 	}
 	u := l.report.Unanswered[q.id()]

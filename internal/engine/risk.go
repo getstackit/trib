@@ -142,7 +142,7 @@ type riskAnswer struct {
 // Hotfixes have rules of their own, and what trib puts back or reverts by itself needs none.
 func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error) {
 	hook := settings.Hooks[config.RiskHook]
-	if hook.Use == "" || l.hotfix != "" || q.special() {
+	if hook.Use == "" || !l.usesRisk(q) {
 		return nil, nil
 	}
 	k, ok := l.report.Risks[q.SHA]
@@ -177,12 +177,9 @@ func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error
 
 // asks returns the checks that the project's hook wants for some work.
 func (l *lander) asks(work []Request) (names []string) {
-	if l.hotfix != "" {
-		return nil
-	}
 	for _, q := range work {
 		for _, name := range l.report.Risks[q.SHA].Checks {
-			if !q.special() && !slices.Contains(names, name) {
+			if l.usesRisk(q) && !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
@@ -272,7 +269,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	for _, q := range requests {
 		_, answered := known[q.SHA]
 		_, mute := r.mute[q.SHA]
-		r.unasked[q.SHA] = !answered && !mute && !q.special()
+		r.unasked[q.SHA] = !answered && !mute && l.usesRisk(q)
 	}
 	if r.found != nil || time.Now().Before(r.again) {
 		return nil
@@ -280,7 +277,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	var ask []Request
 	reviews := map[string]reviewed{}
 	for _, q := range requests {
-		if q.special() || !l.report.wants(q) || len(ask) == risksAtOnce {
+		if !l.usesRisk(q) || !l.report.wants(q) || len(ask) == risksAtOnce {
 			continue
 		}
 		v, err := l.reviewed(u, q)
