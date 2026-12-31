@@ -12,9 +12,19 @@ import (
 	"github.com/getstackit/trib/adapter"
 )
 
+func TestImpactWithoutGraphDriver(t *testing.T) {
+	a, _ := twoMachines(t)
+	p, err := a.ImpactWithGraph(t.Context(), "main", []string{"lib.go"})
+	if err != nil || p.Graph.Driver != "" || !strings.Contains(p.Graph.Problem, "-graph-driver") || len(p.Checks) == 0 {
+		t.Fatalf("missing configuration: %+v, %v", p, err)
+	}
+}
+
 func TestImpactGoGraph(t *testing.T) {
+	buildAdapter(t, "trib-graph-go", "trib-graph-go")
 	a := newFixture(t)
-	a.write("trib.yaml", `checks:
+	a.write("trib.yaml", `adapters: {graph: go}
+checks:
   direct: go test ./app
   wrapped: {run: ./run-tests, files: [app, lib, go.mod]}
   all: go test ./...
@@ -32,6 +42,9 @@ stages: [{name: fast, checks: [direct, wrapped, all, shell]}]
 	a.write("unrelated/x.go", `package unrelated`)
 	a.git("commit", "-qm", "base")
 	a, _ = shareFixture(t, a)
+	if err := a.CheckAdapter(t.Context(), "graph", "go", "main", ""); err != nil {
+		t.Fatal(err)
+	}
 
 	preview := func(paths ...string) []GraphCheck {
 		t.Helper()

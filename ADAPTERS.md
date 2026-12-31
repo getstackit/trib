@@ -5,7 +5,7 @@ with facts. trib decides what they mean.
 
 | Seam | trib asks | Without an adapter | There is one for |
 |---|---|---|---|
-| [Graph](#graph) | which files does each check depend on? | uses Go imports | Go (built-in) |
+| [Graph](#graph) | which files does each check depend on? | previews without graph advice | Go |
 | [Stacks](#stacks) | what does each branch build on? | goes by the commits | Stackit, GitHub |
 | [Forge](#forge) | which pull requests are open, and who approved what? | anyone who can push can land | GitHub |
 | [Merging](#merging) | can you merge these files, which git can't? | hands the work back | Mergiraf |

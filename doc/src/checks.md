@@ -22,7 +22,7 @@ Use `-ref` to choose another target, `-local` to stay offline or `-json` for too
 ### Reviewing check inputs
 
 Use `trib impact -graph` to compare the files checks get with their dependencies. Look for missing inputs and edits
-outside the graph. [Choose a driver](graph.md) to use your build system or the built-in Go analyzer.
+outside the graph. [Choose a driver](graph.md) to use your build system or the Go adapter.
 Advice never changes which checks run or which passes count.
 
 ## Checking only what a change affects

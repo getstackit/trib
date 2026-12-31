@@ -18,7 +18,7 @@ adapters:
 optional: [adapters.graph]
 ```
 
-The target branch picks the driver. Use `-graph-driver` to override it for one preview, including when trying a
+The target branch picks the driver. There is no implicit driver. Use `-graph-driver` to override it for one preview, including when trying a
 new setting on a branch. Only install drivers you trust. They run locally with your permissions.
 If the driver fails, the preview shows the error and keeps the regular check results.
 
@@ -40,9 +40,11 @@ transitive dependencies.
 - Optionally give root labels in `packages` and suggested [file patterns](checks.md#checking-only-what-a-change-affects)
   in `source_patterns`. Keep configuration, fixtures and other runtime inputs when reviewing these suggestions.
 
-## Built-in Go driver
+## Go driver
 
-The default when no driver is set is `go`. Try it with `-graph-driver go`.
+The release archive includes `trib-graph-go`. If you installed just the CLI, run
+`go install github.com/getstackit/trib/adapters/trib-graph-go@main`.
+Try `trib impact -graph-driver go`, then set `graph: go` under `adapters` to use it with `-graph` as before.
 
 In a repository with one Go module at the root, run `trib impact -graph lib/parser_test.go` before narrowing
 `files`. Look for checks that pick up a change outside their imports, and for sources that their checkout omits.
