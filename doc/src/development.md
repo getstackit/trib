@@ -6,7 +6,7 @@ See [AGENTS.md](https://github.com/getstackit/trib/blob/main/AGENTS.md) for the 
 
 Install [mise](https://mise.jdx.dev), then run `mise trust` and `mise install`. In cloud containers without access to mise, run `script/cloud-setup`.
 
-Use `script/trib` (Python 3) to run the last passing version. If missing, run `git fetch origin tag confidence/fast --force`.
+Use `script/trib` to run the last passing version. If missing, run `git fetch origin tag confidence/fast --force`.
 
 | Command | Purpose |
 | --- | --- |
