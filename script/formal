@@ -377,7 +377,29 @@ def rollout_case(edges, invariant, fault):
     return dict(Fault=fault, Actions=actions)
 
 
+def evidence_case(edges, invariant, fault):
+    """Keep the producer, input changes and kind of retry from the trace."""
+    initial = edges[0][0][1]
+    if initial["worker"] != "linux" or initial["anywhere"]:
+        raise ValueError("expected local-only evidence")
+    source = {("commit", "linux"): "Local", ("commit", "mac"): "Elsewhere",
+              ("preview", "linux"): "Preview"}[initial["source"], initial["on"]]
+    actions = [source]
+    for _, action, after in edges:
+        name = action["name"]
+        if name == "Rebatch":
+            name = {(0, 0, 0, 1): "Unrelated", (0, 0, 1, 1): "Parameter",
+                    (1, 0, 0, 1): "File"}[tuple(after[1]["target"])]
+        elif name == "Retry":
+            name = {"muted": "Muted", "otherInputs": "OtherInputs"}[after[1]["clean"]]
+        elif name not in ("Deliver", "Plan", "Disprove", "Use"):
+            raise ValueError(f"unsupported Evidence action {name}")
+        actions.append(name)
+    return dict(Fault=fault, Actions=actions)
+
+
 REPLAYS = {
+    "Evidence": evidence_case,
     "Disproof": disproof_case,
     "Quarantine": quarantine_case,
     "Landing": landing_case,

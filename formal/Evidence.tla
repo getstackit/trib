@@ -40,8 +40,8 @@ Expire ==
     /\ UNCHANGED <<source,on,anywhere,worker,target,proof,plan,clean,blocked,due,outcome>>
 
 \* planChecks, requestProof, earlyChecks.retain and passProblem.
-Match == Key(target) = K \/ (Fault = "preview" /\ source = "preview")
-         \/ (Fault = "parameter" /\ target[1] = 0 /\ target[2] = 0)
+Match == Key(target) = K \/ (Fault = "preview" /\ source = "preview" /\ target[1] = 1)
+         \/ (Fault = "parameter" /\ source = "commit" /\ target[1] = 0 /\ target[2] = 0)
 Compatible == (anywhere \/ on = worker \/ on = "legacy" \/ Fault = "platform")
               /\ (source # "muted" \/ muted)
 Plan ==
