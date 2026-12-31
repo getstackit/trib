@@ -24,6 +24,7 @@ The docs are in this checkout, so read them here and not on the docs site. Where
 `doc/src/stages.md`. Adapters and events are in [ADAPTERS.md](ADAPTERS.md) and [EVENTS.md](EVENTS.md). Read these when you need them:
 
 - [Developing TRIB](doc/src/development.md) has the tools and tests.
+- [Maintaining formal verification](doc/src/formal.md), when changing a protocol or fixing a race.
 - [Changing how the page looks](doc/src/development.md#changing-how-the-page-looks), before you touch `internal/ui`.
 
 ## Write documents
