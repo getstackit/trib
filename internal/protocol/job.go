@@ -10,6 +10,8 @@ type StageName string
 
 // JobSpec describes the check to run and the input it sees.
 type JobSpec struct {
+	Packs   []string `json:",omitempty"`
+	NoDepot bool     `json:",omitempty"`
 	Check   CheckName
 	Command string
 	Commit  string

@@ -115,7 +115,7 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 
 // jobFor keeps clean and incremental runs on the same check and worker lane.
 func (c plannedCheck) jobFor(commit string) CheckJob {
-	return CheckJob{Check: CheckName(c.name), Command: c.Script(), Commit: commit, Env: c.Env, Secrets: c.Secrets, Kind: StageName(c.kind), Rank: c.rank, Tests: c.Tests, Began: c.began, RunsOn: c.RunsOn}
+	return CheckJob{Check: CheckName(c.name), Command: c.Script(), Commit: commit, Env: c.Env, Packs: c.Packs, NoDepot: c.DepotOff() || len(c.Needs) > 0, Secrets: c.Secrets, Kind: StageName(c.kind), Rank: c.rank, Tests: c.Tests, Began: c.began, RunsOn: c.RunsOn}
 }
 
 // job prepares a check to run on a commit, with what it needs. That can take a step.

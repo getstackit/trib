@@ -4,7 +4,7 @@ import { measure, small, strip } from "./parts/chart.js";
 
 const ms = n => length((n ?? 0) / 1000);
 const size = n => n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GiB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MiB` : n >= 1024 ? `${Math.round(n / 1024)} KiB` : `${n} B`;
-const pack = b => ({ go: "Go", node: "Node.js" })[b.pack] ?? "Custom build";
+const pack = b => ({ go: "Go", node: "Node.js" })[b.pack] ?? b.pack ?? "Custom build";
 const hit = b => b.result === "hit";
 const percent = n => `${Math.round(100 * n)}%`;
 const reasons = { cold: "no matching output", busy: "wait expired", invalid: "invalid output", unavailable: "Depot unavailable", existing: "output already present", output: "unsuitable output", upload: "upload failed", build: "" };

@@ -78,7 +78,8 @@ func workCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		}
 	}
 	out := serviceOutput("work")
-	t, err := engine.Open(".", out, engine.Options{Jobs: jobs, CheckUser: checkUser, With: strings.Fields(with)})
+	self, _ := os.Executable()
+	t, err := engine.Open(".", out, engine.Options{PackRunner: self, Jobs: jobs, CheckUser: checkUser, With: strings.Fields(with)})
 	if err != nil {
 		return err
 	}

@@ -12,11 +12,15 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/getstackit/trib/internal/depot"
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/skills"
 )
 
 func Main() {
+	if len(os.Args) >= 4 && os.Args[1] == depot.Runner {
+		os.Exit(depot.RunCheck(context.Background(), os.Args[2], os.Args[3:]))
+	}
 	// A worker that is told to stop finishes what it has first, see closing.
 	signals := []os.Signal{os.Interrupt}
 	if len(os.Args) < 2 || os.Args[1] != "work" {

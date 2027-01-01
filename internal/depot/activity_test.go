@@ -38,7 +38,7 @@ func TestActivity(t *testing.T) {
 	if len(got) != 3 || got[0].Result != "miss" || got[1].Result != "hit" || got[1].Build == 0 || got[1].Build != got[0].Build || got[1].Used != got[0].Bytes || got[1].Limit != 1<<20 || got[2].Reason != "unavailable" {
 		t.Fatalf("%+v", got)
 	}
-	if len(Read(strings.NewReader(`{"result":"hit","bytes":-1}{"result":"hit","pack":"secret"}`))) != 0 {
+	if len(Read(strings.NewReader(`{"result":"hit","bytes":-1}{"result":"hit","pack":"not a pack"}`))) != 0 {
 		t.Fatal("accepted invalid measurements")
 	}
 }

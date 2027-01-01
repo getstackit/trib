@@ -3,6 +3,30 @@
 Install `trib-pack-go` or `trib-pack-node` on the worker’s PATH. Test an installed adapter with
 `trib adapter check pack go`. An empty plan means the adapter has nothing to share for this command.
 
+When [Depot is connected](../railway.md#run-a-depot), workers automatically try the installed Go and Node packs.
+The Go pack shares public module downloads on cold workers for direct `go test`, `go build`, `go list` and `go vet`
+commands with `go.mod` and `go.sum`. It leaves warm module caches, vendored projects and private proxies alone.
+The Node pack uses the compile cache for Node 22.8 or newer with `package.json` and a direct
+`node`, `npm`, `pnpm` or `yarn` command. Each command still runs.
+
+Set `packs` to restrict or extend the list. A check’s list replaces the project list.
+Use `depot: false` to run without Depot.
+
+```yaml
+packs: [go, node]
+checks:
+  unit:
+    packs: [go]
+    run: go test ./...
+  plain:
+    depot: false
+    run: npm test
+```
+
+Workers leave existing cache variables alone. Clean runs, checks with secrets or steps and local checks
+skip packs. A missing pack or unavailable Depot falls back to the original command. Use
+[explicit build outputs](../checks.md#sharing-build-outputs) for custom scripts.
+
 ## Writing a pack
 
 Read one request on stdin in the check’s checkout. Inspect the manifests and installed tools.

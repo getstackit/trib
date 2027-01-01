@@ -14,6 +14,7 @@ type Stage = config.Stage
 
 // Options controls local execution and the watcher's maintenance tasks.
 type Options struct {
+	PackRunner                       string // the installed worker binary, invoked as the check user
 	BudgetLocal                      bool
 	Jobs                             int
 	Ahead                            bool // Watch tries the next batch on top of the one that runs, on idle workers
@@ -44,6 +45,7 @@ func Open(dir string, out io.Writer, opts Options) (*Trib, error) {
 			return nil, err
 		}
 	}
+	backend.packRunner = opts.PackRunner
 	backend.with = opts.With
 	t := newTrib(repo, backend, out)
 	t.local, t.reverts, t.quarantines = opts.Local, opts.Revert, opts.Quarantine
