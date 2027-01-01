@@ -43,7 +43,7 @@ func TestExtentLogBatchesMisses(t *testing.T) {
 		}
 		before := gitRuns(f.repo.Dir)
 		got, err := f.repo.extentLog(base, &unlanded{work: work})
-		if n := gitRuns(f.repo.Dir) - before; err != nil || calls != n || !slices.Equal(records(got), records(want)) {
+		if n := gitRuns(f.repo.Dir) - before; err != nil || calls != n || !slices.Equal(records(strings.Join(got, "")), records(want)) {
 			t.Fatalf("got %q in %d calls, want %q in %d (%v)", got, n, want, calls, err)
 		}
 	}
@@ -55,6 +55,19 @@ func TestExtentLogBatchesMisses(t *testing.T) {
 	check(0, binary)
 	f.git("config", "diff.renames", "false")
 	check(1, rename)
+}
+
+func TestAppendStats(t *testing.T) {
+	// The first file of a commit can be in the same directory as the
+	// last file of the previous commit. A project file can follow both.
+	stats := "\x00\n1\t2\tapp/a\x003\t4\tapp/b\x00-\t-\tapp/go.mod\x00" +
+		"5\t0\t\x00old\tname\x00new/with\ttab\nand newline\x00" +
+		"-\t-\timage\x00"
+	got, lines := appendStats([]string{"app/previous"}, stats)
+	want := []string{"app/previous", "app/a", "app/go.mod", "new/with\ttab\nand newline", "image"}
+	if lines != 15 || !slices.Equal(got, want) {
+		t.Fatalf("got %d lines and %q, want 15 and %q", lines, got, want)
+	}
 }
 
 func BenchmarkExtentQueue(b *testing.B) {

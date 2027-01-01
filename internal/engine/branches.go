@@ -204,35 +204,38 @@ func (u *unlanded) pendingBranches(keep func(branch string) bool) []Branch {
 
 const extentFormat = "--format=%x01%H%x02%(trailers:key=" + trailerName + ",separator=%x0A)%x02"
 
+// extentLog returns cached records and any fresh batch separately so a
+// refresh need not copy the entire log under the answer cache lock.
 // The queue scan has already selected the commits. Read stats for just
 // the misses, in one call, and keep a commit's diff and evidence together
 // as other branches join or leave the queue. Scope reuse to one target
 // and repository config. Large queues still fit on stdin via log.
-func (r Repo) extentLog(head string, u *unlanded) (string, error) {
+func (r Repo) extentLog(head string, u *unlanded) ([]string, error) {
 	config, ok := r.shared("config")
 	if !ok || !isID(head) || len(u.work) >= 1000 || !r.plainHistory() {
-		return r.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat", extentFormat)
+		stats, err := r.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat", extentFormat)
+		return []string{stats}, err
 	}
 	prefix := "extent\x00" + head + "\x00" + config + "\x00"
 	a := r.answers()
-	var out strings.Builder
+	out := make([]string, 0, len(u.work))
 	var missing []string
 	a.mu.Lock()
 	for _, c := range u.work {
 		if cached, ok := a.known[prefix+c.sha]; ok {
-			out.WriteString(cached.out)
+			out = append(out, cached.out)
 		} else {
 			missing = append(missing, c.sha)
 		}
 	}
 	a.mu.Unlock()
 	if len(missing) == 0 {
-		return out.String(), nil
+		return out, nil
 	}
 	args := []string{"log", "--no-walk=unsorted", "-z", "--numstat", extentFormat}
 	stats, err := r.run(append(args, missing...)...)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	// Only split a complete response, with one record per requested
 	// commit. A path or trailer may itself contain the separator.
@@ -244,11 +247,35 @@ func (r Repo) extentLog(head string, u *unlanded) (string, error) {
 			}
 		}
 	}
-	if out.Len() == 0 {
-		return stats, nil
+	return append(out, stats), nil
+}
+
+// appendStats reads the NUL-delimited --numstat rows for one commit.
+func appendStats(files []string, stats string) ([]string, int) {
+	start, lines := len(files), 0
+	stats = strings.TrimLeft(stats, "\x00\n")
+	for stats != "" {
+		var row string
+		row, stats, _ = strings.Cut(stats, "\x00")
+		add, rest, _ := strings.Cut(row, "\t")
+		del, file, ok := strings.Cut(rest, "\t")
+		if !ok {
+			continue
+		}
+		if file == "" { // A rename gives the old and new names in separate fields.
+			_, stats, _ = strings.Cut(stats, "\x00")
+			file, stats, _ = strings.Cut(stats, "\x00")
+		}
+		added, _ := strconv.Atoi(add) // "-" for a binary file
+		cut, _ := strconv.Atoi(del)
+		lines += added + cut
+		// One path per directory run is enough to find its part. Keep
+		// every project file, since it can change the layout for other commits.
+		if len(files) == start || folderIn(file) != folderIn(files[len(files)-1]) || isProjectFile(file) {
+			files = append(files, file)
+		}
 	}
-	out.WriteString(stats)
-	return out.String(), nil
+	return files, lines
 }
 
 // extents fills in the extent of the work in a queue. Checks are those of the first stage.
@@ -266,34 +293,20 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		lines  int
 		proves []evidence
 	}
-	changes := map[string]change{}
+	changes := make(map[string]change, len(u.work))
 	var touched []string
-	for entry := range strings.SplitSeq(out, "\x01") {
-		f := strings.SplitN(entry, "\x02", 3)
-		if len(f) != 3 {
-			continue
-		}
-		c := change{proves: parseTrailers(f[1])}
-		// Each file has the lines added, those taken out, and its name. If it was renamed,
-		// the name is empty, and the old and the new one follow.
-		files := strings.Split(strings.TrimLeft(f[2], "\x00\n"), "\x00")
-		for i := 0; i < len(files); i++ {
-			n := strings.SplitN(files[i], "\t", 3)
-			if len(n) != 3 {
+	for _, batch := range out {
+		for entry := range strings.SplitSeq(batch, "\x01") {
+			sha, rest, _ := strings.Cut(entry, "\x02")
+			trailers, stats, ok := strings.Cut(rest, "\x02")
+			if !ok {
 				continue
 			}
-			file := n[2]
-			if file == "" && i+2 < len(files) {
-				i += 2
-				file = files[i]
-			}
-			added, _ := strconv.Atoi(n[0]) // it is "-" if the file isn't text
-			cut, _ := strconv.Atoi(n[1])
-			c.lines += added + cut
-			c.files = append(c.files, file)
-			touched = append(touched, file)
+			start := len(touched)
+			var lines int
+			touched, lines = appendStats(touched, stats)
+			changes[sha] = change{files: touched[start:], lines: lines, proves: parseTrailers(trailers)}
 		}
-		changes[f[0]] = c
 	}
 	parts, err := t.repo.layout(head, touched)
 	if err != nil {
