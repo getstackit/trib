@@ -19,7 +19,7 @@ type limits struct {
 	least time.Duration
 }
 
-var watchLimits = limits{times: 3, again: 2, least: 5 * time.Minute}
+var watchLimits = limits{times: 3, again: 2, least: 15 * time.Minute}
 
 // Local passes help order checks but cannot tell us when a worker has hung.
 // Prefer landing history. A project that rarely lands can use stage runs.

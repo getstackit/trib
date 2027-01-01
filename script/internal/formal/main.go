@@ -1,4 +1,4 @@
-// Command formal checks protocol models with TLC and replays traces in both directions.
+// Command formal checks protocol models with TLX or TLC and replays traces in both directions.
 package main
 
 import (
@@ -19,12 +19,13 @@ import (
 )
 
 const (
+	tlx    = "github:tlaplus-x/tlx@0.4.1"
 	java   = "java@temurin-21.0.11+10.0.LTS"
 	url    = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
 	digest = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 )
 
-type runner struct{ java, jar string }
+type runner struct{ bin, jar string }
 
 var errWrongChecksum = errors.New("wrong TLC checksum")
 
@@ -68,37 +69,51 @@ func install(path string) error {
 	return nil
 }
 
-func tools() (runner, error) {
+func installTLC() (string, error) {
 	cache := os.Getenv("XDG_CACHE_HOME")
 	if cache == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return runner{}, err
+			return "", err
 		}
 		cache = filepath.Join(home, ".cache")
 	}
 	dir, err := filepath.Abs(filepath.Join(cache, "trib/formal"))
 	if err != nil {
-		return runner{}, err
+		return "", err
 	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		return runner{}, err
+		return "", err
 	}
 	jar := filepath.Join(dir, digest+".jar")
 	if err := install(jar); err != nil {
-		return runner{}, err
+		return "", err
 	}
-	home, err := exec.Command("mise", "where", java).Output()
+	return jar, nil
+}
+
+func tools(checker string) (runner, error) {
+	tool, bin := tlx, "tlx"
+	var jar string
+	if checker == "tlc" {
+		tool, bin = java, "bin/java"
+		var err error
+		jar, err = installTLC()
+		if err != nil {
+			return runner{}, err
+		}
+	}
+	home, err := exec.Command("mise", "where", tool).Output()
 	if err != nil {
-		// Only now, since it goes online even for a version linked by script/cloud-setup.
-		cmd := exec.Command("mise", "install", "--quiet", java)
+		// Only install on a cache miss, since mise install can go online.
+		cmd := exec.Command("mise", "install", "--quiet", tool)
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
 			return runner{}, err
 		}
-		home, err = exec.Command("mise", "where", java).Output()
+		home, err = exec.Command("mise", "where", tool).Output()
 	}
-	return runner{filepath.Join(strings.TrimSpace(string(home)), "bin/java"), jar}, err
+	return runner{filepath.Join(strings.TrimSpace(string(home)), bin), jar}, err
 }
 
 type mutation struct{ fault, invariant string }
@@ -135,12 +150,23 @@ func replayCommand(model string, cases []schedule) string {
 	return string(data)
 }
 
-func (r runner) check(dir, model string, m mutation, dump, quiet bool) (schedule, error) {
-	args := []string{"-Xmx768m", "-XX:+UseParallelGC", "-cp", r.jar, "tlc2.TLC", "-workers", "1", "-fp", "0", "-seed", "1"}
+func (r runner) command(model string, dump bool) *exec.Cmd {
+	args := []string{"-workers", "1", "-seed", "1"}
 	if dump {
 		args = append(args, "-dumpTrace", "json", "error.json")
 	}
-	cmd := exec.Command(r.java, append(args, model)...)
+	if r.jar != "" {
+		javaArgs := []string{"-Xmx768m", "-XX:+UseParallelGC", "-cp", r.jar, "tlc2.TLC", "-fp", "0"}
+		args = append(args, model)
+		return exec.Command(r.bin, append(javaArgs, args...)...)
+	}
+	// Keep state counts and shortest counterexamples comparable with TLC.
+	tlxArgs := []string{"check", model + ".tla", "-tlc", "-maxmem", "768"}
+	return exec.Command(r.bin, append(tlxArgs, args...)...)
+}
+
+func (r runner) check(dir, model string, m mutation, dump, quiet bool) (schedule, error) {
+	cmd := r.command(model, dump)
 	cmd.Dir = dir
 	start := time.Now()
 	data, err := cmd.CombinedOutput()
@@ -212,7 +238,7 @@ func copyTo(src, dir string) error {
 
 func (r runner) run(model, stage string, m mutation, quiet bool) (schedule, error) {
 	fmt.Println(model, stage, m.fault)
-	dir, err := os.MkdirTemp("", "tlc-")
+	dir, err := os.MkdirTemp("", "formal-")
 	if err != nil {
 		return schedule{}, err
 	}
@@ -239,16 +265,17 @@ func (r runner) run(model, stage string, m mutation, quiet bool) (schedule, erro
 }
 
 type options struct {
-	model, stage             string
+	model, stage, checker    string
 	examples, counter, trace bool
 	seed                     uint64
 }
 
 func parse(models []string) options {
 	var o options
+	flag.StringVar(&o.checker, "checker", "tlx", "tlx or tlc (reference)")
 	flag.StringVar(&o.stage, "stage", "fast", "fast, soak or nightly")
 	flag.BoolVar(&o.examples, "examples", false, "show success and regression traces")
-	flag.BoolVar(&o.counter, "counterexamples", false, "replay fast TLC counterexamples in Go")
+	flag.BoolVar(&o.counter, "counterexamples", false, "replay fast counterexamples in Go")
 	flag.BoolVar(&o.trace, "trace", false, "match Go traces against the protocol models")
 	flag.Uint64Var(&o.seed, "seed", 0, "one two-client trace schedule")
 	flag.Usage = func() { fmt.Fprintln(os.Stderr, "usage: script/formal [MODEL] [flags]", models); flag.PrintDefaults() }
@@ -263,6 +290,9 @@ func parse(models []string) options {
 	}
 	flag.CommandLine.Parse(args)
 	invalid := func(message string) { fmt.Fprintln(os.Stderr, message); flag.Usage(); os.Exit(2) }
+	if o.checker != "tlx" && o.checker != "tlc" {
+		invalid("unexpected checker")
+	}
 	if flag.NArg() > 0 || !slices.Contains([]string{"fast", "soak", "nightly"}, o.stage) {
 		invalid("unexpected model or stage")
 	}
@@ -408,7 +438,8 @@ func main() {
 		models = append(models, strings.TrimSuffix(filepath.Base(file), ".tla"))
 	}
 	o := parse(models)
-	r, err := tools()
+	fmt.Println("Model checker:", o.checker)
+	r, err := tools(o.checker)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if errors.Is(err, errWrongChecksum) {

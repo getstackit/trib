@@ -80,10 +80,12 @@ if needed. `-sim.report /tmp/seeds.jsonl` records coverage and cost per seed.
 
 ## Checking protocols with TLA+
 
-Run `script/formal` for `formal`, `script/formal --stage soak` for `formal-soak` or `--stage nightly` for progress
-checks. The runner installs Java through mise and verifies the TLC download. `script/formal Landing --examples` requires a successful
-execution and the expected violation for each weakened guard.
+Run `script/formal` for fast bounds, `script/formal --stage soak` for larger bounds or `script/formal --stage nightly`
+for progress checks. The runner installs [TLX](https://github.com/tlaplus-x/tlx) through mise.
+Add `--checker tlc` to any command for the reference check. It installs Java through mise and verifies the TLC download.
+Nightly verification runs both checkers independently.
 
+Run `script/formal Landing --examples` to see a successful execution and the expected violation for each weakened guard.
 Read from State 1. Each heading names the action producing that state. Compare saved and remote refs. In `partial`,
 a watcher sees a missing branch, then a new marker, then deletes it without confirming the branch (acd706604).
 
@@ -101,7 +103,7 @@ Find the failing `index` and `cursor` in the observations.
 
 Run `script/formal --counterexamples` to replay the fast mutations of all models in Go. Add a model
 name to focus on one, for example `script/formal --counterexamples Deployment`. Copy the printed `go test`
-command to rerun a schedule without TLC. Soak runs both directions in `formal-conformance`.
+command to rerun a schedule without a model checker. Soak runs both directions in `formal-conformance`.
 
 When changing a protocol or fixing a race, [choose a model and update its checks](formal.md).
 That page lists the bounds and assumptions for each model.

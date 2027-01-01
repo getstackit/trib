@@ -16,9 +16,10 @@ func TestLimitFollowsTheUsualTime(t *testing.T) {
 		c    plannedCheck
 		want time.Duration
 	}{
-		{plannedCheck{workerSeconds: 200}, 10 * time.Minute},
-		{plannedCheck{workerSeconds: 200, second: true}, 400 * time.Second},
-		{plannedCheck{workerSeconds: 2}, 5 * time.Minute},
+		{plannedCheck{workerSeconds: 600}, 30 * time.Minute},
+		{plannedCheck{workerSeconds: 600, second: true}, 20 * time.Minute},
+		{plannedCheck{workerSeconds: 2}, 15 * time.Minute},
+		{plannedCheck{workerSeconds: 400, second: true}, 15 * time.Minute},
 		{plannedCheck{}, 0},
 		{plannedCheck{workerSeconds: 200, rank: 1}, 0},
 		{plannedCheck{workerSeconds: 200, rank: 1, Limit: time.Minute}, time.Minute},
@@ -45,22 +46,22 @@ func TestAutomaticTimeoutUsesWorkerPasses(t *testing.T) {
 	for _, key := range []EvidenceKey{"a", "b", "c", "d"} {
 		add(key, 10*time.Second, true)
 	}
-	add("e", 220*time.Second, false)
-	add("f", 210*time.Second, false)
+	add("e", 420*time.Second, false)
+	add("f", 390*time.Second, false)
 	c := plannedCheck{name: "test", kind: "fast"}
 	_, timings := collect(past)
 	c.estimate(nil, timings)
 	if c.typical != 10 || watchLimits.of(c) != 0 {
 		t.Fatalf("local timings set a timeout: %+v", c)
 	}
-	add("g", 180*time.Second, false)
+	add("g", 360*time.Second, false)
 	_, timings = collect(past)
 	c.estimate(nil, timings)
-	if got := watchLimits.of(c); got != 630*time.Second || c.typical != 10 {
+	if got := watchLimits.of(c); got != 1170*time.Second || c.typical != 10 {
 		t.Fatalf("limit %s, scheduling estimate %v", got, c.typical)
 	}
 	c.late = watchLimits.of(c)
-	if !strings.Contains(c.cutOff(), "3m30s") {
+	if !strings.Contains(c.cutOff(), "6m30s") {
 		t.Fatal(c.cutOff())
 	}
 }
