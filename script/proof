@@ -6,7 +6,8 @@ cd "$(dirname "$0")/../internal/engine"
 export GOMAXPROCS=2 GOMEMLIMIT="${GOMEMLIMIT:-640MiB}"
 tool=$(go tool -n proofvet)
 check() {
-    go vet -vettool="$tool" -contract -locks -effects -obligations "$@"
+    # Share vet facts between the worker image and each check's checkout.
+    go vet -trimpath -vettool="$tool" -contract -locks -effects -obligations "$@"
 }
 
 # Check both the scheduler's promises and the engine calls that rely on them.
