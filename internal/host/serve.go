@@ -105,10 +105,13 @@ func (h *Host) Handler() http.Handler {
 			if r := h.runner(p.Name); r != nil {
 				_, _, s.Problem = r.at()
 			}
-			if s.Problem != "" && server.IsGuest(r) {
-				s.Problem = "not running"
-			}
-			if h.Workers != "" {
+			if h.people != nil {
+				// The project list has no setup controls when people sign in.
+				s.Project = Project{Name: p.Name, Landing: p.Landing}
+				if s.Problem != "" {
+					s.Problem = "not running"
+				}
+			} else if h.Workers != "" {
 				s.Work = &Work{Automatic: true}
 			} else if !h.OnlyPages {
 				s.Work = &Work{Path: "p/" + p.Name, Password: h.WorkPassword(p.Name)}
