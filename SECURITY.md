@@ -6,7 +6,7 @@ anyone else, including those who open pull requests from forks.
 | Who | What they can do |
 | --- | --- |
 | **Can push to the repository** | Everything in it: land work, claim that a check passed, change the checks, promote. Nothing is signed to protect against them. `approval` in `trib.yaml` holds work for a person, but whoever pushes to main directly goes around it. |
-| **Has the page's password** | See all that the page shows, and promote. On `trib host` also add and remove projects, and see the passwords of their workers. |
+| **Has the page's password** | See all that the page shows, and promote. On `trib host` also add and remove projects, see worker passwords and run draft checks on connected workers. |
 | **Signs in to the page** with GitHub | Promote if they can push to the repository. In a private one, others who can read it only look. |
 | **Has the page's token for news or metrics** | Hear that something happened, or read the figures, and nothing else. |
 | **Has a worker's password** | Read that project's repository, and say that a check passed. On `trib host` each project has its own. |
@@ -37,6 +37,7 @@ here and a test too.
 | Pass for the forge | `TestNewsThatIsNotFromGitHub`, `TestAConnectionGetsIntoAPrivateRepository` |
 | Approve a pull request without write access | `TestPulls` |
 | Promote or remove a project through the browser of somebody who knows the password | `TestPromoteFromTrib`, `TestOneProjectsPasswordDoesntOpenAnother` |
+| Submit draft checks using a worker password or another site | `TestTryChecksBeforeFirstPush` |
 
 ## What this leaves to you
 

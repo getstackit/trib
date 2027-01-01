@@ -1,0 +1,23 @@
+{{define "start"}}<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Try checks · {{.}} · trib</title>
+<link rel="stylesheet" href="/page/page.css">
+<link rel="stylesheet" href="/host.css">
+<main class="connect trial">
+<a href="/">Back to projects</a>
+<h1>Try checks · {{.}}</h1>
+{{end}}
+{{define "line"}}<pre>{{.}}</pre>{{end}}
+{{define "failure"}}<p class="failure" role="alert">{{.}}</p>{{end}}
+{{define "success"}}<p><strong>First stage passed.</strong> Save the draft as <code>trib.yaml</code> at the repository root and submit it for review. Once it reaches main, TRIB runs the checks again.</p>{{end}}
+{{define "form"}}<form method="post">
+<label for="draft">Proposed trib.yaml</label>
+<p class="detail">Try the sample or paste your own checks. A connected worker runs the first stage on a copy of main, one check at a time. Nothing lands or deploys.</p>
+<p class="detail">Use only commands you trust. Leave out secrets and checks that need a named worker.</p>
+<textarea id="draft" name="draft" rows="9" required spellcheck="false" autocapitalize="off" autocomplete="off">{{.}}</textarea>
+<button class="go" type="submit">Run on worker</button>
+</form>
+</main>
+</html>{{end}}

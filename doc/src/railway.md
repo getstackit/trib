@@ -22,7 +22,10 @@ For a smaller worker, change `-most 2` to `-most 1` in its start command.
 2. Under **Connect an account**, enter the organization name or leave it blank for a personal account.
    Choose **Connect**, continue to GitHub, create the app and install it on just the repositories you want.
 3. Return to the dashboard, select a repository and choose **Add**. If it isn't listed, use **Choose which ones trib can see**.
-4. Commit this `trib.yaml` at the root of `main` through your usual review process. If you have one already, use that.
+4. Under **Set up**, choose **Try checks on a worker**. Run the sample first to check the connection. Then paste your
+   proposed `trib.yaml` and run it. Only the first stage runs, on a copy of `main`. Leave out secrets and on-demand workers.
+5. Once it passes, commit `trib.yaml` at the root of `main` through your usual review process. If your Host lacks the
+   trial form, start with this file.
 
 ```yaml
 checks:
@@ -81,8 +84,6 @@ The following setup enables landing.
 | `page` | `tini -- trib-start serve` | The only one with a public address |
 
 Turn off automatic deploys for all three, so that they only run what somebody promoted.
-
-Railway stops a container that goes over its limit.
 
 ## Give each environment a token of its own
 

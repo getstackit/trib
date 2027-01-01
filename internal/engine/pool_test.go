@@ -388,7 +388,7 @@ func TestWorkersNeedThePassword(t *testing.T) {
 	if job, err := w.next(context.Background(), w.offer); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
 		t.Errorf("got %v, %v", job, err)
 	}
-	if err := b.Workers("127.0.0.1:0", "short"); err == nil {
+	if err := b.Workers("127.0.0.1:0", "short", nil); err == nil {
 		t.Error("a short password will do")
 	}
 }

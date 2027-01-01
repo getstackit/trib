@@ -124,7 +124,7 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 			}
 			watch = append(watch, h.Watching.Flags...)
 		} else {
-			watch = append(watch, "-page", "http://"+page)
+			watch = append(watch, "-page", "http://"+page, "-hosted")
 			if p.Landing {
 				watch = append(watch, "-land", "-drain", "20s")
 			}

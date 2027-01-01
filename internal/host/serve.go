@@ -198,6 +198,20 @@ func (h *Host) Handler() http.Handler {
 
 // addChanges adds what people can change on the page.
 func (h *Host) addChanges(mux *http.ServeMux) {
+	for _, method := range []string{"GET", "POST"} {
+		mux.HandleFunc(method+" /projects/{name}/try", func(w http.ResponseWriter, r *http.Request) {
+			run := h.runner(r.PathValue("name"))
+			if run == nil {
+				http.NotFound(w, r)
+				return
+			}
+			_, work, problem := run.at()
+			h.pass(w, r, work, problem, func(out *http.Request) {
+				out.URL.Path = "/try"
+				out.SetBasicAuth("host", h.within)
+			})
+		})
+	}
 	mux.HandleFunc("PUT /projects/{name}", func(w http.ResponseWriter, r *http.Request) {
 		var p Project
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&p); err != nil {

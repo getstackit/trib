@@ -43,7 +43,7 @@ function workerCommand(p) {
 
 function worker(p) {
   if (p.work.automatic) return el("section", "", el("h3", "", "Checks"),
-    el("p", "detail", "Workers pick up this project automatically. Commit trib.yaml to main to start checks."));
+    el("p", "detail", "Workers pick up this project automatically. Try a draft before committing trib.yaml to main."));
 
   const command = workerCommand(p);
   const copy = button("Copy", "", async () => {
@@ -56,7 +56,11 @@ function worker(p) {
 }
 
 function setup(p) {
-  return el("div", "setup", worker(p),
+  const trial = el("a", "", "Try checks on a worker");
+  trial.href = `projects/${encodeURIComponent(p.name)}/try`;
+  const checks = worker(p);
+  checks.append(el("div", "presses", trial));
+  return el("div", "setup", checks,
     el("section", "", el("h3", "", "Landing"),
       el("p", "detail", p.landing ? "trib land merges finished work into main once it passes." : "trib only checks main. If you turn landing on, trib land merges finished work into main once it passes."),
       el("div", "presses", button(p.landing ? "Turn landing off" : "Turn landing on", "", () => send("PUT", p.name, { url: p.url, landing: !p.landing, connection: p.connection })))),
