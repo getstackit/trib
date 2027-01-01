@@ -197,6 +197,11 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	if t.mutes.of(branch); mutes != "" {
 		s.TestBook += "+" + mutes
 	}
+	// The queue and the stages both need the branch head's evidence.
+	t.repo.snapshotPast, err = t.snapshotHistory(head)
+	if err != nil {
+		return nil, err
+	}
 	var lines map[string]*HotfixLine
 	if shared {
 		s.Branch = remoteName + "/" + branch
@@ -224,10 +229,6 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	}
 	s.Skipped = rep.Skipped
 	if s.Settled, err = t.repo.settled(config, rep.Skipped); err != nil {
-		return nil, err
-	}
-	t.repo.snapshotPast, err = t.snapshotHistory(head)
-	if err != nil {
 		return nil, err
 	}
 	furthest := 0
