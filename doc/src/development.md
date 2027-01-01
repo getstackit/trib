@@ -200,7 +200,8 @@ checkout with Node.js 22.6 or newer, npm and the [Railway CLI](https://docs.rail
 This creates a billable project and an unpublished draft.
 
 Verify that both Host passwords default to independent `${{secret(40)}}` generators and Worker references Host's
-private domain and worker password. Only Host port 8080 should be public. Deploy in a fresh project without
+private domain and worker password. Check that the draft retains the [per-service CPU and memory limits](railway.md#deploy-a-release).
+Only Host port 8080 should be public. Deploy in a fresh project without
 entering variables, run [the first check](railway.md#check-a-github-repository), redeploy Host and check another
 commit. Remove the test projects after verifying the [published template](https://docs.railway.com/templates/publish-and-share).
 
