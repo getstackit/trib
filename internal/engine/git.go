@@ -134,9 +134,31 @@ func (r Repo) recentCount(from, to string) (int, bool) {
 // An empty parent counts the root. A gap in the walk needs Git's full count.
 func firstParentSteps(head string, past []*pastCommit) iter.Seq2[string, int] {
 	return func(yield func(string, int) bool) {
+		// The next first parent usually appears later in the log, even
+		// with merges. Follow that order without indexing every side commit.
+		at, n := head, 0
+		for _, c := range past {
+			if c.sha != at {
+				continue
+			}
+			n++
+			if len(c.parents) == 0 {
+				yield("", n)
+				return
+			}
+			at = c.parents[0]
+			if !yield(at, n) {
+				return
+			}
+		}
+		// A truncated walk usually ends outside the log. With skewed
+		// dates a parent may instead have appeared before its child.
+		if !slices.ContainsFunc(past, func(c *pastCommit) bool { return c.sha == at }) {
+			return
+		}
 		parents := firstParents(past)
-		at := head
-		for n := 1; at != "" && n <= len(parents); n++ {
+		for at != "" && n < len(parents) {
+			n++
 			next, ok := parents[at]
 			if !ok || !yield(next, n) {
 				return

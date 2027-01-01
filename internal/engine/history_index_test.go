@@ -102,6 +102,27 @@ func TestFirstParentStepsStopAtHistoryBoundary(t *testing.T) {
 	}
 }
 
+func TestFirstParentStepsOutOfOrder(t *testing.T) {
+	// A side branch can make Git visit a first parent before its child.
+	past := []*pastCommit{
+		{sha: "merge", parents: []string{"main", "side"}},
+		{sha: "side", parents: []string{"base"}},
+		{sha: "base", parents: []string{"root"}},
+		{sha: "main", parents: []string{"base"}},
+		{sha: "root"},
+	}
+	want := map[string]int{"main": 1, "base": 2, "root": 3, "": 4}
+	if got := maps.Collect(firstParentSteps("merge", past)); !maps.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for parent, n := range firstParentSteps("merge", past) {
+		if parent != "main" || n != 1 {
+			t.Fatalf("first step %s at %d", parent, n)
+		}
+		break
+	}
+}
+
 func TestSnapshotEvidenceNeedsSameTrustedHistory(t *testing.T) {
 	var h historyIndex
 	const a = "a\ntree\nparent\n2026-01-01T00:00:00Z\na@example.com\nfirst\nTrib-Evidence: test passed key=k run=1s\x00"
