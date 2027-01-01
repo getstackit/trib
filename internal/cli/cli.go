@@ -378,7 +378,7 @@ var commands = []command{
       -share TRIB_ADAPTER_...            share only adapter variables with this prefix
       -deploys url                       give the rest to the watcher for this exact https://
                                          repository address. With -watch use a project name
-      -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
+      -scale 1-4 -scale-with name        with -workers or -watch, scale across all projects
       -- -land ...                       with -watch, flags for each trib watch
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]

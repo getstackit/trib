@@ -29,7 +29,8 @@ if [ "$1" = host ]; then
 	shift
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
 	set -- trib host -connect github -dir "${TRIB_HOST_DIR:-/data}" -addr "0.0.0.0:${PORT:-8080}" \
-		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} "$@"
+		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} \
+		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} "$@"
 	for name in $railway; do
 		set -- "$name=$(printenv "$name")" "$@"
 	done
@@ -40,6 +41,7 @@ if [ "$1" = host ]; then
 		TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
 		TRIB_ADAPTER_RAILWAY_TOKEN="${TRIB_ADAPTER_RAILWAY_TOKEN:-}" \
 		TRIB_ADAPTER_RAILWAY_SERVICES="${TRIB_ADAPTER_RAILWAY_SERVICES:-}" \
+		TRIB_ADAPTER_RAILWAY_WORKER="${TRIB_ADAPTER_RAILWAY_WORKER:-}" \
 		"$@"
 fi
 # The pages of several projects, each of which has a watcher of its own somewhere.

@@ -16,6 +16,20 @@ Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker
 at a time. On older deployments set the Worker start command to `tini -s -- trib-start work -most 1`.
 Raise `-most` only when the replica can fit concurrent builds with room for Git and TRIB.
 
+### Stop idle workers
+
+To [stop idle workers](adapters/workers.md#with-railway), set these variables on **Host** and redeploy it. Choose
+`0-1` for a single worker or `0-4` for up to four. Use a project token for the environment that runs **Worker**.
+Leave the token off Worker.
+
+```sh
+TRIB_SCALE=0-4
+TRIB_ADAPTER_RAILWAY_WORKER=Worker
+TRIB_ADAPTER_RAILWAY_TOKEN="your project token"
+```
+
+Set Worker's draining time to at least the length of your slowest check before allowing multiple replicas.
+
 ## Check a GitHub repository
 
 1. Open Host's public domain. Use `trib` as the username and the value of `TRIB_PASSWORD` in Host's **Variables** as the password.
