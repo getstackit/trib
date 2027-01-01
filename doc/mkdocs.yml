@@ -135,7 +135,7 @@ plugins:
         Reference:
           - events.md: Every kind, field and reason of trib events -json
           - development.md: Work on TRIB itself
-          - formal.md: Update protocol models, reproduce races and check Go traces with TLC
+          - formal.md: Update protocol models, reproduce races and check Go traces with TLX and TLC
 hooks: [pages.py]
 # pages.py adds internal/cli, which the docs check hasn't got.
 watch: [../ADAPTERS.md, ../EVENTS.md]
