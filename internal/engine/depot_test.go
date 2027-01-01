@@ -72,3 +72,27 @@ func TestDepotWithoutLanding(t *testing.T) {
 		t.Fatalf("worker=%+v depot=%v dials=%v", s.Queue.Worker, s.Depot, s.Dials)
 	}
 }
+
+func TestDepotGrantConditions(t *testing.T) {
+	t.Setenv("TRIB_DEPOT", "file://"+t.TempDir())
+	f := newSerialFixture(t)
+	l := newLocal(f.repo, 1)
+	head := f.git("rev-parse", "HEAD")
+	for mask := range 32 {
+		l.numbers = nil
+		if mask&1 != 0 {
+			l.numbers = &slotNumbers{}
+		}
+		j := CheckJob{Commit: head, Keep: mask&2 != 0, Forget: mask&4 != 0, NoDepot: mask&8 != 0, Env: []string{"TRIB_DEPOT"}}
+		if mask&16 != 0 {
+			j.Secrets = []string{"PRIVATE"}
+		}
+		attempt := j.scheduled()
+		attempt.configureDepot(l, j)
+		// Only a connected worker with a kept, unrestricted job.
+		want := mask == 3
+		if (attempt.depotToken != "") != want || (attempt.depotAddress != "") != want {
+			t.Errorf("worker/keep/forget/disabled/secrets mask %05b: want grant %t", mask, want)
+		}
+	}
+}

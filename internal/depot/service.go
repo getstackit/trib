@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"miren.dev/proof/constrain"
 )
 
 const Password = "TRIB_DEPOT_PASSWORD"
@@ -60,6 +62,29 @@ type service struct {
 	building    map[string]time.Time
 }
 
+func _() {
+	var s service
+	constrain.GuardedBy(&s.used, &s.mu)
+	constrain.GuardedBy(&s.evicted, &s.mu)
+	constrain.GuardedBy(&s.building, &s.mu)
+}
+
+// Avoid adding the next upload to the total until we know it will fit.
+func fits(used, incoming, limit int64) bool {
+	constrain.NoOverflow()
+	constrain.Ensures(func(ok bool) bool { return !ok || (used >= 0 && incoming >= 0 && used <= limit && incoming <= limit) })
+	if used < 0 || incoming < 0 || used > limit || incoming > limit {
+		return false
+	}
+	return used <= limit-incoming
+}
+
+func (s *service) recoverStorage() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.trim(0, true)
+}
+
 func Serve(ctx context.Context, addr, dir, secret string, limit int64) error {
 	if len(secret) < 20 {
 		return errors.New("set TRIB_DEPOT_PASSWORD to at least 20 random characters")
@@ -71,7 +96,7 @@ func Serve(ctx context.Context, addr, dir, secret string, limit int64) error {
 		return err
 	}
 	s := &service{dir: dir, secret: secret, limit: limit, slots: make(chan struct{}, 8)}
-	if err := s.trim(0, true); err != nil {
+	if err := s.recoverStorage(); err != nil {
 		return err
 	}
 	server := &http.Server{Addr: addr, Handler: s, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: time.Minute}
@@ -192,7 +217,7 @@ func (s *service) put(path string, body io.Reader) (int64, int) {
 	if _, err := os.Stat(path); err == nil {
 		return n, http.StatusNoContent
 	}
-	if s.used+n > s.limit && s.trim(n, false) != nil {
+	if !fits(s.used, n, s.limit) && (s.trim(n, false) != nil || !fits(s.used, n, s.limit)) {
 		return n, http.StatusInsufficientStorage
 	}
 	if err := os.Link(f.Name(), path); err != nil {
@@ -205,6 +230,7 @@ func (s *service) put(path string, body io.Reader) (int64, int) {
 
 // Recount after a restart and when full. Leave room for more than one upload.
 func (s *service) trim(incoming int64, startup bool) error {
+	constrain.Holds(func() *sync.Mutex { return &s.mu })
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return err
@@ -230,7 +256,7 @@ func (s *service) trim(incoming int64, startup bool) error {
 		}
 	}
 	s.used = used
-	if used+incoming <= s.limit {
+	if fits(used, incoming, s.limit) {
 		return nil
 	}
 	slices.SortFunc(files, func(a, b os.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
@@ -240,7 +266,7 @@ func (s *service) trim(incoming int64, startup bool) error {
 		}
 		s.evicted++
 		s.used -= f.Size()
-		if s.used+incoming <= s.limit-s.limit/10 {
+		if fits(s.used, incoming, s.limit-s.limit/10) {
 			break
 		}
 	}

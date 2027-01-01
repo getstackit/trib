@@ -11,7 +11,7 @@ check() {
 }
 
 # Check both the scheduler's promises and the engine calls that rely on them.
-check ./scheduler
+check ./scheduler ../depot
 # Engine test helpers pass locks between goroutines, which Proof can't track.
 files=$(go list -f '{{range .GoFiles}}{{println .}}{{end}}' .)
 IFS='
