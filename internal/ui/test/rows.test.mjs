@@ -63,7 +63,7 @@ test("a broken main says since when, what trib does and what is left for people"
   assert.match(facts(looking).Trib, /testing them/);
   assert.match(facts(looking).You, /^Nothing to do yet\./);
 
-  const known = facts(broken([{ check: "test", culprit: "c0", answer: "c0 broke it", began: now }]));
+  const known = facts(broken([{ check: "test", culprit: "c0", fix_state: "manual", answer: "c0 broke it", began: now }]));
   assert.match(known.Trib, /says c0 broke it/);
   assert.match(known.You, /^Fix or revert c0\. Nothing lands until then\./);
   assert.match(facts(broken([{ check: "test", answer: "nothing broke it" }])).You, /^Find out why test fails, and land a fix\./);

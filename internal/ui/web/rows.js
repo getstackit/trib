@@ -56,7 +56,8 @@ export function gateOf(data) {
 function blame(s, title, goes, unharmed, ...shown) {
   const o = outage(s), all = s.searches ?? [], open = all.filter(q => !q.answer), found = all.filter(q => q.answer);
   const lasts = o ? `for ${age(since(o.began))}` : "", among = Math.max(0, ...open.map(q => q.among));
-  const sure = found.filter(q => q.culprit), left = sure.filter(q => !q.fix || q.fix.startsWith("not ")), names = [...new Set(left.map(q => short(q.culprit)))];
+  const sure = found.filter(q => q.culprit), left = sure.filter(q => q.fix_state === "manual" || q.fix_state === "blocked");
+  const names = [...new Set(left.map(q => short(q.culprit)))];
   const retried = o && !all.length && s.state !== "failed";
   const action = open.length || !all.length || (sure.length && !left.length) ? null : left.length ? `Fix or revert ${list(names)}.`
     : `Find out why ${list([...new Set(found.map(q => q.check))])} ${found.length > 1 ? "fail" : "fails"}, and land a fix.`;

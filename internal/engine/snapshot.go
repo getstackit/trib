@@ -356,6 +356,9 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 		return s, nil
 	}
 	s.Target, s.Checks, s.Searches, s.Error, s.Updated = rep.Target, rep.Checks, rep.Searches, rep.Error, &rep.Updated
+	for i := range s.Searches {
+		s.Searches[i].FixState = snapshotFixState(s.Searches[i])
+	}
 	switch {
 	case rep.Error != "":
 		s.State = StageStateStuck
@@ -367,6 +370,26 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 		s.State = StageStateChecking
 	}
 	return s, nil
+}
+
+// snapshotFixState translates reports from watchers that only wrote what happened in words.
+func snapshotFixState(s SearchStatus) SearchFixState {
+	switch {
+	case s.FixState != "" || s.Culprit == "":
+		return s.FixState
+	case s.Fix == "":
+		return SearchFixManual
+	case strings.HasPrefix(s.Fix, "not "):
+		return SearchFixBlocked
+	case s.Fix == "trying without it":
+		return SearchFixTrying
+	case s.Fix == "reverting it":
+		return SearchFixReverting
+	case strings.HasPrefix(s.Fix, "reverted in "):
+		return SearchFixReverted
+	default:
+		return ""
+	}
 }
 
 // trailers is the part of a git log format that gives a trailer's values on one line.
