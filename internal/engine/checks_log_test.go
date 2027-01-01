@@ -91,7 +91,7 @@ func TestTimeoutDiagnostics(t *testing.T) {
 		limit time.Duration
 		want  string
 	}{{0, "usually takes"}, {time.Minute, "trib.yaml"}} {
-		c := plannedCheck{name: "test", late: time.Minute, typical: 20, Limit: tc.limit}
+		c := plannedCheck{name: "test", late: time.Minute, workerSeconds: 20, Limit: tc.limit}
 		e, ok := checkEvent(CheckStatus{}, CheckStatus{Name: c.name, State: CheckStateFailed, why: c.cutOff()})
 		if !ok || !strings.Contains(e.String(), tc.want) {
 			t.Fatal(e)

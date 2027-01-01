@@ -207,8 +207,10 @@ To stop reuse, unset `TRIB_DEPOT` on the workers.
 
 ## Checks that hang
 
-In the first stage, `trib watch` stops a check that takes three times as long as usual, after 15 minutes at the earliest. It
-needs three passes to know what is usual. To set a limit, which counts everywhere:
+In the first stage, `trib watch` stops checks after three times their median duration or 15 minutes, whichever is longer.
+It needs three successful landing runs per check, or failing that, three successful stage runs. Local commits don't count.
+
+Set `limit` to apply a timeout everywhere.
 
 ```yaml
 checks:
@@ -217,8 +219,8 @@ checks:
     limit: 20m
 ```
 
-The check first gets the signal `QUIT`, which makes Go and Java programs print what each thread was doing. After 5 seconds
-it is killed. A check [on GitHub Actions](monitoring.md#running-checks-on-github-actions) gets at least 30 minutes.
+On timeout, trib sends `QUIT` to get Go and Java thread dumps, then kills the check after 5 seconds.
+[GitHub Actions](monitoring.md#running-checks-on-github-actions) checks get at least 30 minutes.
 
 ## Checks that couldn't tell
 

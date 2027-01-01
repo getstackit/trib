@@ -204,7 +204,7 @@ func TestPlanningUsesPublishedStageTimingsAfterRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.checks) != 1 || p.checks[0].typical != 4 || p.checks[0].evidence != "" || len(p.timings) != 0 {
+	if len(p.checks) != 1 || p.checks[0].typical != 4 || p.checks[0].workerSeconds != 4 || p.checks[0].evidence != "" || len(p.timings) != 0 {
 		t.Fatalf("plan took more than the estimate from the report: %+v", p)
 	}
 	if got := watcher.live.runDuration("other", "good"); got != 0 {

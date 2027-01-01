@@ -148,8 +148,9 @@ type plan struct {
 }
 
 type plannedCheck struct {
-	typical float64 // median successful run time in seconds, if known
-	name    string
+	typical       float64 // scheduling estimate in seconds, including local checks
+	workerSeconds float64 // median on workers for the automatic timeout
+	name          string
 	Check
 	all      bool            // whether it gets all files, whatever it declares
 	key      EvidenceKey     // of its evidence
@@ -258,10 +259,7 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 					}
 				}
 			}
-			c.typical = typicalDuration(c.name, timings)
-			if c.typical == 0 {
-				c.typical = t.live.runDuration(stage.Name, c.name)
-			}
+			c.estimate(t.live, timings)
 		}
 		return p, err
 	}

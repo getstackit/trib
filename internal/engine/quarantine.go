@@ -449,7 +449,7 @@ func (t *Trib) tryAll(ctx context.Context, commit, stageName string, want func(p
 			return nil, "", nil, err
 		}
 		for i := range checks {
-			checks[i].typical = typicalDuration(checks[i].name, timings)
+			checks[i].estimate(t.live, timings)
 		}
 	}
 	if want != nil {
