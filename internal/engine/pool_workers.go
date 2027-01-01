@@ -62,13 +62,21 @@ func (o Offer) lane(kind StageName) (string, bool) {
 	return Other, o.Take[Other] > 0
 }
 
-func (w *poolWorker) room(kind StageName) bool {
-	lane, ok := w.lane(kind)
-	return ok && w.load() < w.Most && w.running[lane]+w.Elsewhere[lane] < w.Take[lane]
+func (o Offer) laneRoom(lane string, running int) int {
+	return o.Take[lane] - running - o.Elsewhere[lane]
 }
 
+func (o Offer) totalRoom(busy int) int { return o.Most - o.load(busy) }
+
 // load is how many jobs it runs, for whoever.
-func (w *poolWorker) load() int { return w.busy + total(w.Elsewhere) }
+func (o Offer) load(busy int) int { return busy + total(o.Elsewhere) }
+
+func (w *poolWorker) room(kind StageName) bool {
+	lane, ok := w.lane(kind)
+	return ok && w.totalRoom(w.busy) > 0 && w.laneRoom(lane, w.running[lane]) > 0
+}
+
+func (w *poolWorker) load() int { return w.Offer.load(w.busy) }
 
 func (p *Pool) served(job Job) bool {
 	constrain.Holds(func() *sync.Mutex { return &p.mu })

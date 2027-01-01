@@ -127,20 +127,16 @@ func (c scene) stopped() *Cause {
 // run now. Other kinds take room as well.
 func room(pool *PoolStatus, kind string) (places, free int) {
 	for _, w := range pool.Workers {
-		n, named := w.Take[kind]
-		if !named {
-			n, named = w.Take["other"]
+		lane, takes := w.lane(StageName(kind))
+		n, left := w.Take[lane], w.laneRoom(lane, w.Running[lane])
+		switch {
+		case len(w.Take) == 0: // older reports give only the total limit
+			n, left = w.Most, w.Most
+		case !takes:
+			continue
 		}
-		if !named && len(w.Take) == 0 {
-			n = w.Most
-		}
-		left := n - w.Running[kind]
 		if w.Most > 0 {
-			busy := 0
-			for _, of := range w.Running {
-				busy += of
-			}
-			n, left = min(n, w.Most), min(left, w.Most-busy)
+			n, left = min(n, w.Most), min(left, w.totalRoom(total(w.Running)))
 		}
 		places, free = places+n, free+max(0, left)
 	}

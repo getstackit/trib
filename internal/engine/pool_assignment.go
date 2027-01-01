@@ -73,7 +73,7 @@ func (p *Pool) clear(t *task) {
 			// One is enough, if that makes room.
 			lane, _ := w.lane(t.job.Kind)
 			here = slices.DeleteFunc(here, func(o *task) bool {
-				return w.load() > w.Most || w.running[lane]+w.Elsewhere[lane] >= w.Take[lane] && o.lane != lane
+				return w.totalRoom(w.busy) < 0 || w.laneRoom(lane, w.running[lane]) <= 0 && o.lane != lane
 			})
 			if len(here) == 0 {
 				continue
