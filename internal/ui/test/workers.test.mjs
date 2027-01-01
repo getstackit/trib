@@ -94,3 +94,12 @@ test("work that nobody takes is only trouble once no worker is on its way", asyn
   assert.deepEqual(untaken({ ...pool, wanted: 3 }), []);
   assert.deepEqual(untaken({ ...pool, workers: [] }), []);
 });
+
+test("a worker uses the median of its stage or falls back to other stages", () => {
+  const stages = [runs("fast", 10, 30), runs("soak", 90), runs("release")];
+  stages[0].timings.push({ by: "commit", checks: [{ name: "test", state: "passed", seconds: 1 }] });
+  stages[2].timings.push({ by: "commit", checks: [{ name: "test", state: "passed", seconds: 100 }] });
+  assert.equal(usualOf({ stages }, job("test", "fast", 0)), 20);
+  assert.equal(usualOf({ stages }, job("test", "release", 0)), 30);
+  assert.equal(usualOf({ stages }, job("test", undefined, 0)), 30);
+});

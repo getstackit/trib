@@ -4,7 +4,7 @@ import { jobLink } from "./deployment.js";
 import { printedBy } from "./parts/checks.js";
 import { icon } from "./parts/icon.js";
 import { dot, line } from "./parts/line.js";
-import { median } from "./history.js";
+import { usualCheckTime } from "./history.js";
 import { gateOf } from "./rows.js";
 import { age, el, length, list, placeName, plural, short, since } from "./words.js";
 
@@ -23,12 +23,11 @@ const mostWaiting = 14;
 const waitingOf = pool => Object.values(pool.waiting ?? {}).reduce((a, b) => a + b, 0);
 const busyOf = w => w.jobs?.length ?? 0;
 
-// usualOf says how many seconds a job usually takes on a worker, or 0. Runs of trib commit don't
-// count, as they are on the machines of those who make the work, which can be far faster.
-export function usualOf(data, job) {
-  const runs = kind => data.stages.filter(s => !kind || s.name === kind).flatMap(s => s.timings ?? []).filter(t => t.by !== "commit").flatMap(t => t.checks).filter(c => c.name === job.check && c.state === "passed" && c.seconds).map(c => c.seconds);
-  const own = runs(job.kind);
-  return median(own.length ? own : runs()) ?? 0;
+// usualOf prefers runs for the job's kind. With none, the same check in other stages is the
+// best estimate available for the worker.
+export function usualOf({ stages }, { check, kind }) {
+  const own = kind ? usualCheckTime(stages.filter(s => s.name === kind), check) : null;
+  return own ?? usualCheckTime(stages, check) ?? 0;
 }
 
 // isSlow is for a job that takes far longer than it usually does, as it may be stuck.
