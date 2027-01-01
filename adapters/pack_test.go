@@ -151,3 +151,88 @@ exit "$RESULT"
 	t.Setenv(p.env, "mine")
 	run("1", "mine", "", 0)
 }
+
+// Exercise Go's own cache validation with a real compiler. Library packages
+// with no standard imports keep the cold build small even on a clean worker.
+func TestGoCompilerAcrossCommits(t *testing.T) {
+	bin := t.TempDir()
+	program := filepath.Join(bin, "trib-pack-go")
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", program, "./trib-pack-go").CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	t.Setenv("HOME", dir)
+	t.Setenv("TMPDIR", t.TempDir())
+	for _, name := range []string{"GOCACHE", "GOCACHEPROG", "GOFLAGS", "GOEXPERIMENT", "GOPRIVATE", "GONOSUMDB", "GONOPROXY", depot.PreviousToken, depot.Password} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GOENV", "off")
+	t.Setenv("CGO_ENABLED", "0")
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOPROXY", "https://proxy.golang.org,direct")
+	t.Setenv("GOMODCACHE", t.TempDir())
+	for _, name := range []string{"lib", ".git"} {
+		if err := os.Mkdir(name, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, src string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.org/project\n\ngo 1.23\n")
+	write("go.sum", "")
+	write("use.go", "package use\nimport \"example.org/project/lib\"\nvar N int = lib.N\n")
+	addr := "file://" + t.TempDir()
+	grant := func(commit string) string { _, token := depot.Access(addr, "", commit); return token }
+	run := func(commit, src string, want int) depot.Activity {
+		t.Helper()
+		write("lib/lib.go", "package lib\nconst N = "+src+"\n")
+		report, err := os.CreateTemp(t.TempDir(), "report")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer report.Close()
+		t.Setenv(depot.Address, addr)
+		t.Setenv(depot.Report, report.Name())
+		t.Setenv(depot.Token, grant("build/"+commit))
+		t.Setenv(depot.PackToken, grant("pack/"+commit))
+		if commit != "first" {
+			t.Setenv(depot.PreviousToken, grant("pack/first"))
+		}
+		if got := depot.RunCheck(t.Context(), "go build -buildvcs=false -trimpath ./...", []string{program}); got != want {
+			t.Fatalf("%s exit %d, want %d", commit, got, want)
+		}
+		activity := depot.Read(report)
+		if len(activity) != 1 || activity[0].Pack != "go" || !activity[0].Incremental {
+			t.Fatalf("%s: %+v", commit, activity)
+		}
+		return activity[0]
+	}
+	if got := run("first", "1", 0); got.Result != "miss" || got.Bytes == 0 {
+		t.Fatal(got)
+	}
+	if got := run("second", "2", 0); !got.Local {
+		t.Fatal(got)
+	}
+	if err := os.Rename(".git", "old-checkout"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(".git", 0700); err != nil {
+		t.Fatal(err)
+	}
+	// A stale compiler result for the importing package would hide this error.
+	if got := run("broken", "\"string\"", 1); !got.Previous || got.Local {
+		t.Fatal(got)
+	}
+	if got := run("fixed", "3", 0); !got.Previous || got.Result != "hit" {
+		t.Fatal(got)
+	}
+}
