@@ -88,12 +88,16 @@ func tools() (runner, error) {
 	if err := install(jar); err != nil {
 		return runner{}, err
 	}
-	cmd := exec.Command("mise", "install", "--quiet", java)
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return runner{}, err
-	}
 	home, err := exec.Command("mise", "where", java).Output()
+	if err != nil {
+		// Only now, since it goes online even for a version linked by script/cloud-setup.
+		cmd := exec.Command("mise", "install", "--quiet", java)
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return runner{}, err
+		}
+		home, err = exec.Command("mise", "where", java).Output()
+	}
 	return runner{filepath.Join(strings.TrimSpace(string(home)), "bin/java"), jar}, err
 }
 

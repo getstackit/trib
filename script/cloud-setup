@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs what the checks need in a cloud container: mise, and the versions of Go,
 # golangci-lint and uv in mise.toml. Those containers often can't reach mise.run or the files of
-# GitHub releases, so all of it comes from npm, Go's module proxy and PyPI. What is there already
-# is kept. script/trib runs this in Claude's cloud sessions.
+# GitHub releases, so these come from npm, Go's module proxy and PyPI. Only the Java for
+# script/formal comes from a GitHub release, as TLC does. What is there already is kept.
+# script/trib runs this in Claude's cloud sessions.
 #
 # With --warm, for a cloud environment's setup script, it also builds trib and runs the slowest
 # checks to compile, so that sessions start with that in Go's cache. The environment is only
@@ -23,9 +24,33 @@ lint=$(pinned golangci-lint)
 uv=$(sed -n 's/^tools = {uv = "\(.*\)"}$/\1/p' mise.toml) # only the docs' task has it
 lintdir="$cache/golangci-lint-${lint:?}"
 uvdir="$cache/uv-${uv:?}"
+java=$(sed -n 's/.*java *= "java@\(.*\)"$/\1/p' script/internal/formal/main.go) # temurin-21.0.11+10.0.LTS
+javadir="$cache/java-${java:?}"
+
+# Adoptium's own build of that Java, which mise would download from a host of its own.
+fetch_java() {
+  local build arch sum file tmp
+  build=${java#temurin-} build=${build%.0.LTS}
+  case "$build $(uname -m)" in
+    "21.0.11+10 x86_64") arch=x64 sum=4b2220e232a97997b436ca6ab15cbf70171ecff52958a46159dfa5a8c44ca4de ;;
+    "21.0.11+10 aarch64") arch=aarch64 sum=8d498ec88e1c1989fab95c6784240ab92d011e29c54d20a3f9c324b13476f9ad ;;
+    *) echo "script/cloud-setup has no checksum for Java $build on $(uname -m)" >&2; return 1 ;;
+  esac
+  file="OpenJDK${build%%.*}U-jdk_${arch}_linux_hotspot_${build/+/_}.tar.gz"
+  tmp=$(mktemp -d "$cache/java.XXXXXX") || return
+  if curl -fsSL --retry 2 -o "$tmp/$file" "https://github.com/adoptium/temurin${build%%.*}-binaries/releases/download/jdk-${build/+/%2B}/$file" &&
+    echo "$sum  $tmp/$file" | sha256sum --check --quiet &&
+    mkdir "$tmp/java" && tar -xzf "$tmp/$file" -C "$tmp/java" --strip-components=1 &&
+    rm -rf "$javadir" && mv "$tmp/java" "$javadir"; then
+    rm -rf "$tmp"
+  else
+    rm -rf "$tmp"
+    return 1
+  fi
+}
 
 # Compiling golangci-lint takes by far the longest, so the rest goes on beside it.
-building='' fetching=''
+building='' fetching='' unpacking=''
 if ! has "golangci-lint@$lint"; then
   echo "building golangci-lint $lint" >&2
   # Go lists some 200 downloads, which only matter if it fails.
@@ -36,6 +61,11 @@ if ! has "uv@$uv"; then
   echo "setting up uv $uv" >&2
   python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore --target "$uvdir" --upgrade "uv==$uv" 9>&- >&2 &
   fetching=$!
+fi
+if ! has "java@$java"; then
+  echo "setting up java $java" >&2
+  fetch_java 9>&- >&2 &
+  unpacking=$!
 fi
 
 if ! command -v mise >/dev/null; then
@@ -54,6 +84,14 @@ fi
 if [ -n "$fetching" ]; then
   wait "$fetching"
   mise link --quiet "uv@$uv" "$uvdir"
+fi
+if [ -n "$unpacking" ]; then
+  # Only formal needs it, and says itself that it couldn't tell without it.
+  if wait "$unpacking"; then
+    mise link --quiet "java@$java" "$javadir"
+  else
+    echo "couldn't set up java $java, so script/formal can't run here" >&2
+  fi
 fi
 if [ -n "$building" ]; then
   wait "$building" || { tail -n 20 "$cache/golangci-lint.log" >&2; exit 1; }
