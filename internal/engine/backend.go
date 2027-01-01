@@ -204,6 +204,7 @@ type Local struct {
 	// numbers tells the jobs of a worker apart. Each then also has its own directory for
 	// temporary files, because one that another job fills or cleans would be shared state.
 	numbers *slotNumbers
+	group   workerGroup
 	first   *demand // counts the jobs here, for those that give way to them
 	decides bool    // whether what passes here is what counts, and so where that has to be
 }
@@ -502,6 +503,9 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	}
 	if l.numbers != nil {
 		cmd.Env = append(cmd.Env, SlotVariable+"="+job.slot, "TMPDIR="+temp)
+		if !isStep {
+			cmd.Env = buildEnv(cmd.Env, l.group.buildJobs(cap(l.slots)))
+		}
 	}
 	if job.scratch != "" {
 		dir, err := os.MkdirTemp(job.scratch, "tmp-")
