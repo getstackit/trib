@@ -26,10 +26,18 @@ func plan(ctx context.Context, q adapter.PackRequest) (adapter.PackAnswer, error
 	default:
 		return answer, nil
 	}
-	for _, name := range []string{"go.mod", "go.sum"} {
-		if f, err := os.Lstat(name); err != nil || !f.Mode().IsRegular() {
-			return answer, nil
-		}
+	if f, err := os.Lstat("go.mod"); err != nil || !f.Mode().IsRegular() {
+		return answer, nil
+	}
+	// A module with no downloads may have no go.sum or an empty one.
+	// It can still reuse compiled packages.
+	sum, err := os.Lstat("go.sum")
+	if err != nil && !os.IsNotExist(err) || err == nil && !sum.Mode().IsRegular() {
+		return answer, nil
+	}
+	downloads := sum != nil && sum.Size() > 0
+	if !downloads && args[1] != "build" {
+		return answer, nil
 	}
 	if _, err := os.Stat("vendor"); err == nil {
 		return answer, nil
@@ -42,7 +50,7 @@ func plan(ctx context.Context, q adapter.PackRequest) (adapter.PackAnswer, error
 		return answer, nil
 	}
 	// Never replace a warm module or compiler cache just to use Depot.
-	if _, err := os.Stat(filepath.Join(env.GOMODCACHE, "cache", "download")); os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(env.GOMODCACHE, "cache", "download")); downloads && os.IsNotExist(err) {
 		answer.Caches = append(answer.Caches, adapter.PackCache{Incremental: true, Env: "GOMODCACHE", Path: "cache/download", Key: "modules-v1-" + env.GOVERSION})
 	}
 	if env.coldBuild(q.Run) {
