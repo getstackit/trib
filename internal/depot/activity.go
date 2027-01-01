@@ -13,6 +13,8 @@ import (
 
 // Activity is diagnostic only. Never include commands, keys, paths or credentials.
 type Activity struct {
+	Sent        int64  `json:"sent_bytes,omitempty"`
+	Reused      int64  `json:"reused_bytes,omitempty"`
 	Local       bool   `json:"local,omitempty"`
 	Incremental bool   `json:"incremental,omitempty"`
 	Previous    bool   `json:"previous,omitempty"`
@@ -83,7 +85,7 @@ func Read(r io.Reader) []Activity {
 		if a.Pack != "" && !packLabel.MatchString(a.Pack) {
 			continue
 		}
-		if min(a.Upload, a.Lookup, a.Build, a.Bytes, a.Used, a.Limit, a.Evicted) < 0 || max(a.Upload, a.Lookup, a.Build) > (24*time.Hour).Milliseconds() || a.Bytes > maxObject || a.Used > a.Limit || a.Limit > 1<<52 || a.Evicted > 1<<52 {
+		if min(a.Upload, a.Lookup, a.Build, a.Bytes, a.Sent, a.Reused, a.Used, a.Limit, a.Evicted) < 0 || max(a.Upload, a.Lookup, a.Build) > (24*time.Hour).Milliseconds() || max(a.Bytes, a.Sent) > maxObject+indexLimit || a.Reused > maxObject || a.Used > a.Limit || a.Limit > 1<<52 || a.Evicted > 1<<52 {
 			continue
 		}
 		entries = append(entries, a)

@@ -25,10 +25,12 @@ import (
 const Runner = "depot-run-check"
 
 const PackToken = "TRIB_DEPOT_PACK_TOKEN"
+const BlobToken = "TRIB_DEPOT_BLOB_TOKEN"
 const PreviousToken = "TRIB_DEPOT_PREVIOUS_TOKEN"
 
 type stores struct {
-	exact, current, previous Store
+	exact, current, previous, blobs Store
+	cache                           *partCache
 }
 
 func Programs(names []string) []string {
@@ -77,10 +79,18 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 
 type seed struct {
+	snapshot  *snapshot
 	local     checkoutCache
 	store     Store
 	activity  Activity
 	key, path string
+}
+
+func getNow(ctx context.Context, store Store, key string) (io.ReadCloser, error) {
+	if r, ok := store.(remote); ok {
+		return r.request(ctx, "GET", key, nil)
+	}
+	return store.Get(ctx, key)
 }
 
 func (s *seed) restore(ctx context.Context, store Store) {
@@ -88,21 +98,26 @@ func (s *seed) restore(ctx context.Context, store Store) {
 	// Checks run even on a hit. Never hold up a check waiting for another
 	// check to finish just to seed a tool cache.
 	lookup := context.WithValue(ctx, activityKey{}, a)
-	var body io.ReadCloser
-	var err error
-	if r, ok := store.(remote); ok {
-		body, err = r.request(lookup, "GET", s.key, nil)
-	} else {
-		body, err = store.Get(lookup, s.key)
-	}
+	body, err := getNow(lookup, store, s.key)
 	switch {
 	case err == nil:
-		if unpack(body, s.path, s.key, a) == nil {
-			a.Result, a.Reason = "hit", ""
+		if s.snapshot != nil {
+			err = s.snapshot.restore(lookup, body, s.path, s.key, a)
 		} else {
-			a.Result, a.Reason = "fallback", "invalid"
+			err = unpack(body, s.path, s.key, a)
 		}
 		body.Close()
+		switch {
+		case err == nil:
+			a.Result, a.Reason = "hit", ""
+		case errors.Is(err, os.ErrNotExist), errors.Is(err, errBuilding):
+			// Eviction between reads invalidates the entire snapshot.
+			a.Result, a.Reason = "miss", "cold"
+			a.Reused = 0
+			a.Waited = false
+		default:
+			a.Result, a.Reason = "fallback", "invalid"
+		}
 	case errors.Is(err, errBuilding):
 		a.Waited = false
 	case !errors.Is(err, os.ErrNotExist):
@@ -134,6 +149,10 @@ func prepare(ctx context.Context, stores stores, dir, command string, programs [
 			if c.Incremental && stores.current != nil {
 				a.Incremental = true
 				s.store = stores.current
+				if stores.blobs != nil {
+					s.snapshot = &snapshot{blobs: stores.blobs, cache: stores.cache}
+					s.key = fmt.Sprintf("%x", sha256.Sum256([]byte("parts-v1:"+s.key)))
+				}
 			}
 			start := time.Now()
 			if a.Incremental {
@@ -178,6 +197,13 @@ func (s seed) collect(ctx context.Context, passed bool, report string) {
 	}
 	start := time.Now()
 	defer func() { a.Upload = time.Since(start).Milliseconds() }()
+	if s.snapshot != nil {
+		err := s.snapshot.publish(context.WithValue(ctx, activityKey{}, &a), s.store, s.path, s.key, &a)
+		if err != nil {
+			a.Result, a.Reason = "fallback", "upload"
+		}
+		return
+	}
 	f, err := os.CreateTemp("", "trib-pack-")
 	if err != nil {
 		a.Result, a.Reason = "fallback", "output"
@@ -216,9 +242,15 @@ func removeScratch(dir string) {
 // It runs in a fresh child of the worker. Adapters and commands inherit no grant.
 func RunCheck(ctx context.Context, command string, programs []string) int {
 	address := os.Getenv(Address)
-	stores := stores{exact: Open(address, os.Getenv(Token)), current: Open(address, os.Getenv(PackToken)), previous: Open(address, os.Getenv(PreviousToken))}
+	stores := stores{
+		exact:    Open(address, os.Getenv(Token)),
+		current:  Open(address, os.Getenv(PackToken)),
+		previous: Open(address, os.Getenv(PreviousToken)),
+		blobs:    Open(address, os.Getenv(BlobToken)),
+		cache:    newPartCache(os.Getenv(BlobToken)),
+	}
 	report := os.Getenv(Report)
-	for _, key := range []string{Address, Token, Password, Report, PackToken, PreviousToken} {
+	for _, key := range []string{Address, Token, Password, Report, PackToken, PreviousToken, BlobToken} {
 		os.Unsetenv(key)
 	}
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)

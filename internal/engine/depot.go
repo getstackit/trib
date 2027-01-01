@@ -60,6 +60,9 @@ func (attempt *Job) configureDepot(l *Local, job CheckJob) {
 				return grant
 			}
 			attempt.packToken = token(job.Commit)
+			// Immutable content can cross commits within one check's invalidation epoch.
+			// Keep the grant separate from manifests and exact build outputs.
+			_, attempt.blobToken = depot.Access(address, os.Getenv(depot.Password), "parts-v1\x00"+prefix)
 			if job.previous != "" && job.previous != job.Commit {
 				attempt.previousToken = token(job.previous)
 			}

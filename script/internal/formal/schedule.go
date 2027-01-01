@@ -88,7 +88,7 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 	case "Depot":
 		for _, e := range edges {
 			switch e.name {
-			case "Restart", "Expire", "Evict":
+			case "Restart", "Expire", "Evict", "ReadIndex", "Restore":
 				s.Actions = append(s.Actions, e.name)
 			case "Lookup", "Stage", "Publish", "Abandon":
 				w := e.context["w"]

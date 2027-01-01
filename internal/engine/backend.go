@@ -56,12 +56,12 @@ type jobCommand struct {
 	// Hurry, if there is one, is closed when somebody starts to wait for a job that was aside.
 	Hurry <-chan struct{}
 	// Tape, if there is one, gets what the command prints while it runs.
-	Tape                     *Tape
-	packPrograms             []string
-	packToken, previousToken string
-	depotAddress, depotToken string // only set for this invocation in runKept
-	scratch                  string
-	slot                     string // which of the jobs at once it is, on a worker
+	Tape                                *Tape
+	packPrograms                        []string
+	packToken, previousToken, blobToken string
+	depotAddress, depotToken            string // only set for this invocation in runKept
+	scratch                             string
+	slot                                string // which of the jobs at once it is, on a worker
 }
 
 type jobPolicy interface{ jobPolicy() }
@@ -499,7 +499,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		secrets = append(secrets, "TRIB_DEPOT_TOKEN="+job.depotToken)
 	}
 	if job.packToken != "" {
-		secrets = append(secrets, depot.PackToken+"="+job.packToken)
+		secrets = append(secrets, depot.PackToken+"="+job.packToken, depot.BlobToken+"="+job.blobToken)
 		if job.previousToken != "" {
 			secrets = append(secrets, depot.PreviousToken+"="+job.previousToken)
 		}

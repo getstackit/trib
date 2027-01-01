@@ -56,7 +56,8 @@ For Depot, run `script/formal --counterexamples Depot` to replay partial uploads
 lost files and expired waits. Run `script/formal --trace Depot` to compare HTTP replies with the file
 visible after each action. The fixture pauses uploads after one byte, advances a virtual clock and
 simulates restart by interrupting uploads and leaving a partial file. It infers the wait from the retry
-header. A corrupted trace gives the late publisher the winning file and must fail.
+header. The reader looks up one required snapshot part. Eviction between reading the index and opening the
+part must leave the checkout untouched. Corrupted traces install a missing part or replace the winning upload.
 
 For Deployment, compare the confidence tag and archived passes from a second clone. In `deploying`, the environment
 tag must advance while checks wait for the deployment to finish. A change before confirmation
@@ -84,7 +85,7 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
   Validity depends on the latest observed log.
-- **Depot** has two workers sharing one HTTP key, at most 1/2/3 service restarts and 1/2/2 evictions.
+- **Depot** has one snapshot reader and two workers sharing one HTTP key, at most 1/2/3 service restarts and 1/2/2 evictions.
   It assumes atomic links, a persistent volume, space for the retry hint and no outside writes. It treats
   a lookup as one observation and collapses repeated probes into one wait. Progress needs time to advance
   and each worker to finish or abandon its build. Duplicate builds are allowed.

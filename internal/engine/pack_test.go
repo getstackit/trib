@@ -91,7 +91,7 @@ func TestIncrementalGrants(t *testing.T) {
 	j := CheckJob{Check: "build", Keep: true, Command: "compile", Packs: []string{"example"}, Commit: f.git("rev-parse", "HEAD")}
 	grants := func(j CheckJob) Job { a := j.scheduled(); a.configureDepot(l, j); return a }
 	first := grants(j)
-	if first.packToken == "" || first.previousToken != "" || first.packToken == first.depotToken {
+	if first.blobToken == "" || first.blobToken == first.packToken || first.packToken == "" || first.previousToken != "" || first.packToken == first.depotToken {
 		t.Fatal("missing or overlapping grant")
 	}
 	j.previous = j.Commit
@@ -99,7 +99,7 @@ func TestIncrementalGrants(t *testing.T) {
 	f.commit("update")
 	j.Commit = f.git("rev-parse", "HEAD")
 	next := grants(j)
-	if next.previousToken != first.packToken || next.packToken == first.packToken {
+	if next.blobToken != first.blobToken || next.previousToken != first.packToken || next.packToken == first.packToken {
 		t.Fatal("no handoff")
 	}
 	for _, change := range []func(*CheckJob){
@@ -115,7 +115,7 @@ func TestIncrementalGrants(t *testing.T) {
 	} {
 		k := j
 		change(&k)
-		if grants(k).previousToken == first.packToken {
+		if other := grants(k); other.previousToken == first.packToken || other.blobToken == first.blobToken {
 			t.Fatal("crossed cache boundary")
 		}
 	}

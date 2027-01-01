@@ -448,6 +448,22 @@ func (r runner) depot(dir string) error {
 	if err := r.match(dir, "DepotTrace", traces, ""); err != nil {
 		return err
 	}
+	corrupted := false
+	for _, rows := range traces {
+		for i, row := range rows {
+			if row.Action == "Restore" && row.Reply == "miss" {
+				rows[i].Reply = "hit"
+				if err := r.match(dir, "DepotTrace", traces, "installed an evicted part"); err != nil {
+					return err
+				}
+				rows[i].Reply = "miss"
+				corrupted = true
+			}
+		}
+	}
+	if !corrupted {
+		return errors.New("no eviction during snapshot restore")
+	}
 	for _, rows := range traces {
 		for i, row := range rows {
 			if row.Reply == "duplicate" && row.Object != row.Worker {
