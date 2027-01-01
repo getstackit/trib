@@ -135,7 +135,7 @@ function answerForm(m, names, start) {
       return problem;
     }
     if (review.answers && Object.hasOwn(review.answers, name)) {
-      input.setAttribute("value", review.answers[name]);
+      input.value = review.answers[name];
       showProblem(input.value);
     }
     const check = () => {

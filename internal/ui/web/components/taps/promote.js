@@ -68,7 +68,7 @@ export const release = [
   }, () => Boolean(document.querySelector("[data-do=sure]")) && !text($("list")).includes("Asked trib watch")],
 ];
 
-let sent;
+let sent, draft;
 const answer = name => $("list").querySelector(`input[name=${name}]`);
 const errorFor = input => text($(input.getAttribute("aria-describedby")));
 const atLimit = "🚀".repeat(Math.floor(maxPromotionAnswerBytes / 4)) + "x".repeat(maxPromotionAnswerBytes % 4);
@@ -76,6 +76,15 @@ const overLimit = atLimit + "🚀";
 export const versioned = [
   ["Version fields", "#list [data-promote]", () => Boolean($("list").querySelector("input[name=release_train]"))],
   ["Missing answers", "#list form button", () => document.activeElement === answer("version") && errorFor(answer("version")) === "Enter an answer."],
+  ["A refresh keeps the editor and its text while typing", () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    draft = answer("release_train");
+    draft.focus();
+    draft.value = "🚀 draft";
+    draft.setSelectionRange(2, 2);
+    draft.dispatchEvent(new Event("input"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, () => document.activeElement === draft && draft.value === "🚀 draft" && draft.selectionStart === 2],
   ["An answer is too long in bytes", () => {
     answer("version").value = "0.3.0";
     const train = answer("release_train");
