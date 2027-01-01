@@ -23,7 +23,7 @@ export default defineRailway(() => {
   });
   const worker = service("Worker", {
     source: image(`ghcr.io/getstackit/trib-worker:${version}`),
-    start: "tini -s -- trib-start work -most 2",
+    start: "tini -s -- trib-start work -most 1",
     deploy: { limitOverride: { containers: { cpu: 2, memoryBytes: 4_000_000_000 } } },
     env: {
       TRIB_WATCHER: "http://${{Host.RAILWAY_PRIVATE_DOMAIN}}:7338",
