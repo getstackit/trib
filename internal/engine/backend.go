@@ -58,6 +58,7 @@ type jobCommand struct {
 	// Tape, if there is one, gets what the command prints while it runs.
 	Tape                     *Tape
 	packPrograms             []string
+	packToken, previousToken string
 	depotAddress, depotToken string // only set for this invocation in runKept
 	scratch                  string
 	slot                     string // which of the jobs at once it is, on a worker
@@ -72,14 +73,15 @@ type CheckJob struct {
 }
 
 type checkPolicy struct {
-	Packs   []string
-	NoDepot bool
-	Secrets []string
-	Keep    bool // may start from a previous checkout
-	Once    bool // accept a failure in a reused checkout
-	Forget  bool // invalidate previous checkouts before starting
-	Tests   string
-	Muted   []string
+	previous string // last successful incremental cache, if any
+	Packs    []string
+	NoDepot  bool
+	Secrets  []string
+	Keep     bool // may start from a previous checkout
+	Once     bool // accept a failure in a reused checkout
+	Forget   bool // invalidate previous checkouts before starting
+	Tests    string
+	Muted    []string
 	// Sure has a job that failed run again from nothing, whatever it began with, so that a
 	// fluke doesn't count.
 	Sure bool
@@ -495,6 +497,12 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	}
 	if job.depotToken != "" {
 		secrets = append(secrets, "TRIB_DEPOT_TOKEN="+job.depotToken)
+	}
+	if job.packToken != "" {
+		secrets = append(secrets, depot.PackToken+"="+job.packToken)
+		if job.previousToken != "" {
+			secrets = append(secrets, depot.PreviousToken+"="+job.previousToken)
+		}
 	}
 	hide := secrets.mask(out)
 	if isStep || len(secrets) > 0 {

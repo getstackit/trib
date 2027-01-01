@@ -157,5 +157,10 @@ func (p *Pool) collect(worker *poolWorker, asks chan attemptID, id attemptID) (S
 		return SentJob{}, false
 	}
 	check, _ := t.job.check()
-	return SentJob{ID: string(id), Since: p.since[t.job.Check], Doubts: check.Doubt != nil, Prints: t.job.Tape != nil, Calls: true, Job: t.job.wire()}, true
+	t.job.Since = p.since[t.job.Check]
+	var previous string
+	if canUseDepot(true, check.Keep, check.Forget, check.NoDepot, len(check.Secrets) != 0) {
+		previous = p.seeds[t.job.Check]
+	}
+	return SentJob{ID: string(id), Previous: previous, Since: t.job.Since, Doubts: check.Doubt != nil, Prints: t.job.Tape != nil, Calls: true, Job: t.job.wire()}, true
 }

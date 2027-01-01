@@ -22,6 +22,8 @@ type PackCache struct {
 	Env  string `json:"env"`
 	Path string `json:"path"`
 	Key  string `json:"key"`
+	// Incremental means the tool checks entries against its current inputs.
+	Incremental bool `json:"incremental,omitempty"`
 }
 
 type PackAnswer struct {

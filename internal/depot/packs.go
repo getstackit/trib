@@ -24,6 +24,13 @@ import (
 // No worktree files or tool output are ever read by the privileged worker.
 const Runner = "depot-run-check"
 
+const PackToken = "TRIB_DEPOT_PACK_TOKEN"
+const PreviousToken = "TRIB_DEPOT_PREVIOUS_TOKEN"
+
+type stores struct {
+	exact, current, previous Store
+}
+
 func Programs(names []string) []string {
 	if len(names) == 0 {
 		names = []string{"go", "node"}
@@ -70,11 +77,39 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 
 type seed struct {
+	store     Store
 	activity  Activity
 	key, path string
 }
 
-func prepare(ctx context.Context, store Store, dir, command string, programs []string, cmd *exec.Cmd) []seed {
+func (s *seed) restore(ctx context.Context, store Store) {
+	a := &s.activity
+	// Checks run even on a hit. Never hold up a check waiting for another
+	// check to finish just to seed a tool cache.
+	lookup := context.WithValue(ctx, activityKey{}, a)
+	var body io.ReadCloser
+	var err error
+	if r, ok := store.(remote); ok {
+		body, err = r.request(lookup, "GET", s.key, nil)
+	} else {
+		body, err = store.Get(lookup, s.key)
+	}
+	switch {
+	case err == nil:
+		if unpack(body, s.path, s.key, a) == nil {
+			a.Result, a.Reason = "hit", ""
+		} else {
+			a.Result, a.Reason = "fallback", "invalid"
+		}
+		body.Close()
+	case errors.Is(err, errBuilding):
+		a.Waited = false
+	case !errors.Is(err, os.ErrNotExist):
+		a.Result, a.Reason = "fallback", "unavailable"
+	}
+}
+
+func prepare(ctx context.Context, stores stores, dir, command string, programs []string, cmd *exec.Cmd) []seed {
 	var seeds []seed
 	deadline, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -93,30 +128,17 @@ func prepare(ctx context.Context, store Store, dir, command string, programs []s
 			}
 			hash, _ := json.Marshal([]string{"cache-v1", runtime.GOOS, runtime.GOARCH, name, c.Key, c.Env, c.Path})
 			s := seed{key: fmt.Sprintf("%x", sha256.Sum256(hash)), path: out, activity: Activity{Pack: name, Result: "miss", Reason: "cold"}}
+			s.store = stores.exact
 			a := &s.activity
-			start := time.Now()
-			// Checks run even on a hit. Never hold up a check waiting for another
-			// check to finish just to seed a tool cache.
-			lookup := context.WithValue(ctx, activityKey{}, a)
-			var body io.ReadCloser
-			var err error
-			if r, ok := store.(remote); ok {
-				body, err = r.request(lookup, "GET", s.key, nil)
-			} else {
-				body, err = store.Get(lookup, s.key)
+			if c.Incremental && stores.current != nil {
+				a.Incremental = true
+				s.store = stores.current
 			}
-			switch {
-			case err == nil:
-				if unpack(body, out, s.key, a) == nil {
-					a.Result, a.Reason = "hit", ""
-				} else {
-					a.Result, a.Reason = "fallback", "invalid"
-				}
-				body.Close()
-			case errors.Is(err, errBuilding):
-				a.Waited = false
-			case !errors.Is(err, os.ErrNotExist):
-				a.Result, a.Reason = "fallback", "unavailable"
+			start := time.Now()
+			s.restore(ctx, s.store)
+			if a.Incremental && a.Result == "miss" && stores.previous != nil {
+				s.restore(ctx, stores.previous)
+				a.Previous = a.Result == "hit"
 			}
 			a.Lookup = time.Since(start).Milliseconds()
 			if a.Result != "fallback" {
@@ -128,10 +150,10 @@ func prepare(ctx context.Context, store Store, dir, command string, programs []s
 	return seeds
 }
 
-func (s seed) collect(ctx context.Context, store Store, passed bool, report string) {
+func (s seed) collect(ctx context.Context, passed bool, report string) {
 	a := s.activity
 	defer func() { a.write(report) }()
-	if !passed || a.Result != "miss" {
+	if !passed || (a.Result != "miss" && !a.Previous) {
 		return
 	}
 	if _, err := os.Lstat(s.path); err != nil {
@@ -155,7 +177,7 @@ func (s seed) collect(ctx context.Context, store Store, passed bool, report stri
 	if err == nil {
 		_, err = f.Seek(0, io.SeekStart)
 	}
-	if err != nil || store.Put(context.WithValue(ctx, activityKey{}, &a), s.key, f) != nil {
+	if err != nil || s.store.Put(context.WithValue(ctx, activityKey{}, &a), s.key, f) != nil {
 		a.Result, a.Reason = "fallback", "upload"
 	}
 }
@@ -177,24 +199,25 @@ func removeScratch(dir string) {
 // RunCheck executes the original command exactly once, with or without caches.
 // It runs in a fresh child of the worker. Adapters and commands inherit no grant.
 func RunCheck(ctx context.Context, command string, programs []string) int {
-	store := Open(os.Getenv(Address), os.Getenv(Token))
+	address := os.Getenv(Address)
+	stores := stores{exact: Open(address, os.Getenv(Token)), current: Open(address, os.Getenv(PackToken)), previous: Open(address, os.Getenv(PreviousToken))}
 	report := os.Getenv(Report)
-	for _, key := range []string{Address, Token, Password, Report} {
+	for _, key := range []string{Address, Token, Password, Report, PackToken, PreviousToken} {
 		os.Unsetenv(key)
 	}
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Env = os.Environ()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	var seeds []seed
-	if store != nil {
+	if stores.exact != nil {
 		if dir, err := os.MkdirTemp("", "trib-pack-"); err == nil {
 			defer removeScratch(dir)
-			seeds = prepare(ctx, store, dir, command, programs, cmd)
+			seeds = prepare(ctx, stores, dir, command, programs, cmd)
 		}
 	}
 	err := cmd.Run()
 	for _, s := range seeds {
-		s.collect(ctx, store, err == nil, report)
+		s.collect(ctx, err == nil, report)
 	}
 	if err == nil {
 		return 0

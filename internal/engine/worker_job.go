@@ -9,12 +9,13 @@ import (
 
 // SentJob is a job on its way to a worker.
 type SentJob struct {
-	ID     string             `json:"id"`
-	Since  string             `json:"since,omitempty"`
-	Doubts bool               `json:"doubts,omitempty"`
-	Prints bool               `json:"prints,omitempty"` // somebody may want to see what it prints
-	Calls  bool               `json:"calls,omitempty"`  // the worker can say how it goes in several calls
-	Job    protocol.WorkerJob `json:"job"`
+	Previous string             `json:"previous,omitempty"`
+	ID       string             `json:"id"`
+	Since    string             `json:"since,omitempty"`
+	Doubts   bool               `json:"doubts,omitempty"`
+	Prints   bool               `json:"prints,omitempty"` // somebody may want to see what it prints
+	Calls    bool               `json:"calls,omitempty"`  // the worker can say how it goes in several calls
+	Job      protocol.WorkerJob `json:"job"`
 	// Question is there instead of a job, only for workers that offer a merge tool.
 	Question *SentQuestion `json:"question,omitempty"`
 }
@@ -41,7 +42,7 @@ func (sent SentJob) execution() Job {
 	if w.Step {
 		return StepJob{jobCommand: command, Stage: w.StepStage, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
-	return CheckJob{jobCommand: command, Secrets: w.CheckSecrets, Packs: w.Packs, NoDepot: w.NoDepot, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
+	return CheckJob{jobCommand: command, previous: sent.Previous, Secrets: w.CheckSecrets, Packs: w.Packs, NoDepot: w.NoDepot, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
 }
 
 // Older workers send two flags for one outcome. Keep those flags at the

@@ -13,17 +13,19 @@ import (
 
 // Activity is diagnostic only. Never include commands, keys, paths or credentials.
 type Activity struct {
-	Pack    string `json:"pack,omitempty"`
-	Result  string `json:"result"`
-	Reason  string `json:"reason,omitempty"`
-	Lookup  int64  `json:"lookup_ms,omitempty"`
-	Upload  int64  `json:"upload_ms,omitempty"`
-	Build   int64  `json:"build_ms,omitempty"`
-	Bytes   int64  `json:"bytes,omitempty"`
-	Waited  bool   `json:"waited,omitempty"`
-	Used    int64  `json:"used,omitempty"`
-	Limit   int64  `json:"limit,omitempty"`
-	Evicted int64  `json:"evicted,omitempty"`
+	Incremental bool   `json:"incremental,omitempty"`
+	Previous    bool   `json:"previous,omitempty"`
+	Pack        string `json:"pack,omitempty"`
+	Result      string `json:"result"`
+	Reason      string `json:"reason,omitempty"`
+	Lookup      int64  `json:"lookup_ms,omitempty"`
+	Upload      int64  `json:"upload_ms,omitempty"`
+	Build       int64  `json:"build_ms,omitempty"`
+	Bytes       int64  `json:"bytes,omitempty"`
+	Waited      bool   `json:"waited,omitempty"`
+	Used        int64  `json:"used,omitempty"`
+	Limit       int64  `json:"limit,omitempty"`
+	Evicted     int64  `json:"evicted,omitempty"`
 }
 
 var packLabel = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)

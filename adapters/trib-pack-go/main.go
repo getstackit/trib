@@ -43,5 +43,5 @@ func plan(ctx context.Context, q adapter.PackRequest) (adapter.PackAnswer, error
 	if _, err := os.Stat(filepath.Join(env.GOMODCACHE, "cache", "download")); !os.IsNotExist(err) {
 		return empty, nil
 	}
-	return adapter.PackAnswer{Caches: []adapter.PackCache{{Env: "GOMODCACHE", Path: "cache/download", Key: "modules-v1-" + env.GOVERSION}}}, nil
+	return adapter.PackAnswer{Caches: []adapter.PackCache{{Incremental: true, Env: "GOMODCACHE", Path: "cache/download", Key: "modules-v1-" + env.GOVERSION}}}, nil
 }

@@ -21,6 +21,7 @@ export function summarize(builds) {
 
 export function detail(b) {
   if (cache(b)) {
+    if (hit(b) && b.previous) return `${pack(b)} cache from a previous commit restored in ${ms(b.lookup_ms)}`;
     if (hit(b)) return `${pack(b)} cache restored in ${ms(b.lookup_ms)}`;
     return [`${pack(b)} cache`, b.reason === "cold" ? "cold" : reasons[b.reason]].filter(Boolean).join(" · ");
   }

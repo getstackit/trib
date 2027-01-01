@@ -50,6 +50,20 @@ func (attempt *Job) configureDepot(l *Local, job CheckJob) {
 	attempt.depotAddress, attempt.depotToken = depot.Access(address, os.Getenv(depot.Password), scope)
 	if attempt.depotToken != "" {
 		attempt.packPrograms = programs
+		// Keep incremental snapshots apart from exact build outputs.
+		// Each version is immutable. Only a successful check can become a seed.
+		if len(programs) > 0 {
+			settings := Check{Run: job.Command, Files: job.Files, Env: job.Env, Packs: job.Packs}
+			prefix := strings.Join([]string{"pack-v1", os.Getenv(WorkPasswordVariable), l.project, string(job.Check), settings.Asks(), job.Since, ""}, "\x00")
+			token := func(commit string) string {
+				_, grant := depot.Access(address, os.Getenv(depot.Password), prefix+commit)
+				return grant
+			}
+			attempt.packToken = token(job.Commit)
+			if job.previous != "" && job.previous != job.Commit {
+				attempt.previousToken = token(job.previous)
+			}
+		}
 	}
 }
 
