@@ -272,6 +272,9 @@ func (h *historyIndex) lookup(entry string) *pastCommit {
 // is about to land there. It also returns how long those checks
 // took, newest first. Commits that reached the branch without trib don't count.
 func (t *Trib) evidence(ref string) (found passes, timings []Timing, err error) {
+	if h := t.repo.snapshotPast; h != nil && h.head == ref {
+		return h.found, h.timings, nil
+	}
 	return t.evidenceBeyond(ref, "")
 }
 
@@ -282,6 +285,10 @@ func (t *Trib) evidenceBeyond(ref, branch string) (found passes, timings []Timin
 	if err != nil {
 		return nil, nil, err
 	}
+	return t.evidenceFrom(ref, branch, past)
+}
+
+func (t *Trib) evidenceFrom(ref, branch string, past []*pastCommit) (found passes, timings []Timing, err error) {
 	anyone, err := t.trustsAnyone(ref)
 	if err != nil {
 		return nil, nil, err

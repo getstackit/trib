@@ -3,9 +3,11 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
@@ -135,14 +137,47 @@ func (t *Trib) Snapshot(ctx context.Context, branch string) (*Snapshot, error) {
 	return t.snapshot(branch, ref, shared)
 }
 
+// Only the private snapshot reader shares this walk. Other stage targets
+// need their own histories, even when they are ancestors of head.
+type snapshotHistory struct {
+	head    string
+	found   passes
+	timings []Timing
+	behind  func() map[string]int
+	flakes  []Flake
+}
+
+func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
+	past, err := t.repo.past(head)
+	if err != nil {
+		return nil, err
+	}
+	found, timings, err := t.evidenceFrom(head, "", past)
+	if err != nil {
+		return nil, err
+	}
+	return &snapshotHistory{
+		head:    head,
+		found:   found,
+		timings: timings,
+		behind: sync.OnceValue(func() map[string]int {
+			return maps.Collect(firstParentSteps(head, past))
+		}),
+		flakes: historyFlakes(past),
+	}, nil
+}
+
 // snapshot is Snapshot without asking the remote for news.
 func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
-	// Share one ref walk between the queue, evidence and all stages. Use
-	// a private reader so a concurrent fetch or landing never sees this view.
+	// Keep the history private even when Git must resolve the refs itself.
+	reader := t.snapshotReader()
 	if all, ok := t.repo.refs(); ok {
-		t = t.snapshotReader()
-		t.repo.view = &all
+		reader.repo.view = &all
+	} else {
+		// Preserve the live reader's platform requirements on the Git path.
+		reader.backend = t.backend
 	}
+	t = reader
 	head, err := t.repo.commit(ref)
 	if err != nil {
 		return nil, err
@@ -189,6 +224,10 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	}
 	s.Skipped = rep.Skipped
 	if s.Settled, err = t.repo.settled(config, rep.Skipped); err != nil {
+		return nil, err
+	}
+	t.repo.snapshotPast, err = t.snapshotHistory(head)
+	if err != nil {
 		return nil, err
 	}
 	furthest := 0
