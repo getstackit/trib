@@ -51,6 +51,7 @@ type splitPart struct {
 // group is some work whose checks run, on the branch as it was then.
 type group struct {
 	*attempt
+	focus      []string // checks selected for a split, before launching the worker
 	checkpoint atomic.Pointer[interruptedBatch]
 	merges     mergedBatch
 	ahead      *aheadOf // set until what it builds on has landed
@@ -369,7 +370,7 @@ func (g *groups) begin(m merging, why *failure, run Run) error {
 
 // beginOn is that for a group which may be ahead of its turn.
 func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []string) error {
-	r := &group{ahead: on, attempt: &attempt{run: run, head: m.head, work: m.merges.requests(), tree: m.merges.tree()}, merges: m.merges, why: why, began: time.Now(), done: make(chan struct{})}
+	r := &group{focus: focus, ahead: on, attempt: &attempt{run: run, head: m.head, work: m.merges.requests(), tree: m.merges.tree()}, merges: m.merges, why: why, began: time.Now(), done: make(chan struct{})}
 	commit := m.merges.tip()
 	var note func(int, func(*CheckStatus))
 	if why != nil {

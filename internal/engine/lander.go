@@ -38,6 +38,7 @@ type lander struct {
 	newer         map[RequestID]Request // what was handed over while checks run, which about may lack
 	below         map[string][]Request  // what each piece of work in line builds on, by commit
 
+	resumeSplit *isolationPlan // read once from the claimed report
 	batch       batchPolicy
 	batchErrors int           // how often in a row work that was tried together got no answer
 	examined    string        // the newest commit, if it fails and the last verified one doesn't
@@ -116,6 +117,7 @@ func (l *lander) next(ctx context.Context, ref string) (busy bool, err error) {
 		if err := l.restoreQueue(ctx); err != nil {
 			return false, err
 		}
+		l.resumeSplit = l.report.Isolation
 		l.report.Groups = nil
 		if s := l.report.Stopped; s != nil {
 			s.Next, s.Tries = time.Now(), 0 // this may be another machine
@@ -265,6 +267,10 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			return busy, err
 		}
 	}
+	l.restoreIsolation(head, waiting)
+	// Snapshot before shutdown clears the running groups, including when
+	// this turn only divided a failed batch and launched nothing.
+	defer func() { l.report.Isolation = l.isolation(head) }()
 	var chosen chosenWork
 	grouped := l.groups != nil && l.groups.useful(head, waiting)
 	if grouped {
@@ -290,6 +296,8 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 			return false, err
 		}
 	}
+	// A landing can take long enough for another watcher to take over.
+	l.report.Isolation = l.isolation(head)
 	from := l.batch.source(head, work)
 	if grouped && from == "" {
 		from = l.groups.source(work)
@@ -330,6 +338,7 @@ func (l *lander) step(ctx context.Context, ref string) (busy bool, err error) {
 		}
 	}
 	if a.landed() {
+		head = a.commits()[len(a.commits())-1]
 		if l.back != nil && contains(a.work, l.back.SHA) {
 			l.endQuarantine(a.commits()[slices.IndexFunc(a.work, func(q Request) bool { return q.SHA == l.back.SHA })])
 		}
