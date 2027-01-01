@@ -40,6 +40,14 @@ builds:
     main: ./adapters/trib-merge-mergiraf
     binary: trib-merge-mergiraf
   - <<: *common
+    id: trib-pack-go
+    main: ./adapters/trib-pack-go
+    binary: trib-pack-go
+  - <<: *common
+    id: trib-pack-node
+    main: ./adapters/trib-pack-node
+    binary: trib-pack-node
+  - <<: *common
     id: trib-people-github
     main: ./adapters/trib-people-github
     binary: trib-people-github
