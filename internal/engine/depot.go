@@ -7,13 +7,25 @@ import (
 	"strings"
 	"time"
 
+	"miren.dev/proof/constrain"
+
 	"github.com/getstackit/trib/internal/depot"
 )
 
 // Only a worker in a kept checkout can issue a grant. A clean retry,
 // draft check, step or check with secrets must never use earlier output.
+func canUseDepot(worker, keep, forget, disabled, secrets bool) bool {
+	constrain.Ensures(func(grant bool) bool {
+		return !grant || (worker && keep && !forget && !disabled && !secrets)
+	})
+	if !worker || !keep || forget || disabled || secrets {
+		return false
+	}
+	return true
+}
+
 func (attempt *Job) configureDepot(l *Local, job CheckJob) {
-	if l.numbers == nil || job.NoDepot || job.Forget || !job.Keep || len(job.Secrets) != 0 {
+	if !canUseDepot(l.numbers != nil, job.Keep, job.Forget, job.NoDepot, len(job.Secrets) != 0) {
 		return
 	}
 	address := os.Getenv(depot.Address)

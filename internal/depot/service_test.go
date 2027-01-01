@@ -2,6 +2,7 @@ package depot
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,6 +44,8 @@ func TestProjectIsolation(t *testing.T) {
 	call(b, "PUT", key, "12345678", 201)
 	call(a, "GET", key, "", 404)
 	call(b, "GET", key, "", 200)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.trim(0, true); err != nil || s.used != 8 {
 		t.Fatalf("recount %d %v", s.used, err)
 	}
@@ -62,5 +65,24 @@ func TestDepotBusy(t *testing.T) {
 	s.ServeHTTP(rec, req)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatal(rec.Code)
+	}
+}
+
+func TestDepotCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		used, incoming, limit int64
+		want                  bool
+	}{
+		{0, 0, 0, true},
+		{7, 5, 12, true},
+		{8, 5, 12, false},
+		{-1, 0, 1, false},
+		{1, -1, 1, false},
+		{math.MaxInt64 - 1, 1, math.MaxInt64, true},
+		{math.MaxInt64, 1, math.MaxInt64, false},
+	} {
+		if fits(tc.used, tc.incoming, tc.limit) != tc.want {
+			t.Errorf("fits: %+v", tc)
+		}
 	}
 }
