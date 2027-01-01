@@ -173,6 +173,29 @@ func TestApproves(t *testing.T) {
 	}
 }
 
+// An approval or label on a fork must never submit a branch, even one that
+// shares a name with a branch in this repository.
+func TestForksStayOutOfTheQueue(t *testing.T) {
+	for _, source := range []struct{ head, base string }{
+		{`{"full_name":"someone/fork"}`, `{"full_name":"o/r"}`},
+		{"null", `{"full_name":"o/r"}`},
+		{"{}", "{}"},
+	} {
+		data := maps.Clone(answers)
+		data["/pulls"] = fmt.Sprintf(`[{"number":7,"labels":[{"name":"trib:land"}],
+   "head":{"ref":"work","sha":"c7","repo":%s},"base":{"ref":"main","repo":%s}}]`, source.head, source.base)
+		data["/pulls/7/reviews"] = `[{"user":{"login":"bo","type":"User"},"state":"APPROVED","body":"/trib land","commit_id":"c7"}]`
+		repo := serve(t, data)
+		for _, mode := range []string{"", "label", "approved"} {
+			t.Setenv(adapter.PrivatePrefix+"GITHUB_SUBMIT", mode)
+			got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+			if err != nil || len(got.Pulls) != 0 || len(got.Closed) != 0 {
+				t.Errorf("source %+v, mode %q: got %+v, %v", source, mode, got, err)
+			}
+		}
+	}
+}
+
 func TestSelectSameRepositoryPull(t *testing.T) {
 	data := maps.Clone(answers)
 	data["/pulls"] = strings.Replace(data["/pulls"], "\"Work\"", "\"Work\", \"labels\":[{\"name\":\"trib:land\"}]", 1)

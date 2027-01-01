@@ -38,6 +38,7 @@ here and a test too.
 | Read or change files of another project through a check, on a worker with `-check-user` | `TestAProjectsChecksCantReachAnothers` |
 | Take jobs from `trib watch`, or answer them | `TestWorkersNeedThePassword` |
 | Pass for the forge | `TestNewsThatIsNotFromGitHub`, `TestAConnectionGetsIntoAPrivateRepository` |
+| Queue a pull request from a fork, even with a label or approval | `TestForksStayOutOfTheQueue` |
 | Approve a pull request without write access | `TestPulls` |
 | Promote or remove a project through the browser of somebody who knows the password | `TestPromoteFromTrib`, `TestOneProjectsPasswordDoesntOpenAnother` |
 | Submit draft checks using a worker password or another site | `TestTryChecksBeforeFirstPush` |

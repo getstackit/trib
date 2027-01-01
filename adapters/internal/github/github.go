@@ -127,7 +127,7 @@ func addresses(repo string) (api, web string, err error) {
 // branch of the same name.
 func Of(pulls []Pull, branch string) (found []Pull) {
 	for _, p := range pulls {
-		if p.Head.Ref == branch && p.Head.Repo != nil && p.Base.Repo != nil && p.Head.Repo.FullName == p.Base.Repo.FullName {
+		if p.Head.Ref == branch && p.Head.Repo != nil && p.Base.Repo != nil && p.Head.Repo.FullName != "" && p.Head.Repo.FullName == p.Base.Repo.FullName {
 			found = append(found, p)
 		}
 	}
