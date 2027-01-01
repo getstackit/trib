@@ -848,7 +848,7 @@ specific language governing permissions and limitations under the License.
 
 --------------------------------------------------------------------------------
 
-@shikijs/core 4.8.2 (MIT)
+@shikijs/core 4.8.3 (MIT)
 
 MIT License
 
@@ -902,7 +902,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-@shikijs/engine-javascript 4.8.2 (MIT)
+@shikijs/engine-javascript 4.8.3 (MIT)
 
 MIT License
 
@@ -929,7 +929,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-@shikijs/langs 4.8.2 (MIT)
+@shikijs/langs 4.8.3 (MIT)
 
 MIT License
 
@@ -956,7 +956,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-@shikijs/primitive 4.8.2 (MIT)
+@shikijs/primitive 4.8.3 (MIT)
 
 MIT License
 
@@ -983,7 +983,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-@shikijs/types 4.8.2 (MIT)
+@shikijs/types 4.8.3 (MIT)
 
 MIT License
 
@@ -1416,7 +1416,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-shiki 4.8.2 (MIT)
+shiki 4.8.3 (MIT)
 
 MIT License
 
