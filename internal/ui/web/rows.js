@@ -58,13 +58,19 @@ function blame(s, title, goes, unharmed, ...shown) {
   const lasts = o ? `for ${age(since(o.began))}` : "", among = Math.max(0, ...open.map(q => q.among));
   const sure = found.filter(q => q.culprit), left = sure.filter(q => !q.fix || q.fix.startsWith("not ")), names = [...new Set(left.map(q => short(q.culprit)))];
   const retried = o && !all.length && s.state !== "failed";
-  const you = open.length || !all.length ? { first: "Nothing to do yet." } : left.length ? { first: `Fix or revert ${list(names)}.`, text: goes }
-    : sure.length ? { first: "Nothing to do yet." } : { first: `Find out why ${list([...new Set(found.map(q => q.check))])} ${found.length > 1 ? "fail" : "fails"}, and land a fix.`, text: goes };
-  return { title, bad: true, text: "", facts: [
-    { about: "Broken", text: [lasts, among > 1 ? `since one of ${plural(among)}` : ""].filter(Boolean).join(", ") || "since the last check" },
-    { about: "Trib", text: open.length ? among > 1 ? "is testing them to find which one" : "is finding out what broke it" : found.length ? `says ${found.map(q => `${found.length > 1 ? `${q.check}: ` : ""}${q.answer}${q.fix ? `, ${q.fix}` : ""}`).join("\n")}`
-      : retried ? o.commit === s.target ? "is trying again, in case it was a fluke" : "is checking what came after it" : "doesn’t know yet what broke it" },
-    { about: "You", first: you.first, text: [you.text, unharmed].filter(Boolean).join(" ") }], show: printed(s, ...shown) };
+  const action = open.length || !all.length || (sure.length && !left.length) ? null : left.length ? `Fix or revert ${list(names)}.`
+    : `Find out why ${list([...new Set(found.map(q => q.check))])} ${found.length > 1 ? "fail" : "fails"}, and land a fix.`;
+  const investigation = open.length ? { candidates: among } : {
+    text: found.length ? `says ${found.map(q => `${found.length > 1 ? `${q.check}: ` : ""}${q.answer}${q.fix ? `, ${q.fix}` : ""}`).join("\n")}`
+      : retried ? o.commit === s.target ? "is trying again, in case it was a fluke" : "is checking what came after it" : "doesn’t know yet what broke it",
+  };
+  const broken = [lasts, among > 1 ? `since one of ${plural(among)}` : ""].filter(Boolean).join(", ") || "since the last check";
+  const guidance = [action && goes, unharmed].filter(Boolean).join(" ");
+  return { title, bad: true, text: "", problem: { broken, investigation, action, guidance }, show: printed(s, ...shown) };
+}
+
+export function investigationText({ candidates, text }) {
+  return text ?? (candidates > 1 ? "is testing them to find which one" : "is finding out what broke it");
 }
 
 // recheck says what to do about checks that had passed, and failed when they ran once more in a
@@ -74,12 +80,12 @@ function recheck(s, goes) {
   const names = [...new Set(failed.map(c => culprits[c]).filter(Boolean))].map(short), left = failed.filter(c => !culprits[c]), undeclared = failed.filter(c => s.short?.includes(c));
   const found = failed.map(c => [c, culprits[c] ? `${short(culprits[c])} broke it` : changed.includes(c) ? `no commit broke it, as it now fails on ${short(passed)} too, which passed before`
     : broke.find(b => b.startsWith(`${c}: `))?.slice(c.length + 2)]).filter(([, says]) => says).map(([c, says]) => one ? says : `${c}: ${says}`);
-  return { title: `${list(failed)} failed when checked again`, bad: true, text: "", facts: [
-    { about: "Broken", text: `${list(failed)} passed on ${short(commit)}, then failed there ${age(since(time))} ago in a fresh checkout` },
-    { about: "Trib", text: found.length ? `says ${found.join("\n")}` : "doesn’t know yet what broke it" },
-    { about: "You", first: [names.length ? `Fix or revert ${list(names)}.` : "", left.length ? `Fix ${list(left)}.` : ""].filter(Boolean).join(" "),
-      text: [left.length && left.every(c => changed.includes(c)) ? "Look for a test that differs each time, or something it needs outside the repository." : "",
-        undeclared.length ? `List all files that ${list(undeclared)} ${undeclared.length > 1 ? "need" : "needs"} in trib.yaml.` : "", goes].filter(Boolean).join(" ") }], show: printed(s) };
+  const broken = `${list(failed)} passed on ${short(commit)}, then failed there ${age(since(time))} ago in a fresh checkout`;
+  const investigation = { text: found.length ? `says ${found.join("\n")}` : "doesn’t know yet what broke it" };
+  const action = [names.length ? `Fix or revert ${list(names)}.` : "", left.length ? `Fix ${list(left)}.` : ""].filter(Boolean).join(" ");
+  const guidance = [left.length && left.every(c => changed.includes(c)) ? "Look for a test that differs each time, or something it needs outside the repository." : "",
+    undeclared.length ? `List all files that ${list(undeclared)} ${undeclared.length > 1 ? "need" : "needs"} in trib.yaml.` : "", goes].filter(Boolean).join(" ");
+  return { title: `${list(failed)} failed when checked again`, bad: true, text: "", problem: { broken, investigation, action, guidance }, show: printed(s) };
 }
 
 // outputOf is the end of what a stage's checks printed when they failed, as far as trib knows.
@@ -99,9 +105,9 @@ function pause(q) {
     { about: "You", text: "Run trib resume to end this." }] };
 }
 
-// headline says in a few words how things are, and whether they need someone. It has facts
-// instead of a text if something failed.
-export function headline(data) {
+// diagnosisOf picks the most pressing condition for the headline and the Inbox. A problem
+// describes what broke, what trib is doing about it and what someone needs to do.
+export function diagnosisOf(data) {
   const name = data.branch.replace(/^origin\//, "");
   const gate = gateOf(data), q = data.queue, quarantine = openQuarantine(data);
   const fine = data.stages.filter(s => s.environment && s.state === "passed").map(s => s.name);
@@ -110,14 +116,14 @@ export function headline(data) {
 
   // Without it, all the rest is about some time ago.
   const silent = q?.worker?.state === "quiet" ? q.worker.updated : "";
-  if (silent) return { title: "Trib watch has gone quiet", bad: true, text: "", facts: [
-    { about: "Broken", text: `Nothing has been heard for ${age(since(silent))}. The rest of this page is from before that` },
-    { about: "You", first: "Look at the machine that runs trib watch.", text: ["Nothing lands until it is back.", unharmed].filter(Boolean).join(" ") }] };
+  if (silent) return { title: "Trib watch has gone quiet", bad: true, text: "", problem: {
+    broken: `Nothing has been heard for ${age(since(silent))}. The rest of this page is from before that`,
+    action: "Look at the machine that runs trib watch.", guidance: ["Nothing lands until it is back.", unharmed].filter(Boolean).join(" ") } };
   const stop = q?.stopped;
-  if (stop) return { title: "The line is stopped", bad: true, text: "", facts: [
-    { about: "Broken", text: `for ${age(since(stop.since))}: ${list(stop.checks)} ${stop.checks.length > 1 ? "fail" : "fails"} on ${short(stop.commit)}, which passed before` },
-    { about: "Trib", text: "tries again by itself, and lands nothing until that passes" },
-    { about: "You", first: "Look outside the repository.", text: ["The cause is probably there.", unharmed].filter(Boolean).join(" ") }] };
+  if (stop) return { title: "The line is stopped", bad: true, text: "", problem: {
+    broken: `for ${age(since(stop.since))}: ${list(stop.checks)} ${stop.checks.length > 1 ? "fail" : "fails"} on ${short(stop.commit)}, which passed before`,
+    investigation: { text: "tries again by itself, and lands nothing until that passes" },
+    action: "Look outside the repository.", guidance: ["The cause is probably there.", unharmed].filter(Boolean).join(" ") } };
   const stuck = data.stages.find(s => s.state === "stuck");
   if (stuck) return say(`${stuck.name} can’t be checked`, true, stuck.error);
   if (q?.error) return say("Nothing can land", true, q.error);
@@ -150,6 +156,16 @@ export function headline(data) {
   const flows = verdict(data);
   if (flows) return { ...say(flows.title, flows.bad, flows.text, ...todo), next: flows.next, dial: flows.off };
   return say("", false, pending, landing(data), ...todo);
+}
+
+export function headline(data) {
+  const { problem, ...h } = diagnosisOf(data);
+  if (!problem) return h;
+  const { broken, investigation, action, guidance } = problem;
+  const facts = [{ about: "Broken", text: broken }];
+  if (investigation) facts.push({ about: "Trib", text: investigationText(investigation) });
+  facts.push({ about: "You", first: action ?? "Nothing to do yet.", text: guidance });
+  return { ...h, facts };
 }
 
 const lacks = check => `${check} needs files that it doesn’t declare, so it gets all of them until its files or what to ignore in trib.yaml change.`;
