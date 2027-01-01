@@ -517,6 +517,10 @@ func (l *live) forge(read func(context.Context, map[string]string, []byte) ([]en
 			return
 		}
 		news, err := read(r.Context(), headers, body)
+		if errors.Is(err, engine.ErrNoForge) {
+			w.WriteHeader(http.StatusNotImplemented)
+			return
+		}
 		if errors.Is(err, engine.ErrNotForge) {
 			http.Error(w, "wrong or missing signature", http.StatusUnauthorized)
 			return

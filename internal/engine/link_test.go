@@ -15,8 +15,11 @@ import (
 
 func TestConnectedForgeBeforeFirstPush(t *testing.T) {
 	f := newSerialFixture(t)
+	if news, err := f.ForgeNews(t.Context(), "main", nil, nil); !errors.Is(err, ErrNoForge) || len(news) != 0 {
+		t.Fatalf("unconfigured webhook: %v, %v", news, err)
+	}
 	f.ConnectedForge = "onboarding"
-	install(t, "trib-forge-onboarding", adapterThat("pulls", "{}", `{"news":[{"kind":"pushed","branch":"main"}]}`))
+	install(t, "trib-forge-onboarding", adapterThat("pulls", "{}", `{"news":[{"kind":"pushed","branch":"main"},{"kind":"pull-changed"}]}`))
 	check := func() {
 		t.Helper()
 		news, err := f.ForgeNews(t.Context(), "main", nil, nil)

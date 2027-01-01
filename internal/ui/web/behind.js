@@ -40,7 +40,7 @@ function everyLanding(past, now) {
   const { top, levels } = levelsOf(c.slowest.seconds), x = at => .012 + .976 * (at - c.from) / Math.max(1, c.to - c.from), y = s => s / top;
   const [today, ...before] = c.days.toReversed(), said = d => `${took(d.usual)} ${["today", "yesterday"][[now, dayStart(now) - 1].findIndex(t => dayStart(t) === d.day)] ?? `on ${new Date(d.day).toLocaleDateString([], { weekday: "long" })}`}`;
   // A day's name needs room, so one that just began or is almost over has none.
-  const marks = c.days.map(d => ({ x: Math.max(0, x(d.day)), text: dayName(d.day, now) })).filter((m, i, all) => (all[i + 1]?.x ?? 1.05) - m.x > .16);
+  const marks = c.days.map(d => ({ x: Math.max(0, x(d.day)), text: dayName(d.day, now) })).filter((m, i, all) => (all[i + 1]?.x ?? 1) - m.x > .16);
   const text = `Half of the work landed within ${said(today)}${before.length ? `. Before that it was ${list(before.map(said))}` : ""}.`;
   return part("Every landing", "",
     scatter({ name: "Every landing", says: text, levels, marks, dots: c.dots.map(d => ({ x: x(d.at), y: y(d.seconds), at: clock(d.at), title: `${d.title}: ${took(d.seconds)}` })),

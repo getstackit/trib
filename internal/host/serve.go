@@ -206,6 +206,12 @@ func (h *Host) addChanges(mux *http.ServeMux) {
 				return
 			}
 			_, work, problem := run.at()
+			// The watcher flushes progress as soon as it has the draft.
+			// On HTTP/1 a flush would close the incoming body while the
+			// proxy's writer can still be checking for EOF.
+			if r.Method == http.MethodPost {
+				_ = http.NewResponseController(w).EnableFullDuplex()
+			}
 			h.pass(w, r, work, problem, func(out *http.Request) {
 				out.URL.Path = "/try"
 				out.SetBasicAuth("host", h.within)

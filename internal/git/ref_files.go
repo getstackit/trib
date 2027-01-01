@@ -1,10 +1,12 @@
 package git
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"io"
 	"io/fs"
-	"iter"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,7 +51,7 @@ func (d Directories) ListRefs(under ...string) (string, bool) {
 }
 
 // ReadRefs reads HEAD and loose and packed refs. Supplying prefixes lets
-// it skip unrelated loose refs. The snapshot can still include other refs.
+// it skip unrelated refs. The snapshot can still include other refs.
 // A false result means the caller must ask Git, including for reftable storage.
 func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 	own, shared := d.Worktree, d.Common
@@ -69,7 +71,7 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 		}
 		return err
 	}
-	if (len(under) == 0 || overlaps("HEAD", under)) && read(filepath.Join(own, "HEAD"), "HEAD") != nil {
+	if (len(under) == 0 || overlaps([]byte("HEAD"), under)) && read(filepath.Join(own, "HEAD"), "HEAD") != nil {
 		return nil, false
 	}
 	err := filepath.WalkDir(filepath.Join(shared, "refs"), func(path string, d fs.DirEntry, err error) error {
@@ -87,7 +89,7 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 			return err
 		}
 		name := filepath.ToSlash(relative)
-		if len(under) > 0 && !overlaps(name, under) {
+		if len(under) > 0 && !overlaps([]byte(name), under) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -107,34 +109,70 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 	// A symbolic ref may point outside the directories we visited.
 	if len(under) > 0 {
 		for _, value := range loose {
-			if target, symbolic := strings.CutPrefix(value, "ref: "); symbolic && !overlaps(target, under) {
+			if target, symbolic := strings.CutPrefix(value, "ref: "); symbolic && !overlaps([]byte(target), under) {
 				return d.ReadRefs()
 			}
 		}
 	}
 	// This comes last, because git writes it before it removes the files of refs that are
 	// in it from then on. A file wins if there is one.
+	return d.withPacked(loose, under)
+}
+
+func (d Directories) withPacked(refs RefSnapshot, under []string) (RefSnapshot, bool) {
+	add := func(line string) {
+		id, name, ok := strings.Cut(line, " ")
+		if !ok || !IsID(id) {
+			return
+		}
+		if _, exists := refs[name]; !exists {
+			refs[name] = id
+		}
+	}
+	if len(under) > 0 {
+		ok := d.scanPacked(func(line []byte) bool {
+			_, name, ok := bytes.Cut(line, []byte(" "))
+			if ok && overlaps(name, under) {
+				add(string(line))
+			}
+			return true
+		})
+		if !ok {
+			return nil, false
+		}
+		return refs, true
+	}
+	// A full snapshot can share one string across all packed names and IDs.
 	packed, ok := d.Shared("packed-refs")
 	if !ok {
 		return nil, false
 	}
-	for name, id := range packedRefs(packed, "") {
-		if _, exists := loose[name]; !exists {
-			loose[name] = id
-		}
+	// Count ref names so peeled tag lines don't inflate the estimate.
+	if n := strings.Count(packed, " refs/"); n > len(refs) {
+		all := make(RefSnapshot, len(refs)+n)
+		maps.Copy(all, refs)
+		refs = all
 	}
-	return loose, true
+	for line := range strings.Lines(packed) {
+		add(strings.TrimSuffix(line, "\n"))
+	}
+	return refs, true
 }
 
 // A directory can contain a requested prefix or lie below it.
-func overlaps(name string, under []string) bool {
+func overlaps(name []byte, under []string) bool {
 	for _, prefix := range under {
-		prefix = strings.TrimSuffix(prefix, "/")
-		if name == prefix || strings.HasPrefix(name, prefix+"/") || strings.HasPrefix(prefix, name+"/") {
+		p := []byte(strings.TrimSuffix(prefix, "/"))
+		if refUnder(name, p) || refUnder(p, name) {
 			return true
 		}
 	}
 	return false
+}
+
+func refUnder(name, prefix []byte) bool {
+	rest, ok := bytes.CutPrefix(name, prefix)
+	return ok && (len(rest) == 0 || rest[0] == '/')
 }
 
 // ReadRef looks up one fully qualified ref. A loose ref wins over a packed
@@ -154,28 +192,34 @@ func (d Directories) ReadRef(ref Ref) (string, bool) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return "", false
 	}
-	packed, ok := d.Shared("packed-refs")
-	if !ok {
-		return "", false
-	}
-	for _, id := range packedRefs(packed, name) {
-		return id, true
-	}
-	return "", true
+	ok := d.scanPacked(func(line []byte) bool {
+		value, candidate, ok := bytes.Cut(line, []byte(" "))
+		if ok && string(candidate) == name && IsID(string(value)) {
+			id = string(value)
+			return false
+		}
+		return true
+	})
+	return id, ok
 }
 
-// packedRefs skips comments and lines peeling annotated tags.
-// A nonempty filter avoids validating every unrelated object ID.
-func packedRefs(data, filter string) iter.Seq2[string, string] {
-	return func(yield func(string, string) bool) {
-		for line := range strings.Lines(data) {
-			id, name, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
-			if !ok || (filter != "" && name != filter) || !IsID(id) {
-				continue
-			}
-			if !yield(name, id) {
-				return
-			}
+// For filtered reads, copy only matching names and IDs out of the scan buffer.
+// Returning false from visit stops the search at the first match.
+func (d Directories) scanPacked(visit func(line []byte) bool) bool {
+	f, err := os.Open(filepath.Join(d.Common, "packed-refs"))
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	defer f.Close()
+	reader := bufio.NewReaderSize(f, 16*1024)
+	for {
+		line, err := reader.ReadSlice('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			// This includes a line too long for the buffer. Ask Git instead.
+			return false
+		}
+		if !visit(bytes.TrimSuffix(line, []byte("\n"))) || err != nil {
+			return true
 		}
 	}
 }

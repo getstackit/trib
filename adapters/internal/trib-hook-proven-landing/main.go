@@ -162,7 +162,7 @@ func proofFor(ctx context.Context, repo git.Repository, branch, watcher string) 
 	proof := releaseProof{build: watcher}
 	// Use the branch the watcher fetched. Its checkout can be many landings behind.
 	out, err := repo.Run(ctx, "log", "--first-parent", "--merges", "--fixed-strings",
-		"--grep=trib="+watcher, "-z", "--format=%ce%n%(trailers:key=Trib-Landed,valueonly)",
+		"--grep=trib="+watcher, "-z", "--format=%ce%n%(trailers:key="+protocol.LandedTrailer+",valueonly)",
 		"--end-of-options", watcher+"..refs/remotes/origin/"+branch, "--")
 	if err != nil {
 		return proof, err
@@ -175,10 +175,10 @@ func proofFor(ctx context.Context, repo git.Repository, branch, watcher string) 
 		// Both fields must come from the same landing. A count of zero
 		// means the watcher reused all the evidence or recovered old checks.
 		for line := range strings.Lines(trailers) {
-			build, checked := protocol.LandingChecks(strings.Fields(line))
-			if build == watcher {
+			p := protocol.ParseLanding(line).Proof
+			if p != nil && p.Build == watcher {
 				proof.landed = true
-				if checked > 0 {
+				if p.Checked > 0 {
 					proof.verified = "during landing"
 					return proof, nil
 				}

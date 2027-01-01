@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs what the checks need in a cloud container: mise, and the versions of Go,
 # golangci-lint and uv in mise.toml. Those containers often can't reach mise.run or the files of
-# GitHub releases, so these come from npm, Go's module proxy and PyPI. Only the Java for
-# script/formal comes from a GitHub release, as TLC does. What is there already is kept.
+# GitHub releases, so these come from npm, Go's module proxy and PyPI. TLX, TLC and its Java
+# runtime come from GitHub releases. What is there already is kept.
 # script/trib runs this in Claude's cloud sessions.
 #
 # With --warm, for a cloud environment's setup script, it also builds trib and runs the slowest
@@ -62,7 +62,7 @@ if ! has "uv@$uv"; then
   python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore --target "$uvdir" --upgrade "uv==$uv" 9>&- >&2 &
   fetching=$!
 fi
-if ! has "java@$java"; then
+if [ "${1:-}" = --warm ] && ! has "java@$java"; then
   echo "setting up java $java" >&2
   fetch_java 9>&- >&2 &
   unpacking=$!
@@ -86,11 +86,11 @@ if [ -n "$fetching" ]; then
   mise link --quiet "uv@$uv" "$uvdir"
 fi
 if [ -n "$unpacking" ]; then
-  # Only formal needs it, and says itself that it couldn't tell without it.
+  # Only the TLC reference check needs Java.
   if wait "$unpacking"; then
     mise link --quiet "java@$java" "$javadir"
   else
-    echo "couldn't set up java $java, so script/formal can't run here" >&2
+    echo "couldn't set up java $java, so the TLC reference check may be unavailable" >&2
   fi
 fi
 if [ -n "$building" ]; then
@@ -99,6 +99,8 @@ if [ -n "$building" ]; then
 fi
 
 if [ "${1:-}" = --warm ]; then
+  tlx=$(sed -n 's/.*tlx *= "\(github:tlaplus-x\/tlx@.*\)"$/\1/p' script/internal/formal/main.go)
+  has "${tlx:?}" || mise install --quiet "$tlx" || echo "couldn't preinstall $tlx" >&2
   # Without CLAUDE_CODE_REMOTE, script/trib leaves this script and the clone's settings alone.
   env -u CLAUDE_CODE_REMOTE script/trib version >&2
   # Only the cache matters. A failure here is for whoever works on it, not for each new session.

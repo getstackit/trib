@@ -70,8 +70,8 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	if region == "" {
 		return a, fmt.Errorf("no region reported by Railway for %s", service)
 	}
-	if want < 1 {
-		want, a.Why = 1, "Railway keeps at least one"
+	if want < 0 {
+		return a, errors.New("the worker count cannot be negative")
 	}
 	before, err := r.last(ctx, at, id)
 	if err != nil {
@@ -88,7 +88,19 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	if a.Have <= 0 {
 		return a, fmt.Errorf("no replica count in the deployment of %s in %s", service, region)
 	}
-	if want == configured && want == a.Have {
+	// Railway requires a positive replica count. A stopped deployment keeps
+	// both SUCCESS and its old count, so use the separate flag on every poll.
+	// Changing size already starts a deployment with the requested count.
+	if want == 0 || (want == configured && want == a.Have) {
+		if before.DeploymentStopped {
+			a.Have = 0
+		}
+		if want != a.Have {
+			if err := r.setStopped(ctx, before.ID, want == 0); err != nil {
+				return a, err
+			}
+			a.Have = want
+		}
 		return a, nil
 	}
 	if want != configured {
@@ -152,6 +164,22 @@ func (r railway) workers(ctx context.Context, want int, service string) (a adapt
 	return a, nil
 }
 
+// Target the deployment we inspected, even if a promotion has started since.
+func (r railway) setStopped(ctx context.Context, id string, stop bool) error {
+	query := `mutation ($id: String!) { changed: deploymentRestart(id: $id) }`
+	if stop {
+		query = `mutation ($id: String!) { changed: deploymentStop(id: $id) }`
+	}
+	var result struct{ Changed bool }
+	if err := r.Ask(ctx, query, object{"id": id}, &result); err != nil {
+		return err
+	}
+	if !result.Changed {
+		return errors.New("no confirmation from Railway that it changed the worker deployment's state")
+	}
+	return nil
+}
+
 type deployConfig struct {
 	DrainingSeconds   int
 	MultiRegionConfig map[string]*struct{ NumReplicas int }
@@ -173,8 +201,9 @@ func (r railway) config(ctx context.Context, at api.Place, service string) (depl
 }
 
 type deployment struct {
-	ID, Status string
-	Meta       struct{ ServiceManifest struct{ Deploy deployConfig } }
+	ID, Status        string
+	DeploymentStopped bool
+	Meta              struct{ ServiceManifest struct{ Deploy deployConfig } }
 }
 
 // replicas reads the deployment's own snapshot, as the Railway CLI does.
@@ -208,7 +237,7 @@ func (d deployment) replicas(region string) int {
 func (r railway) last(ctx context.Context, at api.Place, service string) (d deployment, err error) {
 	var there struct{ Deployments api.List[deployment] }
 	err = r.Ask(ctx, `query ($input: DeploymentListInput!) { deployments(input: $input, first: 1) {
-		edges { node { id status meta } } } }`, object{"input": object{
+		edges { node { id status deploymentStopped meta } } } }`, object{"input": object{
 		"projectId": at.ProjectID, "environmentId": at.EnvironmentID, "serviceId": service}}, &there)
 	if err == nil && len(there.Deployments.Edges) > 0 {
 		d = there.Deployments.Edges[0].Node

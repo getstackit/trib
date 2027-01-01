@@ -16,9 +16,10 @@ func TestLimitFollowsTheUsualTime(t *testing.T) {
 		c    plannedCheck
 		want time.Duration
 	}{
-		{plannedCheck{typical: 200}, 10 * time.Minute},
-		{plannedCheck{typical: 200, second: true}, 400 * time.Second},
-		{plannedCheck{typical: 2}, 5 * time.Minute},
+		{plannedCheck{typical: 600}, 30 * time.Minute},
+		{plannedCheck{typical: 600, second: true}, 20 * time.Minute},
+		{plannedCheck{typical: 2}, 15 * time.Minute},
+		{plannedCheck{typical: 400, second: true}, 15 * time.Minute},
 		{plannedCheck{}, 0},
 		{plannedCheck{typical: 200, rank: 1}, 0},
 		{plannedCheck{typical: 200, rank: 1, Limit: time.Minute}, time.Minute},

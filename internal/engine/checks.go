@@ -158,7 +158,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 		mu.Unlock()
 		if seen {
 			if miss := t.passProblem(c, last.on, last.muted); miss != "" {
-				seen, c.miss = false, miss
+				seen, c.miss, c.previous = false, miss, last.on
 			}
 		}
 		// Unless it turned out that this check can pass when it shouldn't.
@@ -203,9 +203,16 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 			note(i, func(s *CheckStatus) {
 				s.State, s.Started, s.Evidence, s.Reused, s.why = state, started, "", false, c.miss
 				s.lost = turn
+				s.Recheck = ""
+				if turn.Running && c.miss == otherPlatform && c.previous != "" && turn.On != c.previous {
+					s.Recheck = "passed on " + string(c.previous) + ", rechecking"
+					if turn.On != "" {
+						s.Recheck += " on " + string(turn.On)
+					}
+				}
 			})
 		}
-		turn(Turn{Running: !saysTurns(t.backend)})
+		turn(Turn{Running: !saysTurns(t.backend), On: thisPlatform})
 		// Wait only for submission, never for a result. Launch order alone
 		// cannot ensure that the first job in it reaches an idle worker first.
 		var queued chan struct{}

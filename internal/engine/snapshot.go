@@ -3,9 +3,11 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
@@ -14,12 +16,13 @@ import (
 // Snapshot is everything there is to show about a branch and its stages. The
 // terminal, the web page and agents all read the same one.
 type Snapshot struct {
-	Repo    string          `json:"repo"`
-	Branch  string          `json:"branch"`
-	Taken   time.Time       `json:"taken"`
-	Commits []Commit        `json:"commits"` // newest first; a merged branch is one commit
-	Stages  []StageSnapshot `json:"stages"`
-	Queue   *Queue          `json:"queue,omitempty"` // work on its way here, if there is a remote
+	ForgeAdapter string          `json:"forge_adapter"`
+	Repo         string          `json:"repo"`
+	Branch       string          `json:"branch"`
+	Taken        time.Time       `json:"taken"`
+	Commits      []Commit        `json:"commits"` // newest first; a merged branch is one commit
+	Stages       []StageSnapshot `json:"stages"`
+	Queue        *Queue          `json:"queue,omitempty"` // work on its way here, if there is a remote
 	// Skipped has the settings in trib.yaml that trib watch is too old for and goes
 	// without. Whoever reads this can have a newer version that knows them.
 	Skipped []string `json:"skipped,omitempty"`
@@ -135,14 +138,47 @@ func (t *Trib) Snapshot(ctx context.Context, branch string) (*Snapshot, error) {
 	return t.snapshot(branch, ref, shared)
 }
 
+// Only the private snapshot reader shares this walk. Other stage targets
+// need their own histories, even when they are ancestors of head.
+type snapshotHistory struct {
+	head    string
+	found   passes
+	timings []Timing
+	behind  func() map[string]int
+	flakes  []Flake
+}
+
+func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
+	past, err := t.repo.past(head)
+	if err != nil {
+		return nil, err
+	}
+	found, timings, err := t.evidenceFrom(head, "", past)
+	if err != nil {
+		return nil, err
+	}
+	return &snapshotHistory{
+		head:    head,
+		found:   found,
+		timings: timings,
+		behind: sync.OnceValue(func() map[string]int {
+			return maps.Collect(firstParentSteps(head, past))
+		}),
+		flakes: historyFlakes(past),
+	}, nil
+}
+
 // snapshot is Snapshot without asking the remote for news.
 func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
-	// Share one ref walk between the queue, evidence and all stages. Use
-	// a private reader so a concurrent fetch or landing never sees this view.
+	// Keep the history private even when Git must resolve the refs itself.
+	reader := t.snapshotReader()
 	if all, ok := t.repo.refs(); ok {
-		t = t.snapshotReader()
-		t.repo.view = &all
+		reader.repo.view = &all
+	} else {
+		// Preserve the live reader's platform requirements on the Git path.
+		reader.backend = t.backend
 	}
+	t = reader
 	head, err := t.repo.commit(ref)
 	if err != nil {
 		return nil, err
@@ -151,7 +187,7 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Snapshot{Repo: path.Base(t.repo.Dir), Branch: branch, Taken: time.Now()}
+	s := &Snapshot{Repo: path.Base(t.repo.Dir), Branch: branch, Taken: time.Now(), ForgeAdapter: config.Adapters.Forge}
 	if s.TestBook, err = t.repo.ref(protocol.TestsOf(branch)); err != nil {
 		return nil, err
 	}
@@ -161,6 +197,11 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	}
 	if t.mutes.of(branch); mutes != "" {
 		s.TestBook += "+" + mutes
+	}
+	// The queue and the stages both need the branch head's evidence.
+	t.repo.snapshotPast, err = t.snapshotHistory(head)
+	if err != nil {
+		return nil, err
 	}
 	var lines map[string]*HotfixLine
 	if shared {
@@ -178,6 +219,9 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		}
 		if lines, err = t.hotfixLines(ref, config, s.Queue); err != nil {
 			return nil, err
+		}
+		if t.matches != nil {
+			t.matches.queue = s.Queue
 		}
 		if err := t.extents(head, config, s.Queue); err != nil {
 			return nil, err
@@ -283,7 +327,7 @@ func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*E
 }
 
 func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSnapshot, error) {
-	p, err := t.plan(head, stage.Name)
+	p, err := t.planStage(head, config, stage)
 	if err != nil {
 		return nil, err
 	}
@@ -356,6 +400,9 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 		return s, nil
 	}
 	s.Target, s.Checks, s.Searches, s.Error, s.Updated = rep.Target, rep.Checks, rep.Searches, rep.Error, &rep.Updated
+	for i := range s.Searches {
+		s.Searches[i].FixState = snapshotFixState(s.Searches[i])
+	}
 	switch {
 	case rep.Error != "":
 		s.State = StageStateStuck
@@ -367,6 +414,26 @@ func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSn
 		s.State = StageStateChecking
 	}
 	return s, nil
+}
+
+// snapshotFixState translates reports from watchers that only wrote what happened in words.
+func snapshotFixState(s SearchStatus) SearchFixState {
+	switch {
+	case s.FixState != "" || s.Culprit == "":
+		return s.FixState
+	case s.Fix == "":
+		return SearchFixManual
+	case strings.HasPrefix(s.Fix, "not "):
+		return SearchFixBlocked
+	case s.Fix == "trying without it":
+		return SearchFixTrying
+	case s.Fix == "reverting it":
+		return SearchFixReverting
+	case strings.HasPrefix(s.Fix, "reverted in "):
+		return SearchFixReverted
+	default:
+		return ""
+	}
 }
 
 // trailers is the part of a git log format that gives a trailer's values on one line.
@@ -409,7 +476,7 @@ func (r Repo) historyWithQueue(ref string, skip, n int, q *Queue) ([]Commit, err
 			Quarantined: strings.Fields(f[5]), Back: strings.Fields(f[6]), Reverts: f[7], Hotfixes: words(f[8:9]),
 			Makers: readMakers(said(f[10], agentTrailer), said(f[10], personTrailer)).or(f[2])}
 		c.parent, _, _ = strings.Cut(f[1], " ")
-		l := Landing{Together: 1}
+		var l Landing
 		if f[4] != "" {
 			l.read(f[4])
 			c.Branch, c.Waited, c.Together, c.Run, c.landing = l.Branch, l.Waited, l.Together, l.Run, l.ID

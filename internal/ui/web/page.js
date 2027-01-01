@@ -144,6 +144,8 @@ export function tick() {
   if (Date.now() - painted >= 30_000) return draw();
   if (!current || current.data !== data) return;
   const { looked, pieces } = current;
+  // A clock tick can replace both the focused band and its highlighted row.
+  const restore = river.hasCursor() ? river.beforeDraw() : null;
   const moving = plan.lanes.some(l => l.how === "moving");
   if (plan.bands.some(b => b.elapsed || b.batches?.length || b.workers) || data.queue?.worker?.pool) {
     current.upper = upperOf(data, pieces, view.show);
@@ -159,6 +161,7 @@ export function tick() {
     views.follow(looked, data, draw);
     put($("list"), render.content(current, section));
   }
+  restore?.();
 }
 
 function draw() {

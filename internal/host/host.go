@@ -93,6 +93,10 @@ type Options struct {
 	// With -watch, workers use the main listener instead.
 	Workers      string
 	PoolPassword string // for workers that take work from all projects
+	// Scale is how many workers there may be for all projects together, and ScaleWith the
+	// adapter that starts and stops them, or empty.
+	Scale     engine.Scale
+	ScaleWith string
 }
 
 // Watching says how to run the trib watch of each project.
@@ -106,10 +110,6 @@ type Watching struct {
 	StatusPage string
 	// PagePassword opens that page.
 	PagePassword string
-	// Scale is how many workers there may be for all projects together, and ScaleWith the
-	// adapter that starts and stops them, or empty.
-	Scale     engine.Scale
-	ScaleWith string
 }
 
 // fixed says whether the projects are those that it starts with, so that there is nothing to

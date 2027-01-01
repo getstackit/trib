@@ -54,6 +54,9 @@ const (
 // ErrNotForge is what the forge's adapter says about something that isn't from the forge.
 var ErrNotForge = errors.New("that isn't from the forge")
 
+// ErrNoForge means the project has no adapter to process a delivery.
+var ErrNoForge = errors.New("no forge adapter configured")
+
 // ForgeNews has the forge's adapter read what somebody sent to the page.
 func (t *Trib) ForgeNews(ctx context.Context, branch string, headers map[string]string, body []byte) ([]PageNews, error) {
 	config, err := t.repo.config(t.Here(branch))
@@ -64,7 +67,7 @@ func (t *Trib) ForgeNews(ctx context.Context, branch string, headers map[string]
 		return nil, err
 	}
 	if forge == "" {
-		return nil, errors.New("trib.yaml names no adapter for the forge")
+		return nil, ErrNoForge
 	}
 	var answer adapter.NewsAnswer
 	if err := t.repo.askAdapter(ctx, "trib-forge-"+forge, adapter.NewsRequest{Version: adapter.Version, Ask: "news", Headers: headers, Body: body}, &answer); err != nil {
@@ -75,6 +78,11 @@ func (t *Trib) ForgeNews(ctx context.Context, branch string, headers map[string]
 	}
 	var news []PageNews
 	for _, n := range answer.News {
+		// A connected account can wake the watcher on pushes before setup.
+		// Only projects with a forge adapter act on pull requests.
+		if n.Kind == NewsPull && (config == nil || config.Adapters.Forge == "") {
+			continue
+		}
 		news = append(news, PageNews{Kind: n.Kind, Branch: n.Branch})
 	}
 	return news, nil

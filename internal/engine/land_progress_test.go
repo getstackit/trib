@@ -6,6 +6,24 @@ import (
 	"time"
 )
 
+func TestLandingHandoff(t *testing.T) {
+	var out strings.Builder
+	p := newLandProgress(&out)
+	now := time.Now()
+	p.say("queued, 1 ahead")
+	p.next(nil, now)
+	p.next(&Worker{State: WorkerStateOnline}, now.Add(2*time.Minute))
+	p.next(nil, now.Add(2*time.Minute+time.Second))
+	if strings.Contains(out.String(), "watch -land") {
+		t.Fatal(out.String())
+	}
+	p.next(nil, now.Add(4*time.Minute))
+	p.next(nil, now.Add(5*time.Minute))
+	if strings.Count(out.String(), "watch -land") != 1 {
+		t.Fatal(out.String())
+	}
+}
+
 func TestLandingProgress(t *testing.T) {
 	var out strings.Builder
 	p := newLandProgress(&out)

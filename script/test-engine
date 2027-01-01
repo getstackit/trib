@@ -15,16 +15,14 @@ if [ "${1:-}" = races ]; then
     mode=races race=-race rest="$rest|^TestSimul"
     set -- $((${hour#0} % 4 + 1))
 fi
+run= skip=
 case "${1:-}" in
-    1) set -- -run '^Test[A-B]' -skip "$clean" ;;
-    2) set -- -run '^Test[C-H]' ;;
-    3) set -- -run "^Test[I-R]|$clean" ;;
-    4) set -- -skip "$rest" ;;
+    1) run='^Test[A-B]' skip=$clean ;;
+    2) run='^Test[C-H]' ;;
+    3) run="^Test[I-R]|$clean" ;;
+    4) skip=$rest ;;
     *) echo "usage: script/test-engine 1|2|3|4|races" >&2; exit 2 ;;
 esac
-# TRIB already reuses passes. Go's test cache would save a large access
-# log for every throwaway checkout.
-set -- -count=1 "$@"
 # A worker with two CPUs runs two pieces at once, and trib commit as many as there are CPUs.
 # Limit nested test parallelism when several shards share a small machine.
 parallel=4
@@ -34,7 +32,22 @@ esac
 case ${GOMAXPROCS:-} in
     1|2) parallel=$GOMAXPROCS ;;
 esac
-set -- -vet=off $race -parallel "$parallel" "$@" ./internal/engine
+# Only regular worker runs get Depot access. Always execute the selected
+# tests here, in the same directory and with the same timeout as go test.
+if [ -n "${TRIB_DEPOT:-}" ] && [ -n "${TRIB_DEPOT_TOKEN:-}" ] && [ "$mode" = tests ] && [ "$output" != -json ]; then
+    bin=.trib-engine.test
+    test ! -e "$bin" && test ! -L "$bin" || exit 1
+    trap 'rm -f "$bin"' EXIT
+    tools=$(go env -json GOVERSION GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOEXPERIMENT GOFLAGS)
+    trib depot build -key "$tools" -out "$bin" -- script/with-engine tests \
+        go test -buildvcs=false -vet=off -c -ldflags=-w -o "$bin" ./internal/engine
+    go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml --raw-command -- \
+        sh -ec 'cd internal/engine; exec go tool test2json -t -p github.com/getstackit/trib/internal/engine "$@"' \
+        sh "$PWD/$bin" -test.v=test2json -test.paniconexit0 -test.timeout=10m -test.count=1 \
+        -test.parallel="$parallel" -test.run="$run" -test.skip="$skip"
+    exit
+fi
+set -- -vet=off $race -parallel "$parallel" -count=1 -run "$run" -skip "$skip" ./internal/engine
 if [ "$output" = -json ]; then exec script/with-engine "$mode" go test -json "$@"; fi
 # trib reads the names of the tests that failed from the report.
 exec script/with-engine "$mode" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- "$@"

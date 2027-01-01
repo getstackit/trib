@@ -26,6 +26,28 @@ test("the page leaves out what its headline says already", () => {
   assert.equal(asksOf(states.deployFailed())[0].said, undefined);
 });
 
+test("the Inbox gives the next action or summarizes the investigation", () => {
+  const note = data => asksOf(data).find(n => n.key === "headline")?.note;
+  const broken = states.broken(), [gate] = broken.stages;
+  assert.equal(note(broken), "trib is looking for the cause");
+  gate.searches[0].among = 1;
+  assert.equal(note(broken), "trib is finding out what broke it");
+  gate.searches = [];
+  assert.equal(note(broken), "trib doesn’t know yet what broke it");
+
+  const found = states.found();
+  assert.equal(note(found), `Fix or revert ${short(1)}.`);
+  const search = found.stages[0].searches[0];
+  Object.assign(search, { fix_state: "reverted", fix: "not on main anymore" });
+  assert.equal(note(found), `trib says ${short(1)} broke it, not on main anymore`);
+  Object.assign(search, { fix_state: "blocked", fix: "the check still fails" });
+  assert.equal(note(found), `Fix or revert ${short(1)}.`);
+  assert.equal(note(states.recheckFailed()), "Fix soak.");
+  assert.equal(note(states.silent()), "Look at the machine that runs trib watch.");
+  assert.equal(note(states.stopped()), "Look outside the repository.");
+  assert.match(note(states.outage()), /^Look for that message/);
+});
+
 test("a refused promotion says why", () => {
   const n = asksOf(states.deployRefused()).find(n => n.title.includes("refused"));
   assert.match(n.title, /^Promoting [0-9a-f]{8} to production was refused$/);

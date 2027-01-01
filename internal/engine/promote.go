@@ -49,9 +49,8 @@ type Ask struct {
 	With map[string]string `json:"with,omitempty"`
 }
 
-// mostAsked is how long each can be. Every clone of the repository gets them with the
-// promotions, so a text such as release notes belongs where the release is.
-const mostAsked = 200
+// MaxPromotionAnswerBytes bounds each answer carried with a promotion to every clone.
+const MaxPromotionAnswerBytes = 200
 
 // lacks says what is wrong with what somebody said, by what the stage asks for.
 func (a Ask) lacks(stage Stage) string {
@@ -60,8 +59,8 @@ func (a Ask) lacks(stage Stage) string {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Sprintf("%s asks for %s; say each with -with, such as -with %s=...", stage.Name, strings.Join(stage.Asks, " and "), name)
 		}
-		if len(value) > mostAsked || strings.ContainsFunc(value, unicode.IsControl) {
-			return fmt.Sprintf("%s has to be one line of at most %d bytes; keep longer texts where the release is", name, mostAsked)
+		if len(value) > MaxPromotionAnswerBytes || strings.ContainsFunc(value, unicode.IsControl) {
+			return fmt.Sprintf("%s has to be one line of at most %d bytes; keep longer texts where the release is", name, MaxPromotionAnswerBytes)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(a.With)) {
@@ -261,17 +260,19 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	if err != nil {
 		return err
 	}
-	var id string
-	if waiting, last, err := t.asked(stage); err != nil {
+	waiting, last, err := t.asked(stage)
+	if err != nil {
 		return err
-	} else if waiting != "" && last.Commit == asked.Commit && maps.Equal(last.With, asked.With) && rep.answer(waiting).Ended == nil && time.Since(last.Time) < deployLimit {
-		id = waiting // the same command goes on waiting
-	} else if len(rep.Past) > 0 && m.From == m.To.SHA && rep.Past[0].State == PromotionStateDone && len(rep.Strays) == 0 {
-		fmt.Fprintf(t.out, "%s already runs %s\n", stage, short(m.To.SHA))
-		return nil
-	} else if id, err = t.ask(ctx, stage, asked); err != nil {
-		return err
-	} else {
+	}
+	id := rep.resume(waiting, last, asked)
+	if id == "" {
+		if rep.alreadyRuns(asked) {
+			fmt.Fprintf(t.out, "%s already runs %s\n", stage, short(m.To.SHA))
+			return nil
+		}
+		if id, err = t.ask(ctx, stage, asked); err != nil {
+			return err
+		}
 		fmt.Fprintf(t.out, "asked for %s on %s\n", short(m.To.SHA), stage)
 	}
 	if wait.NoWait {
@@ -280,7 +281,7 @@ func (t *Trib) Promote(ctx context.Context, opts PromoteOptions) error {
 	}
 	ctx, cancel := wait.context(ctx)
 	defer cancel()
-	return t.awaitPromotion(ctx, branch, stage, m.To.SHA, id, wait.Interval)
+	return t.awaitPromotion(ctx, branch, stage, id, wait.Interval)
 }
 
 // ErrRefused and ErrPromoting end trib promote if its answer isn't yes.
@@ -327,7 +328,7 @@ func (r Repo) fetchPromotion(ctx context.Context, branch string) error {
 	return r.fetchRefs(ctx, fetchArgs(branch, protocol.PromotionRefspecs()))
 }
 
-func (t *Trib) awaitPromotion(ctx context.Context, branch, stage, commit, id string, every time.Duration) error {
+func (t *Trib) awaitPromotion(ctx context.Context, branch, stage, id string, every time.Duration) error {
 	progress := pollProgress{out: t.out}
 	for {
 		err := t.repo.fetchPromotion(ctx, branch)
@@ -342,24 +343,12 @@ func (t *Trib) awaitPromotion(ctx context.Context, branch, stage, commit, id str
 					progress.say(fmt.Sprint(p))
 				case PromotionStateDone:
 					s, err := t.stageNow(remoteBranchRef(branch), stage)
-					switch {
-					case err != nil:
+					if err != nil {
 						return err
-					case s.State == StageStateFailed:
-						fmt.Fprintf(t.out, "%s runs %s, but it fails its checks there; trib explain has the output\n", stage, short(commit))
-						if p.From != "" && p.From != commit {
-							fmt.Fprintf(t.out, "to go back:\n  trib promote -from %s %s %s\n", short(commit), stage, short(p.From))
-						}
-						return ErrChecksFailed
-					case s.State == StageStateWaiting && s.Waiting != "" && s.Environment.Running == commit:
-						// The preceding stage may still be checking this commit.
-						fmt.Fprintf(t.out, "%s runs %s; it hasn't passed there yet: %s\n", stage, short(commit), s.Waiting)
-						return nil
-					case s.State == StageStatePassed && s.Environment.Running == commit:
-						fmt.Fprintf(t.out, "%s runs %s, and it passed there\n", stage, short(commit))
-						return nil
 					}
-					progress.say(fmt.Sprintf("%s runs %s, and trib is checking it", stage, short(commit)))
+					if done, err := p.verification(s, &progress); done {
+						return err
+					}
 				case PromotionStateFailed, PromotionStateRefused:
 					fallthrough
 				default:
@@ -744,7 +733,7 @@ func (p *promoter) refuse(config *Config, ref string, stage Stage, a Ask) (strin
 	if !isID(a.Commit) {
 		return "it doesn't name a commit in full", nil
 	}
-	if age := time.Since(a.Time); age > AskFresh || age < -AskFresh {
+	if !a.fresh(time.Now()) {
 		return "it was asked for at " + a.Time.Local().Format("2006-01-02 15:04") + ", so look again and ask again", nil
 	}
 	if why := a.lacks(stage); why != "" {

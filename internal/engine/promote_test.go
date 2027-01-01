@@ -490,6 +490,10 @@ func TestPuttingThePromotedVersionBack(t *testing.T) {
 	if said := again(); !strings.Contains(said, "already runs") {
 		t.Errorf("deploys what runs: %s", said)
 	}
+	rep.record(Promotion{Commit: "other", State: PromotionStateRefused, Ended: &ended})
+	if said := again(); !strings.Contains(said, "already runs") {
+		t.Errorf("a refusal caused a second deployment: %s", said)
+	}
 	rep.Strays = []Stray{{Service: "watcher", Commit: "0123456789", Wants: first}}
 	if said := again(); !strings.Contains(said, "asked for") {
 		t.Errorf("won't put it back: %s", said)

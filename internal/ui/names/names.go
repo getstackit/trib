@@ -33,5 +33,6 @@ func names() string {
 		data, _ := json.Marshal(group.paths)
 		fmt.Fprintf(&b, "export const %s = %s;\n", group.name, data)
 	}
+	fmt.Fprintf(&b, "\n// Promotion answer size from internal/engine/promote.go.\nexport const maxPromotionAnswerBytes = %d;\n", engine.MaxPromotionAnswerBytes)
 	return b.String()
 }

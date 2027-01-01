@@ -6,6 +6,15 @@ export function median(some) {
   return !s.length ? null : s.length % 2 ? s[Math.floor(n)] : (s[n - 1] + s[n]) / 2;
 }
 
+// usualCheckTime uses successful runs in the given stages. Commit checks run on the author's
+// machine, where they can take quite a different time.
+export function usualCheckTime(stages, name) {
+  const timings = stages.flatMap(s => s.timings ?? []).filter(t => t.by !== "commit");
+  const seconds = timings.flatMap(t => t.checks)
+    .filter(c => c.name === name && c.state === "passed" && c.seconds > 0).map(c => c.seconds);
+  return median(seconds);
+}
+
 // round gives an axis a few lines at times that people know, in seconds, up to past the most.
 export function ticks(most) {
   const step = [1, 5, 15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(s => most / s <= 4) ?? 86400 * Math.ceil(most / 345600);

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // A mergeConflict is a reason to hand work back. Other errors mean Git
@@ -112,18 +113,20 @@ func exitCode(err error) int {
 
 // commitLanding makes the merge that lands some work. It has the work's author.
 func (r Repo) commitLanding(tree git.TreeID, head git.CommitID, q Request, together int, trailers []string) (string, error) {
-	return r.makeLanding(tree, head, q, together, trailers, max(0, time.Since(q.Time)).Round(time.Second), "")
+	return r.makeLanding(tree, head, q, trailers, protocol.Landing{
+		Waited: max(0, time.Since(q.Time)).Round(time.Second), Together: together,
+	})
 }
 
-func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, together int, trailers []string, waited time.Duration, more string) (string, error) {
+func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, trailers []string, landed protocol.Landing) (string, error) {
 	var message strings.Builder
 	// All versions so far take a merge's title from the first line of its body, see historyTitle.
 	title := strings.Join(strings.Fields(q.Title), " ")
 	if title == "" {
 		title = "Land " + q.Branch
 	}
-	fmt.Fprintf(&message, "%s\n\n%s\n\n%s: %s request=%s waited=%s together=%d%s\n", title, title,
-		landedTrailer, q.Branch, q.SHA, waited, together, more)
+	landed.Branch, landed.Request = q.Branch, q.SHA
+	fmt.Fprintf(&message, "%s\n\n%s\n\n%s\n", title, title, landed.Trailer())
 	if q.reverts != "" {
 		message.WriteString(revertTrailer + ": " + q.reverts + "\n")
 	}

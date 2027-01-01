@@ -60,10 +60,10 @@ func TestHostGetsPrivateWorkersAndDeploymentSettings(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "trib"), []byte("#!/bin/sh\nenv\necho \"$*\"\n"), 0o755); err != nil { //nolint:gosec // it has to run
 		t.Fatal(err)
 	}
-	settings := []string{"TRIB_WORK_PASSWORD=pool", "TRIB_ADAPTER_RAILWAY_TOKEN=production", "TRIB_ADAPTER_RAILWAY_SERVICES=api web",
+	settings := []string{"TRIB_WORK_PASSWORD=pool", "TRIB_ADAPTER_RAILWAY_WORKER=Worker", "TRIB_ADAPTER_RAILWAY_TOKEN=production", "TRIB_ADAPTER_RAILWAY_SERVICES=api web",
 		"TRIB_ADAPTER_RAILWAY_TOKEN_STAGING=staging", "TRIB_ADAPTER_RAILWAY_SERVICES_STAGING=api"}
 	cmd := exec.CommandContext(t.Context(), "sh", "start", "host")
-	cmd.Env = append([]string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "TRIB_PASSWORD=page", "TRIB_WORKERS=:7338",
+	cmd.Env = append([]string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "TRIB_PASSWORD=page", "TRIB_WORKERS=:7338", "TRIB_SCALE=0-4",
 		"TRIB_DEPLOYS=https://example.invalid/shop.git", "TRIB_ADAPTER_RAILWAY_OTHER=private"}, settings...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -74,7 +74,7 @@ func TestHostGetsPrivateWorkersAndDeploymentSettings(t *testing.T) {
 			t.Error("missing", want)
 		}
 	}
-	if strings.Contains(string(out), "OTHER=private") || !strings.Contains(string(out), "host -connect github -dir /data -addr 0.0.0.0:8080 -workers :7338 -share TRIB_ADAPTER_GITHUB_ -deploys https://example.invalid/shop.git") {
+	if strings.Contains(string(out), "OTHER=private") || !strings.Contains(string(out), "host -connect github -dir /data -addr 0.0.0.0:8080 -workers :7338 -share TRIB_ADAPTER_GITHUB_ -deploys https://example.invalid/shop.git -scale 0-4 -scale-with railway") {
 		t.Error(string(out))
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestWorkWithoutEvidence(t *testing.T) {
@@ -32,7 +33,7 @@ func TestWorkWithoutEvidence(t *testing.T) {
 		work()
 		tip := f.git("rev-parse", "HEAD")
 		tree := f.git("merge-tree", "--write-tree", head, tip)
-		merge, err := f.repo.makeLanding(git.TreeID(tree), git.CommitID(head), Request{Branch: "work", Title: "work", SHA: tip}, 1, nil, time.Second, " run=r")
+		merge, err := f.repo.makeLanding(git.TreeID(tree), git.CommitID(head), Request{Branch: "work", Title: "work", SHA: tip}, nil, protocol.Landing{Together: 1, Waited: time.Second, Run: "r"})
 		if err != nil {
 			t.Fatal(err)
 		}

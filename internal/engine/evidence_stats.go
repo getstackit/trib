@@ -115,8 +115,7 @@ pages:
 			if len(f) != 5 {
 				continue
 			}
-			m := evidenceMerge{message: f[4], agent: "unknown"}
-			m.Commit, m.Together = f[0], 1
+			m := evidenceMerge{Commit: f[0], message: f[4], agent: "unknown"}
 			m.read(f[3])
 			m.Time, _ = time.Parse(time.RFC3339, f[2])
 			parents := strings.Fields(f[1])

@@ -167,6 +167,7 @@ type plannedCheck struct {
 	turn     <-chan struct{} // if it isn't nil, nobody waits for it until that is closed
 	outside  bool            // whether it is about an environment, which can change by itself
 	rank     int             // that stage's place
+	previous Platform        // where a matching pass was rejected
 	miss     string          // why matching evidence was rejected
 	began    time.Time       // when it was first asked, which its other tries keep
 }
@@ -187,6 +188,11 @@ func (t *Trib) plan(ref, stageName string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	return t.planStage(head, config, stage)
+}
+
+// A snapshot already has the resolved head and its configuration for every stage.
+func (t *Trib) planStage(head string, config *Config, stage Stage) (*plan, error) {
 	target, err := t.reached(config, stage, head)
 	if err != nil {
 		return nil, err
@@ -242,6 +248,16 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 		for i := range p.checks {
 			c := &p.checks[i]
 			t.requestProof(c, work)
+			if c.miss == otherPlatform && c.previous == "" {
+				// Only a landing needs to name the earlier platform. Look it
+				// up after the request itself has had a chance to prove the check.
+				for _, pass := range found[c.key] {
+					if t.passProblem(*c, pass.on, pass.muted) == otherPlatform {
+						c.previous = pass.on
+						break
+					}
+				}
+			}
 			c.typical = typicalDuration(c.name, timings)
 			if c.typical == 0 {
 				c.typical = t.live.runDuration(stage.Name, c.name)
@@ -258,10 +274,10 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 	return p, t.passedThere(p)
 }
 
-func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
+func (t *Trib) planChecks(config *Config, stage Stage, commit string, sources ...passes) ([]plannedCheck, error) {
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
-	var checks []plannedCheck
+	checks := make([]plannedCheck, 0, len(stage.Checks))
 	rank := slices.IndexFunc(config.Stages, func(s Stage) bool { return s.Name == stage.Name })
 	for _, name := range stage.Checks {
 		c := plannedCheck{name: name, Check: config.Used(stage, name), keep: stage.Environment == "", kind: stage.Name, rank: rank, outside: stage.Environment != ""}
@@ -282,12 +298,12 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 				c.note = in.note
 			}
 		}
-		if sha, why := t.proofReason(c, found); sha != "" && !t.disproved(stage.Name, c.key) {
+		if sha, why := t.proofReason(c, sources...); sha != "" && !t.disproved(stage.Name, c.key) {
 			c.evidence = sha
 		} else {
 			c.miss = why
 		}
-		c.began = t.searches.beganAt(c.Asks())
+		c.began = t.searches.beganAt(c.Check)
 		checks = append(checks, c)
 	}
 	return checks, nil

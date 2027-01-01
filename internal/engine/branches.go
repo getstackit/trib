@@ -204,35 +204,38 @@ func (u *unlanded) pendingBranches(keep func(branch string) bool) []Branch {
 
 const extentFormat = "--format=%x01%H%x02%(trailers:key=" + trailerName + ",separator=%x0A)%x02"
 
+// extentLog returns cached records and any fresh batch separately so a
+// refresh need not copy the entire log under the answer cache lock.
 // The queue scan has already selected the commits. Read stats for just
 // the misses, in one call, and keep a commit's diff and evidence together
 // as other branches join or leave the queue. Scope reuse to one target
 // and repository config. Large queues still fit on stdin via log.
-func (r Repo) extentLog(head string, u *unlanded) (string, error) {
+func (r Repo) extentLog(head string, u *unlanded) ([]string, error) {
 	config, ok := r.shared("config")
 	if !ok || !isID(head) || len(u.work) >= 1000 || !r.plainHistory() {
-		return r.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat", extentFormat)
+		stats, err := r.log(head, slices.Sorted(maps.Values(u.tips)), "-z", "--numstat", extentFormat)
+		return []string{stats}, err
 	}
 	prefix := "extent\x00" + head + "\x00" + config + "\x00"
 	a := r.answers()
-	var out strings.Builder
+	out := make([]string, 0, len(u.work))
 	var missing []string
 	a.mu.Lock()
 	for _, c := range u.work {
 		if cached, ok := a.known[prefix+c.sha]; ok {
-			out.WriteString(cached.out)
+			out = append(out, cached.out)
 		} else {
 			missing = append(missing, c.sha)
 		}
 	}
 	a.mu.Unlock()
 	if len(missing) == 0 {
-		return out.String(), nil
+		return out, nil
 	}
 	args := []string{"log", "--no-walk=unsorted", "-z", "--numstat", extentFormat}
 	stats, err := r.run(append(args, missing...)...)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	// Only split a complete response, with one record per requested
 	// commit. A path or trailer may itself contain the separator.
@@ -244,11 +247,35 @@ func (r Repo) extentLog(head string, u *unlanded) (string, error) {
 			}
 		}
 	}
-	if out.Len() == 0 {
-		return stats, nil
+	return append(out, stats), nil
+}
+
+// appendStats reads the NUL-delimited --numstat rows for one commit.
+func appendStats(files []string, stats string) ([]string, int) {
+	start, lines := len(files), 0
+	stats = strings.TrimLeft(stats, "\x00\n")
+	for stats != "" {
+		var row string
+		row, stats, _ = strings.Cut(stats, "\x00")
+		add, rest, _ := strings.Cut(row, "\t")
+		del, file, ok := strings.Cut(rest, "\t")
+		if !ok {
+			continue
+		}
+		if file == "" { // A rename gives the old and new names in separate fields.
+			_, stats, _ = strings.Cut(stats, "\x00")
+			file, stats, _ = strings.Cut(stats, "\x00")
+		}
+		added, _ := strconv.Atoi(add) // "-" for a binary file
+		cut, _ := strconv.Atoi(del)
+		lines += added + cut
+		// One path per directory run is enough to find its part. Keep
+		// every project file, since it can change the layout for other commits.
+		if len(files) == start || folderIn(file) != folderIn(files[len(files)-1]) || isProjectFile(file) {
+			files = append(files, file)
+		}
 	}
-	out.WriteString(stats)
-	return out.String(), nil
+	return files, lines
 }
 
 // extents fills in the extent of the work in a queue. Checks are those of the first stage.
@@ -266,34 +293,20 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 		lines  int
 		proves []evidence
 	}
-	changes := map[string]change{}
+	changes := make(map[string]change, len(u.work))
 	var touched []string
-	for entry := range strings.SplitSeq(out, "\x01") {
-		f := strings.SplitN(entry, "\x02", 3)
-		if len(f) != 3 {
-			continue
-		}
-		c := change{proves: parseTrailers(f[1])}
-		// Each file has the lines added, those taken out, and its name. If it was renamed,
-		// the name is empty, and the old and the new one follow.
-		files := strings.Split(strings.TrimLeft(f[2], "\x00\n"), "\x00")
-		for i := 0; i < len(files); i++ {
-			n := strings.SplitN(files[i], "\t", 3)
-			if len(n) != 3 {
+	for _, batch := range out {
+		for entry := range strings.SplitSeq(batch, "\x01") {
+			sha, rest, _ := strings.Cut(entry, "\x02")
+			trailers, stats, ok := strings.Cut(rest, "\x02")
+			if !ok {
 				continue
 			}
-			file := n[2]
-			if file == "" && i+2 < len(files) {
-				i += 2
-				file = files[i]
-			}
-			added, _ := strconv.Atoi(n[0]) // it is "-" if the file isn't text
-			cut, _ := strconv.Atoi(n[1])
-			c.lines += added + cut
-			c.files = append(c.files, file)
-			touched = append(touched, file)
+			start := len(touched)
+			var lines int
+			touched, lines = appendStats(touched, stats)
+			changes[sha] = change{files: touched[start:], lines: lines, proves: parseTrailers(trailers)}
 		}
-		changes[f[0]] = c
 	}
 	parts, err := t.repo.layout(head, touched)
 	if err != nil {
@@ -332,10 +345,9 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 			e.Unproven = config.Stages[0].Checks
 			return e, nil
 		}
-		for key, all := range landed {
-			found[key] = append(found[key], all...)
-		}
-		checks, err := t.planChecks(config, config.Stages[0], tip, found)
+		// Prefer the branch's own passes. Look up only the keys it needs
+		// in the shared history, even when its own pass no longer counts.
+		checks, err := t.planChecks(config, config.Stages[0], tip, found, landed)
 		for _, c := range checks {
 			t.requestProof(&c, work)
 			if c.carried != "" {
@@ -371,7 +383,8 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 // on returns the unlanded branch that another builds on. What a project's own tool
 // says about a branch counts for more than its commits.
 func (u *unlanded) on(branch string, s *Stacks) (string, string) {
-	if on := u.nearest(branch, false); on != "" && u.of[on] == u.branchOf(branch) {
+	on := u.nearest(branch, false)
+	if on != "" && u.of[on] == u.branchOf(branch) {
 		return on, "git" // no tool knows about that
 	}
 	if s != nil {
@@ -382,37 +395,46 @@ func (u *unlanded) on(branch string, s *Stacks) (string, string) {
 			return on, s.From
 		}
 	}
-	if on := u.nearest(branch, false); on != "" {
+	if on != "" {
 		return on, "git"
 	}
 	return "", ""
 }
 
+// Index both the physical tips and the work underneath announcements once
+// per queue scan. Which requests can hold up a branch may still change.
+func (u *unlanded) indexBranches() {
+	u.byCommit = make(map[string][]string, len(u.tips))
+	names := slices.DeleteFunc(slices.Sorted(maps.Keys(u.tips)), isHotfixBranch)
+	for _, name := range names {
+		if done := u.finished(name); done != u.tips[name] {
+			u.byCommit[done] = append(u.byCommit[done], name)
+		}
+	}
+	for _, name := range names {
+		tip := u.tips[name]
+		u.byCommit[tip] = append(u.byCommit[tip], name)
+	}
+}
+
 // nearest finds the closest branch by ancestry, optionally only among submissions.
 func (u *unlanded) nearest(branch string, submitted bool) string {
-	names := map[string]string{} // of the other branches, by their newest commit
-	own := u.branchOf(branch)
-	others := slices.DeleteFunc(slices.Sorted(maps.Keys(u.tips)), func(name string) bool {
-		if submitted && u.passed[name] && u.of[name] == own {
-			return true
-		}
-		// A hotfix goes into the main branch by itself, or whatever has it takes its place.
-		return name == branch || isHotfixBranch(name) || u.tips[name] == u.tips[branch] || submitted && u.asks[u.tips[name]] == ""
-	})
-	for _, name := range others {
-		if done := u.finished(name); done != u.finished(branch) { // or neither builds on the other
-			names[done] = name
-		}
-	}
-	for _, name := range others {
-		names[u.tips[name]] = name // even if another has nothing of its own on top of it yet
-	}
+	own, done := u.branchOf(branch), u.finished(branch)
 	// The first branch on the way down is the nearest.
 	seen, next := map[string]bool{}, []string{u.tips[branch]}
 	for len(next) > 0 {
 		commit := next[0]
 		next = next[1:]
-		if name := names[commit]; name != "" {
+		// Real tips precede announcements. Among equal candidates the
+		// lexicographically last name wins, as in the old sorted scan.
+		for _, name := range slices.Backward(u.byCommit[commit]) {
+			tip := u.tips[name]
+			if tip == u.tips[branch] || (tip != commit && commit == done) {
+				continue
+			}
+			if submitted && (u.asks[tip] == "" || u.passed[name] && u.of[name] == own) {
+				continue
+			}
 			return name
 		}
 		for _, p := range u.parents[commit] {

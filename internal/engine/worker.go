@@ -248,6 +248,9 @@ func (w *Worker) progressAt(now time.Time) string {
 				state += " (typically " + seconds(c.TypicalSeconds) + ")"
 			}
 		}
+		if c.State == CheckStateRunning && c.Recheck != "" {
+			state += " (" + c.Recheck + ")"
+		}
 		parts = append(parts, c.Name+" "+state)
 	}
 	if remaining := w.remaining(now); !now.IsZero() && remaining > 0 {
@@ -258,15 +261,28 @@ func (w *Worker) progressAt(now time.Time) string {
 
 // Use the median of recent successful runs. A single slow run can skew a mean.
 func typicalDuration(name string, timings []Timing) float64 {
+	return medianDuration(name, timings, 3, "")
+}
+
+// The live queue can show even one previous landing, without letting a
+// small sample change scheduling or automatic timeouts.
+func landingDuration(name string, timings []Timing) float64 {
+	return medianDuration(name, timings, 1, "land")
+}
+
+func medianDuration(name string, timings []Timing, minimum int, by string) float64 {
 	var runs []float64
 	for _, t := range timings {
+		if by != "" && t.By != by {
+			continue
+		}
 		for _, c := range t.Checks {
 			if c.Name == name && c.Seconds > 0 && c.State == CheckStatePassed {
 				runs = append(runs, c.Seconds)
 			}
 		}
 	}
-	if len(runs) < 3 {
+	if len(runs) < minimum {
 		return 0
 	}
 	slices.Sort(runs)

@@ -41,6 +41,9 @@ func TestRequestEvidenceSurvivesLanding(t *testing.T) {
 	if !strings.Contains(b.git("log", "-1", "--format=%B", b.remoteMain()), proof+" via=request") {
 		t.Fatal("lost evidence at landing")
 	}
+	if times := a.see().Timings; len(times) != 1 || times[0].By != "commit" {
+		t.Fatalf("local pass attributed to worker: %+v", times)
+	}
 	p, err := b.Prove(t.Context(), "main", b.remoteMain())
 	if err != nil || !p.Checks[0].FromRequest {
 		t.Fatal(p, err)

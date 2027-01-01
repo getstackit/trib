@@ -4,20 +4,20 @@
 import { going, lastDeployment, refusalNews, underWay } from "./deployment.js";
 import { strandedFixes } from "./hotfixes.js";
 import { needsOf, offers } from "./offers.js";
-import { headline } from "./rows.js";
+import { diagnosisOf, investigationText } from "./rows.js";
 import { needs, piecesOf } from "./work.js";
 import { plural, sentence, short } from "./words.js";
 
 // doing says what somebody has to do about what is broken, or what trib does as long as that is nothing.
-function doing({ facts, text }) {
-  if (!facts) return text;
-  const you = facts.at(-1), trib = facts.find(f => f.about === "Trib");
-  return you.first === "Nothing to do yet." && trib ? trib.text.startsWith("is testing them") ? "trib is looking for the cause" : `trib ${trib.text}` : you.first ?? you.text;
+function doing({ problem, text }) {
+  if (!problem) return text;
+  const { action, investigation } = problem;
+  return action ?? (investigation.candidates > 1 ? "trib is looking for the cause" : `trib ${investigationText(investigation)}`);
 }
 
 // brokenIn has what the headline says, which the page of a project shows on top already.
 function brokenIn(data) {
-  const h = headline(data);
+  const h = diagnosisOf(data);
   return h.bad ? [{ kind: "broken", said: true, key: "headline", title: h.title, note: h.next?.replaceAll("`", "") || doing(h), look: "trouble" }] : [];
 }
 

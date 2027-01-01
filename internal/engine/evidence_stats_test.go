@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestEvidenceStats(t *testing.T) {
@@ -73,7 +74,7 @@ func TestEvidenceStatsChangedInputs(t *testing.T) {
 	}
 	land := func(parent, sha, run string, n int, proofs ...string) string {
 		t.Helper()
-		merge, err := f.repo.makeLanding(git.TreeID(f.git("write-tree")), git.CommitID(parent), Request{Branch: "work", Title: "work", SHA: sha}, n, append(proofs, "Trib-Agent: editor session=private"), time.Second, " run="+run)
+		merge, err := f.repo.makeLanding(git.TreeID(f.git("write-tree")), git.CommitID(parent), Request{Branch: "work", Title: "work", SHA: sha}, append(proofs, "Trib-Agent: editor session=private"), protocol.Landing{Together: n, Waited: time.Second, Run: run})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +161,7 @@ func TestEvidenceStatsUnusualRuns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		head, err = f.repo.makeLanding(git.TreeID(tree), git.CommitID(head), Request{Branch: "work", Title: "work", SHA: tip}, 1, []string{trailer("unit", in.key(c), 3*time.Second, "")}, time.Second, fmt.Sprint(" run=", n))
+		head, err = f.repo.makeLanding(git.TreeID(tree), git.CommitID(head), Request{Branch: "work", Title: "work", SHA: tip}, []string{trailer("unit", in.key(c), 3*time.Second, "")}, protocol.Landing{Together: 1, Waited: time.Second, Run: fmt.Sprint(n)})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -295,6 +295,20 @@ func TestGuardChecksGitIndex(t *testing.T) {
 	g.git(tree, "commit", "-qam", "off")
 }
 
+func TestDoctorDistinguishesCLILandingFromPullRequests(t *testing.T) {
+	g := newGuarded(t, "2.53.1")
+	for _, tc := range []struct{ adapter, want string }{
+		{"", "ignored until you set adapters.forge"},
+		{"adapters:\n  forge: github\n", "github adapter also tracks pull requests"},
+	} {
+		g.write(filepath.Join(g.dir, "trib.yaml"), tc.adapter+"checks:\n  test:\n    run: echo ok\nstages:\n  - name: fast\n    checks: [test]\n")
+		var out strings.Builder
+		if err := diagnose(t.Context(), g.Repo, "main", &out); err != nil || !strings.Contains(out.String(), "trib land") || !strings.Contains(out.String(), tc.want) {
+			t.Fatal(out.String(), err)
+		}
+	}
+}
+
 func TestDoctorFindsHookManager(t *testing.T) {
 	g := newGuarded(t, "2.53.1")
 	g.write(filepath.Join(g.dir, ".pre-commit-config.yaml"), "repos: []")

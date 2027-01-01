@@ -16,6 +16,20 @@ Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker
 at a time. On older deployments set the Worker start command to `tini -s -- trib-start work -most 1`.
 Raise `-most` only when the replica can fit concurrent builds with room for Git and TRIB.
 
+### Stop idle workers
+
+To [stop idle workers](adapters/workers.md#with-railway), set these variables on **Host** and redeploy it. Choose
+`0-1` for a single worker or `0-4` for up to four. Use a project token for the environment that runs **Worker**.
+Leave the token off Worker.
+
+```sh
+TRIB_SCALE=0-4
+TRIB_ADAPTER_RAILWAY_WORKER=Worker
+TRIB_ADAPTER_RAILWAY_TOKEN="your project token"
+```
+
+Set Worker's draining time to at least the length of your slowest check before allowing multiple replicas.
+
 ## Check a GitHub repository
 
 1. Open Host's public domain. Use `trib` as the username and the value of `TRIB_PASSWORD` in Host's **Variables** as the password.
@@ -127,3 +141,16 @@ Keep the old key or token until one landing has gone through every stage with th
 staging, can depend on who pushed.
 
 Then delete the old one on GitHub and on Railway, also among the environment's shared variables.
+
+## Run a Depot
+
+Run one [Depot](cli/services.md#trib-depot) with a directory of its own. Set `TRIB_DEPOT_PASSWORD`
+to at least 20 random characters, different from the watcher password. In the image use
+`tini -- trib-start depot` and mount a volume at `/data`. Leave at least 2 GiB above
+`-size-gib` for uploads. Keep port 7339 private and check availability at `/health`.
+
+On each worker set `TRIB_DEPOT=http://depot.railway.internal:7339` and the same
+`TRIB_DEPOT_PASSWORD`. Give each worker pool a different work password.
+For a shared filesystem use `TRIB_DEPOT=file:///mnt/depot` instead and give the
+check user access. Use a directory per trust boundary and manage its size yourself.
+[Choose the builds to share](checks.md#sharing-build-outputs).

@@ -43,7 +43,7 @@ var hostCmd = command{
       -share TRIB_ADAPTER_...            share only adapter variables with this prefix
       -deploys url                       give the rest to the watcher for this exact https://
                                          repository address. With -watch use a project name
-      -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
+      -scale 1-4 -scale-with name        with -workers or -watch, scale across all projects
       -- -land ...                       with -watch, flags for each trib watch
 `,
 }
@@ -78,8 +78,8 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
 	}
-	if !watch && (page != "" || statusPage != "" || scale != "" || scaleWith != "" || forWatch != nil) {
-		return errors.New("-page, -forge-status, -scale, -scale-with and what comes after -- only go with -watch")
+	if !watch && (page != "" || statusPage != "" || forWatch != nil) {
+		return errors.New("-page, -forge-status and what comes after -- only go with -watch")
 	}
 	if pages && (share != "" || deploys != "") {
 		return errors.New("-share and -deploys don't go with -pages")
@@ -93,17 +93,20 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if (scale != "") != (scaleWith != "") {
 		return errors.New("-scale and -scale-with need each other")
 	}
+	var limits engine.Scale
+	if scale != "" {
+		if !watch && workers == "" {
+			return errors.New("-scale needs -workers or -watch")
+		}
+		var err error
+		limits, err = engine.ParseScale(scale)
+		if err != nil {
+			return err
+		}
+	}
 	var watching *host.Watching
 	if watch {
-		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable),
-			ScaleWith: scaleWith}
-		if scale != "" {
-			limits, err := engine.ParseScale(scale)
-			if err != nil {
-				return err
-			}
-			watching.Scale = limits
-		}
+		watching = &host.Watching{Flags: forWatch, Page: page, StatusPage: statusPage, PagePassword: os.Getenv(engine.PasswordVariable)}
 	}
 	program, err := os.Executable()
 	if err != nil {
@@ -118,7 +121,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 		return err
 	}
 	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching,
-		Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
+		Scale: limits, ScaleWith: scaleWith, Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
 	if err != nil {
 		return err
 	}

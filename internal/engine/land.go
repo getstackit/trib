@@ -120,7 +120,6 @@ const (
 
 // await waits until a request lands or is handed back.
 func (t *Trib) await(ctx context.Context, target, branch, request string, every time.Duration, first firstPoll) error {
-	started, hinted := time.Now(), false
 	delay := min(time.Second, every)
 	progress := newLandProgress(t.out)
 	defer progress.clear()
@@ -144,9 +143,6 @@ func (t *Trib) await(ctx context.Context, target, branch, request string, every 
 			}
 		} else if done, err := t.answer(ctx, target, branch, request, progress, true); done || err != nil {
 			return err
-		} else if !hinted && time.Since(started) > time.Minute && progress.last == nextInQueue {
-			fmt.Fprintln(t.out, "still waiting, is trib watch -land running somewhere?")
-			hinted = true
 		}
 		news.pause(ctx, delay)
 		if ctx.Err() != nil {
@@ -239,7 +235,7 @@ func (t *Trib) answer(ctx context.Context, target, branch, request string, progr
 	case q.Worker != nil && q.Worker.OnlyChecks:
 		say("queued, but landing is off: trib watch only checks " + target + " until it runs with -land")
 	default:
-		say(nextInQueue)
+		progress.next(q.Worker, time.Now())
 	}
 	return false, nil
 }

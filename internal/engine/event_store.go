@@ -65,23 +65,29 @@ func (r Repo) reportBlobs(commits []string) ([]string, error) {
 	return r.commands().Blobs(context.Background(), ids)
 }
 
-// Decode each commit separately so a broken batch still fails the entire
-// read. Join the batches once, avoiding repeated copies of the full history.
+// Decode each commit separately so a broken batch still fails the entire read.
 func parseEvents(datas []string) ([]Event, error) {
-	batches := make([][]Event, 0, len(datas))
+	// Events written by trib start with {"n":. Use that only to size the
+	// buffer: nested reports can overcount and other encodings can miss it.
+	size := 0
 	for _, data := range datas {
-		var some []Event
-		if err := json.Unmarshal([]byte(data), &some); err != nil {
+		size += strings.Count(data, `{"n":`)
+		if size >= 2*keepEvents {
+			size = 2 * keepEvents
+			break
+		}
+	}
+	events := slices.Grow([]Event(nil), size)
+	for _, data := range datas {
+		// Unmarshal into the unused tail. If the estimate was short, append
+		// also handles a batch that outgrew the buffer.
+		batch := events[len(events):]
+		if err := json.Unmarshal([]byte(data), &batch); err != nil {
 			return nil, fmt.Errorf("reading events: %w", err)
 		}
-		if len(some) > 0 {
-			batches = append(batches, some)
-		}
+		events = append(events, batch...)
 	}
-	if len(batches) == 1 {
-		return batches[0], nil
-	}
-	return slices.Concat(batches...), nil
+	return events, nil
 }
 
 func (r Repo) fetchEvents(ctx context.Context, ref string) error {

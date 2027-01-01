@@ -16,7 +16,7 @@ const together = (...checks) => snapshot((d, { queue: q }) => {
 const typically = (seconds, check) => ({ ...check, typical_seconds: seconds });
 
 export default {
-  landing: () => together(typically(101, running("test", 40)), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })),
+  landing: () => together(typically(101, { ...running("test", 40), recheck: "passed on darwin/arm64, rechecking on linux/amd64" }), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })),
   landingSlow: () => together(typically(30, running("test", 94)), typically(30, { name: "browsers", state: "passed", seconds: 41, tape: "browsers" })),
   // The run with this id is among the events below.
   landingAgain: () => { const d = together(typically(101, running("test", 40)), typically(80, { name: "browsers", state: "passed", seconds: 38, tape: "browsers" })); for (const r of d.queue.requests) if (r.state === "checking") r.run = "5"; return d; },

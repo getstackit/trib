@@ -1,11 +1,11 @@
 // Says which stages are under way, so that log.js and flow.js can draw a line for each beside
 // the branch, from the commit that it has passed to the one that it is on its way to.
+import { median, usualCheckTime } from "./history.js";
 import { baseOf } from "./hotfixes.js";
 import { underWay } from "./deployment.js";
 import { failing, gateOf } from "./rows.js";
 import { length, list, placeName, plural, since } from "./words.js";
 
-const median = of => of.length ? of.sort((a, b) => a - b)[of.length >> 1] : 0;
 const lasting = (began, usual) => `for ${length(since(began))}${usual ? `, usually ${length(usual)}` : ""}`;
 
 // lanesOf lists them. From and to are places in data.commits, and from is missing if nothing
@@ -60,7 +60,7 @@ function wayOf(data, s) {
     const running = s.checks.filter(c => c.state === "running" && c.started);
     if (!running.length) return s.checks.some(c => c.state === "waiting") ? way("waiting", "waiting its turn") : way("moving", "about to pass");
     // They run side by side, so the slowest one counts.
-    const usual = Math.max(...running.map(c => median((s.timings ?? []).flatMap(t => t.checks).filter(o => o.name === c.name && o.state === "passed" && o.seconds).map(o => o.seconds))));
+    const usual = Math.max(...running.map(c => usualCheckTime([s], c.name) ?? 0));
     return way("moving", `checking ${lasting(running.map(c => c.started).sort()[0], usual)}`);
   }
   }

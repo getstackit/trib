@@ -71,6 +71,7 @@ var commands = []command{
 	hotfixCmd,
 	runCmd,
 	watchCmd,
+	depotCmd,
 	workCmd,
 	reconcileCmd,
 	tuiCmd,
