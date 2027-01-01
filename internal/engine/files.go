@@ -155,6 +155,13 @@ type fileSelection struct {
 // do the files that match always, which may be none.
 func (r Repo) only(tree string, patterns, always []string, selection fileSelection) (subset, unmatched string, err error) {
 	literal := len(always) == 0 && literalPaths(patterns)
+	// A glob earlier in the same plan may already have listed this
+	// entire tree. Reuse its modes and IDs for literal previews too.
+	if index := selection.indexes[tree]; literal && selection.preview && index != nil {
+		if id, ok := index.literalTreeID(patterns, len(tree)); ok {
+			return id, "", nil
+		}
+	}
 	paths := patterns
 	if !literal && len(always) == 0 {
 		paths = r.recursivePaths(tree, patterns)
@@ -287,6 +294,23 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 		}
 		matched += index.more
 	}
+	keep := index.keep(matched)
+	if index.matches != nil && matches.reserve(len(key)+len(keep)+64) {
+		index.matches[string(key)] = keep
+	}
+	return index.rows(keep), "", nil
+}
+
+func (index *fileIndex) literalTreeID(patterns []string, width int) (string, bool) {
+	matched, ok := index.simpleMatches(patterns)
+	if !ok {
+		return "", false
+	}
+	return git.IndexTreeID(index.rows(index.keep(matched)), width)
+}
+
+// Include Git metadata in directories leading to the selected files.
+func (index *fileIndex) keep(matched string) []bool {
 	files, dirs := map[string]bool{}, map[string]bool{}
 	for file := range strings.SplitSeq(strings.TrimSuffix(matched, "\x00"), "\x00") {
 		files[file] = true
@@ -300,10 +324,7 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 		name := path.Base(file)
 		keep[i] = files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes")
 	}
-	if index.matches != nil && matches.reserve(len(key)+len(keep)+64) {
-		index.matches[string(key)] = keep
-	}
-	return index.rows(keep), "", nil
+	return keep
 }
 
 func (index *fileIndex) rows(keep []bool) string {

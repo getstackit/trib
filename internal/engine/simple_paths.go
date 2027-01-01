@@ -31,6 +31,11 @@ func (index *fileIndex) simpleMatches(patterns []string) (string, bool) {
 			return "", false // leave submodule pathspecs to Git
 		}
 		_, file, _ := strings.Cut(row, "\t")
+		// ls-tree would include these directories whole, whereas
+		// ls-files treats the metadata as individual files.
+		if strings.Contains(file, ".gitignore/") || strings.Contains(file, ".gitattributes/") {
+			return "", false
+		}
 		keep := onlyExclusions
 		for i, spec := range specs {
 			if !spec.matches(file) {
