@@ -24,7 +24,7 @@ a.line { text-decoration: none; }
 :root { --pad: .375rem; }
 @container (min-width: 34rem) {
   .line, .piece, .event { --pad: var(--near); }
-  .line:not(.loud, [open] > *, [aria-pressed=true], :has(> .go)) { grid-template: "sign title by end" auto / var(--sign, var(--indent)) minmax(0, 1fr) 10rem 4.75rem; }
+  .line:not(.loud, [open] > *, [aria-pressed=true], :has(> .go)) { grid-template: "sign title by end" auto / var(--sign, var(--indent)) minmax(0, 1fr) clamp(10rem, 28cqw, 18rem) 4.75rem; }
   .line:not(.loud, [open] > *, [aria-pressed=true], :has(> .go)) > .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .line:not(.loud, [open] > *, [aria-pressed=true], :has(> .go)) > .by { margin-left: var(--between); }
 }

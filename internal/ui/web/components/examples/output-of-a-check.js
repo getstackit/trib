@@ -1,8 +1,8 @@
 import { fill } from "../../output.js";
-import { ago } from "../samples.js";
+import { ago, workerName } from "../samples.js";
 import { own } from "./tools.js";
 
-const output = (check, text, state = "") => () => own("#output", n => fill(n, check && { name: "test", for: "fast", on: "worker-7f9c", started: ago(40), ...check }, text, state));
+const output = (check, text, state = "") => () => own("#output", n => fill(n, check && { name: "test", for: "fast", on: workerName(0), started: ago(40), ...check }, text, state));
 
 export default {
   name: "Output of a check",

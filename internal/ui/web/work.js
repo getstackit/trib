@@ -6,7 +6,7 @@
 // something else is to blame or if trib gets no answer about it, or closed if only its branch is left. That last kind
 // isn't on its way, so it isn't in the river.
 import { commitURL } from "./parts/commit.js";
-import { age, placeHeading, length, list, placeName, pieceIs, plural, since } from "./words.js";
+import { age, placeHeading, length, list, placeName, pieceIs, plural, sentence, since } from "./words.js";
 
 // Work that was handed back is for whoever made it, until nobody has touched it this long.
 const forgottenAfter = 3 * 3600;
@@ -20,6 +20,10 @@ function aboutPull(r) {
   if (r.pull == null || r.pull.state === "approved") return false;
   return r.aboutPull === r.pull.number;
 }
+
+// risky says whether the project's risk hook holds work until somebody approves it, also if its pull
+// request has an approval already.
+const risky = r => r.state === "held" && Boolean(r.risk?.approval) && ["needs-approval", "needs-pull-request"].includes(r.reason);
 
 export function linkOf(p) {
   const by = list(p?.by ?? []);
@@ -41,8 +45,8 @@ export function piecesOf(data) {
   if (!q) return [];
   const pieces = (q.requests ?? []).map(r => {
     // Work whose checks failed is held until trib knows that nothing else is to blame.
-    const state = r.state === "held" && (r.checks?.length || r.tries) ? "aside" : r.state === "returned" && r.pull?.state === "closed" ? "closed" : r.state === "held" && asks(r.pull) && aboutPull(r) ? "review" : { returned: "back", held: "held", checking: "checking" }[r.state] ?? "ready";
-    return { ...r, url: commitURL(q.forge?.commit_url, r.sha), state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: aboutPull(r) && !r.combines ? "" : r.why };
+    const state = r.state === "held" && (r.checks?.length || r.tries) ? "aside" : r.state === "returned" && r.pull?.state === "closed" ? "closed" : risky(r) || r.state === "held" && asks(r.pull) && aboutPull(r) ? "review" : { returned: "back", held: "held", checking: "checking" }[r.state] ?? "ready";
+    return { ...r, url: commitURL(q.forge?.commit_url, r.sha), state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: risky(r) ? sentence(r.risk.approval) : aboutPull(r) && !r.combines ? "" : r.why, risky: risky(r) };
   });
   // A verified consolidation has one review decision. Keep the member
   // links on that request, and keep any independently changed branch visible.
@@ -145,18 +149,22 @@ export function unsteady(data) {
     note: single ? `Passed on retry ${first.times} times this week · last ${age(first.last)} ago` : `Passed on retry this week · ${names.join(", ")}` }];
 }
 
+// unanswered work waits for a risk hook that has said nothing for a while, or that asks for what the
+// project doesn't have. Somebody has to mend the hook.
+const unanswered = p => p.state === "held" && p.reason === "risk-unknown" && since(p.at) > 300;
+
 // needs lists what only a person can move on, starting with what holds up the most. Flaky
 // checks hold up nothing, so they come last.
 export function needs(data, pieces) {
   const out = (data.queue?.quarantine?.out ?? []).map(o => ({ key: `out ${o.commit}`, title: o.title, note: `in quarantine: ${o.why}`, to: "main" }));
   // One stack asks for one thing at a time, from its base up.
-  const wanted = pieces.filter(p => p.state === "review" || p.forgotten), firstOf = p => p.group?.find(o => wanted.includes(o)) ?? p;
+  const wanted = pieces.filter(p => p.state === "review" || p.forgotten || unanswered(p)), firstOf = p => p.group?.find(o => wanted.includes(o)) ?? p;
   return [...out, ...wanted.filter(p => firstOf(p) === p)
     .sort((a, b) => b.above.length - a.above.length || new Date(a.at) - new Date(b.at))
-    .map(p => ({ key: `ask ${p.name}`, title: p.title, piece: p, pull: p.state === "review" ? p.pull : null, to: "back",
+    .map(p => ({ key: `ask ${p.name}`, title: p.title, piece: p, pull: p.state === "review" ? p.pull : null, to: { review: "review", back: "back" }[p.state] ?? "line",
       // The stack itself has the step count and approval progress.
-      note: [p.author, p.forgotten ? `${pieceIs("back")} ${age(since(p.at))} ago` : p.pull.state === "changed" ? linkOf(p.pull).note : `waiting ${age(since(p.at))}`].filter(Boolean).join(" · "),
-      why: [p.above.length ? `Blocks ${plural(p.above.length, "other")}` : "", p.forgotten ? p.trouble === "conflicts" ? "Merge conflict" : p.trouble || "Not picked up" : ""].filter(Boolean).join(" · ") })), ...unsteady(data)];
+      note: [p.author, p.risky ? [p.risk.level && `${p.risk.level} risk`, p.risk.reason].filter(Boolean).join(": ") : "", p.forgotten ? `${pieceIs("back")} ${age(since(p.at))} ago` : p.pull?.state === "changed" ? linkOf(p.pull).note : `waiting ${age(since(p.at))}`].filter(Boolean).join(" · "),
+      why: [p.above.length ? `Blocks ${plural(p.above.length, "other")}` : "", p.risky || unanswered(p) ? p.why : "", p.forgotten ? p.trouble === "conflicts" ? "Merge conflict" : p.trouble || "Not picked up" : ""].filter(Boolean).join(" · ") })), ...unsteady(data)];
 }
 
 // Keep each stack together, starting at its base. Visit each branch once

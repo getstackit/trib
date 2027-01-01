@@ -1,14 +1,15 @@
 // Shows the whole page in one of the states of samples.js, such as whole.html?state=busy&away. It
 // is the page itself, only what it asks trib serve for is made up. With at=releases/production it is
-// at that address, and with journey=reviewer it is in the state that this one of journeys/ needs.
+// at that address, where @2 is the third newest commit, and with journey=reviewer it is in the state that this one of journeys/ needs.
 import { calmFaults, faultsOf, filled, pageFaults, report } from "./design.js";
 import { Answer, drawn } from "./drawn.js";
 import { matching } from "../related.js";
 import { journey, walked } from "./journeys.js";
 import { checkHeartbeats, connect } from "./live.js";
 import { pressed } from "./taps.js";
-import { code, events, file, landedBefore, messages, missed, released, reviewed, states, tested, workload } from "./samples.js";
+import { code, events, file, landedBefore, logged, messages, missed, named, released, reviewed, shaOf, states, tested, workload } from "./samples.js";
 
+history.replaceState(null, "", location.search.replace(/@(\d+)/g, (_, n) => shaOf(+n)) || location.pathname);
 const asked = new URLSearchParams(location.search), broken = [];
 addEventListener("error", e => broken.push(`Broken: ${e.message}`));
 addEventListener("unhandledrejection", e => broken.push(`Broken: ${e.reason}`));
@@ -21,7 +22,7 @@ for (const image of page.images) image.setAttribute("src", new URL(image.getAttr
 document.body.replaceChildren(...page.body.childNodes);
 document.documentElement.style.colorScheme = asked.get("theme") ?? "";
 
-if (asked.has("person")) document.documentElement.dataset.person = asked.get("person");
+if (asked.has("person")) document.documentElement.dataset.person = named[asked.get("person")];
 // aboutOf returns what happened to a commit or to a piece of work, as trib serve does.
 function aboutOf(all, commit, work) {
   if (!commit && !work) return all;
@@ -31,9 +32,10 @@ const count = Number(asked.get("benchmark"));
 const benchmark = [100, 500, 1000].includes(count);
 const data = benchmark ? workload(count) : (states[asked.get("state")] ?? states.busy)();
 data.hosted = asked.has("hosted"); // with other projects beside it
+const log = [...events.activity, ...events.single, ...events.steps, ...events.runs, ...logged()].toSorted((a, b) => new Date(b.time) - new Date(a.time) || b.n - a.n).map((e, i, all) => ({ ...e, n: all.length - i }));
 const answers = {
   "status.json": data,
-  "events.json": asked => JSON.stringify({ events: aboutOf([...events.activity, ...events.single, ...events.steps, ...events.runs].toSorted((a, b) => b.n - a.n), asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }),
+  "events.json": asked => JSON.stringify({ events: aboutOf(log, asked.get("commit"), asked.get("work")), more: !asked.get("commit") && !asked.get("work") }),
   "manifest.json": asked => JSON.stringify(reviewed(data, asked.get("commit"))),
   "releases.json": released(data),
   "code.json": code(),

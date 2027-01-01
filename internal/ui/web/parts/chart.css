@@ -17,7 +17,8 @@
 .columns { display: flex; gap: 0; padding-left: var(--scale); }
 /* Keep a little room after the last tick label even when an hour fills its column. */
 .columns { padding-right: var(--near); }
-.columns > :is(.column, span:not(.rule)) { flex: 0 1 6rem; text-align: center; }
+.columns > :is(.column, span:not(.rule)) { flex: 0 1 6rem; min-width: 0; text-align: center; }
+.marks.columns > span { letter-spacing: -.02em; }
 .columns > .apart { margin-left: var(--apart); }
 /* Over the rules, which would run through the numbers. */
 .column { position: relative; display: flex; flex-direction: column-reverse; gap: 2px; padding: 0 clamp(2px, 1.5cqw, .75rem); }

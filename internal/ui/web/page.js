@@ -70,10 +70,10 @@ function drawWork(h, measured) {
   views.follow(looked, data, draw);
   const content = render.content(page, section);
   $("feed").value = ["all", "problems"].includes(view.feed) ? view.feed : "";
-  put($("happened"), events.draw(data, spot));
   // Keep a review and going back the same width as Releases. Its events are still available on request.
   besides = !["promote", "rollback"].includes(looked.key) && Boolean(view.find.trim() || Object.keys(about).length);
   drawPanel();
+  drawEvents(spot);
   sheet(mobile.matches && !looked.quiet && !matches ? $("pane") : panel.overlay() ? $("events") : null);
   put($("list"), content);
   restore();
@@ -90,6 +90,9 @@ function drawPanel() {
   $("panel").setAttribute("aria-expanded", String(open));
   $("raise").textContent = panel.overlay() ? "Close" : raised ? "Show less" : "Events";
 }
+
+// drawEvents draws none while they are hidden, since there can be thousands of elements in them.
+const drawEvents = spot => put($("happened"), $("events").hidden ? [] : events.draw(data, spot));
 
 function togglePanel() {
   panel.toggle(besides);
@@ -130,7 +133,7 @@ function freshness() {
 // A run uses events for its checks and its place on the river.
 function feed() {
   if (spotted || view.show === "checking" || view.show.startsWith("run ")) draw();
-  else if (data?.stages) put($("happened"), events.draw(data, null));
+  else if (data?.stages) drawEvents(null);
 }
 
 let painted = 0;
@@ -379,7 +382,7 @@ $("find").addEventListener("input", () => {
     highlight(plan, current.matches, view.track);
     events.look(current.about, feed);
     describe(current.about, current.pieces);
-    put($("happened"), events.draw(data, null));
+    drawEvents(null);
     put($("list"), render.content(current, section));
     restore();
   } else drawWork(headline(data), current.measured);

@@ -1,5 +1,5 @@
 import { view as workers, viewOne as oneWorker } from "../../workers.js";
-import { ago, crew, onDemand, pooled } from "../samples.js";
+import { ago, crew, onDemand, pooled, workerName } from "../samples.js";
 import { listed } from "./tools.js";
 
 export default {
@@ -9,7 +9,7 @@ export default {
   examples: [
     ["Connected and on demand", () => listed(workers(pooled(onDemand())))],
     ["On demand only", () => listed(workers(pooled({ ...onDemand(), workers: [], wanted: undefined, next: [], waiting: {} })))],
-    ["One connected worker", () => listed(oneWorker(pooled(), "worker-7f9c"))],
+    ["One connected worker", () => listed(oneWorker(pooled(), workerName(0)))],
     ["One on-demand worker with running and queued jobs", () => listed(oneWorker(pooled(onDemand()), "on-demand/cloud"))],
     ["Busy", () => listed(workers(pooled()))],
     ["Sixteen workers", () => listed(workers(pooled(crew(16))))],

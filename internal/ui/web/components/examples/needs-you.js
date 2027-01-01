@@ -28,6 +28,10 @@ export default {
     }],
     ["On a phone", attention(states.busy, { most: 3 })],
     ["A promotion was refused", attention(states.deployRefused)],
+    ["A hook holds a version until people agree", attention(states.signOff)],
+    ["A hook refused a version", attention(states.refusedByHook)],
+    ["A hook warns about a version", attention(states.signedOff)],
+    ["The risk hook said nothing", attention(() => busy((d, { queue }) => { Object.assign(queue.requests.find(r => r.risk), { risk: undefined, reason: "risk-unknown", why: "trib-hook-owners has yet to say what this needs" }); }))],
     ["Empty", attention(states.proven)],
   ],
 };

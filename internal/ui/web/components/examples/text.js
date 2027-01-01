@@ -2,7 +2,7 @@ import { el } from "../../words.js";
 import { place } from "./tools.js";
 
 function sizes(box) {
-  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["--view", place("div", "offers", el("h2", "", "production"))], ["h2", el("h2", "", "Checks")], ["--text", el("h3", "", "Show delivery dates in the basket")],
+  const lines = [["#state h2", place("div", "state", el("h2", "", "Nothing is landing"))], ["--view", place("div", "offers", el("h2", "", "production"))], ["h2", el("h2", "", "Checks")], ["--text", el("h3", "", "Show delivery dates in the basket and on the receipt")],
     ["--decision", el("span", "decision", "Review before promoting")],
     ["--small", el("span", "detail", "landed in 2m 30s")], ["code", el("code", "", "0001ab12 checkout/basket.go")]].map(([name, node]) => {
     const li = el("li", "", el("code", "", name), node);

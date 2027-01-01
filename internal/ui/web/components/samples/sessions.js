@@ -1,5 +1,5 @@
 // Work of many sessions.
-import { ago, checks, minutes, people, running } from "./project.js";
+import { ago, but, checks, minutes, people, running, session, shaOf } from "./project.js";
 import { branch, busy, pull, request } from "./work.js";
 import { crew, pool } from "./workers.js";
 
@@ -8,13 +8,13 @@ const verbs = ["Add", "Fix", "Speed up", "Test", "Rename", "Simplify", "Log", "D
 
 const sessionsAt = (n, plan) => busy((d, { queue: q }) => {
   let made = 0;
-  const names = [...people, "jo", "max"].slice(0, n < 10 ? 2 : 6);
+  const names = people.slice(0, n < 10 ? 2 : 6);
   Object.assign(q, { branches: [], requests: [] });
   d.batchChecks = {};
   const batch = (key, passed) => { d.batchChecks[key] = checks.map((name, i) => i < passed ? { name, state: "passed" } : running(name, 40)); };
   const put = (state, i, more = {}) => {
     const k = made++, title = `${verbs[(k * 5 + i) % 8]} ${things[(k * 3 + i) % 13]}`, name = `${state}/${k}`, author = names[(i * 7 + (i >> 3)) % names.length];
-    const o = { agents: [{ name: "claude-code", session: `01a2b3c4-${String(i).padStart(3, "0")}f7e` }], lines: [20, 80, 160, 900, 30][k % 5], folders: [things[i % 13].split(" ").at(-1)], ...more };
+    const o = { agents: [session(shaOf(900 + i), 1)], lines: [20, 80, 160, 900, 30][k % 5], folders: [things[i % 13].split(" ").at(-1)], ...more };
     if (state === "draft") q.branches.push(branch(name, title, author, o));
     else if (state === "review") q.branches.push(branch(name, title, author, { ...o, pull: pull(100 + k, title, "review") }));
     else q.requests.push(request(name, title, author, state, { ...state === "waiting" ? { passed: k % 3 ? checks : ["format"] } : state === "returned" ? { why: "test failed", checks: ["test"], since: minutes(3 + k) } : {}, ...o }));

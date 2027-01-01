@@ -1,5 +1,5 @@
 // What a commit says and changes.
-import { minutes, titles } from "./project.js";
+import { minutes, named, shaOf, titles } from "./project.js";
 
 const diff = `diff --git a/checkout/NOTES.md b/checkout/ROUNDING.md
 similarity index 100%
@@ -81,11 +81,11 @@ func (b *Basket) Add(item Item) {
 
 // messages is what message.json has. The second commit brought two with it.
 export const messages = params => JSON.stringify({
-  ["0001".repeat(10)]: [{ sha: "00a1".repeat(10), title: titles[0], evidence: ["test-orders", "format"], body: "People asked when their order arrives before they pay. The date comes from\nthe warehouse, and is left out if that doesn’t answer within a second.\n\n- the basket and the receipt show it\n- mails don’t yet, see #41" }],
-  ["0002".repeat(10)]: [{ sha: "00a3".repeat(10), title: "Forget prices after an hour", body: "Otherwise a new price takes until midnight to show." }, { sha: "00a2".repeat(10), title: "Cache the price list", evidence: ["vet", "test"] }],
+  [shaOf(0)]: [{ sha: shaOf(700), title: titles[0], evidence: ["test-orders", "format"], body: "People asked when their order arrives before they pay. The date comes from\nthe warehouse, and is left out if that doesn’t answer within a second.\n\n- the basket and the receipt show it\n- mails don’t yet, see #41" }],
+  [shaOf(1)]: [{ sha: shaOf(702), title: "Forget prices after an hour", body: "Otherwise a new price takes until midnight to show." }, { sha: shaOf(701), title: "Cache the price list for an hour instead of until midnight", evidence: ["vet", "test"] }],
 }[params.get("of")] ?? [{ sha: params.get("of"), title: "Fix" }]);
 
 // code is what code.json has. Of the files only the basket can be shown whole, by file.txt.
-export const code = more => ({ from: "0001".repeat(10), to: "0002".repeat(10), title: "Round totals the same way everywhere", author: "sam", time: minutes(35), diff, ...more });
+export const code = more => ({ from: shaOf(9), to: shaOf(8), title: titles[8], author: named.sam, time: minutes(119), diff, ...more });
 
 export const file = params => params.get("commit") === code().from ? basket : basket.replace("sum += i", "// Each line is rounded, as on the receipt.\n\t\tsum += round(i").replace("(i.Count)", "(i.Count))").replace("b.Shipping\n", "round(b.Shipping)\n");

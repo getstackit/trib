@@ -2,7 +2,7 @@
 import { update } from "../live.js";
 import { $, text } from "./tools.js";
 
-const flaky = "#list [data-key^='test test TestWork']", list = () => text($("list")), typed = () => document.querySelector("#list .typed");
+const flaky = "#list [data-key^='test test TestCheckoutRetries']", list = () => text($("list")), typed = () => document.querySelector("#list .typed");
 
 export const everywhere = [
   ["Tests", "header [data-key='section Tests']", () => list().includes("Fail at random")],

@@ -42,6 +42,9 @@ export function lacking(data, s) {
   return { why, wait: `Wait for ${short(data.commits[lane ? lane.to : at].sha)}, which has it${lane ? ` (${lane.note})` : next ? ` and still has to pass ${next.name}` : ""}.` };
 }
 
+// warned is what hooks say about a version that needn't agree to it, such as how risky it is.
+const warned = e => (e.hooks ?? []).filter(h => h.advisory && h.state === "failed").map(h => `${h.name}: ${h.reason || "advises against it"}`);
+
 // offers says what could be promoted to each destination, where it comes from,
 // and why the rest can't. The default list puts the final destination first, like Releases.
 // With an explicit list of stages, return one choice per stage in the supplied order.
@@ -55,7 +58,7 @@ export function offers(data, stages = data.stages.filter(s => s.environment?.dep
     if (e.ready && !busy && !lacks) {
       const has = fixes.length && e.includesHotfixes;
       from.push({ name: main, commit: e.ready, title: data.commits[ready]?.title ?? short(e.ready), newer: e.newer,
-        note: [`passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : ""].filter(Boolean).join(" · ") });
+        note: [`passed ${e.after}`, has ? `has the ${fixes.length > 1 ? "hotfixes" : "hotfix"} too` : "", ...warned(e)].filter(Boolean).join(" · ") });
     }
     const news = going(data, s), refused = refusalNews(e), checked = from.length ? e.hotfix?.requests?.filter(r => r.state === "checking") ?? [] : [];
     // It goes on top of what runs there, so that had better not change now.

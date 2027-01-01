@@ -9,8 +9,8 @@ can push to origin. It checks a failing commit once. To try the same one again, 
 
 `trib serve` shows [a page](http://127.0.0.1:7337/), and `trib status` the same in the terminal. You can run both in any clone.
 
-**Needs you** has failed deployments, then pull requests to approve, commits in quarantine and work handed back over three hours ago
-that nobody has reserved to fix, then versions ready to promote. What holds up the most work comes first.
+**Needs you** has failed deployments, then pull requests to approve, work that your [`risk` hook](hooks.md#saying-how-risky-work-is) holds, commits in quarantine and work handed back over three hours ago
+that nobody has reserved to fix, then versions that a [promotion hook](adapters/promotion.md) holds or that are ready to promote. What holds up the most work comes first.
 
 **The river** shows all work, from what people are busy with down to what has landed. A dot is a piece of work: hollow until it is
 handed over, larger for more changed lines, with a ring for how many of its checks have passed. Joined dots are a stack. Hotfixes are

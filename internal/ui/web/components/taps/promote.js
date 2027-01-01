@@ -1,4 +1,5 @@
 // Promoting, and what was released before.
+import { short } from "../samples.js";
 import { $, sheet, text } from "./tools.js";
 
 const drawn = () => $("code").open && Boolean($("code").querySelector(".file[open] diffs-container"));
@@ -59,7 +60,7 @@ export const release = [
   ["Confirm", "#list [data-do=sure]", () => Boolean(document.querySelector("[data-do=yes]"))],
   ["Send", hold, () => finish && text($("list")).includes("Sending")],
   ["Other versions", "#list .others summary", () => Boolean($("list").querySelector(".others[open] [data-promote]"))],
-  ["Another version", "#list .others [data-promote]", () => location.pathname.startsWith("/promote/production/00040004") && Boolean(document.querySelector("[data-do=sure]"))],
+  ["Another version", "#list .others [data-promote]", () => location.pathname.startsWith(`/promote/production/${short(3)}`) && Boolean(document.querySelector("[data-do=sure]"))],
   ["The first reply leaves this review alone", () => {
     globalThis.fetch = fetchBefore;
     finish(new Response("ok"));

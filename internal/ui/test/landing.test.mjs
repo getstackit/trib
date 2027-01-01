@@ -48,7 +48,7 @@ test("what is in the way goes before any estimate", () => {
 test("a stack is one line, which says what of it is elsewhere", () => {
   const data = states.landing(), pieces = piecesOf(data), drawn = listStretch(data, stretches(data, pieces).find(s => s.key === "checking"), pieces, "");
   const pack = drawn.find(n => n?.dataset?.key?.startsWith("pack "));
-  assert.match(pack.firstElementChild.textContent, /Index products by name.*2 of a stack of 3/);
+  assert.match(pack.firstElementChild.textContent, /Index products by name, brand and the words that people search for.*2 of a stack of 3/);
   assert.match(pack.textContent, /1 more of this stack is queued/);
   assert.equal(drawn.filter(n => n?.dataset?.key?.startsWith("piece ")).length, 2);
 });

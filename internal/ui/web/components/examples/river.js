@@ -20,7 +20,7 @@ export default {
     ["Nothing can land", stream(states.stopped)],
     ["One stretch is picked", stream(states.busy, { view: { show: "line" } })],
     ["What a search finds stands out", stream(states.busy, { lit: matcher("search") })],
-    ["One person’s work stands out", stream(states.busy, { view: { me: "ann" } })],
+    ["One person’s work stands out", stream(states.busy, { view: { me: "Ann Lindqvist" } })],
     ["A lane for each session", stream(states.fewSessions, { by: "session" })],
     ["100 sessions, of which 4 have a lane", stream(states.manySessions, { by: "session" })],
     ["Lanes with failed, prioritized and hotfix work", stream(states.busy, { by: "session" })],

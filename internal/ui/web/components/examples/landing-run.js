@@ -2,7 +2,7 @@ import * as events from "../../events.js";
 import { landingOf } from "../../landing.js";
 import { view } from "../../view.js";
 import { piecesOf, upperOf } from "../../work.js";
-import { ago, events as happened, states } from "../samples.js";
+import { ago, events as happened, shaOf, states } from "../samples.js";
 import { answers, listed, looking, quiet } from "./tools.js";
 
 // ran is a landing run, or what lands now, with its events.
@@ -15,9 +15,9 @@ const ran = (id, data = quiet, answer = happened.runs) => async () => {
 };
 
 const cameBack = [
-  ...[["cart/total", "Round totals in the cart", "sam"], ["cart/rows", "Draw the basket as a table", "lee"]].map(([branch, title, by]) => ({ kind: "work-checking", text: `checking: ${title}`, branch, title, by, among: 2 })),
-  { kind: "work-returned", text: "handed back: Draw the basket as a table", branch: "cart/rows", title: "Draw the basket as a table", by: "lee", why: "conflicts with main in checkout/basket.go" },
-  { kind: "work-landed", text: "landed: Round totals in the cart", branch: "cart/total", title: "Round totals in the cart", by: "sam", commit: "0001".repeat(10) },
+  ...[["cart/total", "Round totals in the cart the way the receipt does", "sam"], ["cart/rows", "Draw the basket as a table that screen readers can read out", "lee"]].map(([branch, title, by]) => ({ kind: "work-checking", text: `checking: ${title}`, branch, title, by, among: 2 })),
+  { kind: "work-returned", text: "handed back: Draw the basket as a table that screen readers can read out", branch: "cart/rows", title: "Draw the basket as a table that screen readers can read out", by: "lee", why: "conflicts with main in checkout/basket.go" },
+  { kind: "work-landed", text: "landed: Round totals in the cart the way the receipt does", branch: "cart/total", title: "Round totals in the cart the way the receipt does", by: "sam", commit: shaOf(0) },
 ].map((e, i) => ({ n: i + 1, time: ago(300 - i * 60), run: "8", of: ["run 8"], ...e })).reverse();
 
 export default {

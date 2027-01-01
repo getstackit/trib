@@ -1,5 +1,5 @@
 import { act, open as openPromotion, view as promotion } from "../../promote.js";
-import { answered, manifest, states } from "../samples.js";
+import { answered, manifest, short, states } from "../samples.js";
 import { answers, listed, quiet } from "./tools.js";
 
 const review = (data, more, ...acts) => async () => {
@@ -26,7 +26,7 @@ export default {
     ["It can’t be promoted", review(quiet, { refused: "0001 didn’t pass soak", changes: [] })],
     ["It still needs something", () => { const e = states.releaseProof().stages.at(-1).environment, [h] = e.hooks; return review(states.releaseProof, { refused: e.refused, hooks: e.hooks, look: [`${h.name} ${h.state} — ${h.reason}`, "It changes trib.yaml."] })(); }],
     ["A hotfix, with what its maker answered", async () => { const d = states.hotfixReady(), [f] = d.stages.at(-1).environment.hotfix.fixes; return review(() => d, { verification: "hotfix", ...answered(f) })(); }],
-    ["What a hook said, and what it skipped", review(quiet, { look: ["migrations passed — No tables change", "soak failed when it was last run from nothing, on 00010001."],
+    ["What a hook said, and what it skipped", review(quiet, { look: ["migrations passed — No tables change", `soak failed when it was last run from nothing, on ${short(0)}.`],
       hooks: [{ name: "migrations", state: "passed", reason: "No tables change" }], proof: [{ name: "test", by: "commit" }, { name: "lint", by: "land" }, { name: "soak", by: "skipped" }, { name: "opens", by: "none" }] })],
     ["It got there while this was open", async () => { const d = quiet(), draw = review(() => d); await draw(); const e = d.stages.at(-1).environment; e.running = e.ready; return listed(promotion(d)); }],
     ["Going back", review(quiet, { back: true, look: [] })],

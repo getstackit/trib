@@ -13,8 +13,8 @@ test("a pause says who and why, and isn't a fault", () => {
   const data = states.paused(), h = headline(data);
   assert.equal(h.title, "Landing is paused");
   assert.equal(h.bad, false);
-  assert.ok(h.facts[0].text.startsWith("by Ann for ") && h.facts[0].text.endsWith(": moving the database"), h.facts[0].text);
-  assert.equal(note(data, "checking"), "paused by Ann");
+  assert.ok(h.facts[0].text.startsWith("by Ann Lindqvist for ") && h.facts[0].text.endsWith(": moving the database"), h.facts[0].text);
+  assert.equal(note(data, "checking"), "paused by Ann Lindqvist");
   assert.equal(note(data, "line"), "until the pause ends");
   assert.equal(dialsOf(data).find(d => d.key === "landing").value, "paused");
 });
