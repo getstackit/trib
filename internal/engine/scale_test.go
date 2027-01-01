@@ -26,8 +26,8 @@ func TestHowManyWorkers(t *testing.T) {
 		{time.Minute, load{workers: 1, each: 2, busy: 1, waiting: 5}, 3}, // the others are still starting
 		{time.Minute, load{workers: 3, each: 2, busy: 3, waiting: 9}, 4},
 		{time.Minute, load{workers: 4, each: 2, busy: 1}, 4}, // which one would go?
-		{4 * time.Minute, load{workers: 4, each: 2}, 4},
-		{2 * time.Minute, load{workers: 4, each: 2}, 1},
+		{59 * time.Second, load{workers: 4, each: 2}, 4},
+		{time.Second, load{workers: 4, each: 2}, 1},
 		{time.Hour, load{workers: 1, each: 2}, 1},
 	} {
 		now = now.Add(step.after)
@@ -48,7 +48,11 @@ func TestHowManyWorkers(t *testing.T) {
 	asked := scaler{Scale: Scale{0, 4}, want: 3}
 	for i := range 20 {
 		now = now.Add(30 * time.Second)
-		if got, want := asked.decide(now, load{workers: 3, asks: i%2 == 0}), 3; i < 10 && got != want || i > 10 && got != 1 {
+		want := 3
+		if i >= 2 {
+			want = 1
+		}
+		if got := asked.decide(now, load{workers: 3, asks: i%2 == 0}); got != want {
 			t.Errorf("wants %d after %d rounds of questions", got, i)
 		}
 	}
@@ -70,7 +74,7 @@ func TestSustainedSpareWorkers(t *testing.T) {
 	light := load{workers: 4, busy: 1}
 	check(0, light, 4)
 	for _, burst := range []load{
-		{workers: 4, busy: 3},
+		{workers: 4, busy: 4},
 		{workers: 4, pending: true},
 		{workers: 4, aside: true},
 		{workers: 4, waiting: 1},
@@ -78,16 +82,59 @@ func TestSustainedSpareWorkers(t *testing.T) {
 		{workers: 3, busy: 1},
 		{workers: 6, busy: 1},
 	} {
-		check(scaleIdle, burst, 4)
+		check(scaleSpare, burst, 4)
 		check(scaleEvery, light, 4)
 	}
-	check(scaleIdle-scaleEvery, light, 4)
-	check(scaleEvery, load{workers: 4, busy: 2}, 2)
-	check(scaleIdle, load{workers: 2, busy: 1, draining: true}, 2)
+	check(time.Minute, load{workers: 4, busy: 2}, 4)
+	check(time.Minute-scaleEvery, light, 4)
+	check(scaleEvery, light, 2) // keep the peak even though only one is still busy
+	check(scaleSpare, load{workers: 2, busy: 1, draining: true}, 2)
 	check(scaleEvery, load{workers: 2, busy: 1}, 2)
-	check(scaleIdle, load{workers: 2, busy: 1}, 1)
-	check(scaleIdle, load{workers: 1, busy: 1}, 1)
+	check(scaleSpare, load{workers: 2, busy: 1}, 1)
+	check(scaleSpare, load{workers: 1, busy: 1}, 1)
 	check(scaleEvery, load{workers: 1, busy: 1, waiting: 3}, 4)
+}
+
+func TestIdleWorkersStopTogether(t *testing.T) {
+	now := time.Now()
+	s := scaler{Scale: Scale{0, 4}, want: 4, canDrain: true}
+	for _, step := range []struct {
+		after time.Duration
+		load  load
+		want  int
+	}{
+		{0, load{workers: 4, busy: 1}, 4},
+		{55 * time.Second, load{workers: 4}, 4},
+		{5 * time.Second, load{workers: 4, pending: true}, 4},
+		{59 * time.Second, load{workers: 4}, 4},
+		{time.Second, load{workers: 4}, 0},
+		{scaleEvery, load{waiting: 2}, 2},
+	} {
+		now = now.Add(step.after)
+		if got := s.decide(now, step.load); got != step.want {
+			t.Fatalf("with %+v got %d workers, want %d", step.load, got, step.want)
+		}
+	}
+}
+
+func TestWorkerPeakExpiresDuringBriefIdleGap(t *testing.T) {
+	s := scaler{Scale: Scale{0, 4}, want: 4, canDrain: true}
+	now := time.Now()
+	for _, step := range []struct {
+		after      time.Duration
+		busy, want int
+	}{
+		{0, 3, 4},
+		{10 * time.Second, 1, 4},
+		{100 * time.Second, 1, 4},
+		{10 * time.Second, 0, 4}, // wait for a full minute of idleness
+		{15 * time.Second, 1, 1}, // three busy workers are outside the window
+	} {
+		now = now.Add(step.after)
+		if got := s.decide(now, load{workers: 4, busy: step.busy}); got != step.want {
+			t.Fatalf("with %d busy got %d workers, want %d", step.busy, got, step.want)
+		}
+	}
 }
 
 func TestScaleDownLimits(t *testing.T) {
@@ -99,7 +146,9 @@ func TestScaleDownLimits(t *testing.T) {
 		{1, 4, 1, false, 4}, // the adapter might kill the busy worker
 		{1, 4, 0, true, 1},  // fully idle
 		{3, 4, 1, true, 3},
-		{0, 3, 1, true, 2},
+		{0, 3, 1, true, 1},
+		{0, 4, 1, true, 1},
+		{0, 4, 3, true, 3},
 		{0, 1, 1, true, 1},
 		{0, 1, 0, true, 0},
 	} {
@@ -107,7 +156,7 @@ func TestScaleDownLimits(t *testing.T) {
 		l := load{workers: tc.workers, busy: tc.busy}
 		now := time.Now()
 		s.decide(now, l)
-		if got := s.decide(now.Add(scaleIdle), l); got != tc.want {
+		if got := s.decide(now.Add(scaleSpare), l); got != tc.want {
 			t.Errorf("%+v gave %d", tc, got)
 		}
 	}
@@ -143,28 +192,33 @@ func TestScaleWhileChecksRun(t *testing.T) {
 			}
 		}
 		delete(p.running, "x")
+		p.workers["b"].busy = 1
+		var refused int
 		start := time.Now()
 		go p.keep(ctx, Scale{1, 4}, func(want int) (adapter.WorkersAnswer, error) {
 			if want == 1 {
+				refused++
 				return adapter.WorkersAnswer{Have: 2, Why: "deploying"}, nil
 			}
-			return adapter.WorkersAnswer{Have: want, CanDrain: time.Since(start) >= scaleIdle}, nil
+			return adapter.WorkersAnswer{Have: want, CanDrain: time.Since(start) >= scaleSpare}, nil
 		})
-		time.Sleep(2 * scaleIdle)
+		time.Sleep(2 * scaleSpare)
 		if got := *p.status().Wanted; got != 4 {
-			t.Fatalf("asked for %d before five minutes with draining", got)
+			t.Fatalf("asked for %d before two minutes with draining", got)
 		}
 		time.Sleep(time.Minute)
 		if got := *p.status().Wanted; got != 2 {
-			t.Fatalf("asked for %d after five minutes with draining", got)
+			t.Fatalf("asked for %d after two minutes with draining", got)
 		}
 		p.mu.Lock()
+		p.workers["b"].busy = 0
 		delete(p.workers, "c")
 		delete(p.workers, "d")
 		p.mu.Unlock()
-		time.Sleep(scaleIdle + time.Minute)
-		if got := *p.status().Wanted; got != 2 {
-			t.Fatalf("kept asking for %d after a refused reduction", got)
+		time.Sleep(scaleSpare + time.Minute)
+		synctest.Wait()
+		if got := *p.status().Wanted; got != 2 || refused != 1 {
+			t.Fatalf("after %d refused reductions wants %d workers", refused, got)
 		}
 	})
 }
@@ -245,7 +299,7 @@ func TestWorkersFromBeforeStay(t *testing.T) {
 					seen: time.Now().Add(24 * time.Hour), running: map[string]int{}}
 				p.mu.Unlock()
 			}
-			time.Sleep(3 * time.Minute)
+			time.Sleep(scaleIdle - scaleEvery)
 			cancel()
 			<-done
 			if len(asked) == 0 || slices.Min(asked) != 2 || slices.Max(asked) != 2 {

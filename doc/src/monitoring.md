@@ -318,8 +318,8 @@ export TRIB_ADAPTER_LOCAL_WORKER='trib work -for http://localhost:7338 -take fas
 trib watch -land -workers :7338 -scale 1-4 -scale-with local
 ```
 
-trib adds some when a check has waited for 15 seconds, and goes back to the minimum after 5 idle minutes. With Railway it can also shrink a
-pool that is busy with little.
+trib adds workers after 15 seconds of waiting and returns to the minimum after one idle minute.
+With [draining](adapters/workers.md#with-railway), it can shrink to the last two minutes’ peak number of busy workers.
 
 [![Four workers with what each one runs, for how long, and a check that waits for a place](assets/demos/workers.png)](assets/demos/workers.png)
 
