@@ -90,8 +90,8 @@ It takes a GitHub App of your own:
    `TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET` and `TRIB_ADAPTER_GITHUB_SIGN_IN_KEY`. In the image, set `TRIB_PEOPLE` to `github`. Elsewhere,
    `trib-people-github` has to be on the `PATH`.
 
-Whoever opens the page once every 30 days stays signed in. trib asks GitHub every 5 minutes what they may do, and before each promotion.
-`TRIB_PASSWORD` is still needed, for programs. Changing it signs everybody out.
+Sessions expire after 30 days of inactivity. GitHub must confirm access every 5 minutes and before each promotion or mute.
+Programs need `TRIB_PASSWORD`. Changing it signs everybody out.
 
 For another way to sign in, [write an adapter](adapters/people.md).
 

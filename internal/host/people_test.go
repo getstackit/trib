@@ -33,6 +33,10 @@ var signIn = adapter.People{
 		if err != nil {
 			return adapter.PersonAnswer{}, err
 		}
+		if q.ID == "" && q.Name == "" {
+			public := true
+			return adapter.PersonAnswer{Can: adapter.CanNothing, Public: &public}, nil
+		}
 		can, err := exec.CommandContext(ctx, "git", "-C", strings.TrimSpace(string(at)), "config", "test."+q.Name).Output()
 		if err != nil {
 			can = []byte(adapter.CanNothing)

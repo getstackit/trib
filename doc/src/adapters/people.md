@@ -12,4 +12,5 @@
 - `challenge` and `verifier` are for [PKCE](https://datatracker.ietf.org/doc/html/rfc7636), with SHA-256. trib checks `state` itself.
 - trib also asks `sign-in` when it starts, so say there what setting is missing.
 - If the name belongs to an account with another `id` now, that person can do `nothing`.
+- With empty `id` and `name`, return `can: nothing` and the repository's current `public` setting. Only return true when anyone can read it.
 - Don't keep what someone's sign-in gives access to.

@@ -43,6 +43,7 @@ type SignedInAnswer struct {
 }
 
 // PersonRequest asks what somebody can do in the repository now. The adapter runs in a clone.
+// Empty ID and Name ask only whether the repository is public.
 type PersonRequest struct {
 	Version int    `json:"version"`
 	Ask     string `json:"ask"`    // "person"

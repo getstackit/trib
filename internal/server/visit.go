@@ -36,7 +36,7 @@ func (p *People) Let(w http.ResponseWriter, r *http.Request, next http.Handler) 
 // Sees says whether whoever sent a request can look at a project. If the tool doesn't say, they
 // can't.
 func (p *People) Sees(r *http.Request, project string) bool {
-	if p.isPublic(project) {
+	if p.isPublic(r.Context(), project) {
 		return true
 	}
 	s, ok := p.get(r, sessionCookie)

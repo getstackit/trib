@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/engine"
@@ -103,4 +105,57 @@ func TestStatusForGuests(t *testing.T) {
 	if string(statusFor(guest, good)) != string(good) || string(statusFor(r, bad)) != string(bad) {
 		t.Error("it changes what it needn't")
 	}
+}
+
+func TestGuestsNeedCurrentVisibility(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, p, b := signingIn(t)
+		p.projects.Public = func(string) bool { return true }
+		f.public = false
+		check := func(want int) {
+			t.Helper()
+			if w := b.do("GET", "/status.json"); w.Code != want {
+				t.Fatalf("got %d, want %d", w.Code, want)
+			}
+		}
+		check(401)
+		f.public = true
+		time.Sleep(publicFor)
+		check(200)
+		before := f.asked
+		time.Sleep(publicFor / 2)
+		check(200)
+		if f.asked != before {
+			t.Fatal("each guest asks the adapter")
+		}
+		ended := make(chan bool, 2)
+		for _, path := range []string{"/live", engine.OutputPath} {
+			go func() {
+				p.let(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil), peoplePassword, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					<-r.Context().Done()
+					ended <- true
+					if r.Context().Err() != context.DeadlineExceeded {
+						t.Error("stream did not expire")
+					}
+				}))
+			}()
+		}
+		synctest.Wait()
+		f.public = false
+		time.Sleep(publicFor / 2)
+		synctest.Wait()
+		if len(ended) != 2 {
+			t.Fatal("streams outlived visibility")
+		}
+		check(401)
+		f.public = true
+		time.Sleep(publicFor)
+		check(200)
+		f.down = true
+		time.Sleep(publicFor)
+		check(401)
+		f.down = false
+		time.Sleep(askAgain)
+		check(200)
+	})
 }

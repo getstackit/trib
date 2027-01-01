@@ -30,6 +30,7 @@ here and a test too.
 | Read or change anything on the page without its password | `TestPageNeedsThePassword` |
 | Look at a page that isn't `-public` by signing in because its repository is public, or go on looking after losing access | `TestSigningInThatDoesNotWork`, `TestLosingAccess` |
 | Change anything on a page that is `-public`, pass for a program there, or learn why something is wrong | `TestGuestsOnlyLook` |
+| Keep reading a public page after its repository stops being public or its visibility check expires without an answer | `TestGuestsNeedCurrentVisibility` |
 | See a project that isn't public on a page that has one that is, or its name | `TestGuestsSeeOnlyPublicProjects` |
 | Learn from the page why something is wrong | `TestPageSaysItsVersionWithoutAPassword` |
 | Learn which projects a `trib host` has, or how they are | `TestStrangersDontLearnAboutProjects` |

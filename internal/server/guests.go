@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"net/http"
@@ -22,13 +23,15 @@ const (
 )
 
 // isPublic says whether anyone can look at a project or, without a name, at any of them.
-func (p *people) isPublic(project string) bool {
+func (p *people) isPublic(ctx context.Context, project string) bool {
 	if p.projects.Public == nil {
 		return false
 	}
 	for _, name := range p.projects.Names() {
 		if (project == "" || project == name) && p.projects.Public(name) {
-			return true
+			if can, err := p.access(ctx, name, person{}, false); err == nil && can == mayVisit {
+				return true
+			}
 		}
 	}
 	return false
@@ -78,6 +81,28 @@ func (p *people) letGuest(w http.ResponseWriter, r *http.Request, path string, n
 			http.Error(w, "too many people are looking", http.StatusServiceUnavailable)
 			return
 		}
+	}
+	if path == "/live" || path == engine.OutputPath {
+		// EventSource reconnects with a new access check when the current answer expires.
+		project := visitorOf(r).project
+		p.mu.Lock()
+		a := p.known[inProject{project: project}]
+		p.mu.Unlock()
+		if a == nil {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		a.mu.Lock()
+		left := publicFor - p.now().Sub(a.at)
+		allowed := a.can == mayVisit && left > 0
+		a.mu.Unlock()
+		if !allowed {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		ctx, stop := context.WithTimeout(r.Context(), left)
+		defer stop()
+		r = r.WithContext(ctx)
 	}
 	next.ServeHTTP(&guestWriter{ResponseWriter: w}, r)
 }

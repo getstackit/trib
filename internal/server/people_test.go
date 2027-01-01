@@ -41,7 +41,7 @@ func (f *tool) ask(_ context.Context, _ string, question any, answer adapter.Ans
 		*answer.(*adapter.SignedInAnswer) = adapter.SignedInAnswer{ID: "7", Name: "ann"}
 	case adapter.PersonRequest:
 		f.asked++
-		if q.ID != "7" || q.Name != "ann" || q.Remote != "origin" {
+		if (q.ID != "" || q.Name != "") && (q.ID != "7" || q.Name != "ann") || q.Remote != "origin" {
 			f.t.Errorf("asked about %+v", q)
 		}
 		if f.down {
@@ -292,13 +292,13 @@ func TestLosingAccess(t *testing.T) {
 	f.down = true
 	want("the tool is down", 200, 503)
 	now = now.Add(accessFor + time.Second)
-	want("the tool is down for longer", 200, 503)
+	want("the tool is down for longer", 401, 503)
 	before = f.asked
 	get("GET")
 	if f.asked != before {
 		t.Error("each request asks a tool that doesn't answer")
 	}
-	now = now.Add(lookFor)
+	now = now.Add(time.Hour)
 	want("the tool is down for hours", 401, 503)
 
 	f.down, f.can = false, adapter.CanNothing

@@ -67,8 +67,13 @@ func TestWhoAndWhatTheyCanDo(t *testing.T) {
 	mux.Handle("GET /repos/o/open/installation", only("app", `{"id": 1}`))
 	mux.Handle("GET /repos/o/closed/installation", only("app", `{"id": 1}`))
 	mux.Handle("POST /app/installations/1/access_tokens", only("app", `{"token": "ghs_x"}`))
-	mux.Handle("GET /repos/o/open", only("ghs_x", `{"private": false}`))
+	mux.Handle("GET /repos/o/open", only("ghs_x", `{"private": false,"visibility":"public"}`))
 	mux.Handle("GET /repos/o/closed", only("ghs_x", `{"private": true}`))
+	for _, repo := range []string{"internal", "unknown"} {
+		mux.Handle("GET /repos/o/"+repo+"/installation", only("app", `{"id":1}`))
+	}
+	mux.Handle("GET /repos/o/internal", only("ghs_x", `{"private":false,"visibility":"internal"}`))
+	mux.Handle("GET /repos/o/unknown", only("ghs_x", `{"private":false}`))
 	for name, is := range map[string]string{"ann": `"write", "user": {"id": 7}`, "root": `"admin", "user": {"id": 8}`, "guest": `"read", "user": {"id": 9}`, "gone": `"none", "user": {"id": 10}`} {
 		mux.Handle("GET /repos/o/open/collaborators/"+name+"/permission", only("ghs_x", `{"permission": `+is+`}`))
 		mux.Handle("GET /repos/o/closed/collaborators/"+name+"/permission", only("ghs_x", `{"permission": `+is+`}`))
@@ -92,6 +97,7 @@ func TestWhoAndWhatTheyCanDo(t *testing.T) {
 	}
 
 	for _, tt := range []struct{ repo, id, name, can string }{
+		{"open", "", "", adapter.CanNothing}, {"closed", "", "", adapter.CanNothing}, {"internal", "", "", adapter.CanNothing}, {"unknown", "", "", adapter.CanNothing},
 		{"open", "7", "ann", adapter.CanPush}, {"open", "8", "root", adapter.CanPush}, {"open", "9", "guest", adapter.CanRead},
 		{"open", "10", "gone", adapter.CanNothing}, {"open", "11", "nobody", adapter.CanNothing},
 		{"open", "6", "ann", adapter.CanNothing}, // someone else has the name now
