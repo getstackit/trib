@@ -11,7 +11,10 @@ Checks run code from the repository. Only put projects whose contributors trust 
 Choose **Deploy** and keep the generated variables. The template starts both services from the published
 TRIB 0.4.0 images. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
 **Worker** connects over Railway's private network and picks up each repository you add.
-Leave Host at one replica. Each Worker replica runs up to two checks at a time.
+Leave Host at one replica. Check the resource limits on each service, especially on older deployments.
+Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker replica runs up to two checks
+at a time. Use the peak memory in `trib status` to size Worker for both checks together with room for Git and TRIB.
+For a smaller worker, change `-most 2` to `-most 1` in its start command.
 
 ## Check a GitHub repository
 
@@ -79,7 +82,6 @@ The following setup enables landing.
 
 Turn off automatic deploys for all three, so that they only run what somebody promoted.
 
-Two CPUs and 2 GB are enough for a worker that runs two checks at a time, if each stays below 1 GB. `trib status` shows how much each used.
 Railway stops a container that goes over its limit.
 
 ## Give each environment a token of its own
