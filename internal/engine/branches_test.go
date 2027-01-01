@@ -153,6 +153,50 @@ func TestExtentUsesNearestInheritedEvidence(t *testing.T) {
 	}
 }
 
+func TestNearestBranchCandidates(t *testing.T) {
+	u := &unlanded{
+		tips:    map[string]string{"top": "3", "alias": "3", "a": "1", "b": "1", "z": "2", hotfixBranch("prod"): "1"},
+		parents: map[string][]string{"3": {"1"}, "2": {"1"}, "1": nil},
+		commits: map[string]workCommit{"2": {empty: true, starts: "z"}},
+		of:      map[string]string{"b": "top"},
+		asks:    map[string]RequestID{"2": "announcement"},
+	}
+	u.indexBranches()
+	check := func(submitted bool, want string) {
+		t.Helper()
+		if got := u.nearest("top", submitted); got != want {
+			t.Fatalf("submitted=%t: got %q, want %q", submitted, got, want)
+		}
+	}
+	check(false, "b")
+	check(true, "z")
+	u.asks["1"] = "work"
+	check(true, "b")
+	u.passed = map[string]bool{"b": true}
+	check(true, "a")
+	check(false, "b")
+}
+
+func BenchmarkBranchDependencies(b *testing.B) {
+	for _, n := range []int{12, 40, 200} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			u := &unlanded{tips: map[string]string{}}
+			for i := range n {
+				u.tips[fmt.Sprintf("branch-%d", i)] = fmt.Sprint(i)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				u.indexBranches()
+				for name := range u.tips {
+					if on, _ := u.on(name, nil); on != "" {
+						b.Fatal(on)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestManyBranchesAllShow(t *testing.T) {
 	a, _ := twoMachines(t)
 	a.work("base", "file", "")

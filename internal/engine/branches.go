@@ -370,7 +370,8 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 // on returns the unlanded branch that another builds on. What a project's own tool
 // says about a branch counts for more than its commits.
 func (u *unlanded) on(branch string, s *Stacks) (string, string) {
-	if on := u.nearest(branch, false); on != "" && u.of[on] == u.branchOf(branch) {
+	on := u.nearest(branch, false)
+	if on != "" && u.of[on] == u.branchOf(branch) {
 		return on, "git" // no tool knows about that
 	}
 	if s != nil {
@@ -381,37 +382,46 @@ func (u *unlanded) on(branch string, s *Stacks) (string, string) {
 			return on, s.From
 		}
 	}
-	if on := u.nearest(branch, false); on != "" {
+	if on != "" {
 		return on, "git"
 	}
 	return "", ""
 }
 
+// Index both the physical tips and the work underneath announcements once
+// per queue scan. Which requests can hold up a branch may still change.
+func (u *unlanded) indexBranches() {
+	u.byCommit = make(map[string][]string, len(u.tips))
+	names := slices.DeleteFunc(slices.Sorted(maps.Keys(u.tips)), isHotfixBranch)
+	for _, name := range names {
+		if done := u.finished(name); done != u.tips[name] {
+			u.byCommit[done] = append(u.byCommit[done], name)
+		}
+	}
+	for _, name := range names {
+		tip := u.tips[name]
+		u.byCommit[tip] = append(u.byCommit[tip], name)
+	}
+}
+
 // nearest finds the closest branch by ancestry, optionally only among submissions.
 func (u *unlanded) nearest(branch string, submitted bool) string {
-	names := map[string]string{} // of the other branches, by their newest commit
-	own := u.branchOf(branch)
-	others := slices.DeleteFunc(slices.Sorted(maps.Keys(u.tips)), func(name string) bool {
-		if submitted && u.passed[name] && u.of[name] == own {
-			return true
-		}
-		// A hotfix goes into the main branch by itself, or whatever has it takes its place.
-		return name == branch || isHotfixBranch(name) || u.tips[name] == u.tips[branch] || submitted && u.asks[u.tips[name]] == ""
-	})
-	for _, name := range others {
-		if done := u.finished(name); done != u.finished(branch) { // or neither builds on the other
-			names[done] = name
-		}
-	}
-	for _, name := range others {
-		names[u.tips[name]] = name // even if another has nothing of its own on top of it yet
-	}
+	own, done := u.branchOf(branch), u.finished(branch)
 	// The first branch on the way down is the nearest.
 	seen, next := map[string]bool{}, []string{u.tips[branch]}
 	for len(next) > 0 {
 		commit := next[0]
 		next = next[1:]
-		if name := names[commit]; name != "" {
+		// Real tips precede announcements. Among equal candidates the
+		// lexicographically last name wins, as in the old sorted scan.
+		for _, name := range slices.Backward(u.byCommit[commit]) {
+			tip := u.tips[name]
+			if tip == u.tips[branch] || (tip != commit && commit == done) {
+				continue
+			}
+			if submitted && (u.asks[tip] == "" || u.passed[name] && u.of[name] == own) {
+				continue
+			}
 			return name
 		}
 		for _, p := range u.parents[commit] {

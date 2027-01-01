@@ -292,7 +292,7 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, sources ..
 		} else {
 			c.miss = why
 		}
-		c.began = t.searches.beganAt(c.Asks())
+		c.began = t.searches.beganAt(c.Check)
 		checks = append(checks, c)
 	}
 	return checks, nil

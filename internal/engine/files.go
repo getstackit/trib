@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"os"
 	"path"
@@ -67,10 +68,11 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 		t.inputs.subsets = subsetCache{}
 		t.inputs.checkouts = map[string]string{}
 	}
-	id := fmt.Sprintf("%s %q %q", tree, c.Files, c.Always())
+	always := c.Always()
+	id := selectionKey(tree, c.Files, always)
 	in, ok := t.inputs.known[id]
 	if !ok {
-		subset, unmatched, err := t.repo.only(tree, c.Files, c.Always(), t.inputs.subsets, t.indexes)
+		subset, unmatched, err := t.repo.only(tree, c.Files, always, t.inputs.subsets, t.indexes)
 		if err != nil {
 			return input{}, err
 		}
@@ -285,4 +287,20 @@ func (cache subsetCache) writeSubset(git func(string, ...string) (string, error)
 // in a plan. A concurrent plan owns its own temporary files.
 func (t *Reader) inputBatch() *Reader {
 	return &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}, trees: map[string]string{}}
+}
+
+// Lengths keep pattern boundaries and the two lists distinct, including
+// when a path contains quotes or whitespace. This key stays in memory.
+func selectionKey(tree string, files, always []string) string {
+	var buf [512]byte
+	b := binary.AppendUvarint(buf[:0], uint64(len(tree)))
+	b = append(b, tree...)
+	for _, group := range [][]string{files, always} {
+		b = binary.AppendUvarint(b, uint64(len(group)))
+		for _, s := range group {
+			b = binary.AppendUvarint(b, uint64(len(s)))
+			b = append(b, s...)
+		}
+	}
+	return string(b)
 }

@@ -519,3 +519,17 @@ stages:
 		}
 	}
 }
+
+func TestSelectionKeySeparatesPatterns(t *testing.T) {
+	seen := map[string]bool{}
+	for _, lists := range [][2][]string{
+		{{"a", "b"}, nil}, {{"a"}, {"b"}}, {{"a b"}, nil}, {{"a\x00b"}, nil},
+		{{"b", "a"}, nil}, {{"a", "b", ""}, nil}, {{"a", "b"}, {""}},
+	} {
+		key := selectionKey("tree", lists[0], lists[1])
+		if seen[key] {
+			t.Fatalf("duplicate key for %q", lists)
+		}
+		seen[key] = true
+	}
+}
