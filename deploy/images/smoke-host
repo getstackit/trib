@@ -10,14 +10,15 @@ cleanup() {
 		docker logs "$name-host" >&2 || true
 		docker logs "$name-worker" >&2 || true
 	fi
-	docker exec "$name-host" chmod -R a+rwX /project.git >/dev/null 2>&1 || true
 	docker rm -f "$name-host" "$name-worker" >/dev/null 2>&1 || true
 	docker volume rm "$name" >/dev/null || true
 	docker network rm "$name" >/dev/null || true
 	rm -rf "$dir"
 }
 trap cleanup EXIT
-git init -q --bare -b main "$dir/project.git"
+# The runner pushes commits and the host pushes tags. Both need to write
+# to object directories created by the other, including after a restart.
+git init -q --bare --shared=group -b main "$dir/project.git"
 git clone -q "$dir/project.git" "$dir/work" 2>/dev/null
 cd "$dir/work"
 push() {
@@ -36,7 +37,7 @@ start() {
 		-v "$dir/project.git:/project.git" -v "$name:/data" -e TRIB_PASSWORD="$page" \
 		-e TRIB_WORKERS=:7338 -e TRIB_WORK_PASSWORD="$pool" "$host" host >/dev/null
 	url=http://$(docker port "$name-host" 8080/tcp)
-	dashboard "$url/health"
+	dashboard --retry-all-errors "$url/health"
 }
 start
 docker run -d --name "$name-worker" --network "$name" -e TRIB_WATCHER=http://host:7338 \
