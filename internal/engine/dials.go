@@ -570,7 +570,15 @@ func (t *Trib) Status(ctx context.Context, branch string) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.Queue == nil || s.Queue.Worker != nil && s.Queue.Worker.OnlyChecks || len(s.Commits) == 0 {
+	if s.Queue == nil || len(s.Commits) == 0 {
+		return s, nil
+	}
+	events, err := t.Events(branch)
+	if err != nil {
+		return nil, err
+	}
+	s.Depot = depotChecks(events)
+	if s.Queue.Worker != nil && s.Queue.Worker.OnlyChecks {
 		return s, nil
 	}
 	head := s.Commits[0].SHA
@@ -578,11 +586,6 @@ func (t *Trib) Status(ctx context.Context, branch string) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	events, err := t.Events(branch)
-	if err != nil {
-		return nil, err
-	}
-	s.Depot = depotChecks(events)
 	stages := beforePeople(config)
 	f := flowOf(events, stages)
 	if len(f.landed) == 0 {
