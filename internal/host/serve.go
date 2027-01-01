@@ -349,7 +349,7 @@ func (h *Host) fromForge(w http.ResponseWriter, r *http.Request) {
 func (h *Host) toWork(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	run := h.runner(name)
-	if run == nil || !h.worksFor(r, name) {
+	if run == nil || !h.worksFor(r, run.project) {
 		http.Error(w, "wrong password", http.StatusUnauthorized)
 		return
 	}

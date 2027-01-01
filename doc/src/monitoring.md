@@ -460,7 +460,7 @@ trib work -for http://watcher.internal:7338 -take fast=2,soak=1
 The image does this for `trib-start watch` and `trib-start serve` once `TRIB_PROJECTS` is set. Give both the same projects in the same
 order. What comes after `--` goes to each `trib watch`.
 
-- **Only put projects together whose people trust each other.** Their checks run on the same machines, which need the tools of all.
+- **Only share workers between projects whose people trust each other.** [Separate worker pools](railway.md#separate-worker-pools) otherwise.
 - **Start workers as root with `-check-user checks`,** as the image does. Each project's checks then run as a user of their own, such as
   `checks-one`, and can't read or change another project's files, caches or programs. Its home starts as a copy of that of `checks`, so put
   tools and warm caches there. They still share `/tmp`, the network and local ports. trib makes the users with `useradd`. Without that, make
