@@ -5,6 +5,10 @@
 # Runs as root, so that checks can run as someone who can't read the key.
 set -eu
 case "${1:-}" in
+depot)
+	shift
+	exec env -i PATH="$PATH" HOME="$HOME" TRIB_DEPOT_PASSWORD="${TRIB_DEPOT_PASSWORD:?set a private password for Depot}" \
+		trib depot -addr :7339 -dir /data/depot "$@" ;;
 watch) ;;
 serve|host|pages) : "${TRIB_PASSWORD:?set it to at least 20 random characters}" ;;
 work) : "${TRIB_WATCHER:?set it to where the watcher hears workers, such as http://watcher.railway.internal:7338}" ;;

@@ -127,3 +127,10 @@ Keep the old key or token until one landing has gone through every stage with th
 staging, can depend on who pushed.
 
 Then delete the old one on GitHub and on Railway, also among the environment's shared variables.
+
+## Run a Depot
+
+Run one [Depot](cli/services.md#trib-depot) with a directory of its own. Set `TRIB_DEPOT_PASSWORD`
+to at least 20 random characters, different from the watcher password. In the image use
+`tini -- trib-start depot` and mount a volume at `/data`. Leave at least 2 GiB above
+`-size-gib` for uploads. Keep port 7339 private and check availability at `/health`.
