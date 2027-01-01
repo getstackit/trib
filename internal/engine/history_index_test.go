@@ -101,3 +101,58 @@ func TestFirstParentStepsStopAtHistoryBoundary(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestSnapshotEvidenceNeedsSameTrustedHistory(t *testing.T) {
+	var h historyIndex
+	const a = "a\ntree\nparent\n2026-01-01T00:00:00Z\na@example.com\nfirst\nTrib-Evidence: test passed key=k run=1s\x00"
+	const b = "b\nnext\na\n2026-01-02T00:00:00Z\nb@example.com\nnext\nTrib-Evidence: test passed key=k run=2s\x00"
+	full := h.parse(b + a)
+	_, first := h.forSnapshot(full)
+	// The same head may lose a trusted commit. Another stage can also
+	// have a different newest pass for the same inputs.
+	onlyA, _ := h.forSnapshot(full[1:])
+	if onlyA["k"][0].commit != "a" {
+		t.Fatal(onlyA)
+	}
+	got, again := h.forSnapshot(h.parse(b + a))
+	if got["k"][0].commit != "b" || &first[0] != &again[0] {
+		t.Fatal("identical walk was not reused")
+	}
+	reordered, _ := h.forSnapshot(h.parse(a + b))
+	if reordered["k"][0].commit != "a" {
+		t.Fatal("ignored history order")
+	}
+	changed, _ := h.forSnapshot(h.parse(strings.Replace(b, "key=k", "key=new", 1) + a))
+	if changed["k"][0].commit != "a" || changed["new"][0].commit != "b" {
+		t.Fatal("ignored changed proof")
+	}
+	h.bytes = historyBytes
+	h.parse("new\nnext\nb\n2026-01-03T00:00:00Z\nx@example.com\nmessage\x00")
+	h.forSnapshot(full)
+	if h.recent[0] != nil || h.recent[1] != nil {
+		t.Fatal("retained evidence after record eviction")
+	}
+}
+
+func TestSnapshotTimingsArePrivate(t *testing.T) {
+	f := newFixture(t)
+	f.git("commit", "--allow-empty", "-qm", "passed", "-m", "Trib-Evidence: good passed key=k run=2s")
+	read := func() []Timing {
+		t.Helper()
+		s, err := f.snapshot("main", "main", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Stages[0].Timings
+	}
+	read()[0].Checks[0].Seconds = 99
+	if got := read()[0].Checks[0].Seconds; got != 2 {
+		t.Fatalf("another caller changed the timing to %v", got)
+	}
+	// The same Git history now belongs to a shared branch. Its direct
+	// pushes no longer count, even if they populated the cache locally.
+	shareFixture(t, f)
+	if timings := read(); len(timings) != 0 {
+		t.Fatalf("reused local evidence after adding a remote: %+v", timings)
+	}
+}
