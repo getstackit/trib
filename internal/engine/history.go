@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // History is what the charts behind the dials are drawn from. The landings are in the
@@ -191,18 +193,18 @@ func (r Repo) pastLandings(head string) ([]PastLanding, error) {
 	past := []PastLanding{}
 	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
 	for ; len(fields) >= 5; fields = fields[5:] {
-		var l Landing
-		if !l.read(fields[3]) || l.Request == "" {
+		l := protocol.ParseLanding(fields[3])
+		if !l.Timed || l.Request == "" {
 			continue
 		}
 		_, body, _ := strings.Cut(fields[4], "\n")
 		title, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
-		p := PastLanding{Commit: fields[0], Title: title, Author: fields[2], Makers: readMakers(said(fields[4], agentTrailer), said(fields[4], personTrailer)).or(fields[2]), Seconds: l.Waited, Run: l.Run}
-		if pulls := readLandedPulls(said(fields[4], pullTrailer)); l.asked || len(pulls) > 0 {
+		p := PastLanding{Commit: fields[0], Title: title, Author: fields[2], Makers: readMakers(said(fields[4], agentTrailer), said(fields[4], personTrailer)).or(fields[2]), Seconds: l.Waited.Seconds(), Run: l.Run}
+		if pulls := readLandedPulls(said(fields[4], pullTrailer)); l.Pulls != nil || len(pulls) > 0 {
 			p.Review = reviewOf(pulls)
 		}
 		p.Time, _ = time.Parse(time.RFC3339, fields[1])
-		if in := readPhases(fields[3], l.Waited); in != nil {
+		if in := l.Phases; in != nil {
 			p.Phases = &PastPhases{Approval: in.Approval.Seconds(), Queue: (in.Queue - in.Retries).Seconds(), Again: in.Retries.Seconds(), Checks: (in.Verification + in.Merge).Seconds()}
 		}
 		for _, e := range parseTrailers(fields[4]) {

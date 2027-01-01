@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -13,9 +12,7 @@ import (
 	"github.com/getstackit/trib/internal/protocol"
 )
 
-// landedTrailer is in the merge that landed some work. It says which request that
-// was and how long it waited.
-const landedTrailer = "Trib-Landed"
+const landedTrailer = protocol.LandedTrailer
 
 const (
 	ErrReturned RejectionError = "the work was handed back"
@@ -103,8 +100,7 @@ type Landing struct {
 	Trib    string `json:"trib,omitempty"`    // build commit of the watcher that landed it
 	Checked *int   `json:"checked,omitempty"` // checks it ran for the batch, including zero
 
-	asked bool // trib knew which pull requests there were
-	pull  bool // it had one
+	pull bool // it had a pull request
 }
 
 // Queue is the work on its way to a branch.
@@ -259,7 +255,7 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 		if len(f) != 4 {
 			return nil, fmt.Errorf("unexpected output from git log: %q", entry)
 		}
-		l := Landing{Commit: f[0], Together: 1}
+		l := Landing{Commit: f[0]}
 		l.Time, _ = time.Parse(time.RFC3339, f[1])
 		l.Title, _, _ = strings.Cut(f[3], "\n")
 		l.read(f[2])
@@ -272,35 +268,13 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 }
 
 // read takes in what a landed trailer says.
-func (l *Landing) read(trailer string) (timed bool) {
-	fields := strings.Fields(trailer)
-	if build, count := protocol.LandingChecks(fields); isID(build) {
-		l.Trib, l.Checked = build, &count
+func (l *Landing) read(trailer string) {
+	record := protocol.ParseLanding(trailer)
+	l.Branch, l.Request, l.Waited = record.Branch, git.CommitID(record.Request), record.Waited.Seconds()
+	l.Together, l.Run, l.ID = record.Together, record.Run, record.ID
+	if p := record.Proof; p != nil && isID(p.Build) {
+		l.Trib, l.Checked = p.Build, &p.Checked
 	}
-	for i, field := range fields {
-		name, value, _ := strings.Cut(field, "=")
-		switch {
-		case i == 0:
-			l.Branch = field
-		case name == "request":
-			l.Request = git.CommitID(value)
-		case name == "waited":
-			waited, err := time.ParseDuration(value)
-			timed = err == nil && waited >= 0
-			l.Waited = waited.Seconds()
-		case name == "run":
-			l.Run = value
-		case name == "landing":
-			l.ID = value
-		case name == "pulls":
-			l.asked = true
-		case name == "together":
-			if n, err := strconv.Atoi(value); err == nil {
-				l.Together = n
-			}
-		}
-	}
-	return timed
 }
 
 // LandingTimes reads recorded handover-to-land durations in seconds. A previous
@@ -327,9 +301,9 @@ func (t *Trib) LandingTimes(commits []Commit, previous string) (times []LandingT
 		return nil, false, err
 	}
 	for entry := range strings.SplitSeq(out, "\x00") {
-		var l Landing
-		if l.read(entry) && l.Request != "" {
-			times = append(times, LandingTiming{Seconds: l.Waited, Phases: readPhases(entry, l.Waited)})
+		l := protocol.ParseLanding(entry)
+		if l.Timed && l.Request != "" {
+			times = append(times, LandingTiming{Seconds: l.Waited.Seconds(), Phases: l.Phases})
 		}
 	}
 	return times, rebuild, nil

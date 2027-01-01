@@ -1,13 +1,12 @@
 package engine
 
 import (
-	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 // LandingTiming is one timed handover. Older watchers recorded only the total.
@@ -17,25 +16,12 @@ type LandingTiming struct {
 }
 
 // LandingPhases partitions elapsed wall time through creation of the merge.
-type LandingPhases struct {
-	Approval, Queue, Verification, Merge time.Duration
-	// Retries is the part of Queue in which checks of this work ran and failed, by itself or
-	// among other work. Older watchers left it out.
-	Retries time.Duration
-}
+type LandingPhases = protocol.LandingPhases
 
 type landingClock struct {
 	start        time.Time // beginning of the final batch attempt
 	verification time.Duration
 	checked      int // the checks that this watcher ran for it
-}
-
-// landedBy is what a landing's trailer says about that.
-func landedBy(version string, checked int) string {
-	if !isID(version) {
-		return "" // it was built from who knows what
-	}
-	return fmt.Sprintf(" trib=%s checked=%d", version, checked)
 }
 
 // ranChecks counts the checks of a landing that this watcher has an answer to of its own.
@@ -73,16 +59,19 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 	for _, p := range pulls {
 		trailers = append(trailers, p.trailer())
 	}
-	// Without this nobody could tell work without a pull request from work of an older trib, or
-	// of a project where trib doesn't know. What trib does by itself has none to begin with.
-	asked := ""
-	if l.report.Pulls != nil && q.ordinary() {
-		asked = fmt.Sprintf(" pulls=%d", len(pulls))
-	}
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
-	fields := fmt.Sprintf(" approval=%s queue=%s verification=%s merge=%s retries=%s run=%s landing=%s%s%s", p.Approval, p.Queue, p.Verification, p.Merge, p.Retries, run, q.id(), asked, landedBy(l.version, clock.checked))
-	return l.repo.makeLanding(tree, head, q, together, trailers, waited, fields)
+	landed := protocol.Landing{Waited: waited, Together: together, Phases: &p, Run: string(run), ID: string(q.id())}
+	// Without this nobody could tell work without a pull request from work of an older trib, or
+	// of a project where trib doesn't know. What trib does by itself has none to begin with.
+	if l.report.Pulls != nil && q.ordinary() {
+		n := len(pulls)
+		landed.Pulls = &n
+	}
+	if isID(l.version) {
+		landed.Proof = &protocol.LandingProof{Build: l.version, Checked: clock.checked}
+	}
+	return l.repo.makeLanding(tree, head, q, trailers, landed)
 }
 
 // failedFor adds the time that a run took which failed to what its work has lost that way.
@@ -100,40 +89,4 @@ func (l *lander) failedFor(a *attempt, began time.Time) {
 		retried[q.id()] += took
 	}
 	l.report.Retried = retried
-}
-
-// Ignore incomplete or inconsistent phase data without losing the overall wait.
-func readPhases(entry string, seconds float64) *LandingPhases {
-	var p LandingPhases
-	fields := map[string]*time.Duration{"approval": &p.Approval, "queue": &p.Queue, "verification": &p.Verification, "merge": &p.Merge}
-	var sum time.Duration
-	retries := false
-	for field := range strings.FieldsSeq(entry) {
-		key, value, _ := strings.Cut(field, "=")
-		if key == "retries" {
-			d, err := time.ParseDuration(value)
-			if err != nil || d < 0 || retries {
-				return nil
-			}
-			p.Retries, retries = d, true
-		}
-		if dest, ok := fields[key]; ok {
-			d, err := time.ParseDuration(value)
-			if err != nil || d < 0 || dest == nil || sum+d < sum {
-				return nil
-			}
-			*dest = d
-			fields[key] = nil
-			sum += d
-		}
-	}
-	for _, dest := range fields {
-		if dest != nil {
-			return nil
-		}
-	}
-	if sum.Seconds() != seconds || p.Retries > p.Queue {
-		return nil
-	}
-	return &p
 }
