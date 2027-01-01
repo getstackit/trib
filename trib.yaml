@@ -73,7 +73,7 @@ checks:
     mise: test:adapters
     tests: junit-adapters.xml
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/config, internal/git, internal/protocol, internal/setup, skills]
+    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/adapterexec, internal/depot, internal/config, internal/git, internal/protocol, internal/setup, skills]
   # Compares the documents with the code: events, examples, commands, settings, variables and links.
   # A check of its own keeps a change to a document from running all other tests.
   events-doc:
