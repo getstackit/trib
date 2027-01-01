@@ -21,7 +21,7 @@ RUN echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLs
 # This trib holds the key, so it comes from the deployed commit, not from main.
 WORKDIR /src
 COPY . .
-RUN go build -o /usr/local/bin/ ./apps/trib ./adapters/trib-forge-github ./adapters/trib-exec-github ./adapters/trib-connect-github ./adapters/trib-people-github ./adapters/trib-stacks-stackit ./adapters/trib-deploy-railway ./adapters/trib-deploy-github-release ./adapters/trib-secrets-github ./adapters/internal/trib-hook-release-notes ./adapters/internal/trib-hook-proven-landing ./adapters/trib-workers-railway && install -m 755 deploy/start /usr/local/bin/trib-start
+RUN go build -o /usr/local/bin/ ./apps/trib ./adapters/trib-pack-go ./adapters/trib-pack-node ./adapters/trib-forge-github ./adapters/trib-exec-github ./adapters/trib-connect-github ./adapters/trib-people-github ./adapters/trib-stacks-stackit ./adapters/trib-deploy-railway ./adapters/trib-deploy-github-release ./adapters/trib-secrets-github ./adapters/internal/trib-hook-release-notes ./adapters/internal/trib-hook-proven-landing ./adapters/trib-workers-railway && install -m 755 deploy/start /usr/local/bin/trib-start
 
 # Checks run as this user. It has no way back to root, and git lets it read the
 # repository even though root owns it.

@@ -43,6 +43,7 @@ nav:
       - Promotions and releases: cli/releases.md
   - Adapters:
       - Overview: adapters.md
+      - Packs: adapters/pack.md
       - Graph: adapters/graph.md
       - Stacks: adapters/stacks.md
       - Forge: adapters/forge.md
@@ -120,6 +121,7 @@ plugins:
           - cli/releases.md: promote, releases and hotfix
         Adapters:
           - adapters.md: Install, write and check an adapter
+          - adapters/pack.md: Plan reusable tool caches for worker checks
           - adapters/graph.md: File dependencies for impact previews and the Go driver
           - adapters/stacks.md: Stackit and GitHub stack order, restacking and whole-stack landing
           - adapters/forge.md: Pull requests, approvals, webhooks and GitHub status checks

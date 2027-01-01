@@ -4,6 +4,7 @@ Choose a setup guide to use an existing adapter. To write your own in any langua
 
 | Adapter contract | trib asks | Without an adapter | Setup guides |
 |---|---|---|---|
+| [Pack](doc/src/adapters/pack.md) | Which tool caches can a check share? | Runs with the tool’s defaults | Go, Node.js |
 | <a id="graph"></a>[Graph](doc/src/adapters/graph.md) | Which files does each check depend on? | Previews omit graph advice | [Go][go] |
 | <a id="stacks"></a><a id="restacking"></a><a id="landing-a-whole-stack"></a>[Stacks](doc/src/adapters/stacks.md) | What does each branch build on? | Uses commits or pull requests | [Stackit and GitHub][stacks] |
 | <a id="forge"></a><a id="news-from-the-forge"></a><a id="showing-progress-on-the-forge"></a><a id="what-is-in-the-way"></a><a id="with-github"></a>[Forge](doc/src/adapters/forge.md) | Which pull requests are open and who approved them? | Anyone who can push can land | [GitHub][forge] |
