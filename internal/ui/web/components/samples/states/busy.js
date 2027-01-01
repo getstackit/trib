@@ -12,6 +12,8 @@ export default {
       {check: "web", pack: "node", result: "fallback", reason: "unavailable", lookup_ms: 500, build_ms: 12210},
       {check: "test-2", pack: "go", result: "hit", waited: true, lookup_ms: 12000, build_ms: 16000, bytes: 12000000},
       {check: "test-3", pack: "go", result: "miss", reason: "cold", lookup_ms: 23, build_ms: 16000, upload_ms: 181},
+      {check: "compile", pack: "go", result: "hit", previous: true, incremental: true, lookup_ms: 173, bytes: 137369, reused_bytes: 25666979, sent_bytes: 151094, upload_ms: 91},
+      {check: "bundle", pack: "node", result: "miss", incremental: true, reason: "cold", lookup_ms: 18, sent_bytes: 12546202, upload_ms: 140},
     ].map(({ check, ...build }, i) => ({ check, stage: "fast", time: minutes(2 + i), builds: [build] }));
   }),
   fewSessions, manySessions,

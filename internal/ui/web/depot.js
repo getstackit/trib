@@ -16,7 +16,9 @@ export function summarize(builds) {
   return { hits: hits.length, rate: percent(hits.length / builds.length), fallback,
     together: hits.filter(b => b.waited).length,
     avoided: timed.length ? timed.reduce((sum, b) => sum + b.build_ms, 0) : null,
-    bytes: hits.reduce((sum, b) => sum + (b.bytes ?? 0), 0) };
+    bytes: hits.reduce((sum, b) => sum + (b.bytes ?? 0) + (b.reused_bytes ?? 0), 0),
+    reused: hits.reduce((sum, b) => sum + (b.reused_bytes ?? 0), 0),
+    sent: builds.reduce((sum, b) => sum + (b.sent_bytes ?? 0), 0) };
 }
 
 export function detail(b) {
@@ -48,10 +50,17 @@ function trend(checks) {
   return small({ name: "Depot hit rate by check", says: "Share restored per check, oldest first", dots, lines: [dots] });
 }
 
+export function transfers(b) {
+  // Older workers report one size for both directions.
+  if (!b.sent_bytes && !b.reused_bytes) return b.bytes ? size(b.bytes) : "";
+  return [b.bytes && `${size(b.bytes)} downloaded`, b.reused_bytes && `${size(b.reused_bytes)} reused on worker`,
+    b.sent_bytes && `${size(b.sent_bytes)} uploaded`].filter(Boolean).join(" · ");
+}
+
 function buildRow(c, b) {
-  const timings = hit(b) ? "" : [`lookup ${ms(b.lookup_ms)}`, b.build_ms && `build ${ms(b.build_ms)}`, b.upload_ms && `upload ${ms(b.upload_ms)}`].filter(Boolean).join(" · ");
+  const timings = [!hit(b) && `lookup ${ms(b.lookup_ms)}`, !hit(b) && b.build_ms && `build ${ms(b.build_ms)}`, b.upload_ms && `upload ${ms(b.upload_ms)}`].filter(Boolean).join(" · ");
   return line("li", { sign: dot("closed"), title: c.check, time: day(c.time), loud: true,
-    by: [cache(b) ? null : pack(b), c.stage, detail(b), timings, b.bytes && size(b.bytes)].filter(Boolean).join(" · ") });
+    by: [cache(b) ? null : pack(b), c.stage, detail(b), timings, transfers(b)].filter(Boolean).join(" · ") });
 }
 
 export function view(checks) {
@@ -62,7 +71,8 @@ export function view(checks) {
     el("p", "detail", `${plural(checks.length, "recent check")} in this project · ${day(checks.at(-1).time)} to ${day(checks[0].time)}`),
     el("ul", "measures",
       measure("Hit rate", s.rate, `${s.hits} of ${builds.length}`, trend(checks)),
-      measure("Restored", size(s.bytes)),
+      measure("Restored", size(s.bytes), s.reused ? `${size(s.reused)} from worker storage` : ""),
+      s.sent ? measure("Snapshots uploaded", size(s.sent)) : null,
       measure("Reused after waiting", s.together.toString()),
       measure("Local fallbacks", s.fallback.toString()),
       s.avoided == null ? null : measure("Build time avoided", ms(s.avoided), "estimated")),
