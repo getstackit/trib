@@ -80,3 +80,33 @@ func TestParseEventBatches(t *testing.T) {
 		t.Fatalf("partial replay: %v, %v", partial, err)
 	}
 }
+
+func TestParseEventBatchSizeHints(t *testing.T) {
+	for _, data := range [][]string{
+		{`[{"n":1}]`, `[{"kind":"unknown","n":2},{ "n":3 }]`, `[{"n":4}]`},
+		{`[{"n":1,"extra":{"n":9}}]`, `null`, `[{"n":2,"kind":"unknown"},{"n":3}]`, `[{"n":4}]`},
+	} {
+		got, err := parseEvents(data)
+		want := []Event{{N: 1}, {N: 2, Kind: "unknown"}, {N: 3}, {N: 4}}
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("parseEvents(%q) = %v, %v", data, got, err)
+		}
+	}
+}
+
+func TestShortenWithFewVisibleEvents(t *testing.T) {
+	log := newEventLog(Repo{}, "main")
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	log.events = []Event{{N: 1, Kind: WorkLanded}}
+	batch := []Event{
+		{N: 2, Kind: Noted},
+		{N: 3, Kind: CheckStarted, Changes: map[string][]edit{"q": {{To: "running"}}}},
+		{N: 4, Kind: Noted},
+	}
+	got := log.shorten(batch, state{"q": "running"})
+	want := []Event{{N: 1, Kind: WorkLanded}, {N: 3, Kind: CheckStarted}}
+	if len(got) != 3 || !reflect.DeepEqual(got[:2], want) || got[2].N != 5 || got[2].Kind != Noted {
+		t.Fatalf("short history: %v", got)
+	}
+}
