@@ -12,9 +12,9 @@ Choose **Deploy** and keep the generated variables. The template pins both servi
 TRIB release. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
 **Worker** connects over Railway's private network and picks up each repository you add.
 Leave Host at one replica. Check the resource limits on each service, especially on older deployments.
-Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker replica runs up to two checks
-at a time. Use the peak memory in `trib status` to size Worker for both checks together with room for Git and TRIB.
-For a smaller worker, change `-most 2` to `-most 1` in its start command.
+Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker replica runs one check
+at a time. On older deployments set the Worker start command to `tini -s -- trib-start work -most 1`.
+Raise `-most` only when the replica can fit concurrent builds with room for Git and TRIB.
 
 ## Check a GitHub repository
 

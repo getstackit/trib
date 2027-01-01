@@ -8,7 +8,7 @@ function listing() {
       name: "Worker",
       source: { image: "ghcr.io/getstackit/trib-worker:1.2.3" },
       deploy: {
-        startCommand: "tini -s -- trib-start work -most 2",
+        startCommand: "tini -s -- trib-start work -most 1",
         healthcheckPath: null,
         limitOverride: { containers: { cpu: 2, memoryBytes: 4_000_000_000 } },
       },
@@ -44,6 +44,7 @@ test("report both stale images and missing or oversized limits together", () => 
   const template = listing();
   const { a, b } = template.serializedConfig.services;
   a.source.image = "latest";
+  a.deploy.startCommand = "tini -s -- trib-start work -most 2";
   b.source.image = "previous";
   delete a.deploy.limitOverride;
   b.deploy.limitOverride.containers.cpu = 32;
@@ -51,6 +52,7 @@ test("report both stale images and missing or oversized limits together", () => 
     "Host image should be ghcr.io/getstackit/trib:1.2.3",
     "Host CPU limit (vCPU) should be 1",
     "Worker image should be ghcr.io/getstackit/trib-worker:1.2.3",
+    "Worker start command should be tini -s -- trib-start work -most 1",
     "Worker CPU limit (vCPU) should be 2",
     "Worker memory limit (bytes) should be 4000000000",
   ]);
