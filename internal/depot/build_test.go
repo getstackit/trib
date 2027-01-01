@@ -64,7 +64,7 @@ func TestCorruptBuildAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if err := pack(f, path, "key"); err != nil {
+	if err := packTimed(f, path, "key", 0); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(f.Name())
@@ -72,20 +72,20 @@ func TestCorruptBuildAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bad := range [][]byte{data[:len(data)-1], append([]byte{0}, data[1:]...)} {
-		if restore(bytes.NewReader(bad), path+"-new", "key") == nil {
+		if unpack(bytes.NewReader(bad), path+"-new", "key", &Activity{}) == nil {
 			t.Fatal("accepted corrupt build")
 		}
 	}
-	if restore(bytes.NewReader(data), path+"-new", "other") == nil {
+	if unpack(bytes.NewReader(data), path+"-new", "other", &Activity{}) == nil {
 		t.Fatal("accepted wrong key")
 	}
-	if err := restore(bytes.NewReader(data), path+"-new", "key"); err != nil {
+	if err := unpack(bytes.NewReader(data), path+"-new", "key", &Activity{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(path, path+"-link"); err != nil {
 		t.Fatal(err)
 	}
-	if pack(f, path+"-link", "key") == nil {
+	if packTimed(f, path+"-link", "key", 0) == nil {
 		t.Fatal("followed link")
 	}
 }

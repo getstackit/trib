@@ -403,6 +403,9 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				}
 			}
 			note(i, func(s *CheckStatus) {
+				if !res.joined {
+					s.Depot = res.Depot
+				}
 				s.State, s.Seconds, s.Memory = state, res.Run.Seconds(), res.Memory
 				s.Tests, s.Muted = testNames(c.tests.failed()), mutedList(res.Muted)
 				s.why = ""

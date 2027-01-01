@@ -41,6 +41,9 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 		e.Worker = now.lost.Worker
 	case CheckPassed, CheckFailed, CheckStopped:
 		e.Worker = was.lost.Worker
+		if e.Kind.ranCheck() {
+			e.Depot = now.Depot
+		}
 	}
 	return e, true
 }
@@ -48,7 +51,7 @@ func checkEvent(was, now CheckStatus) (e Event, ok bool) {
 // CheckStatus reconstructs the progress recorded by checkEvent. A retry
 // starts a new attempt, and a skip is a pass backed by earlier evidence.
 func (e *Event) CheckStatus() (CheckStatus, bool) {
-	c := CheckStatus{Name: e.Check, Seconds: e.Seconds, Memory: e.Memory}
+	c := CheckStatus{Name: e.Check, Seconds: e.Seconds, Memory: e.Memory, Depot: e.Depot}
 	switch e.Kind {
 	case CheckStarted:
 		started := e.Time

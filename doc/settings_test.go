@@ -56,15 +56,15 @@ func TestSettingsAreDocumented(t *testing.T) {
 // notInDocs has variables that nobody has to set.
 var notInDocs = []string{
 	"TRIB_COMMIT_TREE", "TRIB_ADAPTER_GITHUB_TOKEN_FILE", "TRIB_SECRETS_PROJECT", // between trib's own processes
-	"TRIB_DEPOT_TOKEN", // short-lived worker grant
-	"TRIB_VERSION",     // the images have it built in
-	"TRIB_WITH",        // the worker image sets it
+	"TRIB_DEPOT_REPORT", "TRIB_DEPOT_TOKEN", // short-lived worker grant
+	"TRIB_VERSION", // the images have it built in
+	"TRIB_WITH",    // the worker image sets it
 }
 
 // notInImages has variables that deploy/start needn't pass on.
 var notInImages = []string{
 	"TRIB_AGENT", "TRIB_SESSION", "TRIB_PERSON", "TRIB_LOCAL_JOBS", "TRIB_SHADOW", // where people and agents commit
-	"TRIB_DEPOT_TOKEN", "TRIB_BEGAN", "TRIB_SLOT", "TRIB_GIVES", "TRIB_COMMIT_TREE", // trib sets these itself
+	"TRIB_DEPOT_REPORT", "TRIB_DEPOT_TOKEN", "TRIB_BEGAN", "TRIB_SLOT", "TRIB_GIVES", "TRIB_COMMIT_TREE", // trib sets these itself
 	"TRIB_ADAPTER_LOGIN_",            // a prefix, see the others
 	"TRIB_ADAPTER_LOCAL_WORKER",      // for one machine without images
 	"TRIB_ADAPTER_GITHUB_TOKEN_FILE", // trib sets it for a project's watcher

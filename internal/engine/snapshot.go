@@ -16,6 +16,7 @@ import (
 // Snapshot is everything there is to show about a branch and its stages. The
 // terminal, the web page and agents all read the same one.
 type Snapshot struct {
+	Depot        []DepotCheck    `json:"depot,omitempty"`
 	ForgeAdapter string          `json:"forge_adapter"`
 	Repo         string          `json:"repo"`
 	Branch       string          `json:"branch"`

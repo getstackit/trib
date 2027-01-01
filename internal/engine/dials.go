@@ -582,6 +582,7 @@ func (t *Trib) Status(ctx context.Context, branch string) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.Depot = depotChecks(events)
 	stages := beforePeople(config)
 	f := flowOf(events, stages)
 	if len(f.landed) == 0 {
