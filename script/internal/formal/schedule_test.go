@@ -40,6 +40,8 @@ func TestUnsupportedInterruptions(t *testing.T) {
 			t.Errorf("%s: expected %q, got %v", model, reason, err)
 		}
 	}
+	refuse("Depot", "missing Depot worker", steps("Lookup"))
+	refuse("Depot", "unsupported Depot action", steps("Delete"))
 	repair := steps("Break Inspect Plan Crash")
 	repair[1].after = object{"local": object{"pc": "retry"}}
 	refuse("Quarantine", "interruption", repair)

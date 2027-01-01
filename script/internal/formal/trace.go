@@ -433,3 +433,28 @@ func (r runner) resize(dir string) error {
 	traces[0][len(traces[0])-1].Decision = "failed"
 	return r.match(dir, "ResizeTrace", traces, "resize refused")
 }
+
+func (r runner) depot(dir string) error {
+	var traces [][]struct {
+		Action, Reply  string
+		Worker, Object int
+	}
+	if err := observations(dir, "depot", &traces); err != nil {
+		return err
+	}
+	if len(traces) == 0 {
+		return errors.New("missing Depot observations")
+	}
+	if err := r.match(dir, "DepotTrace", traces, ""); err != nil {
+		return err
+	}
+	for _, rows := range traces {
+		for i, row := range rows {
+			if row.Reply == "duplicate" && row.Object != row.Worker {
+				rows[i].Object = row.Worker
+				return r.match(dir, "DepotTrace", traces, "late upload replaced the winner")
+			}
+		}
+	}
+	return errors.New("no competing uploads in Depot replay")
+}

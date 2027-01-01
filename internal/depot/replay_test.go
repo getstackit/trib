@@ -1,0 +1,241 @@
+package depot
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+var depotCases = flag.String("sim.depot", "", "Depot counterexamples from TLC")
+var depotTrace = flag.String("sim.depotTrace", "", "write Depot observations")
+
+type depotRow struct {
+	Action string
+	Worker int
+	Reply  string
+	Object int
+}
+
+type upload struct {
+	body   *io.PipeWriter
+	status chan int
+}
+
+// Drive the HTTP handler directly so the real build window can elapse on
+// synctest's clock. Hold uploads between the first byte and the final link.
+func replayDepot(t *testing.T, actions []string) []depotRow {
+	t.Helper()
+	var rows []depotRow
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		start := func() *service {
+			s := &service{dir: dir, secret: password, limit: 2, slots: make(chan struct{}, 4)}
+			if err := s.recoverStorage(); err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+		s := start()
+		key := strings.Repeat("a", 64)
+		grant := Grant(password, "demo", time.Now().Add(time.Hour))
+		scope, _, _ := strings.Cut(grant, ".")
+		file := filepath.Join(dir, scope+"-"+key)
+		call := func(server *service, method, k string, body io.Reader) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, "/v1/"+k, body)
+			r.Header.Set("Authorization", "Bearer "+grant)
+			rec := httptest.NewRecorder()
+			server.ServeHTTP(rec, r)
+			return rec
+		}
+		pending := map[int]upload{}
+		abort := func(w int) {
+			u, ok := pending[w]
+			if !ok {
+				return
+			}
+			u.body.CloseWithError(io.ErrUnexpectedEOF)
+			if code := <-u.status; code != http.StatusBadRequest {
+				t.Errorf("interrupted upload returned %d", code)
+			}
+			delete(pending, w)
+		}
+		defer func() {
+			for w := range pending {
+				abort(w)
+			}
+		}()
+		for _, step := range actions {
+			action := strings.TrimRight(step, "12")
+			w, _ := strconv.Atoi(step[len(action):])
+			row := depotRow{Action: action, Worker: w}
+			switch action {
+			case "Lookup":
+				r := call(s, "GET", key, nil)
+				switch r.Code {
+				case 200:
+					row.Reply = "hit"
+				case 404:
+					row.Reply = "build"
+					if r.Header().Get("Retry-After") == "1" {
+						row.Reply = "wait"
+					}
+				default:
+					t.Fatalf("lookup: %d", r.Code)
+				}
+			case "Stage":
+				reader, writer := io.Pipe()
+				u := upload{writer, make(chan int, 1)}
+				pending[w] = u
+				go func(server *service) {
+					defer reader.Close()
+					u.status <- call(server, "PUT", key, reader).Code
+				}(s)
+				if _, err := fmt.Fprint(writer, w); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				row.Reply = "staged"
+			case "Publish":
+				u, ok := pending[w]
+				if !ok {
+					t.Fatalf("no staged upload for %d", w)
+				}
+				if _, err := io.WriteString(u.body, "!"); err != nil {
+					t.Fatal(err)
+				}
+				u.body.Close()
+				delete(pending, w)
+				switch status := <-u.status; status {
+				case 201:
+					row.Reply = "stored"
+				case 204:
+					row.Reply = "duplicate"
+				default:
+					t.Fatalf("publish: %d", status)
+				}
+			case "Abandon":
+				abort(w)
+				row.Reply = "gone"
+			case "Expire":
+				time.Sleep(buildWindow)
+			case "Evict":
+				if r := call(s, "PUT", strings.Repeat("b", 64), strings.NewReader("xx")); r.Code != 201 {
+					t.Fatalf("eviction: %d", r.Code)
+				}
+			case "Restart":
+				for id := range pending {
+					abort(id)
+				}
+				// Leave a partial file as a killed process would.
+				tmp := filepath.Join(dir, ".upload-interrupted")
+				if err := os.WriteFile(tmp, []byte("x"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				s = start()
+				if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+					t.Fatal("orphan survived restart")
+				}
+			default:
+				t.Fatalf("unexpected step %q", step)
+			}
+			// Observe the published name without creating a new miss hint. A GET
+			// of any present file must serve that exact payload.
+			data, err := os.ReadFile(file)
+			if err == nil {
+				if string(data) != "1!" && string(data) != "2!" {
+					t.Fatalf("partial object %q after %s", data, step)
+				}
+				row.Object = int(data[0] - '0')
+				r := call(s, "GET", key, nil)
+				if r.Code != 200 || r.Body.String() != string(data) {
+					t.Fatalf("served %q, disk %q", r.Body, data)
+				}
+			} else if !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			rows = append(rows, row)
+		}
+	})
+	return rows
+}
+
+func TestDepotCounterexamples(t *testing.T) {
+	cases := []struct {
+		Fault   string
+		Actions []string
+	}{
+		{"partial", strings.Fields("Lookup1 Stage1")},
+		{"overwrite", strings.Fields("Lookup1 Stage1 Expire Lookup2 Stage2 Publish2 Publish1")},
+		{"lost", strings.Fields("Lookup1 Stage1 Publish1 Restart")},
+		{"timeout", strings.Fields("Lookup1 Lookup2 Abandon1 Expire Lookup2")},
+	}
+	if *depotCases != "" {
+		if err := json.Unmarshal([]byte(*depotCases), &cases); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range cases {
+		t.Run(c.Fault, func(t *testing.T) {
+			rows := replayDepot(t, c.Actions)
+			if len(rows) < 2 {
+				t.Fatal("missing steps")
+			}
+			before, last := rows[len(rows)-2], rows[len(rows)-1]
+			var ok bool
+			switch c.Fault {
+			case "partial":
+				ok = last.Action == "Stage" && last.Object == before.Object
+			case "overwrite":
+				ok = last.Reply == "duplicate" && before.Object != 0 && before.Object != last.Worker && last.Object == before.Object
+			case "lost":
+				ok = last.Action == "Restart" && before.Object != 0 && last.Object == before.Object
+			case "timeout":
+				ok = last.Reply == "build" && last.Action == "Lookup" && sawWait(rows, last.Worker)
+			}
+			if !ok {
+				t.Fatalf("unexpected %s replay: %+v", c.Fault, rows)
+			}
+		})
+	}
+}
+
+func sawWait(rows []depotRow, w int) bool {
+	for _, r := range rows {
+		if r.Worker == w && r.Reply == "wait" {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDepotTrace(t *testing.T) {
+	var traces [][]depotRow
+	for _, steps := range []string{
+		"Lookup1 Stage1 Lookup2 Publish1 Lookup2",
+		"Lookup1 Lookup2 Abandon1 Expire Lookup2 Stage2 Publish2",
+		"Lookup1 Stage1 Expire Lookup2 Stage2 Publish2 Publish1 Restart",
+		"Lookup1 Stage1 Expire Lookup2 Stage2 Publish1 Evict Publish2",
+		"Lookup2 Stage2 Restart Lookup1 Stage1 Publish1",
+	} {
+		traces = append(traces, replayDepot(t, strings.Fields(steps)))
+	}
+	if *depotTrace != "" {
+		data, err := json.Marshal(traces)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(*depotTrace, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

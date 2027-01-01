@@ -138,6 +138,9 @@ func mutations(model string) ([]mutation, error) {
 }
 
 func testPackage(model string) string {
+	if model == "Depot" {
+		return "./internal/depot"
+	}
 	if model == "Resize" {
 		return "./adapters/trib-deploy-railway"
 	}
@@ -305,7 +308,7 @@ func parse(models []string) options {
 		invalid("use --counterexamples alone or with one model")
 	}
 	if o.trace && (o.examples || o.model != "" && !slices.ContainsFunc(protocols, func(p protocol) bool { return p.model == o.model })) {
-		invalid("use --trace alone, with Deployment, Resize, Rollout, Quarantine or --seed")
+		invalid("use --trace alone, with Depot, Deployment, Resize, Rollout, Quarantine or --seed")
 	}
 	return o
 }
@@ -352,6 +355,7 @@ type protocol struct {
 }
 
 var protocols = []protocol{
+	{"Depot", "DepotTrace", "depotTrace", runner.depot},
 	{"Resize", "ResizeTrace", "resizeTrace", runner.resize},
 	{"Deployment", "SimulationDeploymentTrace", "deployTrace", runner.deployment},
 	{"Rollout", "RolloutTrace", "rolloutTrace", runner.rollout},

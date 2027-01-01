@@ -52,6 +52,12 @@ For Evidence, compare the selected pass with the check that actually ran. The fi
 or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
 whether that decision reaches other watchers.
 
+For Depot, run `script/formal --counterexamples Depot` to replay partial uploads, competing publishers,
+lost files and expired waits. Run `script/formal --trace Depot` to compare HTTP replies with the file
+visible after each action. The fixture pauses uploads after one byte, advances a virtual clock and
+simulates restart by interrupting uploads and leaving a partial file. It infers the wait from the retry
+header. A corrupted trace gives the late publisher the winning file and must fail.
+
 For Deployment, compare the confidence tag and archived passes from a second clone. In `deploying`, the environment
 tag must advance while checks wait for the deployment to finish. A change before confirmation
 must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
@@ -78,6 +84,10 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
   Validity depends on the latest observed log.
+- **Depot** has two workers sharing one HTTP key, at most 1/2/3 service restarts and 1/2/2 evictions.
+  It assumes atomic links, a persistent volume, space for the retry hint and no outside writes. It treats
+  a lookup as one observation and collapses repeated probes into one wait. Progress needs time to advance
+  and each worker to finish or abandon its build. Duplicate builds are allowed.
 - **Deployment** has 3/3/4 commits and 1/2/2 verifiers. A later repair cannot qualify a skipped commit for
   rollback. Progress needs deployments to end and staging to stay on the latest passing commit.
   Environment observations can age before publication.
