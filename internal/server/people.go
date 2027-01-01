@@ -30,10 +30,9 @@ const (
 	signedInFor  = 30 * 24 * time.Hour
 	renewAfter   = time.Hour
 	signInWithin = 10 * time.Minute
-	// accessFor is how long an answer about what somebody can do counts. If there is no new one,
-	// they can go on looking for lookFor, but not promote. trib then asks again after askAgain.
+	// Only fresh answers grant access. Share one visibility check among all guests.
 	accessFor = 5 * time.Minute
-	lookFor   = time.Hour
+	publicFor = time.Minute
 	askAgain  = 30 * time.Second
 	// signInsAtOnce is how many sign-ins the adapter works on at the same time. Anyone can
 	// start one.
@@ -149,8 +148,8 @@ func (p *people) may(ctx context.Context, project string, who person, now bool) 
 
 func (p *people) mayIn(ctx context.Context, project string, who person, now bool) (may, error) {
 	can, err := p.access(ctx, project, who, now)
-	if p.isPublic(project) {
-		can = max(can, mayVisit)
+	if can == mayNothing && p.isPublic(ctx, project) {
+		can = mayVisit
 		if !now { // then it is about looking, and the answer doesn't matter for that
 			err = nil
 		}
@@ -166,7 +165,7 @@ func (p *people) access(ctx context.Context, project string, who person, now boo
 	if a == nil {
 		for other, old := range p.known { // forget what is too old to count
 			if old.mu.TryLock() {
-				if p.now().Sub(old.at) > lookFor && p.now().Sub(old.tried) > lookFor {
+				if p.now().Sub(old.at) > accessFor && p.now().Sub(old.tried) > accessFor {
 					delete(p.known, other)
 				}
 				old.mu.Unlock()
@@ -178,22 +177,34 @@ func (p *people) access(ctx context.Context, project string, who person, now boo
 	p.mu.Unlock()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !now && p.now().Sub(a.at) < accessFor {
+	valid := accessFor
+	if who == (person{}) {
+		valid = publicFor
+	}
+	if !now && p.now().Sub(a.at) < valid {
 		return a.can, nil
 	}
 	if now || p.now().Sub(a.tried) >= askAgain {
 		var answer adapter.PersonAnswer
 		// Others may be waiting for this too, so it goes on if this one leaves.
 		err := p.ask(context.WithoutCancel(ctx), project, adapter.PersonRequest{Version: adapter.Version, Ask: "person", Remote: "origin", ID: who.ID, Name: who.Name}, &answer)
+		if err == nil && answer.Public == nil {
+			err = errors.New("missing repository visibility")
+		}
 		if err == nil {
-			a.can, a.at, a.tried, a.problem = mayDo(answer), p.now(), time.Time{}, nil
+			can := mayDo(answer)
+			if who == (person{}) {
+				can = mayNothing
+				if *answer.Public {
+					can = mayVisit
+				}
+			}
+			a.can, a.at, a.tried, a.problem = can, p.now(), time.Time{}, nil
 			return a.can, nil
 		}
+		a.at = time.Time{}
 		a.tried, a.problem = p.now(), err
 		log.Printf("can't ask %s what %s can do%s: %v", p.tool, who.Name, in(project), err)
-	}
-	if !now && p.now().Sub(a.at) < lookFor {
-		return min(a.can, mayLook), nil
 	}
 	return mayNothing, a.problem
 }
@@ -423,10 +434,10 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 			}
 			ctx, stop := context.WithDeadline(context.WithValue(r.Context(), visitorKey{}, visitor{s.Who.Name, can, project}), s.Ends)
 			defer stop()
-			go p.watch(ctx, stop, project, s.Who)
 			if can == mayVisit {
 				p.letGuest(w, r.WithContext(ctx), path, next)
 			} else {
+				go p.watch(ctx, stop, project, s.Who)
 				next.ServeHTTP(w, r.WithContext(ctx))
 			}
 			return
@@ -436,7 +447,7 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{project: project})))
 		return
 	}
-	if forGuests(r.Method, path) && p.isPublic(project) {
+	if forGuests(r.Method, path) && p.isPublic(r.Context(), project) {
 		p.letGuest(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{can: mayVisit, project: project})), path, next)
 		return
 	}
@@ -460,7 +471,7 @@ func (p *people) watch(ctx context.Context, stop func(), project string, who per
 			return
 		case <-time.After(accessFor):
 		}
-		if can, err := p.may(ctx, project, who, false); err != nil || can == mayNothing {
+		if can, err := p.may(ctx, project, who, false); err != nil || can < mayLook {
 			stop()
 			return
 		}

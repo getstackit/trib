@@ -7,5 +7,6 @@ repository can promote or mute a test, after they [sign in](monitoring.md#signin
 - `trib host -pages -people github -public "one two"`, or `TRIB_PUBLIC="one two"`. Everyone else has to sign in for the other projects, and
   doesn't see their names.
 
-**Nobody checks that the repository is public.** The page shows its code and what its checks print, so take a project out of this before you
-make its repository private.
+The page publishes source code and check output. Remove a project from the public list before making its repository private.
+TRIB checks visibility through the sign-in adapter and keeps the answer for one minute. When that answer expires,
+guests lose access unless the adapter confirms that the repository is still public.

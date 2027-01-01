@@ -146,14 +146,24 @@ func (a app) may(ctx context.Context, path, id, name string) (answer adapter.Per
 		return answer, err
 	}
 	as.Token = to.Token
-	var about struct{ Private *bool }
+	var about struct {
+		Private    *bool
+		Visibility string
+	}
 	if err := as.Get(ctx, path, &about); err != nil {
 		return answer, err
 	}
 	if about.Private == nil {
 		return answer, errors.New("GitHub didn't say whether the repository is private")
 	}
-	public := !*about.Private
+	public := !*about.Private && about.Visibility == "public"
+	if id == "" && name == "" {
+		return adapter.PersonAnswer{Can: adapter.CanNothing, Public: &public}, nil
+	}
+	// Without a definite private repository, read access alone grants nothing.
+	if !*about.Private && about.Visibility != "internal" && !public {
+		return answer, errors.New("GitHub didn't say who can see the repository")
+	}
 	answer = adapter.PersonAnswer{Can: adapter.CanNothing, Public: &public}
 	var has struct {
 		Permission string
