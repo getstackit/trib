@@ -40,6 +40,20 @@ func TestFailureCardOfResubmittedWork(t *testing.T) {
 	}
 }
 
+func TestFailureCardKeepsCheckoutError(t *testing.T) {
+	progress := strings.Repeat("Updating files:  50% (10/20)\rFiltering content:  70% (7/10)\n", 200)
+	const why = "fast can't be checked: checking out 12345678"
+	const failure = "fatal: archive.zip: smudge filter lfs failed"
+	for _, noise := range []string{progress, strings.Repeat("noise\n", 1000)} {
+		c := Break{Kind: "stuck", Why: why + "\n" + noise + failure, Output: progress + failure}.Card()
+		data, _ := json.Marshal(c)
+		if len(data) > cardLimit || !c.Truncated || !strings.HasPrefix(c.Why, why) || !strings.HasSuffix(c.Why, failure) ||
+			!strings.HasSuffix(c.Output, failure) || strings.Contains(c.Output+c.Why, "Filtering content") {
+			t.Fatalf("got %s", data)
+		}
+	}
+}
+
 func TestFailureCardFitsAfterEscaping(t *testing.T) {
 	b := Break{Kind: "broken", Stage: "fast", Commit: strings.Repeat("1", 40), Why: strings.Repeat("<📦>", 1000),
 		Checks: []BrokenCheck{{Name: "test", Tests: []string{"TestOne", "TestTwo"}}},

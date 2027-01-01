@@ -151,7 +151,7 @@ func (l *Local) gitCheckout(ctx context.Context, dir, commit string) (func(), er
 	// The repository's own hooks are for people's checkouts, not this one. If git is killed here,
 	// it leaves half a checkout behind, and then nobody can fetch from the repository any more.
 	add := exec.CommandContext(context.WithoutCancel(ctx), "git", "-c", "core.hooksPath=/dev/null",
-		"worktree", "add", "--detach", dir, commit)
+		"worktree", "add", "--quiet", "--detach", dir, commit)
 	add.Dir, add.Env = l.repo.Dir, cleanEnv()
 	l.trees.Lock()
 	if err := ctx.Err(); err != nil {
