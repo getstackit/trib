@@ -12,7 +12,7 @@ For a refactor that preserves those decisions, run the existing checks.
    Name the Go operations beside the actions in `formal/`. Split reads and writes wherever another actor can intervene.
 2. State what must always hold as an invariant. For progress, say which actors must keep running and which services
    must recover. Include an execution that reaches the outcome you want.
-3. Remove one protection with a named fault. Check that TLC finds the expected violation.
+3. Remove one protection with a named fault. Check that both TLX and TLC find the expected violation.
    If a check fails unexpectedly, compare the trace with Go before changing either the model or the guarantee.
 4. Extend a deterministic Go simulation or focused test to observe the same decision. Compare independent observations
    such as a request and its published result. In `formal/trace/`, reuse the model's actions and make sure a corrupted
@@ -31,7 +31,7 @@ and the [fix](https://github.com/getstackit/trib/commit/5762f069a).
 
 Run `script/formal Quarantine --examples` and look for the Go command after the violation. For example, `lease`
 inserts a push between preparing a restoration and publishing it. Check that the competing commit remains on main.
-The fixture gets the order of operations from TLC and the expected commits from its own Git history.
+The fixture gets the order of operations from the model checker and the expected commits from its own Git history.
 
 For the partial fetch in acd706604, run `script/formal --counterexamples Landing`. The watcher reads branches before
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
@@ -65,7 +65,7 @@ fast bounds and mutations in the inputs to `formal-conformance`.
 
 ## Choosing a model
 
-TLC explores the reachable states within the bounds below. A replay checks only the observed schedules.
+Each checker explores the reachable states within the bounds below. A replay checks only the observed schedules.
 Neither establishes correctness of the whole Go implementation.
 
 The bounds below follow fast, soak, nightly order. Progress assumes fair scheduling and eventual availability.
