@@ -73,9 +73,40 @@ func TestSnapshotSimpleMatchesFallback(t *testing.T) {
 	if _, ok := index.simpleMatches(paths); ok {
 		t.Error("accepted submodule")
 	}
+	for _, name := range []string{".gitignore/child", "src/.gitattributes/child"} {
+		index.all[2] = "100644 id 0\t" + name
+		if _, ok := index.simpleMatches([]string{"src"}); ok {
+			t.Errorf("accepted metadata directory %q", name)
+		}
+	}
 	index.all = index.all[:2]
 	t.Setenv("GIT_ICASE_PATHSPECS", "1")
 	if _, ok := index.simpleMatches(paths); ok {
 		t.Error("ignored pathspec override")
+	}
+}
+
+func TestSnapshotLiteralsShareGlobListing(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		r, tree := selectionTree(t, format)
+		selection := fileSelection{preview: true, matches: &pathMatches{}, cache: subsetCache{}, indexes: fileIndexes{}}
+		defer selection.indexes.close()
+		if _, why, err := r.only(tree, []string{"src/*/*"}, nil, selection); err != nil || why != "" {
+			t.Fatal(why, err)
+		}
+		for _, paths := range [][]string{{"src/a"}, {"src/a/tool", "other"}, {"src/b/link"}, {"src", "src/drop"}} {
+			before := gitRuns(r.Dir)
+			got, note, err := r.only(tree, paths, nil, selection)
+			if err != nil || note != "" || gitRuns(r.Dir) != before {
+				t.Fatalf("%s %q: expected an in-memory preview, got %s %q (%v)", format, paths, got, note, err)
+			}
+			want, why, err := r.selectFiles(tree, paths, nil, true, fileSelection{cache: subsetCache{}})
+			if err != nil || got != want || why != "" {
+				t.Fatalf("%s %q: preview %s, Git gave %s %q (%v)", format, paths, got, want, why, err)
+			}
+		}
+		if _, note, err := r.only(tree, []string{"src/a", "missing"}, nil, selection); err != nil || note != `nothing matches "missing"` {
+			t.Fatal(note, err)
+		}
 	}
 }
