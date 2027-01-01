@@ -182,7 +182,7 @@ func (p *Pool) report(id attemptID, event workerEvent) (done bool) {
 		if isCheck && res.Passed() && res.FirstRun == 0 && check.Since == p.since[check.Check] &&
 			canUseDepot(true, check.Keep, check.Forget, check.NoDepot, len(check.Secrets) != 0) {
 			for _, a := range res.Depot {
-				if a.Incremental && a.Pack != "" && (a.Result == "hit" || a.Result == "miss") {
+				if a.Incremental && !a.Local && a.Pack != "" && (a.Result == "hit" || a.Result == "miss") {
 					p.seeds[check.Check] = check.Commit
 					break
 				}

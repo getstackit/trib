@@ -9,9 +9,10 @@ commands with `go.mod` and `go.sum`. It leaves warm module caches, vendored proj
 The Node pack uses the compile cache for Node 22.8 or newer with `package.json` and a direct
 `node`, `npm`, `pnpm` or `yarn` command. Each command still runs.
 
-On a new commit, the Go and Node packs can start with the last successful snapshot for that check, even
-on another worker. The tool validates entries against the new source. A successful command publishes
-a separate snapshot for the new commit. A watcher restart can lose track of the previous snapshot.
+The Go and Node packs keep a private cache in each checkout across commits. The tool validates entries
+against the new source on every run. A warm checkout skips both transfers. A replacement worker can
+start with the last snapshot published for the check and publish a new one after success. A watcher
+restart can lose track of the previous snapshot.
 
 Set `packs` to restrict or extend the list. A check’s list replaces the project list.
 Use `depot: false` to run without Depot.

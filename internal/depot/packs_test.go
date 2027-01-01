@@ -132,3 +132,98 @@ exit "$RC"`, []string{program})
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestIncrementalCheckout(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir(".git", 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", t.TempDir())
+	address := "file://" + t.TempDir()
+	report, err := os.CreateTemp(t.TempDir(), "report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer report.Close()
+	for _, k := range []string{Token, PackToken, PreviousToken, Address, Password, Report} {
+		t.Setenv(k, "")
+	}
+	prog := filepath.Join(t.TempDir(), "trib-pack-example")
+	for i, run := range []struct {
+		version, want string
+		exit          int
+	}{
+		{"v1", "", 0},
+		{"v1", "0", 0},
+		{"v1", "1", 14},
+		{"v1", "", 0}, // Discard even a partially updated directory after failure.
+		{"v2", "", 0}, // Changed toolchain.
+		{"v2", "4", 0},
+	} {
+		script := `#!/bin/sh
+echo '{"caches":[{"env":"LOCAL_CACHE","path":"artifacts","key":"` + run.version + `","incremental":true}]}'
+`
+		if err := os.WriteFile(prog, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		_, grant := Access(address, "", fmt.Sprint(i))
+		t.Setenv(PackToken, grant)
+		t.Setenv(Token, grant)
+		t.Setenv(Address, address)
+		t.Setenv(Report, report.Name())
+		t.Setenv("WANT", run.want)
+		t.Setenv("INDEX", fmt.Sprint(i))
+		t.Setenv("EXIT", fmt.Sprint(run.exit))
+		got := RunCheck(t.Context(), `set -eu
+test "$LOCAL_CACHE" = "$TMPDIR/trib-pack/LOCAL_CACHE" || exit 10
+test ! -e "$LOCAL_CACHE/private" || exit 11
+mkdir -p "$LOCAL_CACHE/artifacts"
+touch "$LOCAL_CACHE/private"
+test "$(cat "$LOCAL_CACHE/artifacts/value" 2>/dev/null || true)" = "$WANT" || exit 12
+echo "$INDEX" > "$LOCAL_CACHE/artifacts/value"
+exit "$EXIT"`, []string{prog})
+		if got != run.exit {
+			t.Fatalf("run %d got exit %d", i, got)
+		}
+	}
+	got := Read(report)
+	if len(got) != 6 {
+		t.Fatal(got)
+	}
+	for i, a := range got {
+		local := i == 1 || i == 2 || i == 5
+		if a.Local != local || local && (a.Result != "hit" || a.Bytes != 0 || a.Upload != 0) {
+			t.Errorf("run %d: %+v", i, a)
+		}
+	}
+}
+
+func TestIncrementalCheckoutRejectsLinks(t *testing.T) {
+	t.Chdir(t.TempDir())
+	external := t.TempDir()
+	if err := os.Mkdir(filepath.Join(external, "key"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(".git", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, ".git/trib-pack-TEST_CACHE"); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "TEST_CACHE")
+	saved := takeCache(dir, "TEST_CACHE", target, "key")
+	if saved.warm {
+		t.Fatal("followed a linked slot")
+	}
+	if err := os.Symlink(external, target); err != nil {
+		t.Fatal(err)
+	}
+	saved.keep()
+	if _, err := os.Lstat(saved.slot); !os.IsNotExist(err) {
+		t.Fatalf("kept a symlink: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(external, "key")); err != nil {
+		t.Fatal(err)
+	}
+}
