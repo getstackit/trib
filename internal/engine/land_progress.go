@@ -12,6 +12,8 @@ type landProgress struct {
 	terminal bool
 	clock    string
 	printed  time.Time
+	front    time.Time
+	hinted   bool
 }
 
 func newLandProgress(out io.Writer) *landProgress {
@@ -39,6 +41,19 @@ func (p *landProgress) clear() {
 func (p *landProgress) say(line string) {
 	p.clear()
 	p.pollProgress.say(line)
+}
+
+// Count only time at the front without a heartbeat. A parent may have
+// spent much longer being checked before this request gets its turn.
+func (p *landProgress) next(w *Worker, now time.Time) {
+	if p.last != nextInQueue || w != nil {
+		p.front = now
+	}
+	p.say(nextInQueue)
+	if w == nil && !p.hinted && now.Sub(p.front) > time.Minute {
+		fmt.Fprintln(p.out, "still waiting, is trib watch -land running somewhere?")
+		p.hinted = true
+	}
 }
 
 // A worker reports the first request of a batch. Resolve its attempt ID,

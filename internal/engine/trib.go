@@ -167,6 +167,7 @@ type plannedCheck struct {
 	turn     <-chan struct{} // if it isn't nil, nobody waits for it until that is closed
 	outside  bool            // whether it is about an environment, which can change by itself
 	rank     int             // that stage's place
+	previous Platform        // where a matching pass was rejected
 	miss     string          // why matching evidence was rejected
 	began    time.Time       // when it was first asked, which its other tries keep
 }
@@ -247,6 +248,16 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 		for i := range p.checks {
 			c := &p.checks[i]
 			t.requestProof(c, work)
+			if c.miss == otherPlatform && c.previous == "" {
+				// Only a landing needs to name the earlier platform. Look it
+				// up after the request itself has had a chance to prove the check.
+				for _, pass := range found[c.key] {
+					if t.passProblem(*c, pass.on, pass.muted) == otherPlatform {
+						c.previous = pass.on
+						break
+					}
+				}
+			}
 			c.typical = typicalDuration(c.name, timings)
 			if c.typical == 0 {
 				c.typical = t.live.runDuration(stage.Name, c.name)

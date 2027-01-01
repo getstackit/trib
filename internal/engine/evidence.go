@@ -473,9 +473,15 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 		if strings.Contains(message, "\n"+landedTrailer+": ") {
 			timing.By = "land"
 		}
+		// Evidence carried by the request was timed on the submitter's machine.
+		local := Timing{Commit: commit, By: "commit", Time: c.when}
 		for _, e := range c.proofs {
 			if !found.add(e, commit) {
 				continue // a squash or cherry-pick repeats the same evidence
+			}
+			if e.request && timing.By == "land" && e.run > 0 {
+				local.Checks = append(local.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
+				continue
 			}
 			if e.run > 0 {
 				if timing.Checks == nil {
@@ -483,6 +489,9 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 				}
 				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
 			}
+		}
+		if len(local.Checks) > 0 {
+			timings = append(timings, local)
 		}
 		if len(timing.Checks) > 0 {
 			timings = append(timings, timing)
@@ -509,12 +518,16 @@ func (t *Trib) requestProof(c *plannedCheck, work []Request) {
 			if e.check != c.name || e.key != c.key || e.on == "" {
 				continue
 			}
-			found := passes{}
-			found.add(e, string(q.marker))
-			if t.proof(*c, found) == "" || t.disproved(c.kind, c.key) {
+			if t.disproved(c.kind, c.key) {
 				continue
 			}
-			c.evidence = string(q.marker)
+			if miss := t.passProblem(*c, e.on, e.muted); miss != "" {
+				if miss == otherPlatform {
+					c.miss, c.previous = miss, e.on
+				}
+				continue
+			}
+			c.evidence, c.miss, c.previous = string(q.marker), "", ""
 			c.carried = afterMuted(afterFailures(afterMemory(trailer(c.name, c.key, e.run, e.on), e.memory), e.failed), e.muted) + " via=request"
 			return
 		}

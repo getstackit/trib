@@ -48,7 +48,7 @@ function link(text, show, key) {
 // notes are what there is to say below a check: each time that it started again, and why.
 const notes = c => (c.again ?? []).map(a => [againOf(a), ...a.worker ? [" · ", link(`worker ${a.worker.split("-").at(-1)}`, `worker ${a.worker}`, `lost ${c.name} ${a.worker}`)] : []]);
 
-const drawn = checks => gauges(checks.map(c => ({ ...c, took: seconds(c), late: isLate(c), notes: notes(c) })));
+const drawn = checks => gauges(checks.map(c => ({ ...c, took: seconds(c), late: isLate(c), notes: c.state === "running" && c.recheck ? [c.recheck, ...notes(c)] : notes(c) })));
 const usually = checks => checks.some(c => c.typical_seconds && !c.reused && !c.evidence) ? el("span", "detail usually", el("b", ""), "usual time") : null;
 const measured = checks => checks.length ? [el("h3", "part measured", el("span", "", "Checks", el("span", "detail", ` ${checks.filter(c => c.state === "passed").length} of ${checks.length} passed`)), usually(checks)), drawn(checks)] : [];
 

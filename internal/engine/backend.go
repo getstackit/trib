@@ -127,6 +127,7 @@ func (j Job) check() (CheckJob, bool) {
 
 // Turn says that a job runs now, or that it has to wait again.
 type Turn struct {
+	On      Platform
 	Running bool
 	// Why has what took it from where it ran, if it did, and Worker who had it, if that was one.
 	Why, Worker string

@@ -69,6 +69,18 @@ func TestQuietWorker(t *testing.T) {
 	}
 }
 
+func TestLandingDurationUsesWorkerRuns(t *testing.T) {
+	local := Timing{By: "commit", Checks: []CheckTime{{Name: "web", State: CheckStatePassed, Seconds: 7.53}}}
+	runs := []Timing{local, local, local}
+	if got := landingDuration("web", runs); got != 0 {
+		t.Fatalf("used local estimate %v", got)
+	}
+	runs = append(runs, Timing{By: "land", Checks: []CheckTime{{Name: "web", State: CheckStatePassed, Seconds: 46.66}}})
+	if got := landingDuration("web", runs); got != 46.66 {
+		t.Fatalf("worker estimate %v", got)
+	}
+}
+
 func TestTypicalDuration(t *testing.T) {
 	runs := []Timing{{Checks: []CheckTime{{Name: "test", State: "passed", Seconds: 9}, {Name: "test", State: "failed", Seconds: 12}, {Name: "vet", State: "passed", Seconds: 13}, {Name: "test", State: "passed", Seconds: 1}}}}
 	if typicalDuration("test", runs) != 0 {
