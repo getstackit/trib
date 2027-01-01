@@ -38,5 +38,5 @@ func plan(ctx context.Context, q adapter.PackRequest) (adapter.PackAnswer, error
 	if major < 22 || major == 22 && minor < 8 {
 		return empty, nil
 	}
-	return adapter.PackAnswer{Caches: []adapter.PackCache{{Env: "NODE_COMPILE_CACHE", Path: ".", Key: "v8-v1-" + version}}}, nil
+	return adapter.PackAnswer{Caches: []adapter.PackCache{{Incremental: true, Env: "NODE_COMPILE_CACHE", Path: ".", Key: "v8-v1-" + version}}}, nil
 }

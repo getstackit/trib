@@ -14,7 +14,7 @@ func TestPlan(t *testing.T) {
 	check := func(run string, n int) {
 		t.Helper()
 		a, err := plan(t.Context(), adapter.PackRequest{Run: run})
-		if err != nil || a.Caches == nil || len(a.Caches) != n {
+		if err != nil || a.Caches == nil || len(a.Caches) != n || n == 1 && !a.Caches[0].Incremental {
 			t.Fatalf("%+v %v", a, err)
 		}
 	}

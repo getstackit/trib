@@ -46,6 +46,7 @@ type Pool struct {
 	workers   map[string]*poolWorker
 	questions map[attemptID]*enquiry // until they are answered
 	since     map[CheckName]string   // when what earlier runs of a check left was last given up, by check
+	seeds     map[CheckName]string   // last successful incremental cache by check
 	warm      map[CheckName]string   // the worker that last ran a check
 	news      chan struct{}          // has something when status says something else than before
 	wanted    *int                   // how many workers there should be, if that changes
@@ -63,6 +64,7 @@ func _() {
 	constrain.GuardedBy(&p.workers, &p.mu)
 	constrain.GuardedBy(&p.questions, &p.mu)
 	constrain.GuardedBy(&p.since, &p.mu)
+	constrain.GuardedBy(&p.seeds, &p.mu)
 	constrain.GuardedBy(&p.warm, &p.mu)
 	constrain.GuardedBy(&p.demand, &p.mu)
 }
@@ -99,7 +101,7 @@ type outcome struct {
 func newPool(repo Repo, password string, out io.Writer) *Pool {
 	return &Pool{repo: repo, password: password, out: out, quiet: workQuiet, patience: maxBehind,
 		running: map[attemptID]*task{}, workers: map[string]*poolWorker{}, since: map[CheckName]string{},
-		warm: map[CheckName]string{}, questions: map[attemptID]*enquiry{}, news: make(chan struct{}, 1)}
+		seeds: map[CheckName]string{}, warm: map[CheckName]string{}, questions: map[attemptID]*enquiry{}, news: make(chan struct{}, 1)}
 }
 
 // permits applies before a job can go to a connected worker, including on an idle slot.
@@ -117,6 +119,7 @@ func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued cha
 	check, isCheck := job.check()
 	if isCheck && check.Forget {
 		p.mu.Lock()
+		delete(p.seeds, job.Check)
 		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
 		p.mu.Unlock()
 	}

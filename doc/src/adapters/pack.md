@@ -9,6 +9,10 @@ commands with `go.mod` and `go.sum`. It leaves warm module caches, vendored proj
 The Node pack uses the compile cache for Node 22.8 or newer with `package.json` and a direct
 `node`, `npm`, `pnpm` or `yarn` command. Each command still runs.
 
+On a new commit, the Go and Node packs can start with the last successful snapshot for that check, even
+on another worker. The tool validates entries against the new source. A successful command publishes
+a separate snapshot for the new commit. A watcher restart can lose track of the previous snapshot.
+
 Set `packs` to restrict or extend the list. A check’s list replaces the project list.
 Use `depot: false` to run without Depot.
 
@@ -43,6 +47,10 @@ the format and tool version. Use `.` to share the entire directory.
 ```json
 {"caches":[{"env":"GOMODCACHE","path":"cache/download","key":"modules-v1-go1.27.5"}]}
 ```
+
+Set `"incremental": true` on a cache only when the tool can discard stale entries after inputs change or
+disappear. Include every compatibility requirement the tool cannot check in `key`. Leave the field out
+to restrict reuse to the same input tree. Never mark a final build output or test result as incremental.
 
 Choose only disposable files the tool validates. Exclude credentials, test results and logs.
 Supply up to four distinct variable names ending in `CACHE`. Never use a `TRIB_` variable.

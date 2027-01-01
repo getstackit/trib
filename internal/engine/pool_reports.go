@@ -178,6 +178,16 @@ func (p *Pool) report(id attemptID, event workerEvent) (done bool) {
 	case jobFinished:
 		res := news.result
 		res.worker, res.jobID, res.on = t.worker.Name, string(id), t.worker.On
+		// A concurrent clean retry may already have invalidated this assignment.
+		if isCheck && res.Passed() && res.FirstRun == 0 && check.Since == p.since[check.Check] &&
+			canUseDepot(true, check.Keep, check.Forget, check.NoDepot, len(check.Secrets) != 0) {
+			for _, a := range res.Depot {
+				if a.Incremental && a.Pack != "" && (a.Result == "hit" || a.Result == "miss") {
+					p.seeds[check.Check] = check.Commit
+					break
+				}
+			}
+		}
 		t.worker.finished(t, res)
 		p.free(t)
 		t.ended <- outcome{res: res, output: news.output}

@@ -1,6 +1,7 @@
 package depot
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,4 +67,68 @@ echo ran >> checks`
 		t.Fatal(err)
 	}
 	run("exit 19", 19)
+}
+
+func TestIncrementalPackSnapshots(t *testing.T) {
+	dir := t.TempDir()
+	address := "file://" + t.TempDir()
+	program := filepath.Join(dir, "trib-pack-example")
+	report, err := os.CreateTemp(dir, "report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer report.Close()
+	for _, k := range []string{Token, Address, Password, Report, PackToken, PreviousToken} {
+		t.Setenv(k, "")
+	}
+	grant := func(scope string) string {
+		if scope == "" {
+			return ""
+		}
+		_, token := Access(address, "", "check/"+scope)
+		return token
+	}
+	for _, run := range []struct {
+		commit, base, version, want string
+		exit                        int
+	}{
+		{"a", "", "v1", "", 0},
+		{"b", "a", "v1", "a", 0},
+		{"c", "b", "v1", "ab", 1},
+		{"d", "c", "v1", "", 0}, // c produced no snapshot
+		{"e", "b", "v2", "", 0},
+		{"b", "d", "v1", "ab", 0}, // exact wins, b was not mutated by c
+		{"f", "a", "v1", "a", 0},
+	} {
+		t.Chdir(t.TempDir())
+		script := `#!/bin/sh
+test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN" || exit 1
+echo '{"caches":[{"env":"DEMO_CACHE","path":"entries","key":"` + run.version + `","incremental":true}]}'
+`
+		if err := os.WriteFile(program, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(Address, address)
+		t.Setenv(Report, report.Name())
+		t.Setenv(Token, grant("explicit"+run.commit))
+		t.Setenv(PackToken, grant(run.commit))
+		t.Setenv(PreviousToken, grant(run.base))
+		t.Setenv("COMMIT", run.commit)
+		t.Setenv("WANT", run.want)
+		t.Setenv("RC", fmt.Sprint(run.exit))
+		got := RunCheck(t.Context(), `set -e
+test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN" || exit 10
+test -n "$DEMO_CACHE" || exit 11
+mkdir -p "$DEMO_CACHE/entries"
+test "$(cat "$DEMO_CACHE/entries/history" 2>/dev/null || true)" = "$WANT" || exit 12
+printf %s "$COMMIT" >> "$DEMO_CACHE/entries/history"
+exit "$RC"`, []string{program})
+		if got != run.exit {
+			t.Fatalf("%+v got exit %d", run, got)
+		}
+	}
+	got := Read(report)
+	if len(got) != 7 || !got[1].Previous || !got[1].Incremental || got[1].Result != "hit" || got[5].Previous || got[5].Result != "hit" {
+		t.Fatalf("%+v", got)
+	}
 }
