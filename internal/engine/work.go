@@ -90,7 +90,7 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 	local.group = currentGroup()
 	// A machine that starts again is another worker, so that trib watch knows that it was gone.
 	host, _ := os.Hostname()
-	w := &workshop{Trib: t, client: workClient, callFor: workCall, beat: workBeat, speak: workSpeak, password: password, base: strings.TrimSuffix(watcher, "/"),
+	w := &workshop{Trib: t, group: local.group, client: workClient, callFor: workCall, beat: workBeat, speak: workSpeak, password: password, base: strings.TrimSuffix(watcher, "/"),
 		offer: Offer{Name: fmt.Sprintf("%s-%s", host, strings.ToLower(rand.Text()[:6])), Take: take, Most: most, On: thisPlatform, Steps: true, Secrets: local.policy.names(""), CheckSecrets: local.policy.checkNames("")}}
 	if !w.offer.releaseOnly() {
 		w.offer.Merge = mergeTools()
@@ -169,6 +169,7 @@ type workshop struct {
 	project  string // or empty if the other side has only one
 	password string
 	offer    Offer
+	group    workerGroup
 	beat     time.Duration // how often to say that a job goes on
 	speak    time.Duration // how often to pass on what it printed
 	callFor  time.Duration // how long to do that in one call
@@ -200,6 +201,7 @@ func (w *workshop) post(ctx context.Context, path string, body io.Reader) (*http
 
 // next asks for a job, and waits for one. There is none if it returns nothing.
 func (w *workshop) next(ctx context.Context, now Offer) (*SentJob, error) {
+	now.WorkerMemory = w.group.memory()
 	offer, err := json.Marshal(now)
 	if err != nil {
 		return nil, err
@@ -507,7 +509,7 @@ func (n *slotNumbers) back(i int) {
 // worker during the job, and cannot be attributed to the check alone.
 func (w *workshop) measure(sent *SentJob, logger *slog.Logger) func() {
 	start := time.Now()
-	before := throttled()
+	before := throttleTime(w.group.read("cpu.stat"))
 	w.mu.Lock()
 	if w.running == nil {
 		w.running = make(map[*SentJob]int)
@@ -524,18 +526,17 @@ func (w *workshop) measure(sent *SentJob, logger *slog.Logger) func() {
 		w.mu.Unlock()
 		took := time.Since(start)
 		throttle := ""
-		if after := throttled(); before >= 0 && after >= before {
+		if after := throttleTime(w.group.read("cpu.stat")); before >= 0 && after >= before {
 			logger = logger.With("cgroup_throttled_ms", (after - before).Milliseconds())
 			throttle = ", cgroup throttled " + (after - before).String()
 		}
+		memory := w.group.memory()
+		if memory != (WorkerMemory{}) {
+			logger = logger.With("worker_memory_at_end", memory)
+		}
 		logger.Info("Worker resources during job", "event", "worker.job.resources", "elapsed_ms", took.Milliseconds(), "peak_jobs", peak,
-			linef("  worker %s %s on %s: elapsed %s, peak jobs %d%s", w.offer.Name, sent.Job.Check, short(sent.Job.Commit), round(took), peak, throttle))
+			linef("  worker %s %s on %s: elapsed %s, peak jobs %d%s", w.offer.Name, sent.Job.Check, short(sent.Job.Commit), round(took), peak, throttle+memory.description()))
 	}
-}
-
-func throttled() time.Duration {
-	data, _ := os.ReadFile("/sys/fs/cgroup/cpu.stat")
-	return throttleTime(string(data))
 }
 
 func throttleTime(stat string) time.Duration {

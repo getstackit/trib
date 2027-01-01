@@ -2,7 +2,11 @@ package engine
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -52,4 +56,58 @@ echo "$CARGO_BUILD_JOBS $GOMAXPROCS $RAYON_NUM_THREADS $MISE_JOBS $CMAKE_BUILD_P
 	run("2 2 7 2 2\n")
 	files["worker/cpu.max"].Data = []byte("100000 100000")
 	run("1 1 7 1 1\n")
+}
+
+func TestWorkerMemory(t *testing.T) {
+	files := fstest.MapFS{"memory.max": {Data: []byte("4000000000")}}
+	g := workerGroup{files, "."}
+	for _, stat := range []string{"", "anon 3\nfile 4", "anon 3\nfile bad\nshmem 1", "anon -1\nfile 3\nshmem 0", "anon 1\nfile 2\nshmem 3"} {
+		files["memory.stat"] = &fstest.MapFile{Data: []byte(stat)}
+		if got := g.memory(); got != (WorkerMemory{}) {
+			t.Fatalf("reported %+v from %q", got, stat)
+		}
+	}
+	files["memory.stat"].Data = []byte("file 900000000\nfile_mapped 1234\nanon 100000000\nshmem 300000000\nkernel 112233\n")
+	want := WorkerMemory{Application: 100e6, FilesystemCache: 600e6, Shared: 300e6}
+	if got := g.memory(); got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	delete(files, "memory.max")
+	if got := g.memory(); got != (WorkerMemory{}) {
+		t.Fatal("reported host memory")
+	}
+}
+
+func TestWorkerMemoryReports(t *testing.T) {
+	g := workerGroup{fstest.MapFS{"worker/memory.stat": {Data: []byte("anon 100000000\nfile 400000000\nshmem 100000000\n")}}, "worker"}
+	got := make(chan Offer, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var offer Offer
+		if err := json.NewDecoder(r.Body).Decode(&offer); err != nil {
+			t.Error(err)
+		}
+		got <- offer
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	w := workshop{base: server.URL, client: server.Client(), group: g}
+	if _, err := w.next(t.Context(), Offer{Name: "worker"}); err != nil {
+		t.Fatal(err)
+	}
+	s := PoolStatus{Workers: []WorkerStatus{{Offer: <-got}}}
+	if !strings.Contains(s.String(), "worker application memory 100 MB, filesystem cache 300 MB, shared memory and tmpfs 100 MB") {
+		t.Fatal(s.String())
+	}
+	var logs bytes.Buffer
+	w.measure(&SentJob{}, serviceLogger(&logs, "worker"))()
+	var event struct {
+		Memory WorkerMemory `json:"worker_memory_at_end"`
+	}
+	if err := json.Unmarshal(logs.Bytes(), &event); err != nil || event.Memory != g.memory() {
+		t.Fatalf("%s: %v", logs.String(), err)
+	}
+	data, err := json.Marshal(Offer{})
+	if err != nil || bytes.Contains(data, []byte("worker_memory")) {
+		t.Fatalf("worker without metrics: %s, %v", data, err)
+	}
 }

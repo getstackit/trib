@@ -123,16 +123,17 @@ the password, with which they could promote. This doesn't work with `trib host`.
 ```
 $ trib times
 fast
-  commit    finished          by      format  vet    test
-  0254a07d  2026-12-23 02:12  commit  10ms    186ms  8.56s
-  memory                              -       94 MB  612 MB
+  commit           finished          by      format  vet    test
+  0254a07d         2026-12-23 02:12  commit  10ms    186ms  8.56s
+  peak app memory                            -       94 MB  612 MB
 ```
 
 Compare rows of the same kind, since they are often from different machines: `commit` and `land` come from evidence, `run` from the
 watcher, and `clean` from its hourly checks from nothing.
 
-`memory` is the most that a check needed, which tells how many fit on a worker. trib only knows it on Linux, and not for containers that
-a check starts.
+`peak app memory` estimates the Linux check's peak anonymous memory, excluding filesystem cache and containers it starts.
+`trib status` reports the whole worker's latest cgroup v2 sample. Compare application memory, filesystem cache and
+shared memory (including tmpfs) separately. Worker logs include `worker_memory_at_end` when a job finishes.
 
 ### Finding what to speed up
 
@@ -193,6 +194,7 @@ Scrape one page for each project and branch, or landings count twice. It answers
 | `trib_landing_phase_seconds` | The same by `phase`: `approval`, `queue`, `verification` and `merge` |
 | `trib_queue_requests`, `trib_queue_oldest_request_age_seconds` | Work by state |
 | `trib_pool_slots`, `trib_pool_running_jobs`, `trib_pool_waiting_jobs` | Places on workers, and what runs and waits |
+| `trib_worker_memory_bytes` | Application, filesystem cache and shared memory by worker |
 | `trib_pool_unserved_kinds` | Kinds of work that no worker takes |
 | `trib_stage_commits_behind`, `trib_stage_state` | How far each stage is |
 | `trib_check_last_duration_seconds`, `trib_check_last_peak_memory_bytes` | The latest run of each check |

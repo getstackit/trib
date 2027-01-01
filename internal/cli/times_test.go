@@ -26,7 +26,7 @@ func TestTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(strings.Fields(out.String()), " ")
-	const want = "fast commit finished by test build 12345678 2026-12-24 09:30 run 1.25s failed - abcdefgh 2026-12-24 09:30 land 1s - memory 1.4 GB - " +
+	const want = "fast commit finished by test build 12345678 2026-12-24 09:30 run 1.25s failed - abcdefgh 2026-12-24 09:30 land 1s - peak app memory 1.4 GB - " +
 		"slow no checks have been timed yet fast, checks that failed and then passed on the same files " +
 		"check times last where bad 2 2026-12-24 09:30 while landing topic good 1 2026-12-24 09:30 before abc was committed " +
 		"fast was broken commit noticed lasted checks end why abc 2026-12-24 09:30 1m0s test fixed by def - " +

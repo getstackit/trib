@@ -118,7 +118,7 @@ function everyRun(title, text, all, said) {
       const trend = trendOf(c);
       const x = i => (i + .5) / c.runs.length, y = s => .9 * s / c.slowest;
       return measure(c.name, took(c.usual), `slowest ${took(c.slowest)}`, small({ name: `${title}, ${c.name}`, says: `${c.name} ran ${plural(c.runs.length, "time")}, the last in ${took(c.last)}`,
-        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, at: clock(r.time), title: `${took(r.seconds)}, usual ${took(r.usual)}${r.odd ? ", far slower than usual" : ""}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), c.memory ? `Needs up to ${memory(c.memory)} of memory.` : "", trend.more].filter(Boolean).join(" ") });
+        dots: c.runs.map((r, i) => ({ x: x(i), y: y(r.seconds), odd: r.odd, at: clock(r.time), title: `${took(r.seconds)}, usual ${took(r.usual)}${r.odd ? ", far slower than usual" : ""}` })), lines: [c.runs.map((r, i) => ({ x: x(i), y: y(r.usual) }))] }), { ...trend, more: [said(c), c.memory ? `Peak app memory ${memory(c.memory)}, excluding filesystem cache.` : "", trend.more].filter(Boolean).join(" ") });
     })),
     key([["", "one run"], ["usual", "usual"], ["odd", "far slower than usual"]]));
 }

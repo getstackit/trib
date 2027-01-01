@@ -83,3 +83,44 @@ func buildEnv(env []string, jobs int) []string {
 	}
 	return env
 }
+
+// WorkerMemory is one sample for the whole worker cgroup. Linux counts tmpfs
+// and shared memory in file, so separate shmem before reporting disk cache.
+type WorkerMemory struct {
+	Application     Memory `json:"application_bytes"`
+	FilesystemCache Memory `json:"filesystem_cache_bytes"`
+	Shared          Memory `json:"shared_bytes"`
+}
+
+func (g workerGroup) memory() WorkerMemory {
+	if g.dir == "." && g.read("memory.max") == "" {
+		return WorkerMemory{} // avoid reporting the entire host at the hierarchy root
+	}
+	values := map[string]Memory{}
+	for line := range strings.Lines(g.read("memory.stat")) {
+		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		switch name {
+		case "anon", "file", "shmem":
+			n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			if err != nil || n < 0 {
+				return WorkerMemory{}
+			}
+			values[name] = Memory(n)
+		}
+	}
+	if len(values) != 3 || values["file"] < values["shmem"] {
+		return WorkerMemory{}
+	}
+	return WorkerMemory{Application: values["anon"], FilesystemCache: values["file"] - values["shmem"], Shared: values["shmem"]}
+}
+
+func (m WorkerMemory) description() string {
+	if m == (WorkerMemory{}) {
+		return ""
+	}
+	text := ", worker application memory " + m.Application.String() + ", filesystem cache " + m.FilesystemCache.String()
+	if m.Shared > 0 {
+		text += ", shared memory and tmpfs " + m.Shared.String()
+	}
+	return text
+}

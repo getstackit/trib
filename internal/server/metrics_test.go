@@ -118,14 +118,17 @@ func TestMetricsGauges(t *testing.T) {
 	now := time.Unix(1000, 0)
 	s := &engine.Snapshot{Taken: now, Queue: &engine.Queue{
 		Requests: []engine.Request{{State: "waiting", Time: now.Add(-20 * time.Second)}, {State: "waiting", Time: now.Add(-10 * time.Second)}, {State: "held", Time: now.Add(time.Second)}},
-		Worker:   &engine.Worker{Updated: now, Pool: &engine.PoolStatus{Workers: []engine.WorkerStatus{{Most: 4, Running: map[string]int{"kind": 2}}}, Waiting: map[string]int{"kind": 3}}},
+		Worker:   &engine.Worker{Updated: now, Pool: &engine.PoolStatus{Workers: []engine.WorkerStatus{{Name: "build", WorkerMemory: engine.WorkerMemory{Application: 500, FilesystemCache: 200, Shared: 100}, Most: 4, Running: map[string]int{"kind": 2}}}, Waiting: map[string]int{"kind": 3}}},
 	}, Stages: []engine.StageSnapshot{{Name: "fast", State: "passed", Timings: []engine.Timing{
 		{Checks: []engine.CheckTime{{Name: "a\"\\\nb", Seconds: 2.5}}},
 		{Checks: []engine.CheckTime{{Name: "a\"\\\nb", Seconds: 4, Memory: 5e8}}},
 	}}}}
 	var b strings.Builder
 	writeMetrics(&b, s, &landingHistogram{}, engine.TestSummary{})
-	for _, line := range []string{"trib_queue_requests{state=\"waiting\"} 2", "trib_queue_requests{state=\"returned\"} 0", "trib_queue_oldest_request_age_seconds{state=\"waiting\"} 20", "trib_queue_oldest_request_age_seconds{state=\"held\"} 0", "trib_stage_state{stage=\"fast\",state=\"passed\"} 1", "trib_check_last_duration_seconds{stage=\"fast\",check=\"a\\\"\\\\\\nb\"} 2.5", "trib_check_last_peak_memory_bytes{stage=\"fast\",check=\"a\\\"\\\\\\nb\"} 500000000", "trib_pool_slots 4", "trib_pool_running_jobs 2", "trib_pool_waiting_jobs 3"} {
+	for _, line := range []string{"trib_queue_requests{state=\"waiting\"} 2", "trib_queue_requests{state=\"returned\"} 0", "trib_queue_oldest_request_age_seconds{state=\"waiting\"} 20", "trib_queue_oldest_request_age_seconds{state=\"held\"} 0", "trib_stage_state{stage=\"fast\",state=\"passed\"} 1", "trib_check_last_duration_seconds{stage=\"fast\",check=\"a\\\"\\\\\\nb\"} 2.5", "trib_check_last_peak_memory_bytes{stage=\"fast\",check=\"a\\\"\\\\\\nb\"} 500000000", "trib_pool_slots 4", "trib_pool_running_jobs 2", "trib_pool_waiting_jobs 3",
+		`trib_worker_memory_bytes{worker="build",kind="application"} 500`,
+		`trib_worker_memory_bytes{worker="build",kind="filesystem_cache"} 200`,
+		`trib_worker_memory_bytes{worker="build",kind="shared"} 100`} {
 		if !strings.Contains(b.String(), line+"\n") {
 			t.Errorf("missing %q in %s", line, b.String())
 		}

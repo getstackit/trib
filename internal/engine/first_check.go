@@ -79,7 +79,7 @@ func (t *Trib) FirstCheck(ctx context.Context, data string, say func(string)) er
 		}
 		line := fmt.Sprintf("%s passed on %s in %s", name, res.worker, round(res.Run))
 		if res.Memory > 0 {
-			line += ", peak memory " + res.Memory.String()
+			line += ", peak app memory " + res.Memory.String()
 		}
 		say(line)
 	}
