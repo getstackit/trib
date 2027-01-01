@@ -11,15 +11,18 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/getstackit/trib/internal/git"
 )
 
 // input is what a check gets to see of a commit.
 type input struct {
-	commit string // to check out
-	tree   string // its files, which evidence is about
-	only   bool   // whether they are only those that the check declares
-	note   string // why they aren't, if it declares some
-	needs  string // stands for the steps that the check needs, if any
+	commit  string // to check out
+	tree    string // its files, which evidence is about
+	preview bool   // only the tree ID is known, Git may not have the object
+	only    bool   // whether they are only those that the check declares
+	note    string // why they aren't, if it declares some
+	needs   string // stands for the steps that the check needs, if any
 }
 
 func (in input) key(c plannedCheck) EvidenceKey { return evidenceKey(in.tree, c.Command()+in.needs) }
@@ -71,16 +74,20 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 	always := c.Always()
 	id := selectionKey(tree, c.Files, always)
 	in, ok := t.inputs.known[id]
-	if !ok {
-		subset, unmatched, err := t.repo.only(tree, c.Files, always, t.inputs.subsets, t.indexes)
+	// A snapshot only compares evidence. A subsequent checkout or diff
+	// must first put the selected tree in Git, even on a cache hit.
+	preview := t.repo.view != nil && !checkout
+	if !ok || in.preview && !preview {
+		selection := fileSelection{cache: t.inputs.subsets, indexes: t.indexes, preview: preview}
+		subset, unmatched, err := t.repo.only(tree, c.Files, always, selection)
 		if err != nil {
 			return input{}, err
 		}
 		if unmatched != "" {
 			// A typo must never hide files from a check.
-			in.tree, in.note = tree, fmt.Sprintf("%s in its files, so it got all of them", unmatched)
+			in = input{tree: tree, note: fmt.Sprintf("%s in its files, so it got all of them", unmatched)}
 		} else {
-			in.tree, in.only = subset, true
+			in = input{tree: subset, only: true, preview: preview}
 		}
 		t.inputs.known[id] = in
 	}
@@ -133,22 +140,28 @@ func pathspecs(patterns []string) (specs []string) {
 	return specs
 }
 
+type fileSelection struct {
+	cache   subsetCache
+	indexes fileIndexes
+	preview bool
+}
+
 // only makes a tree with only those files of another one that match the patterns, or
 // says what is wrong with the patterns. What git needs to treat the files the same way
 // comes along: the .gitignore and .gitattributes in the directories that lead to them. So
 // do the files that match always, which may be none.
-func (r Repo) only(tree string, patterns, always []string, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
+func (r Repo) only(tree string, patterns, always []string, selection fileSelection) (subset, unmatched string, err error) {
 	literal := len(always) == 0 && literalPaths(patterns)
 	paths := patterns
 	if !literal && len(always) == 0 {
 		paths = r.recursivePaths(tree, patterns)
 	}
 	if len(always) == 0 && len(paths) > 0 {
-		if subset, ok, err := r.nativeSubset(tree, paths, cache); ok {
+		if subset, ok, err := r.nativeSubset(tree, paths, selection.cache); ok {
 			return subset, "", err
 		}
 	}
-	return r.selectFiles(tree, patterns, always, literal, cache, indexes)
+	return r.selectFiles(tree, patterns, always, literal, selection)
 }
 
 // Keep a source index read-only while several checks select different
@@ -168,7 +181,8 @@ func (indexes fileIndexes) close() {
 	}
 }
 
-func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, cache subsetCache, indexes fileIndexes) (subset, unmatched string, err error) {
+func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, selection fileSelection) (subset, unmatched string, err error) {
+	indexes := selection.indexes
 	index := indexes[tree]
 	if index == nil {
 		tmp, err := os.MkdirTemp("", "trib-index-")
@@ -194,7 +208,7 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		if err := os.Remove(filepath.Join(index.dir, "subset")); err != nil && !os.IsNotExist(err) {
 			return "", "", err
 		}
-		return cache.writeSubset(run("subset"), entries)
+		return selection.cache.writeSubset(run("subset"), entries)
 	}
 	if literal {
 		entries, why, err := r.literalEntries(tree, patterns)
@@ -203,20 +217,20 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		}
 		return write(entries)
 	}
-	git := run("source")
+	source := run("source")
 	if index.all == "" {
-		if _, err := git("", "read-tree", tree); err != nil {
+		if _, err := source("", "read-tree", tree); err != nil {
 			return "", "", err
 		}
 	}
 	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
-	matched, err := git("", append(slices.Clone(list), pathspecs(patterns)...)...)
+	matched, err := source("", append(slices.Clone(list), pathspecs(patterns)...)...)
 	if exitCode(err) == 1 {
 		for _, p := range patterns {
 			if strings.HasPrefix(p, "!") {
 				continue
 			}
-			if _, err := git("", append(slices.Clone(list), ":(top,glob)"+p)...); exitCode(err) == 1 {
+			if _, err := source("", append(slices.Clone(list), ":(top,glob)"+p)...); exitCode(err) == 1 {
 				return "", fmt.Sprintf("nothing matches %q", p), nil
 			}
 		}
@@ -228,7 +242,7 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 	}
 	if len(always) > 0 {
 		if !slices.Equal(always, index.always) {
-			more, err := git("", append([]string{"ls-files", "-z", "--"}, pathspecs(always)...)...)
+			more, err := source("", append([]string{"ls-files", "-z", "--"}, pathspecs(always)...)...)
 			if err != nil {
 				return "", "", err
 			}
@@ -244,7 +258,7 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		}
 	}
 	if index.all == "" {
-		all, err := git("", "ls-files", "-z", "--stage")
+		all, err := source("", "ls-files", "-z", "--stage")
 		if err != nil {
 			return "", "", err
 		}
@@ -256,6 +270,11 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		name := path.Base(file)
 		if files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes") {
 			entries.WriteString(entry + "\x00")
+		}
+	}
+	if selection.preview {
+		if id, ok := git.IndexTreeID(entries.String(), len(tree)); ok {
+			return id, "", nil
 		}
 	}
 	return write(entries.String())
