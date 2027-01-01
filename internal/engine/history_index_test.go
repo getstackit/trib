@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -47,5 +48,56 @@ func BenchmarkHistoryIndex(b *testing.B) {
 				h.parse(log.String())
 			}
 		})
+	}
+}
+
+func TestSnapshotHistoryUsesEachStagesTarget(t *testing.T) {
+	f := newFixture(t)
+	f.write("trib.yaml", "checks: {a: echo a, b: echo b}\nstages: [{name: fast, checks: [a]}, {name: soak, checks: [b]}]\n")
+	f.git("commit", "-qm", "two stages")
+	base := f.git("rev-parse", "HEAD")
+	f.git("tag", "confidence/fast", base)
+	f.git("commit", "--allow-empty", "-qm", "passed", "-m", "Trib-Evidence: b passed key=k run=2s failed=1")
+	head := f.git("rev-parse", "HEAD")
+	read := func() []StageSnapshot {
+		t.Helper()
+		s, err := f.snapshot("main", "main", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.repo.snapshotPast != nil {
+			t.Fatal("snapshot history leaked into the live reader")
+		}
+		return s.Stages
+	}
+	stages := read()
+	// Flakes are about the branch, timings are about the stage target.
+	if stages[0].Behind != 1 || len(stages[0].Flaky) != 0 || stages[1].Target != base || len(stages[1].Timings) != 0 || len(stages[1].Flaky) != 1 {
+		t.Fatalf("staggered stages: %+v", stages)
+	}
+	f.git("tag", "-f", "confidence/fast", head)
+	stages = read()
+	if stages[0].Behind != 0 || stages[1].Target != head || len(stages[1].Timings) != 1 || stages[1].Timings[0].Commit != head {
+		t.Fatalf("aligned stages: %+v", stages)
+	}
+	f.git("replace", head, base)
+	stages = read()
+	if len(stages[1].Timings) != 0 || len(stages[1].Flaky) != 0 {
+		t.Fatal("reused history after a replacement changed it")
+	}
+}
+
+func TestFirstParentStepsStopAtHistoryBoundary(t *testing.T) {
+	past := []*pastCommit{
+		{sha: "merge", parents: []string{"main", "side"}},
+		{sha: "side"},
+		{sha: "main", parents: []string{"base"}},
+	}
+	if got := maps.Collect(firstParentSteps("merge", past)); !maps.Equal(got, map[string]int{"main": 1, "base": 2}) {
+		t.Fatal(got)
+	}
+	past = append(past, &pastCommit{sha: "base"})
+	if got := maps.Collect(firstParentSteps("merge", past)); got[""] != 3 {
+		t.Fatal(got)
 	}
 }
