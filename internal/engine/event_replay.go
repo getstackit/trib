@@ -134,15 +134,19 @@ func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
 // trib watch would take what it finds there for news.
 func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
-	kept = make([]Event, 0, keepEvents+1)
-	for _, list := range [][]Event{batch, l.events} {
-		for i := len(list) - 1; i >= 0 && len(kept) < keepEvents; i-- {
-			if list[i].Kind != Noted {
-				kept = append(kept, list[i].plain())
-			}
+	// Fill from the end so the already plain history can be copied in order.
+	start := min(keepEvents, len(l.events)+len(batch))
+	kept = make([]Event, start, start+1)
+	for i := len(batch) - 1; i >= 0 && start > 0; i-- {
+		if batch[i].Kind != Noted {
+			start--
+			kept[start] = batch[i].plain()
 		}
 	}
-	slices.Reverse(kept)
+	n := min(start, len(l.events))
+	start -= n
+	kept = kept[start:]
+	copy(kept, l.events[len(l.events)-n:])
 	last := batch[len(batch)-1]
 	all := Event{N: last.N + 1, Time: last.Time, Kind: Noted, Changes: map[string][]edit{}, Writers: l.writers(), Known: l.known.clone()}
 	for _, e := range batch {
