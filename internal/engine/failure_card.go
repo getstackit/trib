@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -39,6 +40,14 @@ func (e *Explanation) Cards() []FailureCard {
 
 const cardLimit = 2048
 
+// Checkout errors arrive in Why, while checks print to Output. Git redraws
+// progress with carriage returns and can fill either field before the error.
+var gitProgress = regexp.MustCompile(`(^|[\r\n])(?:Updating files|Checking out files|Filtering content):[ \t]*[0-9]+%[^\r\n]*`)
+
+func withoutProgress(s string) string {
+	return gitProgress.ReplaceAllString(s, "")
+}
+
 // Card keeps identifiers and reproduction commands whole. Reserve space for
 // the truncation flag and measure after escaping, just as the CLI writes it.
 func (b Break) Card() FailureCard {
@@ -47,7 +56,15 @@ func (b Break) Card() FailureCard {
 		data, _ := json.Marshal(c)
 		return len(data)
 	}
-	c.Why = b.Why
+	c.Why = withoutProgress(b.Why)
+	// Keep the operation and the final diagnostic on multiline errors.
+	if first, end, lines := strings.Cut(c.Why, "\n"); lines && size() > cardLimit/2 {
+		c.Why = first + "\n[...]\n" + end
+		for size() > cardLimit/2 && len(end) > 0 {
+			end = end[(len(end)+1)/2:]
+			c.Why = first + "\n[...]\n" + strings.ToValidUTF8(end, "")
+		}
+	}
 	for size() > cardLimit/2 && len(c.Why) > 0 {
 		c.Why = strings.ToValidUTF8(c.Why[:len(c.Why)/2], "")
 	}
@@ -85,7 +102,8 @@ func (b Break) Card() FailureCard {
 		c.Reproduce = nil
 		truncated = true
 	}
-	c.Output = b.Output
+	c.Output = withoutProgress(b.Output)
+	truncated = truncated || c.Output != b.Output
 	for size() > cardLimit && len(c.Output) > 0 {
 		start := (len(c.Output) + 1) / 2
 		for start < len(c.Output) && !utf8.RuneStart(c.Output[start]) {
