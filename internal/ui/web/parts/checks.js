@@ -1,4 +1,5 @@
 import { el, length, short, since } from "../words.js";
+import { detail } from "../depot.js";
 import { mark } from "./icon.js";
 
 // check draws how one went. A note given for it is said instead, and nothing if that is empty.
@@ -8,6 +9,7 @@ export function check(c, said) {
   else if (c.evidence) note = `skipped, evidence in ${short(c.evidence)}`;
   else if (c.state === "running") note = `running for ${length(since(c.started))}`;
   else if (c.seconds) note = `${c.state} in ${length(c.seconds)}`;
+  if (c.depot?.length) note = [note, "Depot", ...c.depot.map(detail)].filter(Boolean).join(" · ");
   return el("li", c.state, mark(c.state), printedBy(c.name, c.tape), note ? el("span", "detail", note) : null);
 }
 
