@@ -8,7 +8,7 @@ class Node {
 }
 globalThis.document ??= { createElement: () => new Node(), createElementNS: () => new Node() };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { explain, isSlow, namesOf, usualOf, view, viewOne } = await import("../web/workers.js");
+const { explain, isSlow, namesOf, places, usualOf, view, viewOne } = await import("../web/workers.js");
 
 const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
 const runs = (name, ...seconds) => ({ name, timings: seconds.map(s => ({ checks: [{ name: "test", state: "passed", seconds: s }, { name: "lint", state: "failed", seconds: 1 }] })) });
@@ -41,6 +41,38 @@ test("squares explain themselves, and not once their worker is gone", () => {
   assert.deepEqual(of("worker w-1").slice(0, 2), ["w-1 1 of 2 busy", "test 1m 5s, usually 1m 50s · work about to land"]);
   assert.deepEqual(of("waiting"), ["3 checks wait for a worker", "vet 5.0s · work about to land", "and 2 more"]);
   assert.equal(of("worker w-2"), undefined);
+});
+
+test("shared workers include other projects in squares, explanations, and lists", () => {
+  const pool = { workers: [
+    { name: "shared", most: 2, take: { fast: 2 }, elsewhere: { fast: 2 } },
+    { name: "mixed", most: 3, take: { fast: 2, other: 1 }, jobs: [job("test", "fast", 65)], elsewhere: { other: 1 } },
+  ], waiting: { fast: 1 }, next: [job("vet", "fast", 5)] };
+  const d = { ...data, commits: [], queue: { worker: { pool } } };
+  const text = nodes => nodes.filter(Boolean).map(n => n.textContent).join(" ");
+  const [band] = places(d).nodes;
+  assert.equal(band["aria-label"], "2 workers, 4 of 5 places busy, 3 for other projects, 1 check waiting");
+  assert.deepEqual(band.children[0].children.map(n => n.className), ["place busy elsewhere", "place busy elsewhere"]);
+  assert.deepEqual(band.children[1].children.map(n => n.className), ["place busy", "place busy elsewhere", "place"]);
+  assert.match(text(explain(d, "worker shared")), /shared 2 of 2 busy 2 for other projects/);
+  assert.match(text(view(d)), /4 of 5 places busy.*Waiting for a worker.*shared 2 of 2 busy.*2 for other projects/);
+  assert.match(text(viewOne(d, "shared")), /2 of 2 places busy.*Running 2 2 for other projects/);
+  assert.equal(/Nothing to do/.test(text(view(d))), false);
+  assert.equal(/Nothing to do|vet/.test(text(viewOne(d, "shared"))), false);
+});
+
+test("large pools show places for other projects in the crew list", () => {
+  const shared = { name: "shared", most: 10, take: { fast: 10 }, elsewhere: { fast: 10 } };
+  const pool = { workers: [shared, ...Array.from({ length: 6 }, (_, i) => ({ name: `worker-${i}`, take: { fast: 10 }, most: 10 }))] };
+  const d = { ...data, commits: [], queue: { worker: { pool } } };
+  const [band] = places(d).nodes;
+  assert.match(band["aria-label"], /10 of 70 places busy, 10 for other projects/);
+  assert.equal(band.children[0].children[0].className, "place busy elsewhere");
+  const crew = view(d).find(n => n?.className === "crew");
+  assert.equal(crew.children.length, 1);
+  assert.match(crew.textContent, /shared10 for other projects/);
+  pool.workers.push(...Array.from({ length: 100 }, (_, i) => ({ name: `extra-${i}`, most: 1 })));
+  assert.deepEqual(places(d).nodes.map(n => n.textContent), ["10 of 170 busy", "10 for other projects"]);
 });
 
 test("on-demand workers have no fixed places and keep their own results", () => {

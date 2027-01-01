@@ -10,6 +10,14 @@ export const pool = more => ({ wanted: 2, waiting: { fast: 1 }, next: [job("vet"
   { name: workerName(0), on: "linux/amd64", most: 3, take: { fast: 2, other: 1 }, jobs: [job("test", "fast", before, 40, { tape: "test" }), job("test", "fast", merged, 31)] },
   { name: workerName(1), most: 3, take: { fast: 2, other: 1 }, jobs: [job("soak", "soak", shaOf(0), 74)] }], ...more });
 
+export const sharedPool = () => {
+  const { workers } = pool();
+  return { workers: [
+    { ...workers[0], jobs: [], elsewhere: { fast: 2, other: 1 } },
+    { ...workers[1], elsewhere: { fast: 1 } },
+  ] };
+};
+
 // crew is this many workers, of which every fifth has nothing to do, and one check seems stuck.
 export const crew = n => ({ wanted: n, workers: Array.from({ length: n }, (_, i) => {
   const jobs = [["test", 400], ["lint", 7], ["test-orders", 3], ["test", 50], ["page", 22]].map(([check, seconds], k) => job(check, "fast", merged, i ? seconds % 60 + k : seconds));

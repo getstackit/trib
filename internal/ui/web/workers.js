@@ -20,8 +20,9 @@ const mostApart = 6;
 // Of what waits, this many have a square. The list has the number.
 const mostWaiting = 14;
 
-const waitingOf = pool => Object.values(pool.waiting ?? {}).reduce((a, b) => a + b, 0);
-const busyOf = w => w.jobs?.length ?? 0;
+const count = counts => Object.values(counts ?? {}).reduce((a, b) => a + b, 0);
+const waitingOf = pool => count(pool.waiting);
+const hereOf = w => w.jobs?.length ?? 0;
 
 // usualOf says how many seconds a job usually takes on a worker, or 0. Runs of trib commit don't
 // count, as they are on the machines of those who make the work, which can be far faster.
@@ -39,6 +40,20 @@ export function isSlow(data, job) {
 // overdue says whether that many seconds are far more than the usual ones, if those are known.
 export const overdue = (usual, seconds) => usual > 0 && seconds > Math.max(1.8 * usual, usual + 60);
 
+const elsewhereOf = w => count(w.elsewhere);
+const busyOf = w => hereOf(w) + elsewhereOf(w);
+const forOthers = n => n ? `${n} for other projects` : "";
+
+function capacityOf(workers) {
+  let room = 0, here = 0, elsewhere = 0;
+  for (const w of workers) {
+    room += w.most;
+    here += hereOf(w);
+    elsewhere += elsewhereOf(w);
+  }
+  return { room, busy: here + elsewhere, elsewhere };
+}
+
 // place is a square that fills up as its job gets to the time that it usually takes.
 function place(busy, part = 1) {
   const n = el("i", busy ? "place busy" : "place");
@@ -50,6 +65,18 @@ function placeOf(data, job) {
   const n = job ? place(true, since(job.since) / (usualOf(data, job) || 1)) : place(false);
   if (job && isSlow(data, job)) n.classList.add("late");
   return n;
+}
+
+// Other projects count as occupied, without an estimate of their progress.
+function sharedPlace(part = 1) {
+  const n = place(true, part);
+  n.className += " elsewhere";
+  return n;
+}
+
+function slots(data, w) {
+  const jobs = w.jobs ?? [], busy = busyOf(w);
+  return Array.from({ length: w.most }, (_, i) => i < jobs.length ? placeOf(data, jobs[i]) : i < busy ? sharedPlace() : place(false));
 }
 
 // rowsOf is how many rows blocks of these widths take, this far apart.
@@ -77,7 +104,7 @@ function squares(data, pool, { room, waiting, more, stuck }, chosen) {
   const workers = pool.workers, each = workers[0]?.most ?? 1, size = sizes.find(s => room + more * each + Math.min(waiting, mostWaiting) <= s.most);
   if (!size && workers.length > mostWorkers) return null;
   const { side, gap } = size ?? sizes.at(-1), per = Math.floor((wide + gap) / (side + gap));
-  const groups = [...workers.map(w => tipped(`worker ${w.name}`, size ? Array.from({ length: w.most }, (_, i) => placeOf(data, w.jobs?.[i])) : [crowded(data, w)], chosen)),
+  const groups = [...workers.map(w => tipped(`worker ${w.name}`, size ? slots(data, w) : [crowded(data, w)], chosen)),
     ...Array.from({ length: more }, () => tipped("starting", many(size ? each : 1, "starting"))),
     waiting ? tipped("waiting", many(Math.min(waiting, mostWaiting), stuck ? "queued stuck" : "queued")) : null].filter(Boolean);
   const node = el("span", "places", ...groups);
@@ -93,7 +120,8 @@ function squares(data, pool, { room, waiting, more, stuck }, chosen) {
 
 // crowded is one square for a whole worker, as full as that is busy.
 function crowded(data, w) {
-  const n = place(busyOf(w) > 0, busyOf(w) / w.most);
+  const busy = busyOf(w), part = busy / w.most;
+  const n = busy && !hereOf(w) ? sharedPlace(part) : place(busy > 0, part);
   if (w.jobs?.some(j => isSlow(data, j))) n.classList.add("late");
   return n;
 }
@@ -107,16 +135,18 @@ export const untaken = pool => pool.workers.length && (pool.wanted ?? 0) <= pool
 export function places(data, chosen = "") {
   const pool = poolOf(data);
   if (!pool) return null;
-  const busy = pool.workers.reduce((n, w) => n + busyOf(w), 0), room = pool.workers.reduce((n, w) => n + w.most, 0), waiting = waitingOf(pool);
+  const { busy, room, elsewhere } = capacityOf(pool.workers), waiting = waitingOf(pool);
   const more = Math.max(0, (pool.wanted ?? 0) - pool.workers.length); // on their way
   const slow = pool.workers.flatMap(w => w.jobs ?? []).filter(j => isSlow(data, j)).length;
   // Without any work, there may be none because none is needed.
   const none = !more && !pool.workers.length && (waiting || (pool.wanted == null && !pool.on_demand?.length)), nobody = untaken(pool).length;
   const drawn = squares(data, pool, { room, waiting, more, stuck: none || nobody }, chosen);
   drawn?.node.setAttribute("role", "img");
-  drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
-  const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`), none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(untaken(pool))}`) : null].filter(Boolean);
-  const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + busyOf(w), 0);
+  drawn?.node.setAttribute("aria-label", [`${plural(pool.workers.length, "worker")}, ${busy} of ${room} places busy`, forOthers(elsewhere), waiting ? `${plural(waiting, "check")} waiting` : "", more ? `${more} starting` : "", slow ? `${slow} very slow` : ""].filter(Boolean).join(", "));
+  const words = [drawn ? null : el("span", "detail", `${busy} of ${room} busy`),
+    !drawn && elsewhere ? el("span", "detail", forOthers(elsewhere)) : null,
+    none ? el("span", "detail trouble", "no workers") : nobody ? el("span", "detail trouble", `none takes ${list(untaken(pool))}`) : null].filter(Boolean);
+  const demand = pool.on_demand ?? [], running = demand.reduce((n, w) => n + hereOf(w), 0);
   if (demand.some(missing)) words.push(el("span", "detail trouble", "adapter missing"));
   else if (running || (!room && demand.length)) words.push(el("span", "detail", running ? `${running} running on demand` : `${demand.length} on demand`));
   return { nodes: [...drawn && (room || more || waiting) ? [drawn.node] : [], ...words], tall: (drawn?.tall ?? 0) + row * words.length };
@@ -132,8 +162,12 @@ const brief = (data, j) => el("p", "", el("b", isSlow(data, j) ? "late" : "", j.
 // explain is what somebody reads who points at squares, or null if they are gone.
 export function explain(data, key) {
   const pool = poolOf(data), w = pool?.workers.find(o => o.name === workerOf(key));
-  if (w) return [el("p", "", el("b", "", namesOf(pool.workers).get(w)), el("span", "detail", ` ${busyOf(w)} of ${w.most} busy`)),
-    ...(w.jobs ?? []).map(j => brief(data, j)), el("p", "detail", "Click for what it runs and ran before.")];
+  if (w) {
+    const elsewhere = elsewhereOf(w);
+    return [el("p", "", el("b", "", namesOf(pool.workers).get(w)), el("span", "detail", ` ${busyOf(w)} of ${w.most} busy`)),
+      ...(w.jobs ?? []).map(j => brief(data, j)), ...(elsewhere ? [el("p", "detail", forOthers(elsewhere))] : []),
+      el("p", "detail", "Click for what it runs and ran before.")];
+  }
   if (key === "starting") return [el("p", "", "A worker is starting.")];
   const waiting = pool && waitingOf(pool), next = pool?.next?.slice(0, 4) ?? [];
   if (key !== "waiting" || !waiting) return null;
@@ -161,8 +195,9 @@ function crewLine(data, w, name, more) {
     const slow = isSlow(data, j);
     return el("span", slow ? "job slow" : "job", printedBy(j.check, j.tape), el("span", "detail", ` ${length(Math.max(1, Math.floor(since(j.since))))}${slow ? `, usually ${length(Math.round(usualOf(data, j)))}` : ""}`));
   });
-  return el("li", "", opener(w, name), el("span", "worker", ...Array.from({ length: w.most }, (_, i) => placeOf(data, w.jobs?.[i]))),
-    el("span", "running", ...jobs, more ? el("span", "detail", more) : null));
+  const elsewhere = elsewhereOf(w);
+  return el("li", "", opener(w, name), el("span", "worker", ...slots(data, w)),
+    el("span", "running", ...jobs, elsewhere ? el("span", "detail", forOthers(elsewhere)) : null, more ? el("span", "detail", more) : null));
 }
 
 const workerIcon = demand => icon(demand ? "cloud" : "workers");
@@ -187,11 +222,13 @@ export function namesOf(workers) {
 // of places and never adds to the capacity of the connected pool.
 const demandKey = "on-demand/";
 const missing = w => !w.installed && !w.observed;
-const demandState = w => [missing(w) && "Adapter missing", busyOf(w) && `${busyOf(w)} running`, w.queued?.length && `${w.queued.length} queued`]
+const demandState = w => [missing(w) && "Adapter missing", hereOf(w) && `${hereOf(w)} running`, w.queued?.length && `${w.queued.length} queued`]
   .filter(Boolean).join(" · ");
 
 function jobList(data, w) {
   const jobs = [...(w.jobs ?? []).map(j => jobLine(data, j, true)), ...(w.queued ?? []).map(j => jobLine(data, j, false))];
+  const elsewhere = elsewhereOf(w);
+  if (elsewhere) jobs.push(line("li", { sign: sharedPlace(), title: forOthers(elsewhere) }));
   return jobs.length ? el("ul", "jobs", ...jobs) : null;
 }
 
@@ -209,9 +246,9 @@ export function view(data) {
   const demand = pool.on_demand ?? [];
   const waiting = waitingOf(pool), named = pool.next ?? [], names = namesOf(pool.workers);
   const same = new Set(pool.workers.map(takes)).size === 1, idle = pool.workers.filter(w => !busyOf(w));
-  const busy = pool.workers.reduce((n, w) => n + busyOf(w), 0), room = pool.workers.reduce((n, w) => n + w.most, 0);
+  const { busy, room } = capacityOf(pool.workers);
   // What has run longest is first, as that is where something may be stuck.
-  const oldest = w => Math.max(...w.jobs.map(j => since(j.since)));
+  const oldest = w => Math.max(0, ...(w.jobs ?? []).map(j => since(j.since)));
   const working = pool.workers.filter(busyOf).sort((a, b) => oldest(b) - oldest(a));
   const about = w => ` ${busyOf(w)} of ${w.most} busy${same ? "" : ` · takes ${takes(w)}`}`;
   return [el("h2", "", "Workers"),
@@ -225,7 +262,7 @@ export function view(data) {
     waiting > named.length ? el("p", "detail", `and ${waiting - named.length} more`) : null,
     working.length && pool.workers.length > mostApart ? el("h3", "part", "Running", el("span", "detail", ` ${busy}`)) : null,
     working.length && pool.workers.length > mostApart ? el("ul", "crew", ...working.map(w => crewLine(data, w, names.get(w), same ? "" : `takes ${takes(w)}`)))
-      : working.length ? el("div", "", ...working.map(w => el("section", "", el("h3", "part", opener(w, names.get(w)), el("span", "detail", about(w))), el("ul", "jobs", ...w.jobs.map(j => jobLine(data, j, true)))))) : null,
+      : working.length ? el("div", "", ...working.map(w => el("section", "", el("h3", "part", opener(w, names.get(w)), el("span", "detail", about(w))), jobList(data, w)))) : null,
     idle.length ? el("h3", "part", "Nothing to do", el("span", "detail", ` ${idle.length}`)) : null,
     idle.length ? el("p", "idle", ...idle.map(w => el("span", "", opener(w, names.get(w)), same ? null : el("span", "detail", ` takes ${takes(w)}`)))) : null,
     ...onDemand(data, demand)];
