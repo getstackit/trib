@@ -94,7 +94,7 @@ func (w workflow) checksChanges() bool {
 
 var (
 	// words that say what a command is for, looked for as whole words.
-	checkWords = regexp.MustCompile(`(?i)\b(tests?|checks?|lint|vet|clippy|fmt|format|typecheck|tsc|build|pytest|ruff|mypy|eslint|knip|verify|nextest|rspec|gotestsum|golangci-lint)\b`)
+	checkWords = regexp.MustCompile(`(?i)\b(tests?|checks?|e2e|lint|vet|clippy|fmt|format|typecheck|tsc|build|pytest|ruff|mypy|eslint|knip|verify|nextest|rspec|gotestsum|golangci-lint)\b`)
 	setupWords = regexp.MustCompile(`(?i)\b(install|setup|ci|download|restore|sync|migrate|generate)\b`)
 	// what only makes sense on a machine that GitHub throws away
 	machineWords = regexp.MustCompile(`\b(sudo|apt-get|apt|brew|corepack)\b|--global\b|--with-deps\b|\s-g\b|\$GITHUB_`)
@@ -116,6 +116,12 @@ func (w workflow) read(file string, d *setup.Draft) {
 			continue
 		}
 		var before []string
+		var checks []setup.Check
+		type build struct {
+			index, prepared int
+			runs            []string
+		}
+		builds := map[string]*build{}
 		var prepared *setup.Database // what the steps before need
 		for _, s := range j.Steps {
 			run := strings.TrimSpace(s.Run)
@@ -129,7 +135,7 @@ func (w workflow) read(file string, d *setup.Draft) {
 			first := setup.FirstLine(run)
 			// "check" in the name of a setup step doesn't make it one, but "npm ci" is no test.
 			isSetup := setupWords.MatchString(first) && !checkWords.MatchString(first) || strings.HasPrefix(first, "go mod")
-			if !isSetup && !checkWords.MatchString(run) {
+			if !isSetup && !checkWords.MatchString(run) && !browserTest.MatchString(first) {
 				continue
 			}
 			if isSetup && machineWords.MatchString(run) {
@@ -167,7 +173,8 @@ func (w workflow) read(file string, d *setup.Draft) {
 				}
 				continue
 			}
-			run = wrap(run, firstOf(s.Directory, j.Defaults.Run.Directory, w.Defaults.Run.Directory), env, shell == "bash")
+			dir := firstOf(s.Directory, j.Defaults.Run.Directory, w.Defaults.Run.Directory)
+			run = wrap(run, dir, env, shell == "bash")
 			if isSetup {
 				before = append(before, run)
 				if db != nil {
@@ -178,9 +185,49 @@ func (w workflow) read(file string, d *setup.Draft) {
 			if db == nil {
 				db = prepared
 			}
-			d.Add(setup.Check{Name: nameOf(s, first), Run: join(append(slices.Clone(before), run)), From: from, Postgres: db})
+			// A browser test can read a build left by an earlier step in
+			// this job. Keep the commands together, including any intervening
+			// setup, without rebuilding for each test.
+			scope, buildsHere, usesBuild := buildStep(first, dir)
+			if b := builds[scope]; b != nil && usesBuild {
+				b.runs = append(b.runs, before[b.prepared:]...)
+				b.runs = append(b.runs, run)
+				b.prepared = len(before)
+				c := &checks[b.index]
+				c.Run = join(b.runs)
+				if db != nil {
+					c.Postgres = db
+				}
+				continue
+			}
+			runs := append(slices.Clone(before), run)
+			if buildsHere {
+				builds[scope] = &build{len(checks), len(before), runs}
+			}
+			checks = append(checks, setup.Check{Name: nameOf(s, first), Run: join(runs), From: from, Postgres: db})
+		}
+		for _, c := range checks {
+			d.Add(c)
 		}
 	}
+}
+
+var browserTest = regexp.MustCompile(`(?i)\b(browser|playwright|cypress|e2e)\b`)
+
+// Match tasks in the same directory and namespace, e.g. frontend:build
+// followed by frontend:test:property. A plain test needn't use a build.
+func buildStep(first, dir string) (scope string, builds, uses bool) {
+	scope = path.Clean(dir)
+	if m := taskOf.FindStringSubmatch(first); m != nil {
+		task := m[1]
+		if prefix, rest, ok := strings.Cut(task, ":"); ok && prefix != "test" && prefix != "build" {
+			scope += "\x00" + prefix
+			task = rest
+			uses = task == "test" || strings.HasPrefix(task, "test:")
+		}
+		builds = task == "build" || strings.HasPrefix(task, "build:")
+	}
+	return scope, builds, !builds && (uses || browserTest.MatchString(first))
 }
 
 // postgres returns the database of a job that has a plain Postgres and nothing else beside it, and
