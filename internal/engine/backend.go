@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/depot"
 	"github.com/getstackit/trib/internal/engine/scheduler"
 	"github.com/getstackit/trib/internal/protocol"
 )
@@ -56,6 +57,7 @@ type jobCommand struct {
 	Hurry <-chan struct{}
 	// Tape, if there is one, gets what the command prints while it runs.
 	Tape                     *Tape
+	packPrograms             []string
 	depotAddress, depotToken string // only set for this invocation in runKept
 	scratch                  string
 	slot                     string // which of the jobs at once it is, on a worker
@@ -70,6 +72,8 @@ type CheckJob struct {
 }
 
 type checkPolicy struct {
+	Packs   []string
+	NoDepot bool
 	Secrets []string
 	Keep    bool // may start from a previous checkout
 	Once    bool // accept a failure in a reused checkout
@@ -200,7 +204,8 @@ type Local struct {
 	as      *account    // who checks run as, or nil for the current user
 	// with is a command that gives checks this machine's tools, and gets their shell as its
 	// arguments. It is about the machine and not the check, so no evidence has it.
-	with []string
+	with       []string
+	packRunner string
 	// Disposable test repositories can supply the files and index of an
 	// empty checkout. A reused checkout always goes through Git.
 	populate func(dir, admin, commit string) (bool, error)
@@ -395,7 +400,7 @@ func (l *Local) runKept(ctx context.Context, job CheckJob, k *kept, out io.Write
 	defer func() { k.release(reusable) }()
 	var output bytes.Buffer
 	attempt := job.scheduled()
-	attempt.depotAddress, attempt.depotToken = l.depotAccess(job)
+	attempt.configureDepot(l, job)
 	if err := l.check(ctx, attempt, k.dir, k.temp(), &output, res); err != nil {
 		if untold(err) != nil {
 			reusable = true // that is about something else than the files
@@ -462,6 +467,9 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		with = nil
 	}
 	shell := append(slices.Clone(with), "sh", "-c", job.Command)
+	if len(job.packPrograms) > 0 {
+		shell = append(append(slices.Clone(with), l.packRunner, depot.Runner, job.Command), job.packPrograms...)
+	}
 	limited, late := ctx, false
 	if job.Limit > 0 {
 		var done context.CancelFunc

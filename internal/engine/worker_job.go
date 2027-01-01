@@ -25,6 +25,7 @@ func (j Job) wire() protocol.WorkerJob {
 	if step, ok := j.step(); ok {
 		w.Step, w.StepStage, w.Secrets, w.Gives = true, step.Stage, step.Secrets, step.Gives
 	} else if check, ok := j.check(); ok {
+		w.Packs, w.NoDepot = check.Packs, check.NoDepot
 		w.Keep, w.Once, w.Forget = check.Keep, check.Once, check.Forget
 		w.Tests, w.Muted, w.CheckSecrets = check.Tests, check.Muted, check.Secrets
 	}
@@ -40,7 +41,7 @@ func (sent SentJob) execution() Job {
 	if w.Step {
 		return StepJob{jobCommand: command, Stage: w.StepStage, Secrets: w.Secrets, Gives: w.Gives}.scheduled()
 	}
-	return CheckJob{jobCommand: command, Secrets: w.CheckSecrets, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
+	return CheckJob{jobCommand: command, Secrets: w.CheckSecrets, Packs: w.Packs, NoDepot: w.NoDepot, Keep: w.Keep, Once: w.Once, Forget: w.Forget, Tests: w.Tests, Muted: w.Muted}.scheduled()
 }
 
 // Older workers send two flags for one outcome. Keep those flags at the

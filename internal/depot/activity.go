@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"time"
 )
@@ -25,6 +26,8 @@ type Activity struct {
 	Evicted int64  `json:"evicted,omitempty"`
 }
 
+var packLabel = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
+
 const Report = "TRIB_DEPOT_REPORT"
 
 type activityKey struct{}
@@ -43,7 +46,10 @@ func observe(ctx context.Context, res *http.Response) {
 }
 
 func (a Activity) report() {
-	if path := os.Getenv(Report); path != "" {
+	a.write(os.Getenv(Report))
+}
+func (a Activity) write(path string) {
+	if path != "" {
 		if f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0); err == nil {
 			defer f.Close()
 			_ = json.NewEncoder(f).Encode(a)
@@ -71,9 +77,7 @@ func Read(r io.Reader) []Activity {
 		default:
 			continue
 		}
-		switch a.Pack {
-		case "", "go", "node", "custom":
-		default:
+		if a.Pack != "" && !packLabel.MatchString(a.Pack) {
 			continue
 		}
 		if min(a.Upload, a.Lookup, a.Build, a.Bytes, a.Used, a.Limit, a.Evicted) < 0 || max(a.Upload, a.Lookup, a.Build) > (24*time.Hour).Milliseconds() || a.Bytes > maxObject || a.Used > a.Limit || a.Limit > 1<<52 || a.Evicted > 1<<52 {

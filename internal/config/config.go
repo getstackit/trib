@@ -20,6 +20,7 @@ const File = "trib.yaml"
 // Config is a project's trib.yaml. The names of checks and stages are the
 // project's own.
 type Config struct {
+	Packs  Names            `yaml:"packs"`
 	Checks map[string]Check `yaml:"checks"` // by name
 	Stages []Stage          `yaml:"stages"`
 	// Steps are what a project does to the world, by name. A stage's deploy can name them.
@@ -206,7 +207,31 @@ func (c *Config) Needed() (patterns []string) {
 	return patterns
 }
 
+func validatePacks(names Names) error {
+	if len(names) > 8 || names != nil && len(names) == 0 {
+		return errors.New("packs needs between one and eight names")
+	}
+	for i, n := range names {
+		if !ValidName(n) || len(n) > 64 || slices.Contains(names[:i], n) {
+			return fmt.Errorf("invalid or repeated pack %q", n)
+		}
+	}
+	return nil
+}
+
 func (c *Config) validate() error {
+	if err := validatePacks(c.Packs); err != nil {
+		return err
+	}
+	for name, check := range c.Checks {
+		if check.Packs == nil {
+			check.Packs = c.Packs
+			c.Checks[name] = check
+		}
+		if err := validatePacks(check.Packs); err != nil {
+			return fmt.Errorf("check %q: %w", name, err)
+		}
+	}
 	if c.Evidence != "" && c.Evidence != EvidenceOfAnyone {
 		return fmt.Errorf("evidence can only be %s, not %q; without it, only the evidence of what trib landed counts", EvidenceOfAnyone, c.Evidence)
 	}
@@ -427,8 +452,10 @@ const RiskHook = "risk"
 // Check is a shell command and the files that its answer depends on. In trib.yaml it
 // is only the command if it doesn't declare any.
 type Check struct {
-	Run  string
-	Mise []string // tasks run in order, expanded into Run when decoding
+	Packs Names
+	Depot *bool
+	Run   string
+	Mise  []string // tasks run in order, expanded into Run when decoding
 	// Files are patterns for the only files that the command gets to see, so that a
 	// pass can't depend on any others. Without them it sees all.
 	Files []string
@@ -475,6 +502,16 @@ func (c *Check) UnmarshalYAML(node *yaml.Node) error {
 			} else {
 				c.Mise, c.Run, err = decodeMise(resolve(value))
 			}
+		case "packs":
+			err = value.Decode(&c.Packs)
+			if err == nil && len(c.Packs) == 0 {
+				return errors.New("packs needs at least one name")
+			}
+		case "depot":
+			if resolve(value).ShortTag() != "!!bool" {
+				return errors.New("depot must be true or false")
+			}
+			err = value.Decode(&c.Depot)
 		case "files":
 			if err = value.Decode(&c.Files); err == nil && len(c.Files) == 0 {
 				err = fmt.Errorf("line %d: files is empty; leave it out if the check needs all of them", key.Line)
@@ -574,8 +611,10 @@ func validPatterns(patterns []string) error {
 
 var validVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+func (c Check) DepotOff() bool { return c.Depot != nil && !*c.Depot }
+
 func (c Check) Equal(other Check) bool {
-	return c.RunsOn == other.RunsOn && c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) && slices.Equal(c.Secrets, other.Secrets) &&
+	return c.DepotOff() == other.DepotOff() && slices.Equal(c.Packs, other.Packs) && c.RunsOn == other.RunsOn && c.Script() == other.Script() && slices.Equal(c.Files, other.Files) && slices.Equal(c.Needs, other.Needs) && slices.Equal(c.Secrets, other.Secrets) &&
 		(c.Env == nil) == (other.Env == nil) && slices.Equal(c.Env, other.Env)
 }
 
@@ -593,6 +632,12 @@ func (c Check) Asks() string {
 // gets if it declares them. Their values aren't in it, just like versions of tools.
 func (c Check) Command() string {
 	command := c.Script()
+	if c.DepotOff() {
+		command += "\n# depot off"
+	}
+	if len(c.Packs) > 0 {
+		command += fmt.Sprintf("\n# packs %q", c.Packs)
+	}
 	if c.RunsOn != "" {
 		command += fmt.Sprintf("\n# runs_on %q", c.RunsOn)
 	}

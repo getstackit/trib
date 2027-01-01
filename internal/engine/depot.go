@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/getstackit/trib/internal/depot"
@@ -11,20 +12,33 @@ import (
 
 // Only a worker in a kept checkout can issue a grant. A clean retry,
 // draft check, step or check with secrets must never use earlier output.
-func (l *Local) depotAccess(job CheckJob) (string, string) {
-	if l.numbers == nil || job.Forget || !slices.Contains(job.Env, depot.Address) {
-		return "", ""
+func (attempt *Job) configureDepot(l *Local, job CheckJob) {
+	if l.numbers == nil || job.NoDepot || job.Forget || !job.Keep || len(job.Secrets) != 0 {
+		return
 	}
 	address := os.Getenv(depot.Address)
 	if address == "" {
-		return "", ""
+		return
+	}
+	var programs []string
+	if !slices.Contains(job.Env, depot.Address) && !strings.HasPrefix(strings.TrimSpace(job.Command), "trib depot build ") {
+		if l.packRunner == "" {
+			return
+		}
+		programs = depot.Programs(job.Packs)
+		if len(programs) == 0 {
+			return
+		}
 	}
 	tree, err := l.repo.tree(job.Commit)
 	if err != nil {
-		return "", ""
+		return
 	}
 	scope := os.Getenv(WorkPasswordVariable) + "\x00" + l.project + "\x00" + tree + "\x00" + job.Since
-	return depot.Access(address, os.Getenv(depot.Password), scope)
+	attempt.depotAddress, attempt.depotToken = depot.Access(address, os.Getenv(depot.Password), scope)
+	if attempt.depotToken != "" {
+		attempt.packPrograms = programs
+	}
 }
 
 type DepotActivity = depot.Activity

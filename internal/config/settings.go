@@ -18,6 +18,9 @@ var settings = map[string]bool{
 	"predict_checks":       true, // without this, the same checks start later
 	"announce":             true, // people announce their work with trib start
 	"checks":               false,
+	"packs":                false,
+	"checks.packs":         false,
+	"checks.depot":         false,
 	"checks.mise":          false,
 	"checks.run":           false,
 	"checks.files":         true, // it sees all of them

@@ -181,8 +181,8 @@ user cache directory, usually `~/.cache`. You can delete them while no check is 
 
 ## Sharing build outputs
 
-For checks that build the same file or directory, [connect the workers to Depot](railway.md#run-a-depot).
-Request `TRIB_DEPOT` explicitly. Include other environment variables your check needs in `env`.
+[Packs](adapters/pack.md) work automatically with [Depot](railway.md#run-a-depot). For scripts that share outputs explicitly,
+list `TRIB_DEPOT` and other required variables in `env`.
 Keep the tests outside the build command so they always run.
 
 ```yaml
