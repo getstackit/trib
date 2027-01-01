@@ -16,7 +16,8 @@ import (
 const (
 	scaleEvery = 5 * time.Second
 	scaleAfter = 15 * time.Second // how long a check waits before it is worth another worker
-	scaleIdle  = 5 * time.Minute  // how long capacity must go unused before giving it up
+	scaleIdle  = time.Minute      // how long to keep a completely idle pool
+	scaleSpare = 2 * time.Minute  // how long demand must fit on fewer workers
 	scaleAgain = time.Minute      // how often the adapter hears the number, in case a worker is gone
 	scaleSlow  = 5 * time.Minute  // how long a new worker can take to show up
 	// A cloud can replace busy workers to change their number, and gives them about ten minutes to
@@ -55,12 +56,35 @@ type load struct {
 // go: something else starts and stops them, and they show up by connecting.
 type scaler struct {
 	Scale
-	want       int
-	since      time.Time // when it last wanted more
-	used       time.Time // when there was last something to do
-	canDrain   bool      // the adapter can let checks finish during a resize
-	spareSince time.Time // when the work first fit on half the workers
-	asked      time.Time // when there was last a question for a step
+	want     int
+	since    time.Time      // when it last wanted more
+	used     time.Time      // when there was last something to do
+	canDrain bool           // the adapter can let checks finish during a resize
+	recent   []workerDemand // busy machines since the last rollout settled
+	asked    time.Time      // when there was last a question for a step
+}
+
+type workerDemand struct {
+	at   time.Time
+	busy int
+}
+
+// peak returns the busiest the pool has been in the last two minutes. Keep
+// the observation at the start of the window even when polls are uneven.
+// Until we have a full window, keep all the workers.
+func (s *scaler) peak(now time.Time, busy int) int {
+	s.recent = append(s.recent, workerDemand{now, busy})
+	start := now.Add(-scaleSpare)
+	for len(s.recent) > 1 && !s.recent[1].at.After(start) {
+		s.recent = s.recent[1:]
+	}
+	if s.recent[0].at.After(start) {
+		return s.want
+	}
+	for _, sample := range s.recent {
+		busy = max(busy, sample.busy)
+	}
+	return busy
 }
 
 // decide returns how many workers there should be now. More come only once those it wanted
@@ -83,15 +107,11 @@ func (s *scaler) decide(now time.Time, l load) int {
 	}
 	s.want = min(max(s.want, least), s.Max)
 
-	// Count occupied machines, since two checks may need separate workers
-	// even if each has two slots. Wait for each rollout to settle before
-	// measuring the next step. A completely idle pool goes straight to Min.
-	half := max(least, s.want-s.want/2)
-	switch {
-	case !s.canDrain || pending || l.long || l.workers != s.want || l.busy > half || half >= s.want:
-		s.spareSince = time.Time{}
-	case s.spareSince.IsZero():
-		s.spareSince = now
+	// A resize may replace every worker. Start measuring spare capacity
+	// again after any unsafe period, backlog or change in the target.
+	spare := s.canDrain && !pending && !l.long && l.workers == s.want && l.busy < s.want && least < s.want
+	if !spare {
+		s.recent = nil
 	}
 
 	switch {
@@ -104,9 +124,13 @@ func (s *scaler) decide(now time.Time, l load) int {
 		s.want, s.since = 1, now
 	case now.Sub(s.used) >= scaleIdle:
 		s.want = least
-	case l.busy > 0 && !s.spareSince.IsZero() && now.Sub(s.spareSince) >= scaleIdle:
-		s.want = half
-		s.spareSince = time.Time{}
+		s.recent = nil
+	case spare:
+		peak := s.peak(now, l.busy)
+		if l.busy > 0 && peak < s.want {
+			s.want = max(least, peak)
+			s.recent = nil
+		}
 	}
 	return s.want
 }
