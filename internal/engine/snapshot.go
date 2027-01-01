@@ -16,12 +16,13 @@ import (
 // Snapshot is everything there is to show about a branch and its stages. The
 // terminal, the web page and agents all read the same one.
 type Snapshot struct {
-	Repo    string          `json:"repo"`
-	Branch  string          `json:"branch"`
-	Taken   time.Time       `json:"taken"`
-	Commits []Commit        `json:"commits"` // newest first; a merged branch is one commit
-	Stages  []StageSnapshot `json:"stages"`
-	Queue   *Queue          `json:"queue,omitempty"` // work on its way here, if there is a remote
+	ForgeAdapter string          `json:"forge_adapter"`
+	Repo         string          `json:"repo"`
+	Branch       string          `json:"branch"`
+	Taken        time.Time       `json:"taken"`
+	Commits      []Commit        `json:"commits"` // newest first; a merged branch is one commit
+	Stages       []StageSnapshot `json:"stages"`
+	Queue        *Queue          `json:"queue,omitempty"` // work on its way here, if there is a remote
 	// Skipped has the settings in trib.yaml that trib watch is too old for and goes
 	// without. Whoever reads this can have a newer version that knows them.
 	Skipped []string `json:"skipped,omitempty"`
@@ -186,7 +187,7 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Snapshot{Repo: path.Base(t.repo.Dir), Branch: branch, Taken: time.Now()}
+	s := &Snapshot{Repo: path.Base(t.repo.Dir), Branch: branch, Taken: time.Now(), ForgeAdapter: config.Adapters.Forge}
 	if s.TestBook, err = t.repo.ref(protocol.TestsOf(branch)); err != nil {
 		return nil, err
 	}

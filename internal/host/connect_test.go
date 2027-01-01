@@ -161,9 +161,9 @@ func TestAConnectionGetsIntoAPrivateRepository(t *testing.T) {
 	if code := send("right", at+"-other"); code != http.StatusNoContent {
 		t.Error("about another repository:", code)
 	}
-	// This project has no forge in trib.yaml, so its page can't read what is sent.
-	if code := send("right", at); code == http.StatusNoContent || code == http.StatusUnauthorized {
-		t.Error("it didn't reach the page:", code)
+	// A valid delivery needs no action without a project forge adapter.
+	if code := send("right", at); code != http.StatusNoContent {
+		t.Error("unexpected delivery failure:", code)
 	}
 
 	if code, _ := ask(t, "DELETE", srv.URL+"/connections/"+c.ID, password, ""); code != http.StatusConflict {
