@@ -225,6 +225,10 @@ var commands = []command{
       -clean-every 1h                    how often to check from nothing what has
                                          already passed; 0 for never
 `, verifyCommand},
+	{"depot", `  trib depot -dir path                   share build outputs on a private network
+      -addr 127.0.0.1:7339               listen here
+      -size-gib 40                       limit stored outputs to this many GiB
+`, depotCommand},
 	{"work", `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
                                          clone or an empty repository; it fetches from there;
                                          for a host with -watch or -workers, all projects
