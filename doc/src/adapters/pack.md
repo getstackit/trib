@@ -5,9 +5,9 @@ Install `trib-pack-go` or `trib-pack-node` on the worker’s PATH. Test an insta
 
 When [Depot is connected](../railway.md#run-a-depot), workers automatically try the installed Go and Node packs.
 The Go pack shares public module downloads on cold workers for direct `go test`, `go build`, `go list` and `go vet`
-commands with `go.mod` and `go.sum`. It leaves warm module caches, vendored projects and private proxies alone.
+commands with `go.mod` and a nonempty `go.sum`. It leaves warm module caches, vendored projects and private proxies alone.
 For a direct pure Go build such as `go build -trimpath ./...`, the Go pack also shares compiler entries
-when `CGO_ENABLED=0` and the default build cache does not yet exist. It leaves custom build caches,
+when `CGO_ENABLED=0` and the default build cache does not yet exist. This also works without a `go.sum`. It leaves custom build caches,
 compiler helpers, experimental settings and compound commands alone. It never shares Go test results.
 
 The Node pack uses the compile cache for Node 22.8 or newer with `package.json` and a direct

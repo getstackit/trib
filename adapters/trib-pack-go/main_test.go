@@ -30,6 +30,8 @@ func TestPlan(t *testing.T) {
 	check("go test ./...", 0)
 	write("go.mod", "module example.org/pkg")
 	write("go.sum", "")
+	check("go test ./...", 0)
+	write("go.sum", "example.org/dep v1.0.0 h1:fixture")
 	check("true", 0)
 	check("go test ./...", 1)
 	if err := os.MkdirAll("modules/cache/download", 0700); err != nil {
@@ -61,12 +63,21 @@ func TestCompilerCache(t *testing.T) {
 		}
 	}
 	write("go.mod", "module example.org/pkg")
-	write("go.sum", "")
 	data, err := json.Marshal(env)
 	if err != nil {
 		t.Fatal(err)
 	}
 	write("go", "#!/bin/sh\necho '"+string(data)+"'\n")
+	for _, sum := range []bool{false, true} {
+		if sum {
+			write("go.sum", "")
+		}
+		a, err := plan(t.Context(), adapter.PackRequest{Run: "go build ./..."})
+		if err != nil || len(a.Caches) != 1 || a.Caches[0].Env != "GOCACHE" {
+			t.Fatalf("without downloads: %+v %v", a, err)
+		}
+	}
+	write("go.sum", "example.org/dep v1.0.0 h1:fixture")
 	for _, command := range []string{"go build", "go build ./...", "go build -buildvcs=false -trimpath ./cmd/tool"} {
 		a, err := plan(t.Context(), adapter.PackRequest{Run: command})
 		if err != nil || len(a.Caches) != 2 {
