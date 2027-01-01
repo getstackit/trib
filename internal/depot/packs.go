@@ -77,6 +77,7 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 
 type seed struct {
+	local     checkoutCache
 	store     Store
 	activity  Activity
 	key, path string
@@ -135,7 +136,14 @@ func prepare(ctx context.Context, stores stores, dir, command string, programs [
 				s.store = stores.current
 			}
 			start := time.Now()
-			s.restore(ctx, s.store)
+			if a.Incremental {
+				s.local = takeCache(dir, c.Env, s.path, s.key)
+			}
+			if s.local.warm {
+				a.Result, a.Reason, a.Local = "hit", "", true
+			} else {
+				s.restore(ctx, s.store)
+			}
 			if a.Incremental && a.Result == "miss" && stores.previous != nil {
 				s.restore(ctx, stores.previous)
 				a.Previous = a.Result == "hit"
@@ -153,7 +161,15 @@ func prepare(ctx context.Context, stores stores, dir, command string, programs [
 func (s seed) collect(ctx context.Context, passed bool, report string) {
 	a := s.activity
 	defer func() { a.write(report) }()
-	if !passed || (a.Result != "miss" && !a.Previous) {
+	if !passed || a.Result == "fallback" {
+		return
+	}
+	// Move the tool's private directory back only after a successful run.
+	// An already warm checkout needs neither a download nor another upload.
+	if a.Incremental {
+		defer s.local.keep()
+	}
+	if a.Result != "miss" && !a.Previous {
 		return
 	}
 	if _, err := os.Lstat(s.path); err != nil {
@@ -210,7 +226,7 @@ func RunCheck(ctx context.Context, command string, programs []string) int {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	var seeds []seed
 	if stores.exact != nil {
-		if dir, err := os.MkdirTemp("", "trib-pack-"); err == nil {
+		if dir, err := packScratch(); err == nil {
 			defer removeScratch(dir)
 			seeds = prepare(ctx, stores, dir, command, programs, cmd)
 		}

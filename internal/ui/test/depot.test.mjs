@@ -13,6 +13,7 @@ test("only restored builds contribute estimated work, including those shared aft
 
 test("restoring a tool cache does not imply the command was skipped", () => {
   assert.equal(detail({pack: "node", result: "hit", lookup_ms: 12}), "Node.js cache restored in 12ms");
+  assert.equal(detail({pack: "node", result: "hit", local: true}), "Node.js cache reused on this worker");
   assert.equal(detail({pack: "node", result: "hit", previous: true, lookup_ms: 12}), "Node.js cache from a previous commit restored in 12ms");
   assert.equal(detail({pack: "go", result: "miss", reason: "cold"}), "Go cache · cold");
 });

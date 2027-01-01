@@ -63,6 +63,7 @@ func TestIncrementalWorkerHandoff(t *testing.T) {
 	}
 	snapshot := DepotActivity{Incremental: true, Pack: "node", Result: "miss"}
 	done(take("a", ""), true, snapshot)
+	done(take("local", "a"), true, DepotActivity{Pack: "node", Incremental: true, Local: true, Result: "hit"})
 	done(take("b", "a"), false, snapshot)
 	done(take("c", "a"), true, DepotActivity{Pack: "node", Result: "hit"})
 	done(take("d", "a"), true, DepotActivity{Pack: "node", Incremental: true, Result: "fallback"})

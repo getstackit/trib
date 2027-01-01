@@ -13,6 +13,7 @@ import (
 
 // Activity is diagnostic only. Never include commands, keys, paths or credentials.
 type Activity struct {
+	Local       bool   `json:"local,omitempty"`
 	Incremental bool   `json:"incremental,omitempty"`
 	Previous    bool   `json:"previous,omitempty"`
 	Pack        string `json:"pack,omitempty"`
