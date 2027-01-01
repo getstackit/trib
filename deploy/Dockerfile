@@ -43,17 +43,22 @@ RUN setpriv --reuid=checks --regid=checks --clear-groups \
 
 # Fill their build cache, or the first check after every deploy compiles the
 # standard library. What needs the engine has flags of its own, which are in
-# script/with-engine, so this fills the cache for both. Run as the checks user
-# so new workers can also reuse lint results and Proof facts for unchanged
-# packages. Build the test packages without linking throwaway binaries.
-RUN setpriv --reuid=checks --regid=checks --clear-groups \
-	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go list -export -test ./adapters/... ./internal/ui/design >/dev/null && \
+# script/with-engine, so this fills the cache for both. Build the test
+# packages without linking throwaway binaries.
+#
+# Lint and Go tools key dependencies by their absolute paths. Warm the
+# template at the path it will have after the worker copies it for trib.
+# Remove the link in this layer so each project still gets a private home.
+RUN ln -s checks /home/checks-trib && \
+	setpriv --reuid=checks --regid=checks --clear-groups \
+	env -i PATH="$PATH" HOME=/home/checks-trib sh -ec 'go list -export -test ./adapters/... ./internal/ui/design >/dev/null && \
 	go tool gotestsum --version && \
 	script/with-engine both go vet ./... && \
 	script/lint --all && \
 	script/proof && \
 	script/with-engine both go list -export -test ./... >/dev/null && \
-	script/with-engine both go tool gotestsum --version'
+	script/with-engine both go tool gotestsum --version' && \
+	unlink /home/checks-trib
 
 # The images for other projects have no default, see deploy/images.
 ENV TRIB_REPO=git@github.com:getstackit/trib.git
