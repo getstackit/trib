@@ -1,5 +1,13 @@
 # What to know before you update
 
+## Unreleased
+
+**Check whether your builds need Git LFS contents.** The worker image now leaves pointers in place by default.
+[Configure LFS downloads](doc/src/monitoring.md#for-your-own-project) before updating workers that need those files.
+
+**Review who has the Host password.** Anyone with it can [try a draft](doc/src/railway.md#check-a-github-repository)
+on a connected worker, including running commands that have never been pushed to the repository.
+
 ## 0.3.0
 
 **Homebrew installs the CLI and adapters together.** Run `brew install getstackit/tap/trib` on
