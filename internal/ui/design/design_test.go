@@ -82,6 +82,7 @@ func TestPageDesign(t *testing.T) {
 		{"two apps, phone", "components/whole.html?check&state=apps", phone},
 		{"many apps, phone", "components/whole.html?check&state=manyApps", phone},
 		{"enter a version", "components/whole.html?check&press&state=versioned", phone},
+		{"enter a version, dark desktop", "components/whole.html?check&press&state=versioned&theme=dark", wide},
 		{"review a candidate", "components/whole.html?check&press&state=environments&at=releases", phone},
 		{"channels, dark phone", "components/whole.html?check&state=environments&at=releases&theme=dark&open=checks+production", phone},
 		{"healthy", "components/whole.html?check&state=healthy", wide},
