@@ -202,6 +202,7 @@ func (w *workshop) post(ctx context.Context, path string, body io.Reader) (*http
 // next asks for a job, and waits for one. There is none if it returns nothing.
 func (w *workshop) next(ctx context.Context, now Offer) (*SentJob, error) {
 	now.WorkerMemory = w.group.memory()
+	now.VisibleCPUs, _ = checkCPUs(now.Most, w.group.buildJobs(now.Most))
 	offer, err := json.Marshal(now)
 	if err != nil {
 		return nil, err

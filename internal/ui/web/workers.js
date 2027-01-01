@@ -1,5 +1,6 @@
 // Draws the machines that run the checks, if trib watch hands them to others: how busy they
 // are, and for those who pick that, what each one runs and what waits.
+import { memory } from "./dials.js";
 import { jobLink } from "./deployment.js";
 import { printedBy } from "./parts/checks.js";
 import { icon } from "./parts/icon.js";
@@ -279,7 +280,8 @@ export function viewOne(data, name) {
   if (!w) return [title, el("p", "none", demand ? "This worker is no longer configured." : "It isn’t connected any more. Workers are replaced when their number changes, and after a promotion."), all];
   const done = w.done ?? [];
   const type = demand ? "On demand" : w.on ? `Connected · ${w.on}` : "Connected";
-  return [title, el("p", "detail", el("span", "worker-type", workerIcon(demand), type),
+  const cpus = w.visible_cpus ? ` · ${plural(w.visible_cpus, "visible CPU")}` : "";
+  return [title, el("p", "detail", el("span", "worker-type", workerIcon(demand), type + cpus),
     demand ? demandState(w) ? ` · ${demandState(w)}` : "" : ` · ${busyOf(w)} of ${w.most} places busy. It takes ${takes(w)}. Its full name is ${w.name}.`),
     w.queued?.length ? el("h3", "part", "Running and queued") : el("h3", "part", "Running", el("span", "detail", ` ${busyOf(w)}`)),
     jobList(data, w) ?? el("p", "none", "Nothing to do"),
@@ -291,5 +293,5 @@ export function viewOne(data, name) {
 function doneLine(data, job) {
   const failed = job.state === "failed", ended = new Date(new Date(job.since).getTime() + job.seconds * 1000);
   return line("li", { sign: dot(failed ? "trouble" : "closed"), title: [jobLink(job.check, job.url) ?? printedBy(job.check, job.tape), job.kind !== job.check ? el("span", "detail", ` for ${job.kind}`) : null],
-    by: [job.unanswered ? "no result" : failed ? "failed" : "passed", job.step, `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
+    by: [job.unanswered ? "no result" : failed ? "failed" : "passed", job.memory ? `peak app memory ${memory(job.memory)}` : "", job.step, `${age(since(ended))} ago`, what(data, job)].filter(Boolean).join(" · "), time: length(job.seconds), loud: true });
 }

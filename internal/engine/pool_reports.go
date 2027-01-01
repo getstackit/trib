@@ -178,7 +178,7 @@ func (p *Pool) report(id attemptID, event workerEvent) (done bool) {
 	case jobFinished:
 		res := news.result
 		res.worker, res.jobID, res.on = t.worker.Name, string(id), t.worker.On
-		t.worker.finished(t, res.Passed())
+		t.worker.finished(t, res)
 		p.free(t)
 		t.ended <- outcome{res: res, output: news.output}
 	default:

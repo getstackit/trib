@@ -61,6 +61,10 @@ With a Linux cgroup v2 CPU quota, each check gets the quota divided by the worke
 rounded down to at least one job. To override the defaults, set `CARGO_BUILD_JOBS`, `RAYON_NUM_THREADS`,
 `GOMAXPROCS`, `MISE_JOBS` or `CMAKE_BUILD_PARALLEL_LEVEL` in the check's [`with`](../setup.md#checks-with-parameters).
 
+Use `-most 1` for memory-intensive builds. With `taskset` installed, as in the worker image, a single check
+sees only the CPUs allowed by the quota in its affinity mask. This also limits tools that size their own
+worker pools from that mask.
+
 ## trib serve
 
 Open the [dashboard](../monitoring.md#seeing-whats-happening) for one repository. Visit
