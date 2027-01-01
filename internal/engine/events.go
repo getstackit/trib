@@ -49,7 +49,10 @@ type Event struct {
 	Reason   Reason   `json:"reason,omitempty"` // the same for programs, where Why has one
 	Worker   string   `json:"worker,omitempty"` // the worker for this attempt, if known
 	Seconds  float64  `json:"seconds,omitempty"`
-	Try      int      `json:"try,omitempty"`     // which run of the check it is, for that landing run or for the stage and its commit
+	Try      int      `json:"try,omitempty"` // which run of the check it is, for that landing run or for the stage and its commit
+
+	Depot []DepotActivity `json:"depot,omitempty"`
+
 	Memory   Memory   `json:"memory,omitempty"`  // the most that a check needed
 	Among    int      `json:"among,omitempty"`   // how many commits, or pieces of work, it is one of
 	Commits  []string `json:"commits,omitempty"` // others that it deals with

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 )
 
 const maxExpanded = 512 << 20
@@ -19,10 +20,11 @@ var errInvalid = errors.New("invalid depot output")
 
 // Keep the key and checksum inside the format so even a misplaced archive
 // is a miss. Reject links, devices and oversized trees.
-func pack(f *os.File, out, key string) error {
+func packTimed(f *os.File, out, key string, ms int64) error {
 	h := sha256.New()
 	io.WriteString(h, key)
 	gz, _ := gzip.NewWriterLevel(io.MultiWriter(f, h), gzip.BestSpeed)
+	gz.Comment = strconv.FormatInt(ms, 10)
 	tw := tar.NewWriter(gz)
 	remaining := int64(maxExpanded)
 	count := 0
@@ -83,7 +85,7 @@ func pack(f *os.File, out, key string) error {
 	return nil
 }
 
-func restore(body io.Reader, out, key string) error {
+func unpack(body io.Reader, out, key string, a *Activity) error {
 	dir, err := os.MkdirTemp(filepath.Dir(out), ".restore-")
 	if err != nil {
 		return err
@@ -113,6 +115,8 @@ func restore(body io.Reader, out, key string) error {
 		return err
 	}
 	defer gz.Close()
+	a.Build, _ = strconv.ParseInt(gz.Comment, 10, 64)
+	a.Bytes = n
 	tr := tar.NewReader(io.LimitReader(gz, maxExpanded+64<<20))
 	target := filepath.Join(dir, "out")
 	remaining := int64(maxExpanded)

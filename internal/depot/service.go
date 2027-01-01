@@ -56,6 +56,7 @@ type service struct {
 	slots       chan struct{}
 	mu          sync.Mutex // serialize publication and eviction, never transfers
 	used        int64
+	evicted     int64
 	building    map[string]time.Time
 }
 
@@ -109,6 +110,11 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	var n int64
 	var status int
+	s.mu.Lock()
+	w.Header().Set("Trib-Depot-Used", strconv.FormatInt(s.used, 10))
+	w.Header().Set("Trib-Depot-Limit", strconv.FormatInt(s.limit, 10))
+	w.Header().Set("Trib-Depot-Evicted", strconv.FormatInt(s.evicted, 10))
+	s.mu.Unlock()
 	switch r.Method {
 	case "GET":
 		f, err := os.Open(path)
@@ -232,6 +238,7 @@ func (s *service) trim(incoming int64, startup bool) error {
 		if err := os.Remove(filepath.Join(s.dir, f.Name())); err != nil {
 			return err
 		}
+		s.evicted++
 		s.used -= f.Size()
 		if s.used+incoming <= s.limit-s.limit/10 {
 			break

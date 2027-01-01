@@ -114,8 +114,8 @@ A check is for a landing run, and then has a `run`, or for a stage.
 | Kind | When | Fields |
 |---|---|---|
 | `check-started` | It began to run. `why` says why an earlier pass didn't count, if trib knows. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `landing`, `stage_attempt`, `worker`, `automatic` |
-| `check-passed` | It ran and passed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `muted`, `landing`, `stage_attempt`, `worker` |
-| `check-failed` | It ran and failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `tests`, `landing`, `stage_attempt`, `worker` |
+| `check-passed` | It ran and passed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `depot`, `muted`, `landing`, `stage_attempt`, `worker` |
+| `check-failed` | It ran and failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `seconds`, `memory`, `depot`, `tests`, `landing`, `stage_attempt`, `worker` |
 | `check-skipped` | It didn't have to run, since it passed on the same files before. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `why`, `evidence`, `landing`, `stage_attempt` |
 | `check-interrupted` | It lost its worker or made way for something more urgent. It starts again. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `worker`, `landing`, `stage_attempt` |
 | `check-stopped` | It was stopped and doesn't go on, for example because another check failed. | `stage`, `check`, `commit`, `branch`, `title`, `among`, `run`, `try`, `why`, `reason`, `seconds`, `landing`, `stage_attempt`, `worker` |
@@ -172,6 +172,7 @@ Every `check-started` is followed by one of the others, unless the watcher was k
 | `automatic` | boolean | TRIB started a run, retried a check, released held work or cleaned up branches on its own. Absence says nothing about who decided. |
 | `seconds` | number | Elapsed seconds for a check try, or total time since handover for `work-landed`. |
 | `try` | number | How often the check has started, this time included, for that run or for that stage and commit. |
+| `depot` | array | Build outcomes, bytes, timings in milliseconds and optional HTTP storage counters for this check. A hit reports the original build duration when available. |
 | `memory` | number | The most memory that a check needed, in bytes. Only known on Linux. |
 | `among` | number | How many pieces of work are in the run, or how many commits a search looks at. |
 | `commits` | list of text | Other commits that it deals with. |

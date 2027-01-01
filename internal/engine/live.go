@@ -76,10 +76,11 @@ type CheckStatus struct {
 	Evidence       string     `json:"evidence,omitempty"` // the commit that proves it, if it didn't have to run
 	// Reused says that it passed on the same files before and didn't run again, though there is
 	// no commit yet that proves it.
-	Reused  bool       `json:"reused,omitempty"`
-	Started *time.Time `json:"started,omitempty"`
-	Seconds float64    `json:"seconds,omitempty"`
-	Memory  Memory     `json:"memory,omitempty"`
+	Reused  bool            `json:"reused,omitempty"`
+	Started *time.Time      `json:"started,omitempty"`
+	Seconds float64         `json:"seconds,omitempty"`
+	Depot   []DepotActivity `json:"depot,omitempty"`
+	Memory  Memory          `json:"memory,omitempty"`
 	// Tape is what the page can ask trib watch for, to see what the check printed so far.
 	Tape string `json:"tape,omitempty"`
 	// Tests are those that failed, if its report says so.

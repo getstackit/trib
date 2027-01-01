@@ -83,10 +83,14 @@ func (r remote) request(ctx context.Context, method, key string, body io.Reader)
 	if err != nil {
 		return nil, err
 	}
+	observe(ctx, res)
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		res.Body.Close()
 		if res.StatusCode == http.StatusNotFound && res.Header.Get("Retry-After") == "1" {
 			return nil, errBuilding
+		}
+		if res.StatusCode == http.StatusNotFound {
+			return nil, os.ErrNotExist
 		}
 		return nil, errors.New(res.Status)
 	}
@@ -133,9 +137,16 @@ func Open(address, grant string) Store {
 // Build only reuses an output when the destination is absent. A failed
 // transfer never replaces an existing file or changes a build's result.
 func Build(ctx context.Context, store Store, toolchain, out string, args []string, build func() error) error {
+	return BuildFor(ctx, store, "", toolchain, out, args, build)
+}
+
+func BuildFor(ctx context.Context, store Store, packName, toolchain, out string, args []string, build func() error) error {
 	if store == nil {
 		return build()
 	}
+	a := Activity{Pack: packName, Result: "fallback", Reason: "existing"}
+	defer func() { a.report() }()
+	ctx = context.WithValue(ctx, activityKey{}, &a)
 	if _, err := os.Lstat(out); !os.IsNotExist(err) {
 		return build()
 	}
@@ -145,33 +156,60 @@ func Build(ctx context.Context, store Store, toolchain, out string, args []strin
 	}
 	key := hex.EncodeToString(h.Sum(nil))
 	start := time.Now()
-	if body, err := store.Get(ctx, key); err == nil {
-		err := restore(body, out, key)
+	body, err := store.Get(ctx, key)
+	switch {
+	case err == nil:
+		err = unpack(body, out, key, &a)
 		body.Close()
+		a.Lookup = time.Since(start).Milliseconds()
 		if err == nil {
-			slog.Info("Depot restored build", "elapsed_ms", time.Since(start).Milliseconds())
+			a.Result, a.Reason = "hit", ""
+			slog.Info("Depot restored build", "elapsed_ms", a.Lookup)
 			return nil
 		}
+		a.Reason = "invalid"
+	case errors.Is(err, os.ErrNotExist):
+		a.Result, a.Reason = "miss", "cold"
+	case errors.Is(err, errBuilding):
+		a.Result, a.Reason = "miss", "busy"
+	default:
+		a.Reason = "unavailable"
 	}
+	a.Lookup = time.Since(start).Milliseconds()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := build(); err != nil {
+	start = time.Now()
+	err = build()
+	a.Build = time.Since(start).Milliseconds()
+	if err != nil {
+		a.Reason = "build"
 		return err
 	}
+	if a.Reason == "invalid" || a.Reason == "unavailable" {
+		return nil
+	}
 	start = time.Now()
+	defer func() { a.Upload = time.Since(start).Milliseconds() }()
 	f, err := os.CreateTemp("", "trib-output-")
 	if err != nil {
+		a.Result, a.Reason = "fallback", "output"
 		return nil
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	if pack(f, out, key) == nil {
-		if _, err := f.Seek(0, io.SeekStart); err == nil && store.Put(ctx, key, f) == nil {
-			slog.Info("Depot stored build", "elapsed_ms", time.Since(start).Milliseconds())
-			return nil
-		}
+	if packTimed(f, out, key, a.Build) != nil {
+		a.Result, a.Reason = "fallback", "output"
+		return nil
 	}
-	slog.Info("Depot unavailable or output unsuitable, using local build")
+	a.Bytes, err = f.Seek(0, io.SeekCurrent)
+	if err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err != nil || store.Put(ctx, key, f) != nil {
+		a.Result, a.Reason = "fallback", "upload"
+		return nil
+	}
+	slog.Info("Depot stored build", "elapsed_ms", time.Since(start).Milliseconds())
 	return nil
 }

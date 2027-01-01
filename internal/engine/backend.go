@@ -172,8 +172,9 @@ type Result struct {
 	FirstRun time.Duration `json:",omitempty"` // the first attempt's share of Run
 	// Muted has the IDs of tests that failed, if it only passed because those are muted. The
 	// machine that ran the job never says so.
-	Muted []string      `json:"-"`
-	Run   time.Duration // the command itself
+	Muted []string        `json:"-"`
+	Run   time.Duration   // the command itself
+	Depot []DepotActivity `json:"depot,omitempty"`
 	// Memory is the most it needed at once. If it ran twice, that is over both runs.
 	Memory Memory `json:",omitempty"`
 	// Given has the values that a step left for others.
@@ -515,6 +516,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		cmd.Env = onlyEnv(cmd.Env, job.Env)
 	}
 	if job.depotAddress != "" {
+		defer l.depotReport(cmd, temp, res)()
 		cmd.Env = append(cmd.Env, "TRIB_DEPOT="+job.depotAddress)
 	}
 	if !job.Began.IsZero() {
