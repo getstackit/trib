@@ -102,10 +102,12 @@ func (b *bench) free(w *workshop, lane string) bool {
 	if b.closedTo(w) || b.alone[w.project] && total(others) > 0 {
 		return false
 	}
-	if limit := b.mostOf[w.project]; limit > 0 && total(own) >= limit {
+	busy := total(own)
+	if limit := b.mostOf[w.project]; limit > 0 && busy >= limit {
 		return false
 	}
-	return total(others)+total(own) < b.most && others[lane]+own[lane] < b.take[lane]
+	offer := Offer{Take: b.take, Most: b.most, Elsewhere: others}
+	return offer.totalRoom(busy) > 0 && offer.laneRoom(lane, own[lane]) > 0
 }
 
 func (b *bench) others(w *workshop) map[string]int {

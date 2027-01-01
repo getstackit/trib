@@ -70,6 +70,30 @@ func TestCausesOfWorkThatWaits(t *testing.T) {
 		}, []string{"busy: lower -split-concurrency"}},
 		"full workers":       {func(*Snapshot, *PoolStatus) {}, []string{busy, turn}},
 		"full of other work": {func(_ *Snapshot, p *PoolStatus) { p.Workers[1].Running = map[string]int{"fast": 1, "soak": 1} }, []string{busy, turn}},
+		"fallback lane full": {func(_ *Snapshot, p *PoolStatus) {
+			w := &p.Workers[1]
+			w.Take, w.Most, w.Running = map[string]int{Other: 2}, 3, map[string]int{Other: 2}
+		}, []string{busy, turn}},
+		"other projects fill the fallback lane": {func(_ *Snapshot, p *PoolStatus) {
+			w := &p.Workers[1]
+			w.Take, w.Most = map[string]int{Other: 2}, 3
+			w.Running, w.Elsewhere = map[string]int{Other: 1}, map[string]int{Other: 1}
+		}, []string{busy, turn}},
+		"other projects fill the worker": {func(_ *Snapshot, p *PoolStatus) {
+			w := &p.Workers[1]
+			w.Running, w.Elsewhere = map[string]int{"fast": 1}, map[string]int{Other: 1}
+		}, []string{busy, turn}},
+		"room in the fallback lane": {func(_ *Snapshot, p *PoolStatus) {
+			w := &p.Workers[1]
+			w.Take, w.Most, w.Running = map[string]int{"fast": 0, Other: 2}, 3, map[string]int{Other: 1}
+		}, []string{turn}},
+		"legacy worker reports only its total limit": {func(_ *Snapshot, p *PoolStatus) {
+			p.Workers[1].Take = nil
+			p.Workers[1].Running = map[string]int{"fast": 1, "soak": 1}
+		}, []string{busy, turn}},
+		"legacy worker reports only its lane limit": {func(_ *Snapshot, p *PoolStatus) {
+			p.Workers[1].Most = 0
+		}, []string{busy, turn}},
 		"room left": {func(_ *Snapshot, p *PoolStatus) { p.Workers[1].Running = map[string]int{"fast": 1} },
 			[]string{"turn: The next batch can use these results"}},
 		"no workers": {func(_ *Snapshot, p *PoolStatus) { p.Workers = nil }, []string{"workers: No worker is connected, and 6 checks wait for one.", turn}},
