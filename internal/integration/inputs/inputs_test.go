@@ -182,6 +182,8 @@ func TestChecksGetTheFilesTheyNeed(t *testing.T) {
 	}
 
 	page := sees(c.Checks["page"].Files)
+	template, hasTemplate := c.Checks["railway-template"]
+	railway := sees(template.Files)
 	err = filepath.WalkDir(root, func(file string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -194,7 +196,14 @@ func TestChecksGetTheFilesTheyNeed(t *testing.T) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if strings.HasSuffix(rel, "_test.go") && !tested[rel] || strings.HasSuffix(rel, ".test.mjs") && !page(rel) {
+		if strings.HasSuffix(rel, ".test.mjs") {
+			if strings.HasPrefix(rel, "deploy/railway/") {
+				tested[rel] = hasTemplate && railway(rel)
+			} else {
+				tested[rel] = page(rel)
+			}
+		}
+		if (strings.HasSuffix(rel, "_test.go") || strings.HasSuffix(rel, ".test.mjs")) && !tested[rel] {
 			t.Errorf("no check runs the tests in %s", rel)
 		}
 		return nil

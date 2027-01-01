@@ -8,8 +8,8 @@ Checks run code from the repository. Only put projects whose contributors trust 
 
 [Deploy on Railway →](https://railway.com/deploy/trib){ .md-button .md-button--primary }
 
-Choose **Deploy** and keep the generated variables. The template starts both services from the published
-TRIB 0.4.0 images. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
+Choose **Deploy** and keep the generated variables. The template pins both services to the same
+TRIB release. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
 **Worker** connects over Railway's private network and picks up each repository you add.
 Leave Host at one replica. Check the resource limits on each service, especially on older deployments.
 Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker replica runs up to two checks

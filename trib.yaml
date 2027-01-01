@@ -93,6 +93,10 @@ checks:
     files: ["!*.md", "!LICENSE", "!doc", "!.github", "!internal/engine/*_test.go", "!script/test-engine", "!internal/integration/inputs", "!internal/integration/quickstart", "!adapters/trib-*/**", "!adapters/internal"]
     tests: junit.xml
     anywhere: true
+  railway-template:
+    run: mise exec node@24 -- deploy/railway/check --test
+    anywhere: true
+    files: [deploy/railway]
   page:
     mise: test:page
     tests: junit.xml
@@ -154,10 +158,14 @@ checks:
     runs_on: github
     run: script/check-release --published
     limit: 15m
+  release-template:
+    runs_on: github
+    run: deploy/railway/check
+    limit: 5m
 
 stages:
   - name: fast
-    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page, formal]
+    checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page, railway-template, formal]
   - name: soak
     checks: [soak, races, formal-soak, formal-conformance]
   - name: staging
@@ -187,8 +195,8 @@ stages:
     promotion:
       required: [proven-landing]
     asks: [stable_version]
-    notice: [.github/workflows/release.yml, .github/workflows/trib-run.yml, .goreleaser.yaml, script/homebrew, script/check-release, script/internal/release, RELEASES.md]
-    checks: [release-downloads]
+    notice: [.github/workflows/release.yml, .github/workflows/trib-run.yml, .goreleaser.yaml, script/homebrew, script/check-release, script/internal/release, deploy/railway, RELEASES.md]
+    checks: [release-downloads, release-template]
 
 hooks:
   promoted: release-notes

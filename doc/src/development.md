@@ -166,12 +166,11 @@ Add `--duration 1m --seed 2` for a shorter run. It runs code from those commits,
 
 ## Releasing trib
 
-1. Put what people have to know before they update in `RELEASES.md`, under a heading such as `## 0.3.0`.
-2. `trib promote release` says whether the commit in production can be released. **Releases** on the
-   page lists what it still needs: that version has to land a change in production and run a full check there.
-3. On the page, open **Releases**, choose **Review** and enter the version. That tags the commit, and GitHub builds the
-   images, the binaries and the Homebrew formula. trib then checks the downloads.
-4. If a job fails, run it again on GitHub, and then promote the same version and commit once more. **Never move the tag.**
+1. Write upgrade instructions in `RELEASES.md` under a heading such as `## 0.3.0`.
+2. Check eligibility with `trib promote release`. The production commit must land a change and run a full check.
+3. Open **Releases**, choose **Review** and enter the version. GitHub builds images, binaries and the Homebrew formula
+   from that tag. Rerun failed builds on GitHub and promote the same version and commit again. **Never move the tag.**
+4. [Update the Railway template](#publishing-the-railway-template). Both `release-downloads` and `release-template` must pass.
 
 To try the packaging of a commit on main without publishing:
 
@@ -194,16 +193,16 @@ The watcher's login has to be able to write contents and actions on GitHub. The 
 
 ### Publishing the Railway template
 
-After both images are public, update their tags together in the [TRIB template](https://railway.com/deploy/trib).
-To try changes to its settings in a separate draft, run `deploy/railway/create WORKSPACE --template` from a tagged
-checkout with Node.js 22.6 or newer, npm and the [Railway CLI](https://docs.railway.com/cli) signed in.
-This creates a billable project and an unpublished draft.
+After both images are public, edit the existing [TRIB template](https://railway.com/deploy/trib) in the Railway
+workspace. Apply the changes listed by `release-template` and publish both image tags together. trib retries a failed
+check every five minutes. To check it yourself, run `deploy/railway/check` from the latest release tag with Node.js 24 and npm.
 
-Verify that both Host passwords default to independent `${{secret(40)}}` generators and Worker references Host's
-private domain and worker password. Check that the draft retains the [per-service CPU and memory limits](railway.md#deploy-a-release).
-Only Host port 8080 should be public. Deploy in a fresh project without
-entering variables, run [the first check](railway.md#check-a-github-repository), redeploy Host and check another
-commit. Remove the test projects after verifying the [published template](https://docs.railway.com/templates/publish-and-share).
+To test a draft, run `deploy/railway/create WORKSPACE --template` from a tagged checkout with Node.js 22.6 or newer,
+npm and the [Railway CLI](https://docs.railway.com/cli) signed in. This creates a billable project and an unpublished draft.
+
+Check the draft's [resource limits](railway.md#deploy-a-release) and expose only Host port 8080.
+Deploy without entering variables, run [the first check](railway.md#check-a-github-repository), redeploy Host and
+check another commit. Delete test projects after verifying the [published template](https://docs.railway.com/templates/publish-and-share).
 
 ## The Git protocol
 

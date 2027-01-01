@@ -43,6 +43,7 @@ jobs:
           fi
           case "$KIND:$CHECK_NAME:$COMMAND" in
             'check:release-rehearsal:script/check-release --snapshot'|'step:release-rehearsal:script/check-release --snapshot'|'check:release-downloads:script/check-release --published') ;;
+            'check:release-template:deploy/railway/check') ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@v7
@@ -57,6 +58,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: ${{ inputs.fresh != 'true' }}
+      - uses: actions/setup-node@v6
+        if: inputs.check == 'release-template'
+        with:
+          node-version: 24
       - uses: goreleaser/goreleaser-action@v7
         if: inputs.check == 'release-rehearsal'
         with:
@@ -71,5 +76,6 @@ jobs:
           case "$CHECK_NAME" in
             release-rehearsal) script/check-release --snapshot ;;
             release-downloads) script/check-release --published ;;
+            release-template) deploy/railway/check ;;
             *) exit 1 ;;
           esac
