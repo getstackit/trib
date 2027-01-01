@@ -22,6 +22,7 @@ for (const image of page.images) image.setAttribute("src", new URL(image.getAttr
 document.body.replaceChildren(...page.body.childNodes);
 document.documentElement.style.colorScheme = asked.get("theme") ?? "";
 
+if (asked.has("guest")) document.documentElement.dataset.guest = document.documentElement.dataset.looks = "";
 if (asked.has("person")) document.documentElement.dataset.person = named[asked.get("person")];
 // aboutOf returns what happened to a commit or to a piece of work, as trib serve does.
 function aboutOf(all, commit, work) {

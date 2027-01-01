@@ -77,7 +77,7 @@ With `trib serve -people github` people sign in with their own account, and a pr
 |---|---|
 | write, maintain or admin | see everything, and promote |
 | read, if the repository is private | see everything |
-| read, if it is public, since everybody has that | nothing |
+| read, if it is public, since everybody has that | nothing, unless you [let anyone look](public.md) |
 
 It takes a GitHub App of your own:
 

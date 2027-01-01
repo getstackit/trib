@@ -1,6 +1,6 @@
 // Lists the projects. Their names and addresses, and all that their pages say, only ever go on
 // the page as text.
-import { showAccount } from "./page/parts/account.js";
+import { showAccount, signIn } from "./page/parts/account.js";
 import { ask, asked as asksOf, at, calm, course, landed } from "./home.js";
 import { el } from "./page/words.js";
 
@@ -108,9 +108,10 @@ function draw() {
 }
 
 // Whoever signed in is on the page itself.
-const { person } = document.documentElement.dataset;
+const { person, guest } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
-$("enter").addEventListener("click", () => location.reload()); // which asks them to sign in
+$("enter").hidden = guest === undefined;
+$("enter").addEventListener("click", signIn);
 $("sign-out").addEventListener("click", async () => {
   try {
     const reply = await fetch("sign-out", { method: "POST" });
@@ -125,7 +126,7 @@ async function look() {
   try {
     const reply = await fetch("projects.json", { signal: AbortSignal.timeout(20_000) });
     const ended = Boolean(person) && reply.status === 401;
-    $("enter").hidden = !ended;
+    $("enter").hidden = guest === undefined && !ended;
     $("person").hidden = !person || ended;
     if (ended) {
       $("fresh").textContent = "You’re signed out, so nothing here changes any more";

@@ -153,7 +153,7 @@ func (l *live) follow(ctx context.Context, look func(time.Duration) ([]byte, err
 func (l *live) join(ctx context.Context, number *int, most int, look func(time.Duration) ([]byte, error), happened func() []engine.Event) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if *number == most {
+	if *number >= most {
 		return false
 	}
 	if *number++; l.viewers+l.waiters+l.tribs == 1 {
@@ -225,7 +225,7 @@ func (l *live) sendUpdates(ctx, request context.Context, send func(string) error
 // https://html.spec.whatwg.org/multipage/server-sent-events.html for the format.
 func (l *live) handler(ctx context.Context, look func(time.Duration) ([]byte, error), happened func() []engine.Event) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !l.join(ctx, &l.viewers, maxStreams, look, happened) {
+		if !l.join(ctx, &l.viewers, streamsFor(r), look, happened) {
 			http.Error(w, "too many people are looking", http.StatusServiceUnavailable)
 			return
 		}
@@ -246,7 +246,7 @@ func (l *live) handler(ctx context.Context, look func(time.Duration) ([]byte, er
 			// This is a change of status or of events, so only one of them may be new.
 			var parts strings.Builder
 			if !bytes.Equal(status, sent) {
-				fmt.Fprintf(&parts, "event: status\ndata: %s\n\n", status)
+				fmt.Fprintf(&parts, "event: status\ndata: %s\n\n", statusFor(r, status))
 				sent = status
 			}
 			if first && len(events) > 0 {

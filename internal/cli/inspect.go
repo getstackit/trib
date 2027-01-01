@@ -70,12 +70,13 @@ var serveCmd = command{
                                          machines in, set TRIB_PASSWORD
       -people name                       let people sign in with their own account, with
                                          the adapter trib-people-<name>
+      -public                            with -people, let anyone look without signing in
 `,
 }
 
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var addr, only, people, forge string
-	var asJSON, compact, follow, hosted bool
+	var asJSON, compact, follow, public, hosted bool
 	var last int
 	var filter eventFilter
 	var since time.Duration
@@ -84,6 +85,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
 		flags.StringVar(&forge, "hosted-forge", "", "")
 		flags.StringVar(&people, "people", "", "")
+		flags.BoolVar(&public, "public", false, "")
 		flags.BoolVar(&hosted, "hosted", false, "") // for trib host, which has other projects two levels up
 	case "events":
 		flags.BoolVar(&asJSON, "json", false, "")
@@ -111,6 +113,9 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	}
 	if people != "" && !config.ValidName(people) {
 		return fmt.Errorf("-people needs the name of an adapter, not %q", people)
+	}
+	if public && people == "" {
+		return errors.New("-public needs -people, for the people who can change something")
 	}
 	if last < 0 {
 		return errors.New("-n can't be less than zero")
@@ -154,7 +159,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		}
 		t.ConnectedForge = forge
 		defer offerProfiles(t, "serve", os.Stdout)()
-		return server.Serve(ctx, t, os.Stdout, repo.ref, addr, os.Getenv(engine.PasswordVariable), people, hosted)
+		return server.Serve(ctx, t, os.Stdout, repo.ref, addr, os.Getenv(engine.PasswordVariable), people, public, hosted)
 	case "times":
 		snapshot, err := t.Snapshot(ctx, repo.ref)
 		if err != nil {

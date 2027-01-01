@@ -80,6 +80,8 @@ type Options struct {
 	// People is the adapter that people sign in with, or empty if they all use the password. It
 	// is only for OnlyPages, since anybody who can look at one project could change the others.
 	People string
+	// Public has the names of the projects that anyone can look at without signing in.
+	Public []string
 	// Watching is for a host that runs a trib watch for each project and has no page, or nil. The
 	// projects are those that it starts with, and work lands there if Flags say so.
 	Watching *Watching

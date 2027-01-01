@@ -36,13 +36,19 @@ func (p *People) Let(w http.ResponseWriter, r *http.Request, next http.Handler) 
 // Sees says whether whoever sent a request can look at a project. If the tool doesn't say, they
 // can't.
 func (p *People) Sees(r *http.Request, project string) bool {
+	if p.isPublic(project) {
+		return true
+	}
 	s, ok := p.get(r, sessionCookie)
 	if !ok {
 		return false
 	}
 	can, err := p.may(r.Context(), project, s.Who, false)
-	return err == nil && can >= mayLook
+	return err == nil && can > mayNothing
 }
+
+// IsGuest says whether Let passed a request on for somebody who isn't one of the project's people.
+func IsGuest(r *http.Request) bool { return visitorOf(r).can == mayVisit }
 
 // LetInFor says whether Let passed a request on for this project.
 func LetInFor(r *http.Request, project string) bool {
@@ -57,13 +63,19 @@ func SignedInAs(index []byte, r *http.Request) []byte { return signedInAs(index,
 const (
 	personHeader = "Trib-Person"
 	looksHeader  = "Trib-Only-Looks"
+	guestHeader  = "Trib-Guest"
 )
 
 // PassOn has a request to a project's page say who sent it, whatever it said about that itself.
 func PassOn(out, in *http.Request) {
 	out.Header.Del(personHeader)
 	out.Header.Del(looksHeader)
-	if v := visitorOf(in); v.name != "" {
+	out.Header.Del(guestHeader)
+	v := visitorOf(in)
+	if v.can == mayVisit {
+		out.Header.Set(guestHeader, "yes")
+	}
+	if v.name != "" {
 		out.Header.Del("Cookie") // what keeps them signed in is only for the host
 		out.Header.Set(personHeader, url.QueryEscape(v.name))
 		if v.can < mayPromote {
@@ -75,11 +87,14 @@ func PassOn(out, in *http.Request) {
 // passedOn reads that. Only a trib host has the password of a page that it runs.
 func passedOn(r *http.Request) *http.Request {
 	name, err := url.QueryUnescape(r.Header.Get(personHeader))
-	if err != nil || name == "" {
+	guest := r.Header.Get(guestHeader) != ""
+	if err != nil || name == "" && !guest {
 		return r
 	}
 	v := visitor{name: name, can: mayPromote}
-	if r.Header.Get(looksHeader) != "" {
+	if guest {
+		v.can = mayVisit
+	} else if r.Header.Get(looksHeader) != "" {
 		v.can = mayLook
 	}
 	return r.WithContext(context.WithValue(r.Context(), visitorKey{}, v))

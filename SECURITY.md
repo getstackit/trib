@@ -17,7 +17,7 @@ anyone else, including those who open pull requests from forks.
 | **A secret provider**, `trib-secrets-<name>` | It runs as trib does. It receives its own `TRIB_PROVIDER_<NAME>_` variables and a reference chosen by the operator. Anyone able to replace its program, policy file or credentials can control what a step gets. |
 | **An installed step**, `trib-step-<name>` | It runs as trib does, but gets only the secrets that it names, and none of the `TRIB_ADAPTER_` variables. |
 | **The forge**, by webhook | Make trib look sooner. Its messages are signed, and trib then asks the forge or git itself. |
-| **Anyone else** | Read `/health` and `/version` of a page. In a public repository they also see all that trib keeps in it, such as what a failed check printed. |
+| **Anyone else** | Read `/health` and `/version` of a page. In a public repository they also see all that trib keeps in it, such as what a failed check printed. If whoever runs the page made it `-public`, they see all that it shows, and can change nothing. |
 
 ## What a stranger must not be able to do
 
@@ -28,7 +28,9 @@ here and a test too.
 | --- | --- |
 | Get a check skipped with evidence in a pull request, whether somebody merges, squashes or rebases it | `TestEvidenceOfStrangersDoesntCount`, `TestWhatCountsGoesByWhoBroughtItFirst` |
 | Read or change anything on the page without its password | `TestPageNeedsThePassword` |
-| Look at the page of a public repository by signing in, or go on looking after losing access | `TestSigningInThatDoesNotWork`, `TestLosingAccess` |
+| Look at a page that isn't `-public` by signing in because its repository is public, or go on looking after losing access | `TestSigningInThatDoesNotWork`, `TestLosingAccess` |
+| Change anything on a page that is `-public`, pass for a program there, or learn why something is wrong | `TestGuestsOnlyLook` |
+| See a project that isn't public on a page that has one that is, or its name | `TestGuestsSeeOnlyPublicProjects` |
 | Learn from the page why something is wrong | `TestPageSaysItsVersionWithoutAPassword` |
 | Learn which projects a `trib host` has, or how they are | `TestStrangersDontLearnAboutProjects` |
 | Get into one project with the password of another | `TestOneProjectsPasswordDoesntOpenAnother` |
