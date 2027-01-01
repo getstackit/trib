@@ -38,14 +38,14 @@ var hostCmd = command{
                                          without signing in
       -watch                             only run a trib watch for each of the projects in
                                          TRIB_PROJECTS; -addr is where workers connect, and
-                                         each one takes work from all projects
+                                         TRIB_WORK_POOLS can limit which projects they get
       -page http://...                   with -watch, the page of trib host -pages
       -forge-status https://...          with -watch, as for trib watch, with that page's
                                          address in public; needs -land after the --
       -share TRIB_ADAPTER_...            share only adapter variables with this prefix
       -deploys url                       give the rest to the watcher for this exact https://
                                          repository address. With -watch use a project name
-      -scale 1-4 -scale-with name        with -workers or -watch, scale across all projects
+      -scale 1-4 -scale-with name        with -workers or -watch, scale TRIB_WORK_PASSWORD's pool
       -- -land ...                       with -watch, flags for each trib watch
 `,
 }
@@ -126,8 +126,12 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err != nil {
 		return err
 	}
+	pools, set := os.LookupEnv(engine.WorkPoolsVariable)
+	if set && pools == "" {
+		return fmt.Errorf("set %s to the worker pools or remove it", engine.WorkPoolsVariable)
+	}
 	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Public: strings.Fields(public), Watching: watching,
-		Scale: limits, ScaleWith: scaleWith, Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
+		Scale: limits, ScaleWith: scaleWith, Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable), WorkPools: pools})
 	if err != nil {
 		return err
 	}

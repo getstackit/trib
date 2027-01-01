@@ -21,6 +21,12 @@ if [ -n "${TRIB_PROJECTS:-}" ]; then
 	watch) shift; set -- watches "$@" ;;
 	esac
 fi
+if [ "${TRIB_WORK_POOLS+set}" = set ]; then
+	case $1 in
+	watches) : "${TRIB_WORK_POOLS:?set the worker pools or remove this variable}" ;;
+	watch|host) echo "TRIB_WORK_POOLS needs watch with TRIB_PROJECTS" >&2; exit 2 ;;
+	esac
+fi
 key() {
 	mkdir -p -m 700 ~/.ssh
 	(umask 077 && printf '%s\n' "$TRIB_DEPLOY_KEY" >~/.ssh/id_ed25519)
@@ -87,6 +93,7 @@ if [ "$1" = watches ]; then
 		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
 		TRIB_ADAPTER_LOGIN_GITHUB_APP_ID="${TRIB_ADAPTER_LOGIN_GITHUB_APP_ID:-}" \
 		TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY="${TRIB_ADAPTER_LOGIN_GITHUB_APP_KEY:-}" \
+		${TRIB_WORK_POOLS+"TRIB_WORK_POOLS=$TRIB_WORK_POOLS"} \
 		TRIB_WORK_PASSWORD="$TRIB_WORK_PASSWORD" TRIB_PASSWORD="${TRIB_PASSWORD:-}" "$@"
 fi
 # A restarted container still has its old clone.

@@ -99,6 +99,30 @@ The following setup enables landing.
 
 Turn off automatic deploys for all three, so that they only run what somebody promoted.
 
+### Separate worker pools
+
+On a separate watcher (`trib host -watch`), the worker password opens all projects by default.
+To limit it, set `TRIB_WORK_POOLS` **on the watcher only**. Copy each `name=address` from
+`TRIB_PROJECTS` into exactly one pool. The watcher refuses to start if a project has no match.
+Public access to the page has no effect on worker access.
+
+```json
+[
+  {"name":"public","projects":["one=https://github.com/you/one.git","two=https://github.com/you/two.git"]},
+  {"name":"private","projects":["shop=https://github.com/you/shop.git"],"password":"REPLACE_ME"}
+]
+```
+
+Leave out the password for exactly one pool. It keeps the watcher's `TRIB_WORK_PASSWORD`
+and is the only pool that `TRIB_SCALE` manages. For each other pool, generate a different
+password of at least 20 random characters. Store the JSON as a secret. Start a separate
+worker service with its pool's password as `TRIB_WORK_PASSWORD` and at least one replica.
+Keep its credentials, volumes and Depot separate. Restrict network access to what its checks need.
+
+Upgrade the watcher before adding a private repository. Keep the allowlist in place on rollback.
+An older watcher that ignores it would give the original workers access to every repository.
+Remove private projects before rolling back to such a version.
+
 ## Give each environment a token of its own
 
 A project token opens one environment. The watcher takes the one for production as `TRIB_ADAPTER_RAILWAY_TOKEN`. For a stage called

@@ -94,8 +94,9 @@ type Options struct {
 	// Workers is a separate, private listener for workers on a host with a dashboard.
 	// With -watch, workers use the main listener instead.
 	Workers      string
-	PoolPassword string // for workers that take work from all projects
-	// Scale is how many workers there may be for all projects together, and ScaleWith the
+	PoolPassword string // for the workers that -scale manages
+	WorkPools    string // optional project allowlists for -watch
+	// Scale limits the workers using PoolPassword, and ScaleWith names the
 	// adapter that starts and stops them, or empty.
 	Scale     engine.Scale
 	ScaleWith string
@@ -129,7 +130,8 @@ type settings struct {
 // Host looks after projects.
 type Host struct {
 	Options
-	out *lines
+	out   *lines
+	pools []workerPool
 	// within is a password that only the host and the programs it runs know.
 	within string
 
@@ -165,6 +167,11 @@ func Open(o Options) (*Host, error) {
 			return nil, errors.New("give the page and the workers different passwords")
 		}
 	}
+	pools, err := o.workerPools()
+	if err != nil {
+		return nil, err
+	}
+	o.WorkPools = ""
 	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -173,7 +180,7 @@ func Open(o Options) (*Host, error) {
 		return nil, err
 	}
 	o.Dir = dir
-	h := &Host{Options: o, out: &lines{to: o.Out}, within: random(), running: map[string]*runner{},
+	h := &Host{Options: o, pools: pools, out: &lines{to: o.Out}, within: random(), running: map[string]*runner{},
 		starting: map[string]start{}, hooks: make(chan struct{}, hooksAtOnce)}
 	if o.fixed() { // so there is nothing to remember
 		h.settings.Secret = random()
@@ -242,6 +249,9 @@ var ErrOther = errors.New("there is another project with that name")
 func (h *Host) Put(p Project) error {
 	if err := p.validate(); err != nil {
 		return err
+	}
+	if len(h.pools) != 0 && !slices.ContainsFunc(h.pools, func(pool workerPool) bool { return pool.allows(p) }) {
+		return fmt.Errorf("%s has no worker pool for this repository as %s", engine.WorkPoolsVariable, p.Name)
 	}
 	h.changing.Lock()
 	defer h.changing.Unlock()

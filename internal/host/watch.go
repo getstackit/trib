@@ -15,11 +15,18 @@ import (
 func (h *Host) forWorkers() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+engine.ProjectsPath, func(w http.ResponseWriter, r *http.Request) {
-		if !h.worksForAll(r) {
+		_, given, _ := r.BasicAuth()
+		pool, ok := h.poolFor(given)
+		if !ok {
 			http.Error(w, "wrong password", http.StatusUnauthorized)
 			return
 		}
-		names := h.names()
+		names := []string{}
+		for _, p := range h.Projects() {
+			if pool.allows(p) {
+				names = append(names, p.Name)
+			}
+		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(names)
 	})
@@ -27,14 +34,13 @@ func (h *Host) forWorkers() http.Handler {
 	return mux
 }
 
-func (h *Host) worksForAll(r *http.Request) bool {
+func (h *Host) worksFor(r *http.Request, p Project) bool {
 	_, given, _ := r.BasicAuth()
-	return h.PoolPassword != "" && httpx.SameSecret(given, h.PoolPassword)
-}
-
-func (h *Host) worksFor(r *http.Request, name string) bool {
-	_, given, _ := r.BasicAuth()
-	return httpx.SameSecret(given, h.WorkPassword(name)) || h.worksForAll(r)
+	if len(h.pools) == 0 && httpx.SameSecret(given, h.WorkPassword(p.Name)) {
+		return true
+	}
+	pool, ok := h.poolFor(given)
+	return ok && pool.allows(p)
 }
 
 // pageOf returns the address of a project's page that its watch asks, or nothing.
@@ -49,14 +55,21 @@ func (h *Host) under(page, name string) string {
 	return page + "/p/" + name
 }
 
-// scale starts and stops workers for all projects, if it is asked to.
+// scale starts and stops workers for the pool using TRIB_WORK_PASSWORD, if it is asked to.
 func (h *Host) scale(ctx context.Context) {
 	if h.ScaleWith == "" {
+		return
+	}
+	pool, ok := h.poolFor(h.PoolPassword)
+	if !ok {
 		return
 	}
 	watches := func() map[string]string {
 		at := map[string]string{}
 		for _, p := range h.Projects() {
+			if !pool.allows(p) {
+				continue
+			}
 			if r := h.runner(p.Name); r != nil {
 				if _, work, _ := r.at(); work != "" {
 					at["http://"+work] = h.WorkPassword(p.Name)

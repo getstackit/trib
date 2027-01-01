@@ -326,7 +326,7 @@ func cleanEnv() []string {
 		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX",
 			"GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 			"TRIB_DEPOT_REPORT", "TRIB_DEPOT", "TRIB_DEPOT_PASSWORD", "TRIB_DEPOT_TOKEN",
-			PasswordVariable, WorkPasswordVariable, MetricsTokenVariable, NewsTokenVariable, secretFile, SecretProjectVariable:
+			PasswordVariable, WorkPasswordVariable, WorkPoolsVariable, MetricsTokenVariable, NewsTokenVariable, secretFile, SecretProjectVariable:
 		default:
 			if strings.HasPrefix(name, adapter.PrivatePrefix) || strings.HasPrefix(name, adapter.ProviderPrefix) || strings.HasPrefix(name, secretPrefix) {
 				continue

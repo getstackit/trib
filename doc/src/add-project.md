@@ -1,7 +1,8 @@
 # Add a project to a running TRIB
 
-This adds one more repository to a watcher that looks after [several](monitoring.md#several-projects), without holding up the others. The
-people of all these projects have to trust each other, because their checks run on the same machines.
+This adds one more repository to a watcher that looks after [several](monitoring.md#several-projects), without holding up the others. Only share workers
+between projects whose contributors trust each other. If you use [worker pools](railway.md#separate-worker-pools), add the
+same `name=address` to the right pool when you update the watcher.
 
 ## 1. Let the watcher's GitHub App in
 

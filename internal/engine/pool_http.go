@@ -20,6 +20,9 @@ import (
 // know each other by. Checks don't get to see it.
 const WorkPasswordVariable = "TRIB_WORK_PASSWORD"
 
+// WorkPoolsVariable holds the watcher's project assignments and additional worker passwords.
+const WorkPoolsVariable = "TRIB_WORK_POOLS"
+
 const (
 	// NextPath is where a worker asks for a job, and waits until there is one.
 	NextPath = "/work/next"

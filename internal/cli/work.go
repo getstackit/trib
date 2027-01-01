@@ -18,7 +18,7 @@ var workCmd = command{
 	name: "work", run: workCommand,
 	help: `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
                                          clone or an empty repository; it fetches from there;
-                                         for a host with -watch or -workers, all projects
+                                         for a host, the projects its password allows
       -take fast=4,soak=3                how many checks of which stages to run at once;
                                          other=1 is for the rest, and all if left out;
                                          release=1 takes only the steps of deployments
