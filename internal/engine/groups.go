@@ -382,12 +382,8 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 			r.checks[i].key, r.checks[i].evidence, r.checks[i].once = in.key(r.checks[i]), "", false
 		}
 	} else {
-		config, err := g.repo.config(r.tree)
-		var stage Stage
-		if err == nil {
-			stage, err = g.stageFor(config, m.head, r.work)
-		}
-		if err != nil || stage.Environment != "" {
+		required, err := g.requirements(m.head, r.tree, r.work)
+		if err != nil {
 			if on != nil {
 				return nil
 			}
@@ -395,7 +391,7 @@ func (g *groups) beginOn(on *aheadOf, m merging, why *failure, run Run, focus []
 			g.setAside(r)
 			return nil
 		}
-		p, err := g.planCommit(commit, config, stage, r.work...)
+		p, err := required.planAt(g.Trib, commit)
 		if err != nil {
 			return err
 		}

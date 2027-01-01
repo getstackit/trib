@@ -247,19 +247,15 @@ func (o *overtaking) with(commit string, q Request, running map[EvidenceKey]bool
 	if err != nil {
 		return nil, err
 	}
-	config, err := o.repo.config(string(tree))
+	required, err := o.requirements(o.head, string(tree), []Request{q})
 	if err != nil {
 		return nil, nil // landing it says what is wrong
-	}
-	stage, err := o.stageFor(config, o.head, []Request{q})
-	if err != nil || stage.Environment != "" {
-		return nil, nil
 	}
 	tip, err := o.repo.commitLanding(tree, git.CommitID(commit), q, 0, nil)
 	if err != nil {
 		return nil, err
 	}
-	p, err := o.planCommit(tip, config, stage, q)
+	p, err := required.planAt(o.Trib, tip)
 	if err != nil || p == nil {
 		return nil, err
 	}
