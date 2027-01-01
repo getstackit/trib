@@ -335,6 +335,11 @@ FROM ghcr.io/getstackit/trib-worker:latest
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql
 ```
 
+The worker image leaves Git LFS files as pointers. If a check needs their contents, configure access to an LFS server
+and fetch the files in the check, or set `GIT_LFS_SKIP_SMUDGE=0` on a worker with access during checkout. The watcher's
+Git endpoint serves no LFS objects. On older images, to skip unused downloads, set `GIT_LFS_SKIP_SMUDGE=1` and add
+`GIT_LFS_SKIP_SMUDGE` to `TRIB_ENV`.
+
 Checks run without root and don't get the container's variables. Name those that your tools need in `TRIB_ENV`, such as
 `TRIB_ENV="RUSTUP_HOME CARGO_HOME"`.
 

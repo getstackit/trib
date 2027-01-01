@@ -78,3 +78,28 @@ func TestHostGetsPrivateWorkersAndDeploymentSettings(t *testing.T) {
 		t.Error(string(out))
 	}
 }
+
+func TestWorkerLFSCheckout(t *testing.T) {
+	script, err := filepath.Abs("start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"", "0"} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "trib"), []byte("#!/bin/sh\nenv\n"), 0o755); err != nil { //nolint:gosec // it has to run
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(t.Context(), "sh", script, "work")
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "TRIB_WATCHER=http://watcher", "SECRET=x"}
+		want := "1"
+		if value != "" {
+			cmd.Env = append(cmd.Env, "GIT_LFS_SKIP_SMUDGE="+value)
+			want = value
+		}
+		out, err := cmd.CombinedOutput()
+		if err != nil || !slices.Contains(strings.Split(string(out), "\n"), "GIT_LFS_SKIP_SMUDGE="+want) || strings.Contains(string(out), "SECRET=x") {
+			t.Fatalf("setting %q: %v, %s", value, err, out)
+		}
+	}
+}
