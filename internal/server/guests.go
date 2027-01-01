@@ -82,29 +82,7 @@ func (p *people) letGuest(w http.ResponseWriter, r *http.Request, path string, n
 			return
 		}
 	}
-	if path == "/live" || path == engine.OutputPath {
-		// EventSource reconnects with a new access check when the current answer expires.
-		project := visitorOf(r).project
-		p.mu.Lock()
-		a := p.known[inProject{project: project}]
-		p.mu.Unlock()
-		if a == nil {
-			http.Error(w, "sign in first", http.StatusUnauthorized)
-			return
-		}
-		a.mu.Lock()
-		left := publicFor - p.now().Sub(a.at)
-		allowed := a.can == mayVisit && left > 0
-		a.mu.Unlock()
-		if !allowed {
-			http.Error(w, "sign in first", http.StatusUnauthorized)
-			return
-		}
-		ctx, stop := context.WithTimeout(r.Context(), left)
-		defer stop()
-		r = r.WithContext(ctx)
-	}
-	next.ServeHTTP(&guestWriter{ResponseWriter: w}, r)
+	p.serveView(&guestWriter{ResponseWriter: w}, r, path, person{}, next)
 }
 
 // guestWriter keeps the reason from guests when something goes wrong, since that can have

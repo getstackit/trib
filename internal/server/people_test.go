@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/getstackit/trib/adapter"
@@ -370,4 +371,39 @@ func TestWhoAskedForIt(t *testing.T) {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	}
+}
+
+func TestStreamsExpireWithReadAccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, p, b := signingIn(t)
+		f.public, f.can = false, adapter.CanRead
+		if w := b.signIn(t, "", "right"); w.Code != http.StatusSeeOther {
+			t.Fatalf("signing in: %d", w.Code)
+		}
+		time.Sleep(accessFor - time.Second)
+		f.down = true
+		// The session still has weeks to run. The permission has one second.
+		for _, path := range []string{"/live", engine.OutputPath, engine.ChangesPath} {
+			r := httptest.NewRequest("GET", path, nil)
+			r.Header.Set("X-Forwarded-Proto", "https")
+			for name, value := range b.cookies {
+				r.AddCookie(&http.Cookie{Name: name, Value: value})
+			}
+			w := httptest.NewRecorder()
+			p.let(w, r, peoplePassword, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				deadline, ok := r.Context().Deadline()
+				if !ok || time.Until(deadline) != time.Second {
+					t.Errorf("%s expires in %v", path, time.Until(deadline))
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			if w.Code != http.StatusNoContent {
+				t.Errorf("opening %s: %d", path, w.Code)
+			}
+		}
+		time.Sleep(time.Second)
+		if w := b.do("GET", "/live"); w.Code != http.StatusUnauthorized {
+			t.Fatalf("reconnecting without fresh access: %d", w.Code)
+		}
+	})
 }

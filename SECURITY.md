@@ -28,7 +28,7 @@ here and a test too.
 | --- | --- |
 | Get a check skipped with evidence in a pull request, whether somebody merges, squashes or rebases it | `TestEvidenceOfStrangersDoesntCount`, `TestWhatCountsGoesByWhoBroughtItFirst` |
 | Read or change anything on the page without its password | `TestPageNeedsThePassword` |
-| Look at a page that isn't `-public` by signing in because its repository is public, or go on looking after losing access | `TestSigningInThatDoesNotWork`, `TestLosingAccess` |
+| Look at a page that isn't `-public` by signing in because its repository is public, or go on looking after losing access | `TestSigningInThatDoesNotWork`, `TestLosingAccess`, `TestStreamsExpireWithReadAccess` |
 | Change anything on a page that is `-public`, pass for a program there, or learn why something is wrong | `TestGuestsOnlyLook` |
 | Keep reading a public page after its repository stops being public or its visibility check expires without an answer | `TestGuestsNeedCurrentVisibility` |
 | See a project that isn't public on a page that has one that is, or its name | `TestGuestsSeeOnlyPublicProjects` |
