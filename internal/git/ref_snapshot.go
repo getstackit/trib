@@ -44,20 +44,31 @@ func (r RefSnapshot) Resolve(name string) (Ref, string) {
 
 // List formats matching refs in name order, as for-each-ref does for the cache.
 func (r RefSnapshot) List(under ...string) string {
+	prefixes := make([]string, len(under))
+	for i, prefix := range under {
+		prefixes[i] = strings.TrimSuffix(prefix, "/")
+	}
 	var names []string
-	for name := range r {
-		if slices.ContainsFunc(under, func(prefix string) bool {
-			rest, ok := strings.CutPrefix(name, strings.TrimSuffix(prefix, "/"))
-			return ok && (rest == "" || strings.HasPrefix(rest, "/"))
-		}) {
-			names = append(names, name)
+	size := 0
+	for name, value := range r {
+		for _, prefix := range prefixes {
+			rest, ok := strings.CutPrefix(name, prefix)
+			if ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+				names = append(names, name)
+				size += len(value) + len(name) + 2
+				break
+			}
 		}
 	}
 	slices.Sort(names)
 	var lines strings.Builder
+	lines.Grow(size)
 	for _, name := range names {
 		if id := r.ID(name); id != "" {
-			lines.WriteString(id + " " + name + "\n")
+			lines.WriteString(id)
+			lines.WriteByte(' ')
+			lines.WriteString(name)
+			lines.WriteByte('\n')
 		}
 	}
 	return lines.String()
