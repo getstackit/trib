@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -114,6 +115,12 @@ func gitCommand(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func (r Repository) output(ctx context.Context, env []string, input string, args ...string) (string, error) {
+	var stdout bytes.Buffer
+	err := r.runTo(ctx, env, input, &stdout, args...)
+	return stdout.String(), err
+}
+
+func (r Repository) runTo(ctx context.Context, env []string, input string, stdout io.Writer, args ...string) error {
 	cmd := gitCommand(ctx, args...)
 	cmd.Dir = r.Dir
 	if env != nil {
@@ -128,8 +135,8 @@ func (r Repository) output(ctx context.Context, env []string, input string, args
 	// Git's helpers can outlive it and hold its output open. On a busy machine the last of what
 	// git said can also take more than a second to get here.
 	cmd.WaitDelay = 10 * time.Second
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	run := r.Exec
 	if run == nil {
 		run = (*exec.Cmd).Run
@@ -140,7 +147,7 @@ func (r Repository) output(ctx context.Context, env []string, input string, args
 	if err != nil {
 		err = fmt.Errorf("git %s: %w\n%s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
-	return stdout.String(), err
+	return err
 }
 
 // TreeFiles reads optional files from one tree in one cat-file process.

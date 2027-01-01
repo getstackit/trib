@@ -179,6 +179,9 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 		if lines, err = t.hotfixLines(ref, config, s.Queue); err != nil {
 			return nil, err
 		}
+		if t.matches != nil {
+			t.matches.queue = s.Queue
+		}
 		if err := t.extents(head, config, s.Queue); err != nil {
 			return nil, err
 		}

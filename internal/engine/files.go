@@ -80,6 +80,9 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 	// must first put the selected tree in Git, even on a cache hit.
 	preview := t.repo.view != nil && !checkout
 	if !ok || in.preview && !preview {
+		if preview && t.matches != nil && t.matches.queue != nil && (len(always) != 0 || !literalPaths(c.Files)) {
+			t.matches.prepare(t.repo, tree, c.Files, always, t.inputs.known)
+		}
 		selection := fileSelection{matches: t.matches, cache: t.inputs.subsets, indexes: t.indexes, preview: preview}
 		subset, unmatched, err := t.repo.only(tree, c.Files, always, selection)
 		if err != nil {
@@ -177,17 +180,24 @@ func (r Repo) only(tree string, patterns, always []string, selection fileSelecti
 // Keep a source index read-only while several checks select different
 // paths from it. Each subset is written to a separate, empty index.
 type fileIndex struct {
-	matches map[string][]bool
-	dir     string
-	all     []string
-	always  []string
-	more    string
+	sourceReady bool
+	matches     map[string][]bool
+	dir         string
+	all         []string
+	always      []string
+	more        string
 }
 
 type fileIndexes map[string]*fileIndex
 
 func (indexes fileIndexes) close() {
 	for _, index := range indexes {
+		index.close()
+	}
+}
+
+func (index *fileIndex) close() {
+	if index.dir != "" {
 		os.RemoveAll(index.dir)
 	}
 }
@@ -196,28 +206,33 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 	indexes := selection.indexes
 	index := indexes[tree]
 	if index == nil {
-		tmp, err := os.MkdirTemp("", "trib-index-")
-		if err != nil {
-			return "", "", err
-		}
-		index = &fileIndex{dir: tmp}
+		index = &fileIndex{}
 		// Bound the number of complete listings retained for a large batch.
 		if literal || indexes == nil || len(indexes) >= 4 {
-			defer os.RemoveAll(tmp)
+			defer index.close()
 		} else {
 			indexes[tree] = index
 		}
 	}
 	run := func(name string) func(string, ...string) (string, error) {
-		env := []string{"GIT_INDEX_FILE=" + filepath.Join(index.dir, name)}
 		return func(input string, args ...string) (string, error) {
+			if index.dir == "" {
+				dir, err := os.MkdirTemp("", "trib-index-")
+				if err != nil {
+					return "", err
+				}
+				index.dir = dir
+			}
+			env := []string{"GIT_INDEX_FILE=" + filepath.Join(index.dir, name)}
 			return r.commands().RunEnv(context.Background(), env, input, args...)
 		}
 	}
 	write := func(entries string) (string, string, error) {
 		// update-index adds to an existing index. Never inherit a previous subset.
-		if err := os.Remove(filepath.Join(index.dir, "subset")); err != nil && !os.IsNotExist(err) {
-			return "", "", err
+		if index.dir != "" {
+			if err := os.Remove(filepath.Join(index.dir, "subset")); err != nil && !os.IsNotExist(err) {
+				return "", "", err
+			}
 		}
 		return selection.cache.writeSubset(run("subset"), entries)
 	}
@@ -228,14 +243,31 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		}
 		return write(entries)
 	}
-	source := run("source")
-	if index.all == nil {
-		if _, err := source("", "read-tree", tree); err != nil {
-			return "", "", err
+	runSource := run("source")
+	source := func(input string, args ...string) (string, error) {
+		if !index.sourceReady {
+			if _, err := runSource("", "read-tree", tree); err != nil {
+				return "", err
+			}
+			index.sourceReady = true
 		}
-		all, err := source("", "ls-files", "-z", "--stage")
-		if err != nil {
-			return "", "", err
+		return runSource(input, args...)
+	}
+	if index.all == nil {
+		var all string
+		var found bool
+		if selection.preview && selection.matches != nil {
+			all, found = selection.matches.staged[tree]
+			if found && !r.plainHistory() {
+				found = false
+			}
+		}
+		if !found {
+			var err error
+			all, err = source("", "ls-files", "-z", "--stage")
+			if err != nil {
+				return "", "", err
+			}
 		}
 		index.all = strings.Split(strings.TrimSuffix(all, "\x00"), "\x00")
 		if selection.preview && selection.matches != nil {
@@ -328,7 +360,14 @@ func (index *fileIndex) keep(matched string) []bool {
 }
 
 func (index *fileIndex) rows(keep []bool) string {
+	size := 0
+	for i, selected := range keep {
+		if selected {
+			size += len(index.all[i]) + 1
+		}
+	}
 	var entries strings.Builder
+	entries.Grow(size)
 	for i, selected := range keep {
 		if selected {
 			entries.WriteString(index.all[i])
