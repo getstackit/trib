@@ -228,6 +228,8 @@ var commands = []command{
 	{"depot", `  trib depot -dir path                   share build outputs on a private network
       -addr 127.0.0.1:7339               listen here
       -size-gib 40                       limit stored outputs to this many GiB
+      build -out path -key toolchain     reuse one build output, or build it locally
+                                         with the command following --
 `, depotCommand},
 	{"work", `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
                                          clone or an empty repository; it fetches from there;

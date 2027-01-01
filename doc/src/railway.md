@@ -134,3 +134,9 @@ Run one [Depot](cli/services.md#trib-depot) with a directory of its own. Set `TR
 to at least 20 random characters, different from the watcher password. In the image use
 `tini -- trib-start depot` and mount a volume at `/data`. Leave at least 2 GiB above
 `-size-gib` for uploads. Keep port 7339 private and check availability at `/health`.
+
+On each worker set `TRIB_DEPOT=http://depot.railway.internal:7339` and the same
+`TRIB_DEPOT_PASSWORD`. Give each worker pool a different work password.
+For a shared filesystem use `TRIB_DEPOT=file:///mnt/depot` instead and give the
+check user access. Use a directory per trust boundary and manage its size yourself.
+[Choose the builds to share](checks.md#sharing-build-outputs).

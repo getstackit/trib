@@ -1,0 +1,161 @@
+package depot
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+const Address = "TRIB_DEPOT"
+const Token = "TRIB_DEPOT_TOKEN"
+
+// Access scopes every output to the exact input tree supplied to this check.
+// The worker keeps the signing password. Only a temporary grant leaves it.
+func Access(address, secret, scope string) (string, string) {
+	u, err := url.Parse(address)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", ""
+	}
+	switch u.Scheme {
+	case "file":
+		if u.Host == "" && filepath.IsAbs(u.Path) {
+			return address, fmt.Sprintf("%x", sha256.Sum256([]byte(scope)))
+		}
+	case "https", "http":
+		if len(secret) >= 20 && u.Host != "" {
+			return address, Grant(secret, scope, time.Now().Add(time.Hour))
+		}
+	}
+	return "", ""
+}
+
+type Store interface {
+	Get(context.Context, string) (io.ReadCloser, error)
+	Put(context.Context, string, *os.File) error
+}
+
+type directory string
+
+func (d directory) Get(_ context.Context, key string) (io.ReadCloser, error) {
+	return os.Open(filepath.Join(string(d), key))
+}
+func (d directory) Put(_ context.Context, key string, f *os.File) error {
+	dir := string(d)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".upload-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = io.Copy(tmp, f)
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Link(tmp.Name(), filepath.Join(dir, key))
+}
+
+type remote struct{ base, grant string }
+
+var transport = &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+func (r remote) request(ctx context.Context, method, key string, body io.Reader) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(r.base, "/")+"/v1/"+key, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+r.grant)
+	res, err := transport.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		res.Body.Close()
+		return nil, errors.New(res.Status)
+	}
+	return res.Body, nil
+}
+
+func (r remote) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	return r.request(ctx, http.MethodGet, key, nil)
+}
+
+func (r remote) Put(ctx context.Context, key string, f *os.File) error {
+	body, err := r.request(ctx, http.MethodPut, key, io.LimitReader(f, maxObject))
+	if err != nil {
+		return err
+	}
+	return body.Close()
+}
+
+func Open(address, grant string) Store {
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil
+	}
+	if u.Scheme == "file" && u.Host == "" && filepath.IsAbs(u.Path) && validID(grant) {
+		return directory(filepath.Join(u.Path, grant))
+	}
+	if (u.Scheme == "https" || u.Scheme == "http") && grant != "" {
+		return remote{address, grant}
+	}
+	return nil
+}
+
+// Build only reuses an output when the destination is absent. A failed
+// transfer never replaces an existing file or changes a build's result.
+func Build(ctx context.Context, store Store, toolchain, out string, args []string, build func() error) error {
+	if store == nil {
+		return build()
+	}
+	if _, err := os.Lstat(out); !os.IsNotExist(err) {
+		return build()
+	}
+	h := sha256.New()
+	for _, part := range append([]string{"v1", runtime.GOOS, runtime.GOARCH, toolchain, out}, args...) {
+		fmt.Fprintf(h, "%d:%s", len(part), part)
+	}
+	key := hex.EncodeToString(h.Sum(nil))
+	start := time.Now()
+	if body, err := store.Get(ctx, key); err == nil {
+		err := restore(body, out, key)
+		body.Close()
+		if err == nil {
+			slog.Info("Depot restored build", "elapsed_ms", time.Since(start).Milliseconds())
+			return nil
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := build(); err != nil {
+		return err
+	}
+	start = time.Now()
+	f, err := os.CreateTemp("", "trib-output-")
+	if err != nil {
+		return nil
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if pack(f, out, key) == nil {
+		if _, err := f.Seek(0, io.SeekStart); err == nil && store.Put(ctx, key, f) == nil {
+			slog.Info("Depot stored build", "elapsed_ms", time.Since(start).Milliseconds())
+			return nil
+		}
+	}
+	slog.Info("Depot unavailable or output unsuitable, using local build")
+	return nil
+}

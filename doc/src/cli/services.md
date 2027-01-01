@@ -38,6 +38,12 @@ Read [how automatic recovery works](../recovery.md#a-check-broke-on-main) before
 trib depot -dir /data/depot -addr :7339 -size-gib 40
 ```
 
+To [reuse a build](../checks.md#sharing-build-outputs), give its toolchain and output path.
+
+```sh
+trib depot build -key "node-$(node -v)" -out dist -- npm run build
+```
+
 ## trib work
 
 Run checks for a watcher started with `-workers`. Set the same `TRIB_WORK_PASSWORD` on both machines.
