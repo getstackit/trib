@@ -415,6 +415,9 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 				continue // a squash or cherry-pick repeats the same evidence
 			}
 			if e.run > 0 {
+				if timing.Checks == nil {
+					timing.Checks = make([]CheckTime, 0, len(c.proofs))
+				}
 				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
 			}
 		}
