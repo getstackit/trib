@@ -1,0 +1,4 @@
+partial Complete
+overwrite Immutable
+lost Durable
+timeout BoundedWait

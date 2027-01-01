@@ -85,6 +85,21 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 	}
 	var err error
 	switch model {
+	case "Depot":
+		for _, e := range edges {
+			switch e.name {
+			case "Restart", "Expire", "Evict":
+				s.Actions = append(s.Actions, e.name)
+			case "Lookup", "Stage", "Publish", "Abandon":
+				w := e.context["w"]
+				if w != float64(1) && w != float64(2) {
+					return s, fmt.Errorf("missing Depot worker in %s %v", e.name, e.context)
+				}
+				s.Actions = append(s.Actions, fmt.Sprintf("%s%v", e.name, w))
+			default:
+				return s, fmt.Errorf("unsupported Depot action %s", e.name)
+			}
+		}
 	case "Resize":
 		for _, e := range edges {
 			s.Actions = append(s.Actions, e.name)

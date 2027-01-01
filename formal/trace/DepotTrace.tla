@@ -1,0 +1,26 @@
+---------------------------- MODULE DepotTrace ----------------------------
+EXTENDS Depot, Json
+
+Traces == JsonDeserialize("trace.json")
+VARIABLES index, cursor
+rows == Traces[index]
+Start == Init /\ index \in DOMAIN Traces /\ cursor = 1
+
+\* Match a worker's reply and the independently observed file after each step.
+Advance ==
+    /\ UNCHANGED index /\ cursor' = cursor + 1
+    /\ LET r == rows[cursor] IN
+       /\ CASE r.Action = "Lookup" -> Lookup(r.Worker)
+            [] r.Action = "Stage" -> Stage(r.Worker)
+            [] r.Action = "Publish" -> Publish(r.Worker)
+            [] r.Action = "Abandon" -> Abandon(r.Worker)
+            [] r.Action = "Expire" -> Expire
+            [] r.Action = "Evict" -> Evict
+            [] r.Action = "Restart" -> Restart
+            [] OTHER -> FALSE
+       /\ object' = r.Object
+       /\ IF r.Worker = 0 THEN r.Reply = "" ELSE pc'[r.Worker] = r.Reply
+Finished == cursor > Len(rows)
+Allowed == IF Finished THEN Done ELSE ENABLED Advance
+Follow == IF Finished THEN UNCHANGED <<vars,index,cursor>> ELSE Advance
+============================================================================
