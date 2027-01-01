@@ -5,7 +5,8 @@
 .worker { display: flex; flex-wrap: wrap; gap: 4px var(--gap); }
 .line > .place { margin-left: 2.5px; align-self: center; }
 .place { flex: none; width: var(--place, 14px); height: var(--place, 14px); border: 1.5px solid var(--bed); border-radius: calc(var(--place, 14px) * .28); }
-.place.busy { --c: var(--water); border-color: var(--c); background: linear-gradient(var(--ground) calc(100% - var(--part, 100%)), transparent 0), repeating-linear-gradient(135deg, var(--c) 0 2px, var(--ground) 2px 4.25px); }
+.place.busy { --c: var(--water); border-color: var(--c); background: linear-gradient(var(--ground) calc(100% - var(--part, 100%)), transparent 0), repeating-linear-gradient(var(--stripes, 135deg), var(--c) 0 2px, var(--ground) 2px 4.25px); }
+.place.elsewhere { --stripes: 90deg; }
 .place.late { --c: var(--late); }
 /* A worker on its way, and a check that waits for one. */
 .place.starting { border-style: dashed; }
