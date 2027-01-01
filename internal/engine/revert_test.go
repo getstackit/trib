@@ -45,6 +45,32 @@ func (f *fixture) files() string {
 	return strings.ReplaceAll(f.remote("ls-tree", "--name-only", "main"), "\n", " ")
 }
 
+func TestSearchReportKeepsFixStateAndText(t *testing.T) {
+	live := &reporter{}
+	const command = "test"
+	live.search(SearchStatus{Command: command, Answer: "a broke it", Culprit: "a"})
+	if s := live.report.Searches[0]; s.FixState != SearchFixManual || s.Fix != "" {
+		t.Errorf("found search = %+v", s)
+	}
+
+	for _, tt := range []struct {
+		revert *revert
+		why    string
+		state  SearchFixState
+		text   string
+	}{
+		{nil, "", SearchFixTrying, "trying without it"},
+		{&revert{culprit: "a"}, "", SearchFixReverting, "reverting it"},
+		{&revert{culprit: "a", landed: "abcdef123"}, "", SearchFixReverted, "reverted in abcdef12"},
+		{nil, "the check fails without it too", SearchFixBlocked, "not reverted, because the check fails without it too"},
+	} {
+		live.fix(command, tt.revert, tt.why)
+		if s := live.report.Searches[0]; s.FixState != tt.state || s.Fix != tt.text {
+			t.Errorf("fix report = %+v, want %q and %q", s, tt.state, tt.text)
+		}
+	}
+}
+
 func TestCulpritIsReverted(t *testing.T) {
 	a, b := healing(t, "", "x", "broken", "y")
 	onFakeClock(t, func(t *testing.T) {
