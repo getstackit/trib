@@ -24,8 +24,10 @@ under `trib-workers` in the `.git` directory of the watcher's clone.
 ## With Railway
 
 `trib-workers-railway` sets the number of replicas of the service named in `TRIB_ADAPTER_RAILWAY_WORKER`, with the same
-`TRIB_ADAPTER_RAILWAY_TOKEN` as for [deployment](deploy.md). The service has to run in one region, and keeps at least one replica. Each change
-replaces all workers, so under Settings, Deploy, set the draining time to at least the length of the slowest check. From 600 seconds
-on, the adapter says `can_drain`.
+`TRIB_ADAPTER_RAILWAY_TOKEN` as for [deployment](deploy.md). Use a dedicated worker service in one region. Resizing replaces all workers, so under
+Settings, Deploy, set the draining time to at least the length of the slowest check. From 600 seconds on, the adapter says `can_drain`.
+
+Use `-scale 0-4 -scale-with railway` to stop the whole worker deployment after five idle minutes. Leave the watcher running.
+It starts the workers again when it has work. Allow for a cold start on the first check. Choose a minimum of one if it can't wait.
 
 If you write one for Railway yourself, don't use `railway scale`. It deployed the newest commit of the branch in place of the pinned one.
