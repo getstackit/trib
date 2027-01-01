@@ -59,10 +59,14 @@ function setup(p) {
   const trial = el("a", "", "Try checks on a worker");
   trial.href = `projects/${encodeURIComponent(p.name)}/try`;
   const checks = worker(p);
+  const forge = p.state?.forge_adapter;
   checks.append(el("div", "presses", trial));
   return el("div", "setup", checks,
     el("section", "", el("h3", "", "Landing"),
       el("p", "detail", p.landing ? "trib land merges finished work into main once it passes." : "trib only checks main. If you turn landing on, trib land merges finished work into main once it passes."),
+      forge === undefined ? null : el("p", "detail", forge
+        ? `The ${forge} adapter tracks pull requests alongside trib land.`
+        : "Use trib land to submit work. Pull requests, reviews and comments are ignored until you set adapters.forge in trib.yaml."),
       el("div", "presses", button(p.landing ? "Turn landing off" : "Turn landing on", "", () => send("PUT", p.name, { url: p.url, landing: !p.landing, connection: p.connection })))),
     el("section", "", el("h3", "", "Remove"),
       el("p", "detail", "trib stops looking after it. The repository stays as it is."),

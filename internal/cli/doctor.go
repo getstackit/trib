@@ -162,6 +162,11 @@ func diagnose(ctx context.Context, repo git.Repository, ref string, out io.Write
 		return err
 	}
 	fmt.Fprintln(out, "First stage", cfg.Stages[0].Name, "checks", strings.Join(cfg.Stages[0].Checks, ", "))
+	if cfg.Adapters.Forge == "" {
+		fmt.Fprintln(out, "Use trib land to submit work. Pull requests, reviews and comments are ignored until you set adapters.forge in trib.yaml.")
+	} else {
+		fmt.Fprintf(out, "Use trib land to submit work. The %s adapter also tracks pull requests.\n", cfg.Adapters.Forge)
+	}
 	var problems []error
 	for _, c := range cfg.Checks {
 		if len(c.Mise) > 0 {
@@ -193,7 +198,9 @@ func diagnose(ctx context.Context, repo git.Repository, ref string, out io.Write
 		fmt.Fprintln(out, "The last watcher report supports evidence from git commit.")
 	}
 	if !w.Updated.IsZero() {
-		problems = append(problems, forgeAdvice(w, out)...)
+		if cfg.Adapters.Forge != "" || w.Forge != nil {
+			problems = append(problems, forgeAdvice(w, out)...)
+		}
 		if data, err := top.ReadFile("mise.toml"); err == nil {
 			if pin := pinned.FindSubmatch(data); pin != nil && w.Version != "" && !strings.HasPrefix(w.Version, string(pin[1])) {
 				fmt.Fprintf(out, "mise.toml installs trib %s, and the watcher runs %s. Use one that isn't newer than the watcher.\n", pin[1], w.Version)

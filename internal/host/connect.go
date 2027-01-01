@@ -304,9 +304,18 @@ func (h *Host) hook(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if run := h.runner(p.Name); run != nil {
-			if page, _, problem := run.at(); page != "" {
+			if page, _, _ := run.at(); page != "" {
 				r.URL.Path, r.Body = "/p/"+p.Name+"/hooks/forge", io.NopCloser(bytes.NewReader(body))
-				h.pass(w, r, page, problem, func(out *http.Request) { out.Header.Del("Authorization") })
+				proxy := h.proxy(page, func(out *http.Request) { out.Header.Del("Authorization") })
+				// Only this route has already verified the delivery. Direct hooks
+				// must still conceal whether the project exists.
+				proxy.ModifyResponse = func(res *http.Response) error {
+					if res.StatusCode == http.StatusNotImplemented {
+						res.StatusCode = http.StatusNoContent
+					}
+					return nil
+				}
+				proxy.ServeHTTP(w, r)
 				return
 			}
 		}
