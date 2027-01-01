@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/getstackit/trib/internal/config"
 	"github.com/getstackit/trib/internal/setup"
@@ -186,6 +187,54 @@ jobs:
 		err := exec.Command("sh", "-c", c.Run).Run()
 		if (err != nil) != (i == 0) {
 			t.Errorf("%s: %v", c.Run, err)
+		}
+	}
+}
+
+func TestBuildAndBrowserChecksShareAJobCheckout(t *testing.T) {
+	const workflow = `on: push
+jobs:
+  baseline:
+    steps:
+      - run: mise run setup:frontend-install
+      - run: mise run frontend:build
+      - run: mise run backend:test:db
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install chromium
+      - run: mise run frontend:test:property
+      - run: mise run frontend:test:browser
+      - run: mise run lint
+  web:
+    steps:
+      - run: npm run build
+        working-directory: web
+      - run: npm run test:e2e
+        working-directory: app
+      - run: npx playwright test
+        working-directory: web
+  separate:
+    steps:
+      - run: mise run frontend:test:browser
+`
+	d := setup.Draft{}
+	if err := gitHubActions(fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, &d); err != nil {
+		t.Fatal(err)
+	}
+	install := "mise run setup:frontend-install"
+	want := []string{
+		join([]string{install, "mise run frontend:build", "bunx playwright install chromium", "mise run frontend:test:property", "mise run frontend:test:browser"}),
+		join([]string{install, "mise run backend:test:db"}),
+		join([]string{install, "bunx playwright install chromium", "mise run lint"}),
+		join([]string{"cd web && npm run build", "cd web && npx playwright test"}),
+		"cd app && npm run test:e2e",
+		"mise run frontend:test:browser",
+	}
+	if len(d.Checks) != len(want) {
+		t.Fatalf("drafted %+v", d.Checks)
+	}
+	for i, run := range want {
+		if d.Checks[i].Run != run {
+			t.Errorf("check %d runs %q, want %q", i, d.Checks[i].Run, run)
 		}
 	}
 }

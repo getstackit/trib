@@ -44,6 +44,10 @@ stages:
     checks: [vet, test]
 ```
 
+When importing GitHub Actions, review which steps share a checkout. `trib init` groups a build with later browser
+tests in the same job and directory, and groups tasks such as `frontend:build` and `frontend:test:property` by
+their shared prefix. Check that the worker has the browser and system packages the job installs.
+
 Each check gets its own checkout of the staged files, without your unstaged edits or your `node_modules`. Have it install
 what it needs. What it builds [stays for its next run](checks.md#what-stays-between-runs).
 
