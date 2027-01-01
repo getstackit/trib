@@ -72,8 +72,10 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 		t.inputs.checkouts = map[string]string{}
 	}
 	always := c.Always()
-	id := selectionKey(tree, c.Files, always)
-	in, ok := t.inputs.known[id]
+	// A map lookup can borrow the key bytes. Only a miss needs a durable string.
+	var buf [1024]byte
+	id := appendSelectionKey(buf[:0], tree, c.Files, always)
+	in, ok := t.inputs.known[string(id)]
 	// A snapshot only compares evidence. A subsequent checkout or diff
 	// must first put the selected tree in Git, even on a cache hit.
 	preview := t.repo.view != nil && !checkout
@@ -89,7 +91,7 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 		} else {
 			in = input{tree: subset, only: true, preview: preview}
 		}
-		t.inputs.known[id] = in
+		t.inputs.known[string(id)] = in
 	}
 	if !in.only {
 		in.commit = commit // several commits can have the same tree
@@ -246,10 +248,11 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 }
 
 func (index *fileIndex) selectedEntries(source func(string, ...string) (string, error), patterns, always []string, matches *pathMatches) (string, string, error) {
-	var key string
+	var buf [1024]byte
+	var key []byte
 	if index.matches != nil {
-		key = selectionKey("", patterns, always)
-		if keep := index.matches[key]; keep != nil {
+		key = appendSelectionKey(buf[:0], "", patterns, always)
+		if keep := index.matches[string(key)]; keep != nil {
 			return index.rows(keep), "", nil
 		}
 	}
@@ -294,7 +297,7 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 		keep[i] = files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes")
 	}
 	if index.matches != nil && matches.reserve(len(key)+len(keep)+64) {
-		index.matches[key] = keep
+		index.matches[string(key)] = keep
 	}
 	return index.rows(keep), "", nil
 }
@@ -340,9 +343,8 @@ func (t *Reader) inputBatch() *Reader {
 
 // Lengths keep pattern boundaries and the two lists distinct, including
 // when a path contains quotes or whitespace. This key stays in memory.
-func selectionKey(tree string, files, always []string) string {
-	var buf [512]byte
-	b := binary.AppendUvarint(buf[:0], uint64(len(tree)))
+func appendSelectionKey(b []byte, tree string, files, always []string) []byte {
+	b = binary.AppendUvarint(b, uint64(len(tree)))
 	b = append(b, tree...)
 	for _, group := range [][]string{files, always} {
 		b = binary.AppendUvarint(b, uint64(len(group)))
@@ -351,5 +353,5 @@ func selectionKey(tree string, files, always []string) string {
 			b = append(b, s...)
 		}
 	}
-	return string(b)
+	return b
 }
