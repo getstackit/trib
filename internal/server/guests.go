@@ -2,11 +2,13 @@ package server
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/ui"
 )
 
 const (
@@ -34,7 +36,34 @@ func (p *people) isPublic(project string) bool {
 
 // forGuests says what they can ask for: what the page does, and nothing that is for programs.
 func forGuests(method, path string) bool {
-	return (method == http.MethodGet || method == http.MethodHead) && !forPrograms(method, path) && path != engine.ChangesPath
+	if method != http.MethodGet && method != http.MethodHead {
+		return false
+	}
+	switch path {
+	case "/projects.json", "/status.json", "/live", engine.OutputPath, "/events.json", "/history.json", "/away.json",
+		"/manifest.json", "/releases.json", "/tests.json", "/code.json", "/message.json", "/file.txt":
+		return true
+	}
+	if IsView(path) {
+		return true
+	}
+	// Only the files shipped with the dashboard and the host can be public assets.
+	name, ok := strings.CutPrefix(path, "/")
+	if !ok {
+		return false
+	}
+	if rest, version := strings.CutPrefix(name, versioned); version {
+		_, name, ok = strings.Cut(rest, "/")
+		if !ok {
+			return false
+		}
+	} else if rest, shared := strings.CutPrefix(name, "page/"); shared {
+		name = rest
+	} else if f, err := fs.Stat(ui.Host, name); err == nil && !f.IsDir() {
+		return true
+	}
+	f, err := fs.Stat(ui.Dashboard, name)
+	return err == nil && !f.IsDir()
 }
 
 // letGuest passes on what a guest asks for.
@@ -97,10 +126,17 @@ func statusFor(r *http.Request, status []byte) []byte {
 	if json.Unmarshal(status, &all) != nil {
 		return nil
 	}
-	if all["problem"] == nil {
-		return status
+	// Keep new status fields and pending operator decisions private by default.
+	for key := range all {
+		switch key {
+		case "page", "hosted", "depot", "forge_adapter", "repo", "branch", "taken", "commits", "stages", "queue",
+			"skipped", "settled", "test_book", "dials", "batchChecks":
+		case "problem":
+			all[key] = json.RawMessage(`"trib can't read the repository right now"`)
+		default:
+			delete(all, key)
+		}
 	}
-	all["problem"] = json.RawMessage(`"trib can't read the repository right now"`)
 	plain, err := json.Marshal(all)
 	if err != nil {
 		return nil

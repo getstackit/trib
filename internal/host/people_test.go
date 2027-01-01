@@ -233,7 +233,7 @@ func TestGuestsSeeOnlyPublicProjects(t *testing.T) {
 		t.Fatal("eve can't sign in:", code)
 	}
 	for name, who := range map[string]visitor{"a guest": guest, "eve": eve} {
-		if code, said, _ := who.do("GET", "/projects.json"); code != http.StatusOK || !strings.Contains(said, `"name":"shop"`) || strings.Contains(said, "secret") {
+		if code, said, _ := who.do("GET", "/projects.json"); code != http.StatusOK || !strings.Contains(said, `"name":"shop"`) || strings.Contains(said, "secret") || strings.Contains(said, `"url":"/`) || strings.Contains(said, `"work":`) {
 			t.Errorf("%s: the list is %d %s", name, code, said)
 		}
 		for _, path := range []string{"/", "/host.js", "/page/page.css", "/p/shop/", "/p/shop/page.js", "/p/shop/status.json", "/status.json"} {

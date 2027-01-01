@@ -47,9 +47,6 @@ func (p *People) Sees(r *http.Request, project string) bool {
 	return err == nil && can > mayNothing
 }
 
-// IsGuest says whether Let passed a request on for somebody who isn't one of the project's people.
-func IsGuest(r *http.Request) bool { return visitorOf(r).can == mayVisit }
-
 // LetInFor says whether Let passed a request on for this project.
 func LetInFor(r *http.Request, project string) bool {
 	v, ok := r.Context().Value(visitorKey{}).(visitor)

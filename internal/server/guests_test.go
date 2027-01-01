@@ -34,13 +34,13 @@ func TestGuestsOnlyLook(t *testing.T) {
 	})
 	looks := func(who, name string) {
 		t.Helper()
-		for _, path := range []string{"/", "/page.js", "/commits/abc", "/status.json", "/live", engine.OutputPath} {
+		for _, path := range []string{"/", "/page.js", "/v/1/page.js", "/commits/abc", "/status.json", "/live", engine.OutputPath} {
 			if w := b.do("GET", path); w.Code != 200 || seen.name != name || seen.can != mayVisit {
 				t.Errorf("%s gets %d at %s, as %+v", who, w.Code, path, seen)
 			}
 		}
 		for path, method := range map[string]string{engine.AskedPath: "GET", engine.AskedMutesPath: "GET", engine.WatchPath: "GET", engine.ChangesPath: "GET", "/metrics": "GET",
-			engine.NewsPath: "POST", engine.OutputPath: "POST", "/promote": "POST", mutePath: "POST", "/added-later": "DELETE"} {
+			engine.NewsPath: "POST", engine.OutputPath: "POST", "/promote": "POST", mutePath: "POST", "/added-later": "GET", "/future.json": "HEAD", "/v/1/unknown.js": "GET", "/future": "DELETE"} {
 			if w := b.do(method, path); w.Code != 401 && w.Code != 403 {
 				t.Errorf("%s gets %d for %s %s", who, w.Code, method, path)
 			}
@@ -96,7 +96,7 @@ func TestGuestsLeaveRoomForOthers(t *testing.T) {
 func TestStatusForGuests(t *testing.T) {
 	r := httptest.NewRequest("GET", "/status.json", nil)
 	guest := r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitor{can: mayVisit}))
-	bad, good := []byte(`{"page":"a","problem":"no such host: secret.internal"}`), []byte(`{"page":"a"}`)
+	bad, good := []byte(`{"page":"a","problem":"no such host: secret.internal","future":"secret","asked":[{"with":"secret"}],"muting":["secret"]}`), []byte(`{"page":"a"}`)
 	if got := string(statusFor(guest, bad)); strings.Contains(got, "secret") || !strings.Contains(got, `"problem":"trib`) || !strings.Contains(got, `"page":"a"`) {
 		t.Error(got)
 	}
