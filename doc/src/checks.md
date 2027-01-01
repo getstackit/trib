@@ -179,6 +179,30 @@ Old files can mislead a check, so
 Add `-clean` to `trib commit`, `trib run` or `trib watch` to start from nothing yourself. The files are in `trib` in your
 user cache directory, usually `~/.cache`. You can delete them while no check is running.
 
+## Sharing build outputs
+
+For checks that build the same file or directory, [connect the workers to Depot](railway.md#run-a-depot).
+Request `TRIB_DEPOT` explicitly. Include other environment variables your check needs in `env`.
+Keep the tests outside the build command so they always run.
+
+```yaml
+checks:
+  unit:
+    env: [TRIB_DEPOT]
+    run: |
+      trib depot build -out dist -key "node-$(node -v)" -- npm run build &&
+      npm test
+```
+
+Choose an absent output path. Only regular files and directories can be shared.
+Use the same command and output path in each check. Workers match the project, checked-out Git tree,
+OS, architecture, command and key. Include tool versions, target, build settings and any other inputs
+outside Git in the key. Only share reproducible builds without secrets. Checks that share inputs
+can supply one another's builds, so use this only among trusted contributors.
+
+Without Depot or on a clean run, the command builds locally. So do checks with secrets.
+To stop reuse, unset `TRIB_DEPOT` on the workers.
+
 ## Checks that hang
 
 In the first stage, `trib watch` stops a check that takes three times as long as usual, after 15 minutes at the earliest. It

@@ -5,11 +5,15 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"os/exec"
 
 	"github.com/getstackit/trib/internal/depot"
 )
 
 func depotCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
+	if len(args) > 0 && args[0] == "build" {
+		return depotBuild(ctx, flags, args[1:])
+	}
 	addr := flags.String("addr", "127.0.0.1:7339", "")
 	dir := flags.String("dir", "", "")
 	size := flags.Int64("size-gib", 40, "")
@@ -20,4 +24,21 @@ func depotCommand(ctx context.Context, flags *flag.FlagSet, args []string) error
 		return errors.New("invalid -size-gib")
 	}
 	return depot.Serve(ctx, *addr, *dir, os.Getenv(depot.Password), *size<<30)
+}
+
+func depotBuild(ctx context.Context, flags *flag.FlagSet, args []string) error {
+	key := flags.String("key", "", "")
+	out := flags.String("out", "", "")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *key == "" || *out == "" || flags.NArg() == 0 {
+		return errors.New("usage: trib depot build -key toolchain -out path -- command [args...]")
+	}
+	store := depot.Open(os.Getenv(depot.Address), os.Getenv(depot.Token))
+	return depot.Build(ctx, store, *key, *out, flags.Args(), func() error {
+		cmd := exec.CommandContext(ctx, flags.Arg(0), flags.Args()[1:]...)
+		cmd.Stdout, cmd.Stderr, cmd.Stdin = os.Stdout, os.Stderr, os.Stdin
+		return cmd.Run()
+	})
 }
