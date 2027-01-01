@@ -17,7 +17,7 @@ func TestWorkerPools(t *testing.T) {
 	one, _ := project(t, "'true'")
 	two, _ := project(t, "'true'")
 	three, _ := project(t, "'true'")
-	pools := fmt.Sprintf(`[{"name":"public","projects":["trib=%s","stackit=%s"]},
+	pools := fmt.Sprintf(`[{"name":"public","checks_only":true,"projects":["trib=%s","stackit=%s"]},
 		{"name":"private","projects":["shop=%s"],"password":%q}]`, one, two, three, privatePassword)
 	out := new(output)
 	program, err := os.Executable()

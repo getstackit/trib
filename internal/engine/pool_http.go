@@ -33,7 +33,7 @@ const (
 )
 
 // Workers has checks run on workers that connect to addr, instead of on this machine.
-func (t *Trib) Workers(addr, password string, setup http.Handler) error {
+func (t *Trib) Workers(addr, password string, setup http.Handler, checksOnly bool) error {
 	if len(password) < shortestWorkPassword {
 		return fmt.Errorf("%s needs at least %d characters", WorkPasswordVariable, shortestWorkPassword)
 	}
@@ -42,6 +42,7 @@ func (t *Trib) Workers(addr, password string, setup http.Handler) error {
 		return err
 	}
 	pool := newPool(t.repo, password, t.out)
+	pool.checksOnly = checksOnly
 	t.backend = pool
 	fmt.Fprintf(t.out, "waiting for workers on %s\n", listener.Addr())
 	mux := http.NewServeMux()

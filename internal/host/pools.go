@@ -14,9 +14,10 @@ import (
 )
 
 type workerPool struct {
-	Name     string   `json:"name"`
-	Projects []string `json:"projects"` // exact name=address pairs from TRIB_PROJECTS
-	Password string   `json:"password"`
+	Name       string   `json:"name"`
+	Projects   []string `json:"projects"` // exact name=address pairs from TRIB_PROJECTS
+	Password   string   `json:"password"`
+	ChecksOnly bool     `json:"checks_only"`
 }
 
 func (pool workerPool) allows(p Project) bool {

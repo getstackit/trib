@@ -32,12 +32,13 @@ const (
 // it doesn't have to know where they are or how many there will be. They get the commits from
 // it too, so they need no access to the remote, and what they check doesn't have to be there.
 type Pool struct {
-	repo     Repo
-	out      io.Writer
-	password string
-	quiet    time.Duration
-	patience time.Duration         // how long a job gives way to what has to pass to land
-	scale    func(context.Context) // starts and stops workers, if something can
+	repo       Repo
+	out        io.Writer
+	password   string
+	checksOnly bool // connected workers may only run checks without secrets
+	quiet      time.Duration
+	patience   time.Duration         // how long a job gives way to what has to pass to land
+	scale      func(context.Context) // starts and stops workers, if something can
 
 	mu        sync.Mutex
 	waiting   []*task // in the order they came
@@ -101,6 +102,12 @@ func newPool(repo Repo, password string, out io.Writer) *Pool {
 		warm: map[CheckName]string{}, questions: map[attemptID]*enquiry{}, news: make(chan struct{}, 1)}
 }
 
+// permits applies before a job can go to a connected worker, including on an idle slot.
+// The watcher decides this independently of what credentials the worker offers.
+func (p *Pool) permits(job Job) bool {
+	return !p.checksOnly || (!job.isStep() && len(job.secretNames()) == 0)
+}
+
 // Run waits until a worker has an answer. If a worker goes away, another one gets the job.
 func (p *Pool) Run(ctx context.Context, job Job, out io.Writer) (res Result, err error) {
 	return p.runQueued(ctx, job, out, nil)
@@ -113,11 +120,14 @@ func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued cha
 		p.since[job.Check] = time.Now().Format(time.RFC3339Nano)
 		p.mu.Unlock()
 	}
-	if job.RunsOn != "" {
+	if job.RunsOn != "" || !p.permits(job) {
 		if queued != nil {
 			close(queued) // it waits for no worker, so whatever comes next needn't either
 		}
-		return p.executeOnDemand(ctx, job, out)
+		if job.RunsOn != "" {
+			return p.executeOnDemand(ctx, job, out)
+		}
+		return res, fmt.Errorf("this worker pool only takes checks without secrets")
 	}
 	t := &task{job: job, ctx: ctx, ended: make(chan outcome, 1), came: time.Now(), queued: time.Now()}
 	p.mu.Lock()
@@ -132,6 +142,9 @@ func (p *Pool) runQueued(ctx context.Context, job Job, out io.Writer, queued cha
 // startIdle chooses and claims a spare worker under the same lock. A
 // prediction may neither queue nor ask the pool to displace another job.
 func (p *Pool) startIdle(ctx context.Context, job Job) *task {
+	if !p.permits(job) {
+		return nil
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if len(p.waiting) > 0 || ctx.Err() != nil {

@@ -35,6 +35,7 @@ here and a test too.
 | Learn from the page why something is wrong | `TestPageSaysItsVersionWithoutAPassword` |
 | Learn which projects a `trib host` has, or how they are | `TestStrangersDontLearnAboutProjects` |
 | Get into one project with the password of another | `TestOneProjectsPasswordDoesntOpenAnother` |
+| Take a step or a check with secrets on a pool limited to checks without secrets | `TestWorkersRestrictedToChecksWithoutSecrets` |
 | Read a repository, take a job or report a result outside a worker's pool | `TestWorkerPools` |
 | Read or change files of another project through a check, on a worker with `-check-user` | `TestAProjectsChecksCantReachAnothers` |
 | Take jobs from `trib watch`, or answer them | `TestWorkersNeedThePassword` |

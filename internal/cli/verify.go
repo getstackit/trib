@@ -52,6 +52,8 @@ var watchCmd = command{
       -workers :7338                     run the checks on the workers that connect to that
                                          address, and none here; they need the same
                                          TRIB_WORK_PASSWORD
+      -worker-checks-only                give connected workers no deployment steps or
+                                         checks that need secrets
       -scale 1-4                         start and stop workers as there is work, within
                                          these limits
       -scale-with local                  with this adapter, trib-workers-local
@@ -63,7 +65,7 @@ var watchCmd = command{
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var statusURL string
 	var stage, checkUser, workers, page, scale, scaleWith string
-	var ahead, landing, reverting, quarantining, managed, hosted bool
+	var ahead, landing, reverting, quarantining, managed, hosted, checksOnly bool
 	var drain, every, cleanEvery time.Duration
 	aheadMin := engine.DefaultAheadMin
 	splitConcurrency, batch := 1, engine.DefaultBatch
@@ -85,6 +87,7 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		flags.StringVar(&checkUser, "check-user", "", "")
 		flags.StringVar(&page, "page", "", "")
 		flags.StringVar(&workers, "workers", "", "")
+		flags.BoolVar(&checksOnly, "worker-checks-only", false, "")
 		flags.StringVar(&scale, "scale", "", "")
 		flags.StringVar(&scaleWith, "scale-with", "", "")
 	}
@@ -103,6 +106,9 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		return errors.New("-land needs a remote, so it can't go with -local")
 	}
 
+	if checksOnly && workers == "" {
+		return errors.New("-worker-checks-only needs -workers")
+	}
 	if ahead && (!landing || workers == "") {
 		return errors.New("-ahead needs -land and -workers")
 	}
@@ -156,7 +162,7 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		if hosted {
 			setup = server.FirstCheck(t, os.Getenv(engine.SecretProjectVariable), os.Getenv(engine.PasswordVariable))
 		}
-		if err := t.Workers(workers, os.Getenv(engine.WorkPasswordVariable), setup); err != nil {
+		if err := t.Workers(workers, os.Getenv(engine.WorkPasswordVariable), setup, checksOnly); err != nil {
 			return err
 		}
 	}
