@@ -49,9 +49,8 @@ type Ask struct {
 	With map[string]string `json:"with,omitempty"`
 }
 
-// mostAsked is how long each can be. Every clone of the repository gets them with the
-// promotions, so a text such as release notes belongs where the release is.
-const mostAsked = 200
+// MaxPromotionAnswerBytes bounds each answer carried with a promotion to every clone.
+const MaxPromotionAnswerBytes = 200
 
 // lacks says what is wrong with what somebody said, by what the stage asks for.
 func (a Ask) lacks(stage Stage) string {
@@ -60,8 +59,8 @@ func (a Ask) lacks(stage Stage) string {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Sprintf("%s asks for %s; say each with -with, such as -with %s=...", stage.Name, strings.Join(stage.Asks, " and "), name)
 		}
-		if len(value) > mostAsked || strings.ContainsFunc(value, unicode.IsControl) {
-			return fmt.Sprintf("%s has to be one line of at most %d bytes; keep longer texts where the release is", name, mostAsked)
+		if len(value) > MaxPromotionAnswerBytes || strings.ContainsFunc(value, unicode.IsControl) {
+			return fmt.Sprintf("%s has to be one line of at most %d bytes; keep longer texts where the release is", name, MaxPromotionAnswerBytes)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(a.With)) {

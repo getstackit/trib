@@ -1,4 +1,5 @@
 // Promoting, and what was released before.
+import { maxPromotionAnswerBytes } from "../../names.js";
 import { short } from "../samples.js";
 import { $, sheet, text } from "./tools.js";
 
@@ -68,12 +69,31 @@ export const release = [
 ];
 
 let sent;
+const answer = name => $("list").querySelector(`input[name=${name}]`);
+const errorFor = input => text($(input.getAttribute("aria-describedby")));
+const atLimit = "🚀".repeat(Math.floor(maxPromotionAnswerBytes / 4)) + "x".repeat(maxPromotionAnswerBytes % 4);
+const overLimit = atLimit + "🚀";
 export const versioned = [
   ["Version fields", "#list [data-promote]", () => Boolean($("list").querySelector("input[name=release_train]"))],
-  ["Missing answers", "#list form button", () => !$("list").querySelector("[data-do=yes]")],
+  ["Missing answers", "#list form button", () => document.activeElement === answer("version") && errorFor(answer("version")) === "Enter an answer."],
+  ["An answer is too long in bytes", () => {
+    answer("version").value = "0.3.0";
+    const train = answer("release_train");
+    train.value = overLimit;
+    train.dispatchEvent(new Event("input"));
+  }, () => answer("release_train").value === overLimit && errorFor(answer("release_train")).includes(`at most ${maxPromotionAnswerBytes} bytes`)],
+  ["Long answers cannot be confirmed", "#list form button", () => document.activeElement === answer("release_train") && !$("list").querySelector("[data-do=yes]")],
+  ["Control characters cannot be confirmed", () => {
+    answer("release_train").value = "stable\u0085";
+    $("list").querySelector("form").requestSubmit();
+  }, () => errorFor(answer("release_train")).includes("Remove control characters") && !$("list").querySelector("[data-do=yes]")],
+  ["An answer at the UTF-8 limit can be confirmed", () => {
+    answer("release_train").value = atLimit;
+    $("list").querySelector("form").requestSubmit();
+  }, () => text(document.activeElement).includes("0.3.0") && text(document.activeElement).includes(atLimit)],
+  ["Correct the release train", "#list [data-do=no]", () => answer("release_train")?.value === atLimit && !answer("release_train").hasAttribute("aria-invalid")],
   ["Enter answers", () => {
-    $("list").querySelector("input[name=version]").value = "0.3.0";
-    $("list").querySelector("input[name=release_train]").value = "stable";
+    answer("release_train").value = "stable";
     $("list").querySelector("form").requestSubmit();
   }, () => text(document.activeElement).includes("0.3.0") && text(document.activeElement).includes("stable")],
   ["Edit answers", "#list [data-do=no]", () => $("list").querySelector("input[name=release_train]")?.value === "stable"],

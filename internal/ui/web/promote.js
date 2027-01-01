@@ -4,6 +4,7 @@ import { deploymentJobs, going, lastDeployment, refusalNews, underWay, waiting }
 import { held, lacking } from "./offers.js";
 import { below } from "./address.js";
 import { more, releasesButton, rollbackButton } from "./lists.js";
+import { maxPromotionAnswerBytes } from "./names.js";
 import { promotes } from "./parts.js";
 import { canGoBack } from "./rollback.js";
 import { opens } from "./parts/commit.js";
@@ -99,6 +100,66 @@ const press = (label, what, className = "go") => {
 // question writes the name of an answer as words. What it may be is up to the project's own deployment.
 const question = name => (name[0].toUpperCase() + name.slice(1)).replace(/[_-]+/g, " ");
 
+const utf8 = new TextEncoder();
+
+// Match Go's TrimSpace, IsControl and byte length for promotion answers.
+function answerProblem(value) {
+  if (!/\P{White_Space}/u.test(value)) return "Enter an answer.";
+  if (/\p{Cc}/u.test(value)) return "Remove control characters, including line breaks and tabs.";
+  const bytes = utf8.encode(value).length;
+  return bytes > maxPromotionAnswerBytes ? `Use at most ${maxPromotionAnswerBytes} bytes. This answer uses ${bytes}.` : "";
+}
+
+function answerForm(m, names, start) {
+  const review = looking;
+  const form = el("form", "decide", el("p", "detail", "These answers go into the release history. Keep secrets out."));
+  form.dataset.do = "sure";
+  form.noValidate = true;
+  const checks = names.map(name => {
+    const input = el("input", "typed");
+    Object.assign(input, { id: `promotion-answer-${name}`, name, required: true, autocomplete: "off" });
+    input.dataset.key = `answer ${m.stage} ${m.to.sha} ${name}`;
+    const label = el("label", "", question(name));
+    label.htmlFor = input.id;
+    const error = el("span", "detail trouble");
+    error.id = `${input.id}-error`;
+    error.hidden = true;
+    error.setAttribute("aria-live", "polite");
+    input.setAttribute("aria-describedby", error.id);
+    function showProblem(value) {
+      const problem = answerProblem(value);
+      if (error.textContent !== problem) error.textContent = problem;
+      error.hidden = !problem;
+      if (problem) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+      return problem;
+    }
+    if (review.answers && Object.hasOwn(review.answers, name)) {
+      input.setAttribute("value", review.answers[name]);
+      showProblem(input.value);
+    }
+    const check = () => {
+      review.answers = { ...review.answers, [name]: input.value };
+      return showProblem(input.value) ? input : null;
+    };
+    input.addEventListener("input", check);
+    form.append(el("div", "question", label, input, error));
+    return check;
+  });
+  form.addEventListener("submit", event => {
+    const invalid = checks.map(check => check()).find(Boolean);
+    if (!invalid) return;
+    event.preventDefault();
+    event.stopPropagation();
+    invalid.focus();
+  });
+  const submit = el("button", "go", start);
+  submit.dataset.key = "sure";
+  submit.type = "submit";
+  form.append(submit);
+  return form;
+}
+
 function decide(data, m) {
   const e = now(data), stage = data.stages.find(s => s.name === m.stage), to = short(m.to.sha);
   const moving = e && underWay(data, stage);
@@ -117,22 +178,7 @@ function decide(data, m) {
     el("pre", "", `trib promote -from ${m.from ? short(m.from) : "unknown"}${names.map(name => ` -with ${name}=…`).join("")} ${m.stage} ${to}`));
   const start = again ? `Restore ${m.stage}` : m.back ? `Roll back ${m.stage}` : `Promote to ${m.stage}`;
   if (looking.sending) return el("p", "detail", "Sending");
-  if (!looking.sure && names.length) {
-    const form = el("form", "decide", el("p", "detail", "These answers go into the release history. Keep secrets out."));
-    form.dataset.do = "sure";
-    for (const name of names) {
-      const input = el("input", "typed");
-      Object.assign(input, { name, required: true, maxLength: 200, autocomplete: "off", pattern: ".*\\S.*" });
-      input.dataset.key = `answer ${m.stage} ${m.to.sha} ${name}`;
-      input.setAttribute("value", looking.answers?.[name] ?? "");
-      form.append(el("label", "question", question(name), input));
-    }
-    const submit = el("button", "go", start);
-    submit.dataset.key = "sure";
-    submit.type = "submit";
-    form.append(submit);
-    return form;
-  }
+  if (!looking.sure && names.length) return answerForm(m, names, start);
   if (!looking.sure) return el("div", "decide", press(start, "sure"));
   const target = el("p", "", again ? `All of ${m.stage} will run ${to} again.` : `${m.stage} will run ${to}${m.from ? ` instead of ${short(m.from)}` : ""}.`);
   for (const [name, answer] of Object.entries(looking.answers ?? {})) target.append(el("span", "answer", question(name), " ", el("strong", "", answer)));
