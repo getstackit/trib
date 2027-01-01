@@ -1,5 +1,6 @@
 // Draws the machines that run the checks, if trib watch hands them to others: how busy they
 // are, and for those who pick that, what each one runs and what waits.
+import { overview } from "./depot.js";
 import { memory } from "./dials.js";
 import { jobLink } from "./deployment.js";
 import { printedBy } from "./parts/checks.js";
@@ -251,7 +252,7 @@ export function view(data) {
   const oldest = w => Math.max(0, ...(w.jobs ?? []).map(j => since(j.since)));
   const working = pool.workers.filter(busyOf).sort((a, b) => oldest(b) - oldest(a));
   const about = w => ` ${busyOf(w)} of ${w.most} busy${same ? "" : ` · takes ${takes(w)}`}`;
-  return [el("h2", "", "Workers"),
+  return [el("h2", "", "Workers"), overview(data.depot),
     pool.workers.length || !demand.length || waiting ? el("h3", "part", "Connected", el("span", "detail", ` ${pool.workers.length}`)) : null,
     pool.workers.length ? el("p", "detail", [pool.workers.length > 1 || !busy ? `${busy} of ${room} places busy.` : "", same ? `${pool.workers.length > 1 ? "Each" : "It"} takes ${takes(pool.workers[0])}.` : ""].filter(Boolean).join(" "))
       : demand.length && !waiting ? null : el("p", pool.wanted == null || waiting ? "why trouble" : "none", "No workers are connected to take jobs from the default pool."),

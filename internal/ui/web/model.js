@@ -14,7 +14,7 @@ import { piecesOf, upperOf } from "./work.js";
 // response without stages is handled before a model is made.
 /**
  * @typedef {{name: string, after?: string, state: string, behind: number, checks: object[], environment?: object}} Stage
- * @typedef {{repo: string, branch: string, commits: {sha: string, title: string}[], stages: Stage[], queue?: object, test_book?: string}} Status
+ * @typedef {{repo: string, branch: string, commits: {sha: string, title: string}[], stages: Stage[], queue?: object, test_book?: string, depot?: object[]}} Status
  * @typedef {{name: string, title: string, state: string, run?: string, among?: number, ahead?: number}} Piece
  * @typedef {{show: string, track: string, stage: string, commit: string, find: string, feed: string, by: string, me: string, code: string, open: Set<string>, unfold: Set<string>}} View
  * @typedef {{work?: string, stage?: string, run?: string, commit?: string}} Subject

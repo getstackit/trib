@@ -6,6 +6,14 @@ import { crew, pool } from "../workers.js";
 
 export default {
   busy: () => busy(),
+  depot: () => busy(d => {
+    d.depot = [
+      {check: "test", pack: "go", result: "hit", lookup_ms: 200, build_ms: 16000, bytes: 12000000, used: 12884901888, limit: 42949672960, evicted: 4},
+      {check: "web", pack: "node", result: "fallback", reason: "unavailable", lookup_ms: 500, build_ms: 12210},
+      {check: "test-2", pack: "go", result: "hit", waited: true, lookup_ms: 12000, build_ms: 16000, bytes: 12000000},
+      {check: "test-3", pack: "go", result: "miss", reason: "cold", lookup_ms: 23, build_ms: 16000, upload_ms: 181},
+    ].map(({ check, ...build }, i) => ({ check, stage: "fast", time: minutes(2 + i), builds: [build] }));
+  }),
   fewSessions, manySessions,
   fourWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(4)); }),
   manyWorkers: () => busy((d, { queue }) => { queue.worker.pool = pool(crew(16)); }),

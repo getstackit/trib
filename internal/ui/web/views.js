@@ -16,6 +16,7 @@
 //
 // model.js computes the page passed to each view.
 import away from "./views/away.js";
+import depot from "./views/depot.js";
 import dial from "./views/dial.js";
 import environments from "./views/environments.js";
 import events from "./views/events.js";
@@ -41,7 +42,7 @@ import workers from "./views/workers.js";
  *   draw: (page: PageModel, name: string) => (HTMLElement | null)[]}} DashboardView
  */
 /** @type {DashboardView[]} */
-const views = [away, dial, environments, events, groups, output, promote, releases, rollback, run, tests, worker, workers];
+const views = [away, depot, dial, environments, events, groups, output, promote, releases, rollback, run, tests, worker, workers];
 
 // history is the river of what landed. It is on the page itself, not in the list.
 export const history = { key: "main", draw: () => [] };

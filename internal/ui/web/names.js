@@ -13,7 +13,7 @@ export const names = {
 };
 
 // Dashboard paths from internal/ui/routes.go.
-export const places = {"away":"away","environments":"releases","events":"events","groups":"groups","main":"history","quarantine":"quarantine","tests":"tests","workers":"workers"};
+export const places = {"away":"away","depot":"depot","environments":"releases","events":"events","groups":"groups","main":"history","quarantine":"quarantine","tests":"tests","workers":"workers"};
 export const kinds = {"commit":"commits","dial":"dials","output":"output","promote":"promote","releases":"releases","rollback":"rollback","run":"runs","stage":"stages","worker":"workers"};
 export const former = {"environments":"environments","needs":"events"};
 

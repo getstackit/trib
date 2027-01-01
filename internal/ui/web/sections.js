@@ -18,6 +18,7 @@ const sections = [
     return d && `dial ${d.key}`;
   } },
   { name: "Tests", has: /^tests$/, opens: page => page.data.test_book && "tests" },
+  { name: "Depot", has: /^depot$/, opens: page => page.data.depot?.length && "depot" },
   { name: "Workers", has: /^workers?( .+)?$/, opens: page => poolOf(page.data) && "workers" },
 ];
 
