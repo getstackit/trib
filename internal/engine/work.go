@@ -87,6 +87,7 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 	}
 	local.slots = make(chan struct{}, most)
 	local.numbers = &slotNumbers{}
+	local.group = currentGroup()
 	// A machine that starts again is another worker, so that trib watch knows that it was gone.
 	host, _ := os.Hostname()
 	w := &workshop{Trib: t, client: workClient, callFor: workCall, beat: workBeat, speak: workSpeak, password: password, base: strings.TrimSuffix(watcher, "/"),
@@ -97,11 +98,10 @@ func (t *Trib) Work(ctx, closing context.Context, watcher, password string, take
 			w.logger.Warn("Worker with release secrets also accepts checks", "event", "worker.mixed", linef("trib: this worker has release secrets and takes checks. Use -take release=1 to run only steps"))
 		}
 	}
-	limit, _ := os.ReadFile("/sys/fs/cgroup/cpu.max")
-	cpuMax := strings.TrimSpace(string(limit))
+	cpuMax := local.group.read("cpu.max")
 	w.logger.Info("Worker started", "event", "worker.started", "worker", w.offer.Name,
 		"logical_cpus", runtime.NumCPU(), "gomaxprocs", runtime.GOMAXPROCS(0), "cpu_max", cpuMax,
-		"max_jobs", most, "take", take,
+		"max_jobs", most, "take", take, "build_jobs_per_check", local.group.buildJobs(most),
 		linef("worker %s: %d logical CPUs, GOMAXPROCS=%d, cpu.max=%q\nworking for %s, takes %s",
 			w.offer.Name, runtime.NumCPU(), runtime.GOMAXPROCS(0), cpuMax, w.base, w.offer))
 	bench := newBench(take, most)

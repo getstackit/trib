@@ -43,6 +43,10 @@ trib work -for http://watcher.internal:7338 \
 This worker can run two checks at once, at most one outside `fast`. Make sure at least one worker accepts each stage.
 The watcher delegates all checks when `-workers` is set.
 
+With a Linux cgroup v2 CPU quota, each check gets the quota divided by the worker's maximum concurrent checks,
+rounded down to at least one job. To override the defaults, set `CARGO_BUILD_JOBS`, `RAYON_NUM_THREADS`,
+`GOMAXPROCS`, `MISE_JOBS` or `CMAKE_BUILD_PARALLEL_LEVEL` in the check's [`with`](../setup.md#checks-with-parameters).
+
 ## trib serve
 
 Open the [dashboard](../monitoring.md#seeing-whats-happening) for one repository. Visit
