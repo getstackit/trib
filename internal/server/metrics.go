@@ -140,7 +140,7 @@ func writeMetrics(w io.Writer, s *engine.Snapshot, h *landingHistogram, tests en
 			}
 		}
 	}
-	family("check_last_peak_memory_bytes", "Most memory that each check held at once in its latest recorded run that says so, without what the system can take back.", "gauge")
+	family("check_last_peak_memory_bytes", "Peak application memory excluding filesystem cache in the latest measured run of each check.", "gauge")
 	for _, stage := range s.Stages {
 		seen := map[string]bool{}
 		for _, run := range stage.Timings {
@@ -197,8 +197,18 @@ func writeMetrics(w io.Writer, s *engine.Snapshot, h *landingHistogram, tests en
 	}
 	gauge("worker_last_report_timestamp_seconds", "Unix time of the last worker report.", q.Worker.Updated.Unix())
 	if p := q.Worker.Pool; p != nil {
+		family("worker_memory_bytes", "Latest worker cgroup memory sample by kind, excluding kernel memory.", "gauge")
 		var running, waiting, slots int
 		for _, worker := range p.Workers {
+			if m := worker.WorkerMemory; m != (engine.WorkerMemory{}) {
+				name := escapeLabel.Replace(worker.Name)
+				for _, part := range []struct {
+					kind string
+					size engine.Memory
+				}{{"application", m.Application}, {"filesystem_cache", m.FilesystemCache}, {"shared", m.Shared}} {
+					fmt.Fprintf(w, "trib_worker_memory_bytes{worker=\"%s\",kind=\"%s\"} %d\n", name, part.kind, int64(part.size))
+				}
+			}
 			slots += worker.Most
 			for _, n := range worker.Running {
 				running += n

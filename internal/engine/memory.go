@@ -15,8 +15,7 @@ import (
 // Memory is the most that the programs of a check held at the same time, in bytes. It is zero if
 // that isn't known, as for a check that was over at once or ran on something else than Linux.
 //
-// It leaves out what belongs to files, since the system can take that back. That makes it what a
-// machine has to have for the check to get through.
+// This estimates anonymous process memory. Filesystem cache belongs to the worker as a whole.
 type Memory int64
 
 const (

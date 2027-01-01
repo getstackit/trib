@@ -97,7 +97,7 @@ func writeMemory(w io.Writer, st engine.StageSnapshot) {
 	if len(most) == 0 {
 		return
 	}
-	fmt.Fprint(w, "  memory\t\t")
+	fmt.Fprint(w, "  peak app memory\t\t")
 	for _, c := range st.Checks {
 		if m, ok := most[c.Name]; ok {
 			fmt.Fprintf(w, "\t%s", m)

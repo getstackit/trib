@@ -3,7 +3,9 @@ import { checks, history, minutes, random, shaOf, skewed, titles, usual } from "
 
 export function recentLandings() {
   const past = landedBefore();
-  return { ...past, landings: past.landings.slice(-4) };
+  // Keep an empty hour between groups no matter when the chart is viewed.
+  const ago = [185, 165, 25, 5];
+  return { ...past, landings: past.landings.slice(-4).map((l, i) => ({ ...l, time: minutes(ago[i]) })) };
 }
 
 // How often a change needs each check. The others are for files that few changes touch.

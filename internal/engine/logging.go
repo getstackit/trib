@@ -80,7 +80,7 @@ func logCheckResult(logger *slog.Logger, check string, res Result) {
 	memory := ""
 	if res.Memory > 0 {
 		logger = logger.With("memory_mb", res.Memory.megabytes())
-		memory = ", memory " + res.Memory.String()
+		memory = ", peak app memory " + res.Memory.String()
 	}
 	said := func(word string) slog.Attr {
 		return linef("  %s  %-12s run %s, setup %s, queue %s%s", word, check, round(res.Run), round(res.Setup), round(res.Queue), memory)

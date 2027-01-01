@@ -146,7 +146,7 @@ func (c *crew) projects(ctx context.Context) ([]string, error) {
 // with -check-user, a user of its own, so that its checks can't reach another project's files.
 func (c *crew) shop(name string) (*workshop, error) {
 	w := &workshop{Trib: c.Trib, client: c.client, callFor: c.callFor, beat: c.beat, speak: c.speak, password: c.password,
-		base: c.base, offer: c.offer, bench: c.bench}
+		base: c.base, offer: c.offer, bench: c.bench, group: c.group}
 	if name == "" {
 		return w, nil
 	}

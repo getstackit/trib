@@ -48,6 +48,8 @@ type Offer struct {
 	Secrets []string `json:"secrets,omitempty"`
 	// Legacy workers never offer credentials for ordinary checks.
 	CheckSecrets []string `json:"check_secrets,omitempty"`
+	// WorkerMemory is informational and never affects job assignment.
+	WorkerMemory WorkerMemory `json:"worker_memory,omitzero"`
 	// Elsewhere is how many jobs it runs for other projects now, by what they count as in Take.
 	Elsewhere map[string]int `json:"elsewhere,omitempty"`
 }

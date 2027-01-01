@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Review worker parallelism.** The [Railway template](doc/src/railway.md#deploy-a-release) now runs one check per Worker.
+Existing deployments keep their start command. On Linux, remove fixed build job counts from `with` to use
+[quota-aware defaults](doc/src/cli/services.md#trib-work).
+
 **Check whether your builds need Git LFS contents.** The worker image now leaves pointers in place by default.
 [Configure LFS downloads](doc/src/monitoring.md#for-your-own-project) before updating workers that need those files.
 
