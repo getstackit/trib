@@ -21,6 +21,19 @@ type limits struct {
 
 var watchLimits = limits{times: 3, again: 2, least: 5 * time.Minute}
 
+// Local passes help order checks but cannot tell us when a worker has hung.
+// Prefer landing history. A project that rarely lands can use stage runs.
+func (c *plannedCheck) estimate(live *reporter, timings []Timing) {
+	c.workerSeconds = medianDuration(c.name, timings, 3, "land")
+	if c.workerSeconds == 0 {
+		c.workerSeconds = live.runDuration(c.kind, c.name)
+	}
+	c.typical = typicalDuration(c.name, timings)
+	if c.typical == 0 {
+		c.typical = c.workerSeconds
+	}
+}
+
 // of returns how long a check can run, or zero for as long as it likes. Later stages give
 // way to others and don't hold up anything, so those only have a limit that trib.yaml sets.
 func (l limits) of(c plannedCheck) time.Duration {
@@ -31,7 +44,7 @@ func (l limits) of(c plannedCheck) time.Duration {
 	if c.second {
 		times = l.again
 	}
-	if times == 0 || c.typical == 0 || c.rank > 0 || c.outside {
+	if times == 0 || c.workerSeconds == 0 || c.rank > 0 || c.outside {
 		return 0 // it isn't known how long it takes until it has passed a few times
 	}
 	least := l.least
@@ -39,7 +52,7 @@ func (l limits) of(c plannedCheck) time.Duration {
 		// Leave room for a cold runner.
 		least = max(least, leastBuild)
 	}
-	return max(time.Duration(times*c.typical*float64(time.Second)), least)
+	return max(time.Duration(times*c.workerSeconds*float64(time.Second)), least)
 }
 
 // cutOff says why a check was stopped.
@@ -48,7 +61,7 @@ func (c plannedCheck) cutOff() string {
 	if c.Limit > 0 {
 		return why + ", which is its limit in trib.yaml"
 	}
-	return why + fmt.Sprintf(", since it usually takes %s", round(time.Duration(c.typical*float64(time.Second))))
+	return why + fmt.Sprintf(", since it usually takes %s", round(time.Duration(c.workerSeconds*float64(time.Second))))
 }
 
 // overdue says which of the failed checks were stopped because they took too long.

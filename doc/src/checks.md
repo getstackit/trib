@@ -182,7 +182,8 @@ user cache directory, usually `~/.cache`. You can delete them while no check is 
 ## Checks that hang
 
 In the first stage, `trib watch` stops a check that takes three times as long as usual, after 5 minutes at the earliest. It
-needs three passes to know what is usual. To set a limit, which counts everywhere:
+uses the median of at least three successful landing checks, falling back to three or more successful stage runs.
+Local commit checks do not set this timeout. To set a limit, which counts everywhere:
 
 ```yaml
 checks:

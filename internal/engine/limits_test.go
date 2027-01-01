@@ -16,22 +16,52 @@ func TestLimitFollowsTheUsualTime(t *testing.T) {
 		c    plannedCheck
 		want time.Duration
 	}{
-		{plannedCheck{typical: 200}, 10 * time.Minute},
-		{plannedCheck{typical: 200, second: true}, 400 * time.Second},
-		{plannedCheck{typical: 2}, 5 * time.Minute},
+		{plannedCheck{workerSeconds: 200}, 10 * time.Minute},
+		{plannedCheck{workerSeconds: 200, second: true}, 400 * time.Second},
+		{plannedCheck{workerSeconds: 2}, 5 * time.Minute},
 		{plannedCheck{}, 0},
-		{plannedCheck{typical: 200, rank: 1}, 0},
-		{plannedCheck{typical: 200, rank: 1, Limit: time.Minute}, time.Minute},
+		{plannedCheck{workerSeconds: 200, rank: 1}, 0},
+		{plannedCheck{workerSeconds: 200, rank: 1, Limit: time.Minute}, time.Minute},
 	} {
 		if got := watchLimits.of(tc.c); got != tc.want {
 			t.Errorf("%+v: limit %s, want %s", tc.c, got, tc.want)
 		}
 	}
-	if got := watchLimits.of(plannedCheck{typical: 200, RunsOn: "there"}); got != leastBuild {
+	if got := watchLimits.of(plannedCheck{workerSeconds: 200, RunsOn: "there"}); got != leastBuild {
 		t.Errorf("a check that workers may have to run stops after %s", got)
 	}
-	if got := (limits{}).of(plannedCheck{typical: 200}); got != 0 {
+	if got := (limits{}).of(plannedCheck{workerSeconds: 200}); got != 0 {
 		t.Errorf("limit %s without limits", got)
+	}
+}
+
+func TestAutomaticTimeoutUsesWorkerPasses(t *testing.T) {
+	var past []*pastCommit
+	add := func(key EvidenceKey, duration time.Duration, request bool) {
+		past = append(past, &pastCommit{message: "work\n" + landedTrailer + ": work", proofs: []evidence{
+			{key: key, check: "test", run: duration, request: request},
+		}})
+	}
+	for _, key := range []EvidenceKey{"a", "b", "c", "d"} {
+		add(key, 10*time.Second, true)
+	}
+	add("e", 220*time.Second, false)
+	add("f", 210*time.Second, false)
+	c := plannedCheck{name: "test", kind: "fast"}
+	_, timings := collect(past)
+	c.estimate(nil, timings)
+	if c.typical != 10 || watchLimits.of(c) != 0 {
+		t.Fatalf("local timings set a timeout: %+v", c)
+	}
+	add("g", 180*time.Second, false)
+	_, timings = collect(past)
+	c.estimate(nil, timings)
+	if got := watchLimits.of(c); got != 630*time.Second || c.typical != 10 {
+		t.Fatalf("limit %s, scheduling estimate %v", got, c.typical)
+	}
+	c.late = watchLimits.of(c)
+	if !strings.Contains(c.cutOff(), "3m30s") {
+		t.Fatal(c.cutOff())
 	}
 }
 
