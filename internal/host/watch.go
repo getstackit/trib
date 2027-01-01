@@ -51,7 +51,7 @@ func (h *Host) under(page, name string) string {
 
 // scale starts and stops workers for all projects, if it is asked to.
 func (h *Host) scale(ctx context.Context) {
-	if h.Watching == nil || h.Watching.ScaleWith == "" {
+	if h.ScaleWith == "" {
 		return
 	}
 	watches := func() map[string]string {
@@ -68,7 +68,7 @@ func (h *Host) scale(ctx context.Context) {
 		return at
 	}
 	go func() {
-		if err := engine.ScaleShared(ctx, h.out.of("workers"), h.Watching.ScaleWith, h.Watching.Scale, h.PoolPassword, watches); err != nil {
+		if err := engine.ScaleShared(ctx, h.out.of("workers"), h.ScaleWith, h.Scale, h.PoolPassword, watches); err != nil {
 			fmt.Fprintln(h.out.of("workers"), err)
 		}
 	}()
