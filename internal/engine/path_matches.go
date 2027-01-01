@@ -1,12 +1,18 @@
 package engine
 
-import "strings"
+import (
+	"context"
+	"slices"
+	"strings"
+)
 
 const maxPathMatchBytes = 4 << 20
 
 // Git's glob pathspecs depend on names and modes. Trees containing different
 // versions of the same paths can reuse which rows matched, never their IDs.
 type pathMatches struct {
+	queue    *Queue
+	staged   map[string]string
 	listings map[string]map[string][]bool
 	bytes    int
 }
@@ -56,4 +62,33 @@ func (m *pathMatches) forListing(all []string, width int) map[string][]bool {
 	saved := make(map[string][]bool)
 	m.listings[key] = saved
 	return saved
+}
+
+// Wait for a real miss. A warm snapshot needs no listings, and when one
+// branch moves the other trees usually have this selection cached already.
+func (m *pathMatches) prepare(r Repo, tree string, patterns, always []string, known map[string]input) {
+	q := m.queue
+	m.queue = nil
+	if q == nil || q.unlanded == nil || len(q.Branches)+len(q.Requests) < 2 || !r.plainHistory() {
+		return
+	}
+	trees := []string{tree}
+	add := func(sha string) {
+		id := q.unlanded.commits[sha].tree
+		if id == "" || len(trees) >= 64 || slices.Contains(trees, id) {
+			return
+		}
+		var buf [1024]byte
+		key := appendSelectionKey(buf[:0], id, patterns, always)
+		if _, ok := known[string(key)]; !ok {
+			trees = append(trees, id)
+		}
+	}
+	for _, b := range q.Branches {
+		add(b.SHA)
+	}
+	for _, req := range q.Requests {
+		add(req.SHA)
+	}
+	m.staged = r.commands().TreeIndexes(context.Background(), trees)
 }

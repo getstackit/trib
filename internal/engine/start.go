@@ -21,7 +21,7 @@ const (
 
 // workCommit is a commit that hasn't landed.
 type workCommit struct {
-	sha           string
+	sha, tree     string
 	author, email string
 	committed     time.Time
 	parents       []string
@@ -78,7 +78,7 @@ func (r Repo) work(head string, tips ...string) ([]workCommit, error) {
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, workCommit{committed: committed, author: f[11], email: f[12], sha: f[1], parents: strings.Fields(f[2]), time: when,
+		found = append(found, workCommit{committed: committed, author: f[11], email: f[12], sha: f[1], tree: f[3], parents: strings.Fields(f[2]), time: when,
 			starts: f[5], drops: f[6], mends: f[7], title: f[13], at: len(found),
 			by: readMakers(strings.Split(f[8], "\x01"), strings.Split(f[9], "\x01"))})
 	}
