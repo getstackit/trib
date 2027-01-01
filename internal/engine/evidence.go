@@ -416,12 +416,12 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 			if !found.add(e, commit) {
 				continue // a squash or cherry-pick repeats the same evidence
 			}
+			if e.request && timing.By == "land" && e.run > 0 {
+				local.Checks = append(local.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
+				continue
+			}
 			if e.run > 0 {
-				source := &timing
-				if e.request && timing.By == "land" {
-					source = &local
-				}
-				source.Checks = append(source.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
+				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
 			}
 		}
 		if len(local.Checks) > 0 {

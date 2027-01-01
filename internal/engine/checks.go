@@ -204,7 +204,7 @@ func (t checkRun) execute(ctx context.Context, commit string, checks []plannedCh
 				s.State, s.Started, s.Evidence, s.Reused, s.why = state, started, "", false, c.miss
 				s.lost = turn
 				s.Recheck = ""
-				if turn.Running && c.miss == otherPlatform && turn.On != c.previous {
+				if turn.Running && c.miss == otherPlatform && c.previous != "" && turn.On != c.previous {
 					s.Recheck = "passed on " + string(c.previous) + ", rechecking"
 					if turn.On != "" {
 						s.Recheck += " on " + string(turn.On)
