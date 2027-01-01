@@ -133,6 +133,7 @@ type QueueReport struct {
 	Retried map[RequestID]time.Duration `json:"retried,omitempty"`
 
 	Interrupted *interruptedBatch `json:"interrupted,omitempty"`
+	Isolation   *isolationPlan    `json:"isolation,omitempty"`
 	*ActiveBatch
 	Groups   []Trial   `json:"groups,omitempty"` // what is tried beside that
 	Returned []Verdict `json:"returned,omitempty"`

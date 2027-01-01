@@ -5,6 +5,10 @@
 # Runs as root, so that checks can run as someone who can't read the key.
 set -eu
 case "${1:-}" in
+depot)
+	shift
+	exec env -i PATH="$PATH" HOME="$HOME" TRIB_DEPOT_PASSWORD="${TRIB_DEPOT_PASSWORD:?set a private password for Depot}" \
+		trib depot -addr :7339 -dir /data/depot "$@" ;;
 watch) ;;
 serve|host|pages) : "${TRIB_PASSWORD:?set it to at least 20 random characters}" ;;
 work) : "${TRIB_WATCHER:?set it to where the watcher hears workers, such as http://watcher.railway.internal:7338}" ;;
@@ -29,7 +33,8 @@ if [ "$1" = host ]; then
 	shift
 	[ -z "${TRIB_DEPLOY_KEY:-}" ] || key
 	set -- trib host -connect github -dir "${TRIB_HOST_DIR:-/data}" -addr "0.0.0.0:${PORT:-8080}" \
-		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} "$@"
+		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} \
+		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} "$@"
 	for name in $railway; do
 		set -- "$name=$(printenv "$name")" "$@"
 	done
@@ -40,6 +45,7 @@ if [ "$1" = host ]; then
 		TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
 		TRIB_ADAPTER_RAILWAY_TOKEN="${TRIB_ADAPTER_RAILWAY_TOKEN:-}" \
 		TRIB_ADAPTER_RAILWAY_SERVICES="${TRIB_ADAPTER_RAILWAY_SERVICES:-}" \
+		TRIB_ADAPTER_RAILWAY_WORKER="${TRIB_ADAPTER_RAILWAY_WORKER:-}" \
 		"$@"
 fi
 # The pages of several projects, each of which has a watcher of its own somewhere.
@@ -123,6 +129,7 @@ work)
 	done
 	# Workers fetch Git objects from the watcher, which has no LFS service.
 	exec env -i TRIB_DIRECT_READS="${TRIB_DIRECT_READS:-}" TRIB_LOG_FORMAT="${TRIB_LOG_FORMAT:-json}" PATH="$PATH" HOME="$HOME" TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
+		TRIB_DEPOT="${TRIB_DEPOT:-}" TRIB_DEPOT_PASSWORD="${TRIB_DEPOT_PASSWORD:-}" \
 		GIT_LFS_SKIP_SMUDGE="${GIT_LFS_SKIP_SMUDGE:-1}" "$@" ;;
 serve) exec env -i TRIB_DIRECT_READS="${TRIB_DIRECT_READS:-}" TRIB_METRICS_TOKEN="${TRIB_METRICS_TOKEN:-}" TRIB_NEWS_TOKEN="${TRIB_NEWS_TOKEN:-}" PATH="$PATH" HOME="$HOME" TRIB_PASSWORD="$TRIB_PASSWORD" \
 	TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET="${TRIB_ADAPTER_GITHUB_WEBHOOK_SECRET:-}" \

@@ -44,14 +44,15 @@ RUN setpriv --reuid=checks --regid=checks --clear-groups \
 # Fill their build cache, or the first check after every deploy compiles the
 # standard library. What needs the engine has flags of its own, which are in
 # script/with-engine, so this fills the cache for both. Run as the checks user
-# so the runner and both builds stay warm. Seed golangci-lint's package
-# cache too. New workers can then reuse analysis of unchanged dependencies.
+# so new workers can also reuse lint results and Proof facts for unchanged
+# packages. Build the test packages without linking throwaway binaries.
 RUN setpriv --reuid=checks --regid=checks --clear-groups \
-	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go test -vet=off -run "^$" ./adapters/... ./internal/ui/design && \
+	env -i PATH="$PATH" HOME=/home/checks sh -ec 'go list -export -test ./adapters/... ./internal/ui/design >/dev/null && \
 	go tool gotestsum --version && \
 	script/with-engine both go vet ./... && \
 	script/lint --all && \
-	script/with-engine both go test -vet=off -run "^$" ./... && \
+	script/proof && \
+	script/with-engine both go list -export -test ./... >/dev/null && \
 	script/with-engine both go tool gotestsum --version'
 
 # The images for other projects have no default, see deploy/images.

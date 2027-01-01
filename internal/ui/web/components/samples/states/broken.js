@@ -15,7 +15,7 @@ const broken = {
     back(fast, 3, at(3));
     failing(fast, at(0), "test");
     fast.outages = [{ commit: at(0), checks: ["test"], began: minutes(9), output: "--- FAIL: TestPrices (0.12s)\n    prices_test.go:18: got 900, want 1000" }];
-    fast.searches = [{ check: "test", among: 3, culprit: at(1), answer: `${at(1).slice(0, 8)} broke it` }];
+    fast.searches = [{ check: "test", among: 3, culprit: at(1), fix_state: "manual", answer: `${at(1).slice(0, 8)} broke it` }];
   }),
   repaired: () => snapshot((d, { fast, at }) => {
     fast.outages = [{ commit: at(2), culprit: at(3), checks: ["test"], began: minutes(40), ended: minutes(20), fixed: at(1), why: "the cache kept old prices" }];

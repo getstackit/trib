@@ -86,5 +86,5 @@ func (t *Trib) parallelChecks(backend Backend) *Trib {
 // snapshotReader can inspect a private ref view without running checks or
 // publishing reports.
 func (t *Trib) snapshotReader() *Trib {
-	return &Trib{repo: t.repo, inputs: t.inputs, usual: t.usual, mutes: t.mutes, live: t.live, local: t.local}
+	return &Trib{matches: &pathMatches{}, repo: t.repo, inputs: t.inputs, usual: t.usual, mutes: t.mutes, live: t.live, local: t.local}
 }

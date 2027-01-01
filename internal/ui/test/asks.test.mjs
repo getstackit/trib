@@ -37,8 +37,11 @@ test("the Inbox gives the next action or summarizes the investigation", () => {
 
   const found = states.found();
   assert.equal(note(found), `Fix or revert ${short(1)}.`);
-  found.stages[0].searches[0].fix = "reverted";
-  assert.equal(note(found), `trib says ${short(1)} broke it, reverted`);
+  const search = found.stages[0].searches[0];
+  Object.assign(search, { fix_state: "reverted", fix: "not on main anymore" });
+  assert.equal(note(found), `trib says ${short(1)} broke it, not on main anymore`);
+  Object.assign(search, { fix_state: "blocked", fix: "the check still fails" });
+  assert.equal(note(found), `Fix or revert ${short(1)}.`);
   assert.equal(note(states.recheckFailed()), "Fix soak.");
   assert.equal(note(states.silent()), "Look at the machine that runs trib watch.");
   assert.equal(note(states.stopped()), "Look outside the repository.");

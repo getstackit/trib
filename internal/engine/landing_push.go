@@ -22,7 +22,16 @@ func (l *lander) push(ctx context.Context, head, commit string, work ...Request)
 			return err == nil, err
 		}
 	}
-	data, err := json.Marshal(l.report.afterLanding(work))
+	after := l.report.afterLanding(work)
+	if after.Isolation != nil && (after.Isolation.Broken || after.Isolation.Base != head) {
+		after.Isolation = nil
+	} else if after.Isolation != nil {
+		// The next watcher filters out the handovers removed by this push.
+		plan := *after.Isolation
+		plan.Base = commit
+		after.Isolation = &plan
+	}
+	data, err := json.Marshal(after)
 	if err != nil {
 		return false, err
 	}

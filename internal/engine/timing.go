@@ -32,21 +32,30 @@ func newest(timings []Timing) []Timing {
 // stageTimings merges timings from several places, newest first, keeping only the
 // checks that the stage has now.
 func stageTimings(stage Stage, sources ...[]Timing) []Timing {
-	var all []Timing
-	for _, t := range slices.Concat(sources...) {
+	// Order the records before copying checks. Older matches beyond the
+	// display limit can stay in the source history.
+	ordered := slices.Concat(sources...)
+	slices.SortStableFunc(ordered, func(a, b Timing) int { return b.Time.Compare(a.Time) })
+	var recent []Timing
+	for _, t := range ordered {
 		var checks []CheckTime
 		for _, c := range t.Checks {
 			if slices.Contains(stage.Checks, c.Name) {
+				if checks == nil {
+					checks = make([]CheckTime, 0, min(len(t.Checks), len(stage.Checks)))
+				}
 				checks = append(checks, c)
 			}
 		}
 		if len(checks) > 0 {
 			t.Checks = checks
-			all = append(all, t)
+			recent = append(recent, t)
+			if len(recent) == keepTimings {
+				break
+			}
 		}
 	}
-	slices.SortStableFunc(all, func(a, b Timing) int { return b.Time.Compare(a.Time) })
-	return newest(all)
+	return recent
 }
 
 // runDuration fills gaps in commit timings from the report already loaded

@@ -171,12 +171,13 @@ func (e *evidence) readCompact(fields []string) ([]string, bool) {
 
 // pastCommit is a commit in recent history.
 type pastCommit struct {
-	sha, tree string
-	when      time.Time
-	proofs    []evidence
-	parents   []string
-	committer string // the address
-	message   string
+	generation uint64 // zero for entries too large to retain
+	sha, tree  string
+	when       time.Time
+	proofs     []evidence
+	parents    []string
+	committer  string // the address
+	message    string
 }
 
 // mostPast is how many commits recent history has.
@@ -212,15 +213,19 @@ var parsedHistory historyIndex
 const historyBytes = 8 << 20
 
 type historyIndex struct {
-	mu      sync.Mutex
-	entries map[string]*pastCommit
-	bytes   int
+	generation uint64
+	recent     [2]*snapshotEvidence // head and one staggered stage
+	mu         sync.Mutex
+	entries    map[string]*pastCommit
+	bytes      int
 }
 
 func _() {
 	var h historyIndex
 	constrain.GuardedBy(&h.entries, &h.mu)
 	constrain.GuardedBy(&h.bytes, &h.mu)
+	constrain.GuardedBy(&h.generation, &h.mu)
+	constrain.GuardedBy(&h.recent, &h.mu)
 }
 
 func (h *historyIndex) parse(out string) (past []*pastCommit) {
@@ -262,7 +267,10 @@ func (h *historyIndex) lookup(entry string) *pastCommit {
 	if h.entries == nil || len(h.entries) >= 4*mostPast || h.bytes+len(entry) > historyBytes {
 		h.entries = make(map[string]*pastCommit)
 		h.bytes = 0
+		h.generation++
+		h.recent = [2]*snapshotEvidence{}
 	}
+	c.generation = h.generation
 	h.entries[entry] = c
 	h.bytes += len(entry)
 	return c
@@ -272,6 +280,9 @@ func (h *historyIndex) lookup(entry string) *pastCommit {
 // is about to land there. It also returns how long those checks
 // took, newest first. Commits that reached the branch without trib don't count.
 func (t *Trib) evidence(ref string) (found passes, timings []Timing, err error) {
+	if h := t.repo.snapshotPast; h != nil && h.head == ref {
+		return h.found, h.timings, nil
+	}
 	return t.evidenceBeyond(ref, "")
 }
 
@@ -282,6 +293,10 @@ func (t *Trib) evidenceBeyond(ref, branch string) (found passes, timings []Timin
 	if err != nil {
 		return nil, nil, err
 	}
+	return t.evidenceFrom(ref, branch, past)
+}
+
+func (t *Trib) evidenceFrom(ref, branch string, past []*pastCommit) (found passes, timings []Timing, err error) {
 	anyone, err := t.trustsAnyone(ref)
 	if err != nil {
 		return nil, nil, err
@@ -307,8 +322,56 @@ func (t *Trib) evidenceBeyond(ref, branch string) (found passes, timings []Timin
 		}
 		past = landed(past, own)
 	}
-	found, timings = collect(past)
+	// Snapshot readers never append to the passes or change the timings.
+	// Check trust first, even when a previous poll saw the same head.
+	if t.repo.view != nil && branch == "" {
+		found, timings = parsedHistory.forSnapshot(past)
+	} else {
+		found, timings = collect(past)
+	}
 	return found, timings, nil
+}
+
+type snapshotEvidence struct {
+	past    []*pastCommit
+	found   passes
+	timings []Timing
+}
+
+// Only the identical ordered list of immutable, trusted records can hit.
+// A replacement or different shallow boundary changes the record itself.
+func (h *historyIndex) forSnapshot(past []*pastCommit) (passes, []Timing) {
+	if len(past) == 0 {
+		return passes{}, nil
+	}
+	h.mu.Lock()
+	recent := h.recent
+	h.mu.Unlock()
+	for _, saved := range recent {
+		if saved != nil && slices.Equal(saved.past, past) {
+			return saved.found, saved.timings
+		}
+	}
+
+	found, timings := collect(past)
+	// Never keep a history alive after the index dropped it. Bound the
+	// additional maps and check times even for unusually dense logs.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	proofs := 0
+	for _, c := range past {
+		proofs += len(c.proofs)
+		if c.generation == 0 || c.generation != h.generation || proofs > 8192 {
+			return found, timings
+		}
+	}
+	// Another reader can have filled the same slot while we collected.
+	if h.recent[0] != recent[0] && h.recent[0] != nil && slices.Equal(h.recent[0].past, past) {
+		return found, timings
+	}
+	h.recent[1] = h.recent[0]
+	h.recent[0] = &snapshotEvidence{past: slices.Clone(past), found: found, timings: timings}
+	return found, timings
 }
 
 // Keep roots (an empty parent) distinct from commits outside this walk.
@@ -421,6 +484,9 @@ func collect(past []*pastCommit) (found passes, timings []Timing) {
 				continue
 			}
 			if e.run > 0 {
+				if timing.Checks == nil {
+					timing.Checks = make([]CheckTime, 0, len(c.proofs))
+				}
 				timing.Checks = append(timing.Checks, CheckTime{e.check, "passed", e.run.Seconds(), e.memory})
 			}
 		}

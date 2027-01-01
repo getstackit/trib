@@ -417,6 +417,33 @@ func TestOnlyJobsNeedFilteredCommits(t *testing.T) {
 	}
 }
 
+func TestInputBatchResolvesTreesByObjectID(t *testing.T) {
+	f := newFixture(t)
+	first := f.git("rev-parse", "HEAD")
+	batch := f.inputBatch()
+	defer batch.indexes.close()
+	check := func(reader *Reader, rev string) {
+		t.Helper()
+		want := f.git("rev-parse", rev+"^{tree}")
+		in, err := reader.input(plannedCheck{}, rev)
+		if err != nil || in.tree != want {
+			t.Fatalf("tree of %s = %s, %v, want %s", rev, in.tree, err, want)
+		}
+	}
+	check(batch, "HEAD")
+	check(batch, first)
+	second := f.more("another")
+	check(batch, "HEAD")
+	check(batch, second)
+	check(batch, first)
+
+	// A new batch must see replacements even for IDs the last batch used.
+	f.git("replace", second, first)
+	next := f.inputBatch()
+	defer next.indexes.close()
+	check(next, second)
+}
+
 func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
 	for pattern, cost := range map[string]struct{ reads, writes int }{"web": {0, 1}, "web/**": {0, 1}, "web/*": {3, 2}} {
 		reads := cost.reads
@@ -490,5 +517,21 @@ stages:
 		if got := f.ran(); got != step.want {
 			t.Fatalf("with %s and %s ran %q, want %q", step.tool, step.zone, got, step.want)
 		}
+	}
+}
+
+func TestSelectionKeySeparatesPatterns(t *testing.T) {
+	seen := map[string]bool{}
+	var buf [16]byte // exercise both reuse and growth
+	for _, lists := range [][2][]string{
+		{{"a", "b"}, nil}, {{"a"}, {"b"}}, {{"a b"}, nil}, {{"a\x00b"}, nil},
+		{{"b", "a"}, nil}, {{"a", "b", ""}, nil}, {{"a", "b"}, {""}},
+		{{strings.Repeat("a", 1024)}, {"b"}}, {{strings.Repeat("a", 1024) + "b"}, nil},
+	} {
+		key := string(appendSelectionKey(buf[:0], "tree", lists[0], lists[1]))
+		if seen[key] {
+			t.Fatalf("duplicate key for %q", lists)
+		}
+		seen[key] = true
 	}
 }

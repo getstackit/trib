@@ -30,6 +30,20 @@ use `trib watch -land` there. Both need permission to push to `origin` and
 For [parallel batches](../landing.md#tuning-the-queue), `-ahead` needs both `-land` and `-workers`.
 Read [how automatic recovery works](../recovery.md#a-check-broke-on-main) before enabling `-revert` or `-quarantine`.
 
+## trib depot
+
+[Set the password and choose a volume](../railway.md#run-a-depot) before listening on a private network.
+
+```sh
+trib depot -dir /data/depot -addr :7339 -size-gib 40
+```
+
+To [reuse a build](../checks.md#sharing-build-outputs), give its toolchain and output path.
+
+```sh
+trib depot build -key "node-$(node -v)" -out dist -- npm run build
+```
+
 ## trib work
 
 Run checks for a watcher started with `-workers`. Set the same `TRIB_WORK_PASSWORD` on both machines.
@@ -46,6 +60,10 @@ The watcher delegates all checks when `-workers` is set.
 With a Linux cgroup v2 CPU quota, each check gets the quota divided by the worker's maximum concurrent checks,
 rounded down to at least one job. To override the defaults, set `CARGO_BUILD_JOBS`, `RAYON_NUM_THREADS`,
 `GOMAXPROCS`, `MISE_JOBS` or `CMAKE_BUILD_PARALLEL_LEVEL` in the check's [`with`](../setup.md#checks-with-parameters).
+
+Use `-most 1` for memory-intensive builds. With `taskset` installed, as in the worker image, a single check
+sees only the CPUs allowed by the quota in its affinity mask. This also limits tools that size their own
+worker pools from that mask.
 
 ## trib serve
 

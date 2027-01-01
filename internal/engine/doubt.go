@@ -112,9 +112,15 @@ func (t *Trib) doubts(c plannedCheck) bool {
 // flakes returns the flakes of a stage's checks, newest first: the reported ones, and those
 // that evidence on the way to a commit mentions.
 func (t *Trib) flakes(head string, stage Stage, reported []Flake) ([]Flake, error) {
-	past, err := t.repo.past(head)
-	if err != nil {
-		return nil, err
+	var history []Flake
+	if h := t.repo.snapshotPast; h != nil && h.head == head {
+		history = h.flakes
+	} else {
+		past, err := t.repo.past(head)
+		if err != nil {
+			return nil, err
+		}
+		history = historyFlakes(past)
 	}
 	all, known := []Flake{}, map[EvidenceKey]bool{}
 	add := func(f Flake) {
@@ -126,6 +132,15 @@ func (t *Trib) flakes(head string, stage Stage, reported []Flake) ([]Flake, erro
 	for _, f := range reported {
 		add(f)
 	}
+	for _, f := range history {
+		add(f)
+	}
+	slices.SortStableFunc(all, func(a, b Flake) int { return b.Time.Compare(a.Time) })
+	return all[:min(len(all), keepFlakes)], nil
+}
+
+func historyFlakes(past []*pastCommit) []Flake {
+	var flakes []Flake
 	for _, c := range past {
 		for _, e := range c.proofs {
 			if e.failed == 0 || len(e.muted) > 0 {
@@ -134,11 +149,10 @@ func (t *Trib) flakes(head string, stage Stage, reported []Flake) ([]Flake, erro
 			f := Flake{Check: e.check, Key: e.key, Commit: c.sha, By: "commit", Failed: e.failed}
 			f.Time = c.when
 			f.landing(c.message)
-			add(f)
+			flakes = append(flakes, f)
 		}
 	}
-	slices.SortStableFunc(all, func(a, b Flake) int { return b.Time.Compare(a.Time) })
-	return all[:min(len(all), keepFlakes)], nil
+	return flakes
 }
 
 // Where describes the operation that exposed a flaky check.

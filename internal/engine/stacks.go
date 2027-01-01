@@ -105,6 +105,7 @@ type unlanded struct {
 	branchTips []tip // the same scan used to build the dependency graph
 	target     string
 	tips       map[string]string          // the newest commit of each branch
+	byCommit   map[string][]string        // branch names at each tip and last work commit
 	of         map[string]string          // the branch of what was handed over before that went on, by name
 	passed     map[string]bool            // which of that doesn't hold up the rest of its branch
 	asks       map[string]RequestID       // request ID by submitted commit
@@ -176,6 +177,7 @@ func (r Repo) indexTips(target, head string, scan queueScan) (*unlanded, error) 
 	for _, c := range u.work {
 		u.parents[c.sha] = c.parents
 	}
+	u.indexBranches()
 	return u, nil
 }
 

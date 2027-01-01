@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
 	"os/exec"
 	"slices"
@@ -20,8 +21,9 @@ import (
 
 // Repo runs the real git program in a repository.
 type Repo struct {
-	Dir  string
-	view *git.RefSnapshot // only while building a read-only status snapshot
+	Dir          string
+	view         *git.RefSnapshot // only while building a read-only status snapshot
+	snapshotPast *snapshotHistory
 	// settler asks a merge tool about conflicts. Only what lands work has one.
 	settler *settler
 }
@@ -92,26 +94,8 @@ func (r Repo) count(from, to string) (n int, err error) {
 		return 0, nil
 	}
 	if (from == "" || isID(from)) && isID(to) {
-		// Polls commonly see just one new commit. Avoid reading up to
-		// a thousand commits just to count that single step.
-		if _, parents, ok := r.looseLinks(to); ok &&
-			(len(parents) == 0 && from == "" || len(parents) > 0 && parents[0] == from) && r.plainHistory() {
-			return 1, nil
-		}
-		// Whoever asks this tends to want the evidence too, which takes the same history.
-		if past, err := r.past(to); err == nil {
-			parents := firstParents(past)
-			n := 1
-			for at := to; at != "" && n <= len(parents); n++ {
-				next, ok := parents[at]
-				if !ok {
-					break
-				}
-				if next == from {
-					return n, nil
-				}
-				at = next
-			}
+		if n, ok := r.recentCount(from, to); ok {
+			return n, nil
 		}
 	}
 	span := to
@@ -123,6 +107,65 @@ func (r Repo) count(from, to string) (n int, err error) {
 		return 0, err
 	}
 	return strconv.Atoi(out)
+}
+
+func (r Repo) recentCount(from, to string) (int, bool) {
+	if h := r.snapshotPast; h != nil && h.head == to {
+		n, ok := h.behind()[from]
+		return n, ok
+	}
+	// Polls commonly see just one new commit. Avoid reading up to
+	// a thousand commits just to count that single step.
+	if _, parents, ok := r.looseLinks(to); ok &&
+		(len(parents) == 0 && from == "" || len(parents) > 0 && parents[0] == from) && r.plainHistory() {
+		return 1, true
+	}
+	// Whoever asks this tends to want the evidence too, which takes the same history.
+	if past, err := r.past(to); err == nil {
+		for parent, n := range firstParentSteps(to, past) {
+			if parent == from {
+				return n, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// An empty parent counts the root. A gap in the walk needs Git's full count.
+func firstParentSteps(head string, past []*pastCommit) iter.Seq2[string, int] {
+	return func(yield func(string, int) bool) {
+		// The next first parent usually appears later in the log, even
+		// with merges. Follow that order without indexing every side commit.
+		at, n := head, 0
+		for _, c := range past {
+			if c.sha != at {
+				continue
+			}
+			n++
+			if len(c.parents) == 0 {
+				yield("", n)
+				return
+			}
+			at = c.parents[0]
+			if !yield(at, n) {
+				return
+			}
+		}
+		// A truncated walk usually ends outside the log. With skewed
+		// dates a parent may instead have appeared before its child.
+		if !slices.ContainsFunc(past, func(c *pastCommit) bool { return c.sha == at }) {
+			return
+		}
+		parents := firstParents(past)
+		for at != "" && n < len(parents) {
+			n++
+			next, ok := parents[at]
+			if !ok || !yield(next, n) {
+				return
+			}
+			at = next
+		}
+	}
 }
 
 const remoteName = "origin"
@@ -282,6 +325,7 @@ func cleanEnv() []string {
 		switch name, _, _ := strings.Cut(kv, "="); name {
 		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX",
 			"GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+			"TRIB_DEPOT", "TRIB_DEPOT_PASSWORD", "TRIB_DEPOT_TOKEN",
 			PasswordVariable, WorkPasswordVariable, MetricsTokenVariable, NewsTokenVariable, secretFile, SecretProjectVariable:
 		default:
 			if strings.HasPrefix(name, adapter.PrivatePrefix) || strings.HasPrefix(name, adapter.ProviderPrefix) || strings.HasPrefix(name, secretPrefix) {

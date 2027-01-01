@@ -170,11 +170,13 @@ func (t *Trib) prepareRevert(ctx context.Context, branch, target, culprit string
 // beganAt is what a check gets as the time at which it began. One that failed keeps its time
 // until it passes. If it chooses what to test by that, trying the same commit again tests the
 // same thing, and so does a commit that may have fixed it.
-func (s *searches) beganAt(asks string) time.Time {
+func (s *searches) beganAt(c Check) time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if at, ok := s.began[asks]; ok && !at.IsZero() {
-		return at
+	if len(s.began) > 0 {
+		if at := s.began[c.Asks()]; !at.IsZero() {
+			return at
+		}
 	}
 	return time.Now().UTC().Truncate(time.Second)
 }

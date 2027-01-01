@@ -189,6 +189,11 @@ func (t *Trib) plan(ref, stageName string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	return t.planStage(head, config, stage)
+}
+
+// A snapshot already has the resolved head and its configuration for every stage.
+func (t *Trib) planStage(head string, config *Config, stage Stage) (*plan, error) {
 	target, err := t.reached(config, stage, head)
 	if err != nil {
 		return nil, err
@@ -267,10 +272,10 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 	return p, t.passedThere(p)
 }
 
-func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
+func (t *Trib) planChecks(config *Config, stage Stage, commit string, sources ...passes) ([]plannedCheck, error) {
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
-	var checks []plannedCheck
+	checks := make([]plannedCheck, 0, len(stage.Checks))
 	rank := slices.IndexFunc(config.Stages, func(s Stage) bool { return s.Name == stage.Name })
 	for _, name := range stage.Checks {
 		c := plannedCheck{name: name, Check: config.Used(stage, name), keep: stage.Environment == "", kind: stage.Name, rank: rank, outside: stage.Environment != ""}
@@ -291,12 +296,12 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 				c.note = in.note
 			}
 		}
-		if sha, why := t.proofReason(c, found); sha != "" && !t.disproved(stage.Name, c.key) {
+		if sha, why := t.proofReason(c, sources...); sha != "" && !t.disproved(stage.Name, c.key) {
 			c.evidence = sha
 		} else {
 			c.miss = why
 		}
-		c.began = t.searches.beganAt(c.Asks())
+		c.began = t.searches.beganAt(c.Check)
 		checks = append(checks, c)
 	}
 	return checks, nil

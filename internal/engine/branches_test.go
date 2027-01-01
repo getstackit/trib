@@ -153,6 +153,50 @@ func TestExtentUsesNearestInheritedEvidence(t *testing.T) {
 	}
 }
 
+func TestNearestBranchCandidates(t *testing.T) {
+	u := &unlanded{
+		tips:    map[string]string{"top": "3", "alias": "3", "a": "1", "b": "1", "z": "2", hotfixBranch("prod"): "1"},
+		parents: map[string][]string{"3": {"1"}, "2": {"1"}, "1": nil},
+		commits: map[string]workCommit{"2": {empty: true, starts: "z"}},
+		of:      map[string]string{"b": "top"},
+		asks:    map[string]RequestID{"2": "announcement"},
+	}
+	u.indexBranches()
+	check := func(submitted bool, want string) {
+		t.Helper()
+		if got := u.nearest("top", submitted); got != want {
+			t.Fatalf("submitted=%t: got %q, want %q", submitted, got, want)
+		}
+	}
+	check(false, "b")
+	check(true, "z")
+	u.asks["1"] = "work"
+	check(true, "b")
+	u.passed = map[string]bool{"b": true}
+	check(true, "a")
+	check(false, "b")
+}
+
+func BenchmarkBranchDependencies(b *testing.B) {
+	for _, n := range []int{12, 40, 200} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			u := &unlanded{tips: map[string]string{}}
+			for i := range n {
+				u.tips[fmt.Sprintf("branch-%d", i)] = fmt.Sprint(i)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				u.indexBranches()
+				for name := range u.tips {
+					if on, _ := u.on(name, nil); on != "" {
+						b.Fatal(on)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestManyBranchesAllShow(t *testing.T) {
 	a, _ := twoMachines(t)
 	a.work("base", "file", "")
@@ -190,5 +234,40 @@ func TestBranchAndTagShareName(t *testing.T) {
 		if s.Branch != name || s.Commits[0].SHA != want {
 			t.Errorf("got %s at %s, want %s at %s", s.Branch, s.Commits[0].SHA, name, want)
 		}
+	}
+}
+
+func TestExtentPrefersUsableBranchEvidence(t *testing.T) {
+	a := newFixture(t)
+	a.withParts("evidence: anyone\n" + parts)
+	config, err := a.repo.config("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := plannedCheck{name: "web", Check: config.Checks["web"]}
+	in, err := a.input(check, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := trailer("web", in.key(check), time.Second, "")
+	a.git("commit", "-q", "--allow-empty", "-m", "landed\n\n"+proof)
+	landed := a.git("rev-parse", "HEAD")
+	a, _ = shareFixture(t, a)
+	// All three tips leave web unchanged. Only one adds a usable pass.
+	a.work("own", "api/one", "one")
+	a.git("commit", "-q", "--amend", "-m", "branch\n\n"+proof)
+	own := a.git("rev-parse", "HEAD")
+	a.work("expired", "api/two", "two")
+	a.git("commit", "-q", "--amend", "-m", "muted\n\n"+afterMuted(proof, []string{"gone"}))
+	a.work("without", "api/three", "three")
+	a.git("push", "-q", "origin", "own", "expired", "without")
+
+	got := map[string]string{}
+	for _, branch := range a.queued().Branches {
+		got[branch.Name] = branch.Evidence["web"]
+	}
+	want := map[string]string{"own": own, "expired": landed, "without": landed}
+	if !maps.Equal(got, want) {
+		t.Fatalf("web evidence = %v, want %v", got, want)
 	}
 }

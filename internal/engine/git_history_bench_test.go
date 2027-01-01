@@ -115,3 +115,79 @@ func BenchmarkStageSnapshot(b *testing.B) {
 		})
 	}
 }
+
+// Every stage has reached the same head. A status refresh needs one walk
+// of its evidence, regardless of the number of stages.
+func BenchmarkMultiStageSnapshot(b *testing.B) {
+	repo := Repo{Dir: b.TempDir()}
+	if _, err := repo.run("init", "-qb", "main"); err != nil {
+		b.Fatal(err)
+	}
+	settings := "checks: {a: echo a, b: echo b, c: echo c}\nstages: [{name: fast, checks: [a]}, {name: soak, checks: [b]}, {name: last, checks: [c]}]\n"
+	if err := firstCheckout(b.Context(), repo, []byte(settings)); err != nil {
+		b.Fatal(err)
+	}
+	var history fixtureHistory
+	ref := "refs/heads/main"
+	for i := range 500 {
+		next := fmt.Sprintf("refs/heads/step-%d", i%2)
+		history.commit(next, ref, fmt.Sprintf("change %d\n\nTrib-Evidence: a passed key=k%d run=1s", i, i))
+		ref = next
+	}
+	if _, err := repo.commands().Input(b.Context(), history.String(), "fast-import", "--quiet", "--date-format=now"); err != nil {
+		b.Fatal(err)
+	}
+	for _, stage := range []string{"fast", "soak", "last"} {
+		if _, err := repo.run("tag", "confidence/"+stage, ref); err != nil {
+			b.Fatal(err)
+		}
+	}
+	reader := newTrib(repo, nil, io.Discard)
+	b.ReportAllocs()
+	for b.Loop() {
+		snap, err := reader.snapshot("step-1", ref, false)
+		if err != nil || len(snap.Stages) != 3 || len(snap.Stages[0].Timings) != keepTimings {
+			b.Fatalf("incomplete snapshot: %v", err)
+		}
+	}
+}
+
+// A queue refresh compares each tip with the same large set of landed passes.
+func BenchmarkQueueEvidence(b *testing.B) {
+	repo := Repo{Dir: b.TempDir()}
+	if _, err := repo.run("init", "-qb", "main"); err != nil {
+		b.Fatal(err)
+	}
+	settings := "checks: {build: echo build}\nstages: [{name: fast, checks: [build]}]\n"
+	if err := firstCheckout(b.Context(), repo, []byte(settings)); err != nil {
+		b.Fatal(err)
+	}
+	var history fixtureHistory
+	base := "refs/heads/main"
+	for i := range 500 {
+		var message strings.Builder
+		fmt.Fprintf(&message, "change %d\n", i)
+		for j := range 10 {
+			fmt.Fprintf(&message, "\nTrib-Evidence: build passed key=k%d-%d run=1s", i, j)
+		}
+		next := fmt.Sprintf("refs/heads/step-%d", i%2)
+		history.commit(next, base, message.String())
+		base = next
+	}
+	const tips = 12
+	for i := range tips {
+		history.commit(fmt.Sprintf("refs/trib/branches/work-%d", i), base, fmt.Sprintf("work %d", i))
+		history.write("file", fmt.Sprint(i))
+	}
+	if _, err := repo.commands().Input(b.Context(), history.String(), "fast-import", "--quiet", "--date-format=now"); err != nil {
+		b.Fatal(err)
+	}
+	reader := newTrib(repo, nil, io.Discard)
+	b.ReportAllocs()
+	for b.Loop() {
+		s, err := reader.snapshot("main", base, true)
+		if err != nil || len(s.Queue.Branches) != tips || len(s.Queue.Branches[0].Unproven) != 1 {
+			b.Fatalf("incomplete queue: %v", err)
+		}
+	}
+}

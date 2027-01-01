@@ -225,6 +225,12 @@ var commands = []command{
       -clean-every 1h                    how often to check from nothing what has
                                          already passed; 0 for never
 `, verifyCommand},
+	{"depot", `  trib depot -dir path                   share build outputs on a private network
+      -addr 127.0.0.1:7339               listen here
+      -size-gib 40                       limit stored outputs to this many GiB
+      build -out path -key toolchain     reuse one build output, or build it locally
+                                         with the command following --
+`, depotCommand},
 	{"work", `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
                                          clone or an empty repository; it fetches from there;
                                          for a host with -watch or -workers, all projects
@@ -378,7 +384,7 @@ var commands = []command{
       -share TRIB_ADAPTER_...            share only adapter variables with this prefix
       -deploys url                       give the rest to the watcher for this exact https://
                                          repository address. With -watch use a project name
-      -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
+      -scale 1-4 -scale-with name        with -workers or -watch, scale across all projects
       -- -land ...                       with -watch, flags for each trib watch
 `, hostCommand},
 	{"profile", `  trib profile cpu|heap|trace|goroutines [-of watch]

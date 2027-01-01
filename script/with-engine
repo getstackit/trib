@@ -11,17 +11,15 @@
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-    imported) compile="go build" ;;
-    tests) compile="go test -vet=off -c -o /dev/null" ;; # links it too, which takes a second
-    races) compile="go test -race -vet=off -c -o /dev/null" ;;
-    both) compile="go list -export -test" ;;
+    imported|both|tests) race= ;;
+    races) race=-race ;;
     *) echo "usage: script/with-engine imported|tests|races|both COMMAND..." >&2; exit 2 ;;
 esac
 
 engine=github.com/getstackit/trib/internal/engine
-# With -trimpath, checkouts in different places share it. Without inlining (-l), it takes a
-# fifth less memory and time to compile, and the tests mostly wait for git anyway.
-export GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath -gcflags=$engine=-l"
+# Share packages across checkouts. Avoid inlining and generating debugger data
+# for the engine. Go strips that data when linking the tests anyway.
+export GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath '-gcflags=$engine=-l -dwarf=false'"
 # Collect garbage sooner. This costs the compiler and the linter hardly any time.
 export GOGC="${GOGC:-50}"
 
@@ -38,7 +36,19 @@ export GOGC="${GOGC:-50}"
     case "$1" in
         tests|races|both) export GOMEMLIMIT="${GOMEMLIMIT:-640MiB}" ;;
     esac
-    $compile -p=1 ./internal/engine
+    case "$1" in
+        imported) go build -p=1 ./internal/engine ;;
+        both) go list -export -test -p=1 ./internal/engine ;;
+        tests|races)
+            # A previous shard may already have compiled the engine with its
+            # tests. Skip the throwaway link in that case. The real go test
+            # below always checks all packages and links its own binary.
+            stale=$(go list $race -test -f '{{if and .ForTest (eq .Name "engine")}}{{.Stale}}{{end}}' ./internal/engine)
+            if [ "$stale" != false ]; then
+                go test $race -vet=off -p=1 -c -ldflags=-w -o /dev/null ./internal/engine
+            fi
+            ;;
+    esac
 ) >/dev/null 2>&1 || true
 shift
 exec "$@"

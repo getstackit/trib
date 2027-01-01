@@ -22,6 +22,9 @@ type fakeWorker struct {
 	redeploys         int
 	redeployReply     string
 	updates           []int
+	stopped           bool
+	changes           []bool
+	changeReply       string
 }
 
 func newWorker(t *testing.T) *fakeWorker {
@@ -29,7 +32,10 @@ func newWorker(t *testing.T) *fakeWorker {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Query     string
-			Variables struct{ Input deployConfig }
+			Variables struct {
+				Input deployConfig
+				ID    string
+			}
 		}
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			t.Error(err)
@@ -38,6 +44,22 @@ func newWorker(t *testing.T) *fakeWorker {
 		case strings.Contains(q.Query, "projectToken"):
 			fmt.Fprint(w, `{"data": {"projectToken": {"projectId": "p", "environmentId": "e", "environment": {"name": "production", "serviceInstances": {"edges": [
 				{"node": {"serviceId": "s-worker", "serviceName": "worker"}}]}}}}}`)
+		case strings.Contains(q.Query, "deploymentStop("), strings.Contains(q.Query, "deploymentRestart("):
+			if q.Variables.ID != fmt.Sprintf("d%d", f.deployment) {
+				t.Errorf("changed the wrong deployment: %s", q.Variables.ID)
+			}
+			stop := strings.Contains(q.Query, "deploymentStop(")
+			f.changes = append(f.changes, stop)
+			if f.changeReply == "refuses" {
+				fmt.Fprint(w, `{"data":{"changed":false}}`)
+				return
+			}
+			f.stopped = stop
+			if f.changeReply == "lost" {
+				http.Error(w, "response lost", http.StatusBadGateway)
+				return
+			}
+			fmt.Fprint(w, `{"data":{"changed":true}}`)
 		case strings.Contains(q.Query, "serviceInstanceUpdate("):
 			if q.Variables.Input.MultiRegionConfig["us-east"] == nil {
 				t.Error("the update does not set the region's replica count")
@@ -67,7 +89,7 @@ func newWorker(t *testing.T) *fakeWorker {
 				http.Error(w, "temporarily unavailable", http.StatusBadGateway)
 				return
 			}
-			if !strings.Contains(q.Query, "meta") {
+			if !strings.Contains(q.Query, "meta") || !strings.Contains(q.Query, "deploymentStopped") {
 				t.Error("the query does not request the deployment snapshot")
 			}
 			deploy := fmt.Sprintf(`{"multiRegionConfig": {"us-east": {"numReplicas": %d}, "us-west": null}}`, f.live)
@@ -78,7 +100,7 @@ func newWorker(t *testing.T) *fakeWorker {
 			if f.noMeta {
 				meta = "null"
 			}
-			fmt.Fprintf(w, `{"data": {"deployments": {"edges": [{"node": {"id": "d%d", "status": %q, "meta": %s}}]}}}`, f.deployment, f.status, meta)
+			fmt.Fprintf(w, `{"data": {"deployments": {"edges": [{"node": {"id": "d%d", "status": %q, "deploymentStopped": %t, "meta": %s}}]}}}`, f.deployment, f.status, f.stopped, meta)
 		case strings.Contains(q.Query, "environment("):
 			west := "null"
 			if f.multiregion {
@@ -96,6 +118,7 @@ func newWorker(t *testing.T) *fakeWorker {
 }
 
 func (f *fakeWorker) deploy() {
+	f.stopped = false
 	f.live = f.configured
 	f.deployment++
 }
@@ -112,7 +135,6 @@ func TestWorkers(t *testing.T) {
 		}
 	}
 	ask(1, 1, nil, 0)
-	ask(0, 1, nil, 0) // Railway keeps at least one
 	f.drain = 10
 	ask(1, 1, nil, 0)
 	f.drain, f.legacy = 600, true
@@ -172,5 +194,54 @@ func TestWorkersRequireReplicaCountFromDeployment(t *testing.T) {
 	f.noMeta, f.configured = true, 2
 	if a, err := f.workers(t.Context(), 2, "worker"); err == nil || a.Have == 2 || f.redeploys > 0 {
 		t.Fatalf("answer %+v, error %v, redeploys %d", a, err, f.redeploys)
+	}
+}
+
+func TestStopAndRestartWorkers(t *testing.T) {
+	f := newWorker(t)
+	f.live, f.configured = 3, 3
+	for _, want := range []int{0, 0, 3, 3, 0} {
+		a, err := f.workers(t.Context(), want, "worker")
+		if err != nil || a.Have != want || f.stopped != (want == 0) {
+			t.Fatalf("want %d, stopped %t: %+v, %v", want, f.stopped, a, err)
+		}
+	}
+	if !slices.Equal(f.changes, []bool{true, false, true}) || len(f.updates) != 0 || f.redeploys != 0 {
+		t.Fatalf("stop requests %v, updates %v, redeploys %d", f.changes, f.updates, f.redeploys)
+	}
+	// A smaller queue can wake the pool directly at a different size.
+	f.auto = true
+	a, err := f.workers(t.Context(), 1, "worker")
+	if err != nil || a.Have != 1 || f.stopped || len(f.changes) != 3 || !slices.Equal(f.updates, []int{1}) {
+		t.Fatalf("wake to one: %+v, %v, changes %v, updates %v", a, err, f.changes, f.updates)
+	}
+}
+
+func TestRetryWorkerStopAndRestart(t *testing.T) {
+	for _, want := range []int{0, 1} {
+		f := newWorker(t)
+		f.stopped = want == 1
+		for _, reply := range []string{"refuses", "lost", ""} {
+			f.changeReply = reply
+			r := railway{Client: f.Client}
+			a, err := r.workers(t.Context(), want, "worker")
+			if (err == nil) != (reply == "") || (err == nil && a.Have != want) {
+				t.Fatalf("want %d, reply %q: %+v, %v", want, reply, a, err)
+			}
+		}
+		if len(f.changes) != 2 || f.stopped != (want == 0) {
+			t.Fatalf("want %d, changes %v, stopped %t", want, f.changes, f.stopped)
+		}
+	}
+}
+
+func TestLeaveWorkerRolloutAlone(t *testing.T) {
+	f := newWorker(t)
+	f.status = "DEPLOYING"
+	for _, want := range []int{0, 1} {
+		f.stopped = want == 1
+		if a, err := f.workers(t.Context(), want, "worker"); err != nil || a.Why == "" || len(f.changes) != 0 {
+			t.Fatalf("want %d, changes %v: %+v, %v", want, f.changes, a, err)
+		}
 	}
 }

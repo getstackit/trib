@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -58,6 +60,29 @@ echo "$CARGO_BUILD_JOBS $GOMAXPROCS $RAYON_NUM_THREADS $MISE_JOBS $CMAKE_BUILD_P
 	run("1 1 7 1 1\n")
 }
 
+func TestSingleSlotCheckAffinity(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux affinity")
+	}
+	if _, err := exec.LookPath("taskset"); err != nil {
+		t.Skip("taskset is unavailable")
+	}
+	if visible, prefix := checkCPUs(2, 1); len(prefix) != 0 || visible < 1 {
+		t.Fatal("changed affinity for concurrent checks", prefix)
+	}
+	f := newFixture(t)
+	local := newLocal(f.repo, 1)
+	local.numbers = &slotNumbers{}
+	local.group = workerGroup{fstest.MapFS{"cpu.max": {Data: []byte("100000 100000")}}, "."}
+	job := Job{Check: "build", Commit: f.git("rev-parse", "HEAD"), Command: "grep ^Cpus_allowed_list: /proc/self/status"}
+	var out bytes.Buffer
+	res, err := local.Run(t.Context(), job, &out)
+	cpus := strings.Fields(out.String())
+	if err != nil || !res.Passed() || len(cpus) != 2 || strings.ContainsAny(cpus[1], ",-") {
+		t.Fatalf("expected one visible CPU, got %q: %v", out.String(), err)
+	}
+}
+
 func TestWorkerMemory(t *testing.T) {
 	files := fstest.MapFS{"memory.max": {Data: []byte("4000000000")}}
 	g := workerGroup{files, "."}
@@ -95,7 +120,7 @@ func TestWorkerMemoryReports(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := PoolStatus{Workers: []WorkerStatus{{Offer: <-got}}}
-	if !strings.Contains(s.String(), "worker application memory 100 MB, filesystem cache 300 MB, shared memory and tmpfs 100 MB") {
+	if s.Workers[0].VisibleCPUs < 1 || !strings.Contains(s.String(), "worker application memory 100 MB, filesystem cache 300 MB, shared memory and tmpfs 100 MB") {
 		t.Fatal(s.String())
 	}
 	var logs bytes.Buffer

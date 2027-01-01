@@ -55,9 +55,10 @@ type jobCommand struct {
 	// Hurry, if there is one, is closed when somebody starts to wait for a job that was aside.
 	Hurry <-chan struct{}
 	// Tape, if there is one, gets what the command prints while it runs.
-	Tape    *Tape
-	scratch string
-	slot    string // which of the jobs at once it is, on a worker
+	Tape                     *Tape
+	depotAddress, depotToken string // only set for this invocation in runKept
+	scratch                  string
+	slot                     string // which of the jobs at once it is, on a worker
 }
 
 type jobPolicy interface{ jobPolicy() }
@@ -392,14 +393,16 @@ func (l *Local) runKept(ctx context.Context, job CheckJob, k *kept, out io.Write
 	reusable := false
 	defer func() { k.release(reusable) }()
 	var output bytes.Buffer
-	if err := l.check(ctx, job.scheduled(), k.dir, k.temp(), &output, res); err != nil {
+	attempt := job.scheduled()
+	attempt.depotAddress, attempt.depotToken = l.depotAccess(job)
+	if err := l.check(ctx, attempt, k.dir, k.temp(), &output, res); err != nil {
 		if untold(err) != nil {
 			reusable = true // that is about something else than the files
 			output.WriteTo(out)
 		}
 		return err
 	}
-	if res.Passed() || k.fresh || job.Once || res.Late > 0 || job.tolerates(*res) {
+	if res.Passed() || (k.fresh && attempt.depotAddress == "") || job.Once || res.Late > 0 || job.tolerates(*res) {
 		reusable = res.Late == 0 // trying again takes long, so whoever waits decides about that
 		_, err := out.Write(output.Bytes())
 		return err
@@ -481,9 +484,21 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if err != nil {
 		return err
 	}
+	if job.depotToken != "" {
+		secrets = append(secrets, "TRIB_DEPOT_TOKEN="+job.depotToken)
+	}
 	hide := secrets.mask(out)
 	if isStep || len(secrets) > 0 {
 		out = hide
+	}
+	jobs := 0
+	if l.numbers != nil && !isStep {
+		slots := cap(l.slots)
+		jobs = l.group.buildJobs(slots)
+		_, prefix := checkCPUs(slots, jobs)
+		if len(prefix) != 0 {
+			shell = append(prefix, shell...)
+		}
 	}
 	cmd := l.command(limited, dir, out, shell[0], shell[1:]...)
 	stop := cmd.Cancel
@@ -499,13 +514,16 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if job.Env != nil {
 		cmd.Env = onlyEnv(cmd.Env, job.Env)
 	}
+	if job.depotAddress != "" {
+		cmd.Env = append(cmd.Env, "TRIB_DEPOT="+job.depotAddress)
+	}
 	if !job.Began.IsZero() {
 		cmd.Env = append(cmd.Env, BeganVariable+"="+job.Began.UTC().Format(time.RFC3339))
 	}
 	if l.numbers != nil {
 		cmd.Env = append(cmd.Env, SlotVariable+"="+job.slot, "TMPDIR="+temp)
 		if !isStep {
-			cmd.Env = buildEnv(cmd.Env, l.group.buildJobs(cap(l.slots)))
+			cmd.Env = buildEnv(cmd.Env, jobs)
 		}
 	}
 	if job.scratch != "" {

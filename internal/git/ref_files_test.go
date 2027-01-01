@@ -160,3 +160,85 @@ func BenchmarkReadRefs(b *testing.B) {
 		}
 	}
 }
+
+func TestFilteredPackedRefs(t *testing.T) {
+	root := t.TempDir()
+	dirs := Directories{Worktree: root, Common: root}
+	first, last := strings.Repeat("a", 40), strings.Repeat("b", 64)
+	data := "# pack-refs with: peeled\n" + first + " refs/heads/first\n" +
+		strings.Repeat(first+" refs/heads-old/other\n^"+last+"\n", 500) +
+		"bad refs/heads/invalid\n" + last + " refs/heads/last"
+	if err := os.WriteFile(filepath.Join(root, "packed-refs"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	refs, ok := dirs.ReadRefs("refs/heads/")
+	if !ok || len(refs) != 2 || refs["refs/heads/first"] != first || refs["refs/heads/last"] != last {
+		t.Fatalf("filtered refs = %v, %v", refs, ok)
+	}
+	for ref, want := range map[Ref]string{"refs/heads/first": first, "refs/heads/last": last, "refs/heads/invalid": "", "refs/heads/las": ""} {
+		if got, ok := dirs.ReadRef(ref); !ok || got != want {
+			t.Errorf("%s = %q, %v, want %q", ref, got, ok, want)
+		}
+	}
+}
+
+func TestPackedRefReadFailureDiscardsPartialResults(t *testing.T) {
+	root := t.TempDir()
+	dirs := Directories{Worktree: root, Common: root}
+	id := strings.Repeat("a", 40)
+	data := id + " refs/heads/main\n" + strings.Repeat("x", 1<<16) + "\n" + id + " refs/heads/last\n"
+	if err := os.WriteFile(filepath.Join(root, "packed-refs"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if refs, ok := dirs.ReadRefs("refs/heads/"); ok || refs != nil {
+		t.Fatalf("partial snapshot = %v, %v", refs, ok)
+	}
+	if _, ok := dirs.ReadRef("refs/heads/last"); ok {
+		t.Fatal("treated a failed scan as a missing ref")
+	}
+}
+
+func BenchmarkPackedRefs(b *testing.B) {
+	root := b.TempDir()
+	dirs := Directories{Worktree: root, Common: root}
+	id := strings.Repeat("a", 40)
+	const queue = "refs/trib/queue/main"
+	var packed strings.Builder
+	packed.WriteString("# pack-refs with: peeled fully-peeled sorted \n")
+	for i := range 10000 {
+		packed.WriteString(id + " refs/tags/automated-release-build-v" + strconv.Itoa(10000+i) + "\n")
+	}
+	packed.WriteString(id + " " + queue + "\n")
+	if err := os.WriteFile(filepath.Join(root, "packed-refs"), []byte(packed.String()), 0600); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("single", func(b *testing.B) {
+		for b.Loop() {
+			if got, ok := dirs.ReadRef(queue); !ok || got != id {
+				b.Fatal(got, ok)
+			}
+		}
+	})
+	b.Run("namespace", func(b *testing.B) {
+		want := id + " " + queue + "\n"
+		for b.Loop() {
+			if got, ok := dirs.ListRefs("refs/trib/queue/"); !ok || got != want {
+				b.Fatal(got, ok)
+			}
+		}
+	})
+	b.Run("tags", func(b *testing.B) {
+		for b.Loop() {
+			if got, ok := dirs.ListRefs("refs/tags/"); !ok || strings.Count(got, "\n") != 10000 {
+				b.Fatal("missing tags")
+			}
+		}
+	})
+	b.Run("all", func(b *testing.B) {
+		for b.Loop() {
+			if refs, ok := dirs.ReadRefs(); !ok || len(refs) != 10001 {
+				b.Fatal(len(refs), ok)
+			}
+		}
+	})
+}
