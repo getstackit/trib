@@ -8,7 +8,6 @@ import (
 	"github.com/getstackit/trib/internal/protocol"
 )
 
-const announcementRefs = "announcement-refs"
 const beganTrailer = "Trib-Began"
 
 // An announcement is an empty commit beside the branch. Its parent is the

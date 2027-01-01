@@ -187,7 +187,7 @@ func diagnose(ctx context.Context, repo git.Repository, ref string, out io.Write
 		fmt.Fprintln(out, "No cached watcher report. Run trib status to refresh it.")
 	case w.OnlyChecks:
 		fmt.Fprintln(out, "The watcher checks commits but does not land work.")
-	case !slices.Contains(w.Capabilities, "request-evidence"):
+	case !w.Supports(engine.RequestEvidence):
 		fmt.Fprintln(out, "The last watcher report lacks request-evidence. Upgrade the watcher for local reuse.")
 	default:
 		fmt.Fprintln(out, "The last watcher report supports evidence from git commit.")

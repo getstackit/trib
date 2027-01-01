@@ -29,9 +29,6 @@ import (
 // ErrNotMuted means that a test can't be muted.
 const ErrNotMuted RejectionError = "the test wasn't muted"
 
-// muting is what a watcher says that looks for mutes.
-const muting = "mutes"
-
 // muteTrailer has the mutes, on the commit that their branch points to.
 const muteTrailer = "Trib-Mutes"
 
@@ -329,7 +326,7 @@ func (t *Trib) changeMutes(ctx context.Context, target string, change func(all [
 	}
 	name := protocol.MuteBranch(target)
 	return t.changeSetting(ctx, target, "muting", name, muteTrailer, func(w Worker) (*branchChange, error) {
-		if !slices.Contains(w.Capabilities, muting) {
+		if !w.Supports(muting) {
 			return nil, fmt.Errorf("%w: the trib watch that lands work on %s doesn't know mutes, so failures would still count; it needs a newer version", ErrNotMuted, target)
 		}
 

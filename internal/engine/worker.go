@@ -153,15 +153,12 @@ func (l *lander) reportWorker(ctx context.Context, lands bool) func() {
 				continue
 			}
 			w.mu.Lock()
-			report := Worker{Version: Version(), Updated: last.Updated, Capabilities: []string{"progressive-stacks", goesOn, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, "request-evidence"}, Request: w.request, Checks: w.checks, Forge: w.forge}
-			if w.predict {
-				report.Capabilities = append(report.Capabilities, "predict-checks")
+			report := Worker{
+				Version: Version(), Updated: last.Updated, OnlyChecks: !lands,
+				Capabilities: capabilities(lands, w.predict),
+				Request:      w.request, Checks: w.checks, Forge: w.forge,
 			}
 			w.mu.Unlock()
-			if !lands {
-				// Requests wait until somebody turns landing on, but nobody does the rest.
-				report.Capabilities, report.OnlyChecks = report.Capabilities[:2], true
-			}
 			if pool != nil {
 				report.Pool = pool.status()
 			}

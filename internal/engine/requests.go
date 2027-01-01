@@ -161,7 +161,7 @@ func (r Repo) pending(s *submissionState, branch, head string) (marker, bool, er
 // leavesInLine says whether the worker leaves work in line while its branch goes on.
 func (s *submissionState) leavesInLine() (bool, error) {
 	w, err := s.worker()
-	return slices.Contains(w.Capabilities, goesOn), err
+	return w.Supports(goesOn), err
 }
 
 // A submission names the work and where it should land. Base can be a
