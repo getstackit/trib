@@ -47,11 +47,13 @@ RUN setpriv --reuid=checks --regid=checks --clear-groups \
 # packages without linking throwaway binaries.
 #
 # Lint and Go tools key dependencies by their absolute paths. Warm the
-# template at the path it will have after the worker copies it for trib.
+# template where the worker copies it for trib, with the same Go path
+# that mise sets when it runs the checks.
 # Remove the link in this layer so each project still gets a private home.
 RUN ln -s checks /home/checks-trib && \
 	setpriv --reuid=checks --regid=checks --clear-groups \
-	env -i PATH="$PATH" HOME=/home/checks-trib sh -ec 'go list -export -test ./adapters/... ./internal/ui/design >/dev/null && \
+	env -i PATH="$PATH" HOME=/home/checks-trib MISE_TRUSTED_CONFIG_PATHS=/src \
+	mise exec -- sh -ec 'go list -export -test ./adapters/... ./internal/ui/design >/dev/null && \
 	go tool gotestsum --version && \
 	script/with-engine both go vet ./... && \
 	script/lint --all && \
