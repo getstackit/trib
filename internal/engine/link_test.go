@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,27 @@ import (
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/protocol"
 )
+
+func TestConnectedForgeBeforeFirstPush(t *testing.T) {
+	f := newSerialFixture(t)
+	f.ConnectedForge = "onboarding"
+	install(t, "trib-forge-onboarding", adapterThat("pulls", "{}", `{"news":[{"kind":"pushed","branch":"main"}]}`))
+	check := func() {
+		t.Helper()
+		news, err := f.ForgeNews(t.Context(), "main", nil, nil)
+		if err != nil || len(news) != 1 || news[0] != (PageNews{Kind: NewsPushed, Branch: "main"}) {
+			t.Fatalf("got %v, %v", news, err)
+		}
+	}
+	check() // a configuration without adapters.forge
+	f.git("rm", "trib.yaml")
+	f.git("commit", "-qm", "no settings yet")
+	check()
+	f.ConnectedForge = ""
+	if _, err := f.ForgeNews(t.Context(), "main", nil, nil); !errors.Is(err, errNoConfig) {
+		t.Fatal(err)
+	}
+}
 
 // CheckNewsThroughThePage makes sure that work lands as soon as the forge says that there is
 // some, by a watcher that hardly ever looks for it.

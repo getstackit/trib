@@ -27,6 +27,8 @@ func TestWatchSchedule(t *testing.T) {
 		{"retry verification", broken, nil, false, true, 20},
 		{"both unavailable", broken, broken, true, true, 40},
 		{"landing still unavailable", nil, broken, false, true, 20},
+		{"awaiting configuration", errNoConfig, errNoConfig, false, false, 10},
+		{"still awaiting configuration", errNoConfig, errNoConfig, false, false, 10},
 		{"landing recovered", nil, nil, false, true, 4},
 		{"new work", nil, nil, true, true, 0},
 		{"poll after landing", nil, nil, false, true, 1},
