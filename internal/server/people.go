@@ -177,11 +177,7 @@ func (p *people) access(ctx context.Context, project string, who person, now boo
 	p.mu.Unlock()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	valid := accessFor
-	if who == (person{}) {
-		valid = publicFor
-	}
-	if !now && p.now().Sub(a.at) < valid {
+	if !now && p.now().Sub(a.at) < key.validFor() {
 		return a.can, nil
 	}
 	if now || p.now().Sub(a.tried) >= askAgain {
@@ -437,8 +433,7 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 			if can == mayVisit {
 				p.letGuest(w, r.WithContext(ctx), path, next)
 			} else {
-				go p.watch(ctx, stop, project, s.Who)
-				next.ServeHTTP(w, r.WithContext(ctx))
+				p.serveView(w, r.WithContext(ctx), path, s.Who, next)
 			}
 			return
 		}
@@ -462,20 +457,45 @@ func (p *people) let(w http.ResponseWriter, r *http.Request, password string, ne
 	http.Error(w, "sign in first", http.StatusUnauthorized)
 }
 
-// watch ends what someone is looking at once they may not any more. News goes on for as long
-// as the page is open.
-func (p *people) watch(ctx context.Context, stop func(), project string, who person) {
-	for {
-		select {
-		case <-ctx.Done():
+// serveView limits a stream to the time left on the permission that opened it.
+// EventSource reconnects through the usual access check. A signed-in guest uses
+// the repository's public visibility, just like someone without a session.
+func (p *people) serveView(w http.ResponseWriter, r *http.Request, path string, who person, next http.Handler) {
+	switch path {
+	case "/live", engine.OutputPath, engine.ChangesPath:
+		v := visitorOf(r)
+		left := p.timeLeft(inProject{who, v.project}, v.can)
+		if left <= 0 {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
 			return
-		case <-time.After(accessFor):
 		}
-		if can, err := p.may(ctx, project, who, false); err != nil || can < mayLook {
-			stop()
-			return
-		}
+		ctx, stop := context.WithTimeout(r.Context(), left)
+		defer stop()
+		r = r.WithContext(ctx)
 	}
+	next.ServeHTTP(w, r)
+}
+
+func (p *people) timeLeft(key inProject, can may) time.Duration {
+	p.mu.Lock()
+	a := p.known[key]
+	p.mu.Unlock()
+	if a == nil {
+		return 0
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.can != can || a.problem != nil {
+		return 0
+	}
+	return key.validFor() - p.now().Sub(a.at)
+}
+
+func (key inProject) validFor() time.Duration {
+	if key.person == (person{}) {
+		return publicFor
+	}
+	return accessFor
 }
 
 // openPeople gets the adapter that people sign in with ready.
