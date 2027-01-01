@@ -1,25 +1,25 @@
 // What a promotion would change, and those that were.
-import { checks, minutes } from "./project.js";
+import { checks, minutes, named, shaOf } from "./project.js";
 
 // answered is what the preview of a hotfix has if the project asks its maker something.
 export function answered(fix) {
   const answers = [{ question: "What did people see?", answer: "Nobody could log in after 14:10." }, { question: "How did you try it?", answer: "Logged in on a copy of production, twice." }];
-  return { look: ["This is a hotfix, so it hasn’t been through staging.", ...answers.map(a => `${a.question} Answer by Claude for Kim, for ${fix.sha.slice(0, 8)}: ${a.answer}`)],
+  return { look: ["This is a hotfix, so it hasn’t been through staging.", ...answers.map(a => `${a.question} Answer by Claude for kimtran, for ${fix.sha.slice(0, 8)}: ${a.answer}`)],
     to: { ...fix, time: minutes(4) }, files: 1, added: 4, cut: 1, proof: [{ name: "test", by: "land" }],
-    changes: [{ ...fix, time: minutes(4), made: ["Claude", "Kim"], files: ["login/session.go"], added: 4, cut: 1, proof: [{ name: "test", by: "land" }] }],
-    hotfixes: [{ ...fix, attested: { person: "Kim", agent: { name: "Claude" }, answers } }] };
+    changes: [{ ...fix, time: minutes(4), made: ["Claude", named.kim], files: ["login/session.go"], added: 4, cut: 1, proof: [{ name: "test", by: "land" }] }],
+    hotfixes: [{ ...fix, attested: { person: named.kim, agent: { name: "Claude" }, answers } }] };
 }
 
 // manifest is what a promotion to production would change.
 export function manifest(data, more) {
   const proof = (test = "commit") => [...checks.slice(0, 2).map(name => ({ name, by: "commit" })), { name: "test", by: test }];
   const change = (c, i) => ({ ...c, made: i ? [c.author] : [c.author, "an agent"], files: ["checkout/basket.go", "checkout/basket_test.go"].slice(i % 2), added: 40 - 9 * i, cut: 6 * i, proof: i === 2 ? [...proof(), { name: "opens", by: "none" }] : proof(i ? "land" : "commit") });
-  const { ready, after, running } = data.stages.find(s => s.name === "production").environment;
+  const { ready, after, running, hooks = [] } = data.stages.find(s => s.name === "production").environment;
   const start = Math.max(0, data.commits.findIndex(c => c.sha === ready));
   const changes = data.commits.slice(start, 5).map(change), to = data.commits[start];
   const current = running === to.sha ? { changes: [], look: [] } : {};
   return { version: 1, stage: "production", after, from: running, to, changes, files: 7, added: 106, cut: 36, verification: "verified",
-    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "Nothing says that 1 change passed the checks."],
+    proof: [...proof("land"), { name: "soak", by: "run" }, { name: "opens", by: "run" }], look: ["deploy/Dockerfile changed, which says how this is deployed", "Nothing says that 1 change passed the checks.", ...hooks.map(h => `${h.name}${h.advisory ? " (advisory)" : ""} ${h.state} — ${h.reason}`)], ...hooks.length ? { hooks } : {},
     choices: [{ ...to, verification: "verified" }, { ...data.commits[start + 1], verification: "verified" }], ...current, ...more };
 }
 
@@ -33,9 +33,9 @@ export function reviewed(data, commit) {
 
 // released is what went to production: a hotfix and its way back, a failed try, and routine ones.
 export function released(data, more) {
-  const [a, b, c, d, e, f] = data.commits, fix = { ...a, sha: "e".repeat(40), title: "Stop login from looping", author: "kim" };
+  const [a, b, c, d, e, f] = data.commits, fix = { ...a, sha: shaOf(810), title: "Stop login from looping when cookies are blocked", author: named.kim };
   const change = (o, i, more) => ({ ...o, made: i ? [o.author] : [o.author, "an agent"], files: ["checkout/basket.go", "checkout/basket_test.go"].slice(i % 2), added: 40 - 9 * i, cut: 6 * i, proof: [], ...more });
-  const release = (n, hours, to, from, more) => ({ id: `p${n}`, commit: to.sha, title: to.title, from: from?.sha ?? "", by: "ann on the page", state: "done", time: minutes(hours * 60 + 3), accepted: minutes(hours * 60 + 2), ended: minutes(hours * 60), changes: [], removed: [], ...more });
+  const release = (n, hours, to, from, more) => ({ id: `p${n}`, commit: to.sha, title: to.title, from: from?.sha ?? "", by: `${named.ann} on the page`, state: "done", time: minutes(hours * 60 + 3), accepted: minutes(hours * 60 + 2), ended: minutes(hours * 60), changes: [], removed: [], ...more });
   return { stage: "production", older: 31, releases: [
     release(7, 3, b, fix, { runs: true, rollout: { parts: ["package", "release"], done: 2, given: { package_version: "2026.12.1", package_digest: "18ff03a7".repeat(8), release_url: "https://deploy.example.com/7" } }, changes: [change(b, 0), change(c, 1, { had: true }), change(d, 2, { gone: `reverted in ${b.sha.slice(0, 8)}` })] }),
     release(6, 5, b, fix, { state: "failed", with: { version: "v1.5.0" }, url: "https://example.com/run", why: "Install failed",

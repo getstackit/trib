@@ -25,6 +25,7 @@ export const madeBy = o => o.agents?.[0] && !o.agents[0].name.startsWith(personO
 export const isWeb = url => /^https?:\/\//.test(url);
 
 export const short = sha => sha.slice(0, 8);
+export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (n, what = "commit") => n === 1 ? `1 ${what}` : `${n} ${what}s`;
 export const since = time => (Date.now() - new Date(time)) / 1000;
 

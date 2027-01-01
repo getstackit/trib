@@ -65,7 +65,7 @@ func TestPageDesign(t *testing.T) {
 	t.Cleanup(srv.Close)
 	type size struct{ width, height int }
 	wide, phone, full := size{1280, 900}, size{390, 844}, size{1440, 900}
-	const shaky = "test+test+TestWorkAloneIsTriedUntilThereIsAnAnswer"
+	const shaky = "test+test+TestCheckoutRetriesThePaymentUntilTheBankAnswers"
 	type look struct {
 		name, path string
 		size       size
@@ -115,9 +115,9 @@ func TestPageDesign(t *testing.T) {
 		{"panel, wide desktop", "components/whole.html?check&press&state=busy", size{1920, 1080}},
 		{"a very wide screen, dark", "components/whole.html?check&state=busy&away&theme=dark", size{2560, 1300}},
 		{"work waits long, phone", "components/whole.html?check&state=slow", phone},
-		{"what a commit has passed", "components/whole.html?check&press&state=proven&at=commits/" + strings.Repeat("0001", 10), wide},
+		{"what a commit has passed", "components/whole.html?check&press&state=proven&at=commits/@0", wide},
 		{"what a commit has passed, dark phone", "components/whole.html?check&state=proven&theme=dark&at=stages/fast", phone},
-		{"what a commit has passed, opened", "components/whole.html?check&state=proven&unfold=checks+fast&at=commits/" + strings.Repeat("0001", 10), full},
+		{"what a commit has passed, opened", "components/whole.html?check&state=proven&unfold=checks+fast&at=commits/@0", full},
 		{"many stages at one commit", "components/whole.html?check&press&state=manyStages", full},
 		{"many stages at one commit, dark phone", "components/whole.html?check&state=manyStages&theme=dark", phone},
 		{"all of them, phone", "components/whole.html?check&state=manyStages&open=labels", phone},
@@ -150,20 +150,20 @@ func TestPageDesign(t *testing.T) {
 		{"behind a dial, phone", "components/whole.html?check&state=busy&at=dials/wait", phone},
 		{"many workers", "components/whole.html?check&state=manyWorkers&at=landing", full},
 		{"all workers, dark phone", "components/whole.html?check&state=manyWorkers&theme=dark&at=workers", phone},
-		{"one worker", "components/whole.html?check&state=fourWorkers&at=workers/worker-7f9c", full},
+		{"one worker", "components/whole.html?check&state=fourWorkers&at=workers/checks-7d9f8b6c5-d6861", full},
 		{"one worker that is gone, dark phone", "components/whole.html?check&state=fourWorkers&theme=dark&at=workers/worker-old", phone},
 		{"pressing workers", "components/whole.html?check&press&state=fourWorkers", full},
 		{"a few workers, dark phone", "components/whole.html?check&state=fourWorkers&theme=dark&at=landing", phone},
 		{"behind a dial, dark", "components/whole.html?check&state=busy&theme=dark&at=dials/checks", wide},
 		{"releases", "components/whole.html?check&state=busy&at=releases/production", wide},
-		{"code", "components/whole.html?check&state=busy&code=0002000200", wide},
-		{"code, dark phone", "components/whole.html?check&state=busy&theme=dark&code=0002000200", phone},
+		{"code", "components/whole.html?check&state=busy&code=@8", wide},
+		{"code, dark phone", "components/whole.html?check&state=busy&theme=dark&code=@8", phone},
 		{"tests", "components/whole.html?check&state=busy&at=tests&open=" + shaky, wide},
 		{"tests, dark phone", "components/whole.html?check&state=busy&theme=dark&at=tests&open=" + shaky, phone},
 		{"releases, dark phone", "components/whole.html?check&state=busy&theme=dark&at=releases/production", phone},
 		{"rolling back", "components/whole.html?check&state=healthy&at=rollback/production", wide},
 		{"rolling back, dark phone", "components/whole.html?check&state=healthy&theme=dark&at=rollback/production", phone},
-		{"review of going back, phone", "components/whole.html?check&state=busy&at=promote/production/00070007", phone},
+		{"review of going back, phone", "components/whole.html?check&state=busy&at=promote/production/@6", phone},
 		{"after an absence", "components/whole.html?check&press&state=busy&away", wide},
 		{"after an absence, phone", "components/whole.html?check&press&state=busy&away", phone},
 		{"what somebody missed", "components/whole.html?check&state=busy&away&at=away", wide},

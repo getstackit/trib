@@ -14,7 +14,7 @@ export default {
     n.querySelector("#repo").textContent = "shop";
     n.querySelector("#fresh").textContent = "";
     n.querySelector("#me").append(new Option("Highlight my work"));
-    showAccount(n, "ann");
+    showAccount(n, "Ann Lindqvist");
   })],
     ["Searching", () => own("header", n => {
     n.querySelector("#find").value = "cart";

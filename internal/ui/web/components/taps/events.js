@@ -1,4 +1,5 @@
 // All events, over the page.
+import { workerName } from "../samples.js";
 import { $, sheet, text } from "./tools.js";
 
 function feed(value) {
@@ -51,7 +52,7 @@ export const wide = [
   ["Back to activity", () => feed(""), () => Boolean($("happened").querySelector("[data-show='run 4']"))],
   ...landing,
   ["a landing run among the events", "#happened [data-show='run 4']", () => text($("list")).includes("its worker went quiet") && text($("happened")).includes("test started")],
-  ["the worker that it lost", "#list [data-show='worker worker-7f9c']", () => text($("list")).includes("Worker 7f9c")],
+  ["the worker that it lost", `#list [data-show='worker ${workerName(0)}']`, () => text($("list")).includes("Worker d6861")],
   ["back to the run", () => history.back(), () => text($("list")).includes("Started again")],
   ["Close", "#close", () => Boolean($("happened").querySelector("[data-show='run 4']"))],
   ["Hide events", "#panel", () => !panel()],

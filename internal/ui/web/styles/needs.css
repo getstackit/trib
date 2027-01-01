@@ -10,7 +10,7 @@
 /* The dot corresponds to the river. Only the action gets a focus ring. */
 .attention .line:has(.pointed) > .dot { outline: 2px solid var(--water); outline-offset: 2px; }
 @container (max-width: 27rem) {
-  .attention .line:has(.go) { grid-template: "sign title action" auto "sign by action" 1fr / var(--indent) minmax(0, 1fr) auto; }
+  .attention .line:has(.go) { grid-template: "sign title title" auto "sign by action" 1fr / var(--indent) minmax(0, 1fr) auto; }
   .attention .line > .go { grid-area: action; align-self: center; min-width: 6rem; padding-inline: var(--between); margin: 0 0 0 var(--between); }
 }
 .attention + .fold { margin: var(--beside) 0 0 var(--indent); }

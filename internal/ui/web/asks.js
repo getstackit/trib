@@ -3,10 +3,10 @@
 // because they hold up nothing.
 import { going, lastDeployment, refusalNews, underWay } from "./deployment.js";
 import { strandedFixes } from "./hotfixes.js";
-import { offers } from "./offers.js";
+import { needsOf, offers } from "./offers.js";
 import { headline } from "./rows.js";
 import { needs, piecesOf } from "./work.js";
-import { plural, short } from "./words.js";
+import { plural, sentence, short } from "./words.js";
 
 // doing says what somebody has to do about what is broken, or what trib does as long as that is nothing.
 function doing({ facts, text }) {
@@ -33,9 +33,17 @@ const promotable = data => offers(data).flatMap(o => o.from.map(f => ({ kind: "r
   ...f.hotfix ? { title: f.title, note: `to ${o.stage} · hotfix`, look: "hotfix", action: "Review" }
     : { title: `${f.newer ? plural(f.newer) : "A new version"} for ${o.stage}`, note: `${short(f.commit)} · ${f.note}`, look: "landed", action: "Review" } })));
 
+// unagreed lists the versions that a hook holds until somebody does something. What only takes
+// time isn't in it.
+const unagreed = data => offers(data).filter(o => o.needs).flatMap(o => {
+  const e = data.stages.find(s => s.name === o.stage).environment, open = needsOf(e).filter(n => ["waiting", "failed"].includes(n.state)), [n] = open.toSorted((a, b) => (b.state === "failed") - (a.state === "failed"));
+  return n ? [{ kind: "ready", key: `needs ${o.stage} ${e.ready}`, title: `${e.newer ? plural(e.newer) : "A new version"} for ${o.stage}`, why: `${sentence(n.name)} ${n.state === "failed" ? "said no" : "is missing"}`,
+    note: n.reason, look: n.state === "failed" ? "trouble" : "review", to: "environments" }] : [];
+});
+
 export function asksOf(data, pieces = piecesOf(data)) {
   const stranded = strandedFixes(data), branches = new Set(stranded.map(f => f.branch));
   const work = [...stranded, ...needs(data, pieces.filter(p => !branches.has(p.name)))].map(n => ({ kind: "work", look: n.pull ? "review" : "trouble", ...n }));
   const flaky = n => n.key === "flaky";
-  return [...brokenIn(data), ...undeployed(data), ...work.filter(n => !flaky(n)), ...promotable(data), ...work.filter(flaky).map(n => ({ ...n, look: "closed" }))];
+  return [...brokenIn(data), ...undeployed(data), ...work.filter(n => !flaky(n)), ...unagreed(data), ...promotable(data), ...work.filter(flaky).map(n => ({ ...n, look: "closed" }))];
 }

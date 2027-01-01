@@ -80,7 +80,7 @@ def capture_examples(browser, url, scheme):
             "width": box["width"] + 32, "height": box["height"] + 32})
 
     show("busy", "queued")
-    page.locator("#list").get_by_text("Remember recent searches").first.wait_for()
+    page.locator("#list").get_by_text("Remember recent searches on this device").first.wait_for()
     page.screenshot(path=save("review", scheme), scale="css")
 
     # The first picture that visitors of the site see.
@@ -92,7 +92,7 @@ def capture_examples(browser, url, scheme):
 
     show("busy")
     page.locator('.band[data-show="back"]').click()
-    pane.get_by_text("Read stock from the new API").click()
+    pane.get_by_text("Read stock from the warehouse API instead of the nightly import").click()
     pane.get_by_text("Output", exact=True).click()
     pane.get_by_text("got 3, want 4").wait_for()
     part("failure")

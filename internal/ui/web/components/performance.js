@@ -69,17 +69,17 @@ export async function measure(count, tick) {
 
   // Entering search can change the layout. Refinements keep it, even
   // when half the dots and stack connections change their highlight.
-  search("item");
+  search("item/");
   await drawn();
   const broad = [], narrow = [], first = $("dots").querySelector(".tie");
   for (let i = 0; i < 5; i++) {
-    narrow.push(sample(() => search("item blue")));
+    narrow.push(sample(() => search("item/ blue")));
     if (!i && $("dots").getAnimations({ subtree: true }).some(a => a.transitionProperty === "opacity"))
       faults.push("Search highlights should update without fading");
     if ($("list").firstElementChild.textContent !== count / 2 + " matches" ||
         $("dots").querySelectorAll(".pip:not(.dim)").length !== count / 2) faults.push("Narrow search missed work");
     await drawn();
-    broad.push(sample(() => search("item")));
+    broad.push(sample(() => search("item/")));
     if ($("list").firstElementChild.textContent !== count - 1 + " matches" ||
         $("dots").querySelectorAll(".pip.dim").length !== 1) faults.push("Broad search missed work");
     await drawn();

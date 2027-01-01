@@ -1,9 +1,11 @@
+import { named, session } from "../samples.js";
+
 export default {
   who: "Somebody who runs many agents", wants: "see how the work of each is going", state: "busy",
   steps: [
-    { type: "01a2b3c4-lee", sees: ["Read stock from the new API", "test failed"] },
+    { type: session(named.lee, 0).session, sees: ["Read stock from the warehouse API instead of the nightly import", "test failed"] },
     { press: "Close" },
     { choose: ["by", "session"], sees: ["By session"] },
-    { press: "Read stock from the new API", sees: ["Read stock from the new API", "codex …000f7e · 1 handed back · 1 landed"] },
+    { press: "Read stock from the warehouse API instead of the nightly import", sees: ["Read stock from the warehouse API instead of the nightly import", `codex …${session(named.lee, 0).session.slice(-6)} · 1 handed back`] },
   ],
 };

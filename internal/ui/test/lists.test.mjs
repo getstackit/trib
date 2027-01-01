@@ -160,8 +160,8 @@ test("one predicted batch has its own progress alongside the landing", () => {
   assert.equal(recovery.pieces.length, 0);
   assert.deepEqual(landing.pieces.map(p => p.run), ["land"]);
   assert.equal(landing.elapsed, "12m");
-  assert.equal(landing.note, "2/3 passed");
-  assert.match(ahead.batches[0].text, /^0\/3 passed/);
+  assert.equal(landing.note, "11/12 passed");
+  assert.match(ahead.batches[0].text, /^0\/12 passed/);
   assert.match(section(data, "ahead")[1].textContent, /on top of 1 change/);
   assert.equal(bands.find(b => b.key === "line").note, "");
 });
@@ -195,11 +195,11 @@ test("recovery and landing never borrow failures from each other", () => {
 test("worker backlog and overdue checks suppress the single-run ETA independently", () => {
   const data = states.busy();
   const note = () => stretches(data, piecesOf(data)).at(-1).note;
-  assert.equal(note(), "2/3 passed");
+  assert.equal(note(), "10/12 passed");
   data.queue.worker.pool.waiting = {};
   assert.match(note(), /^lands in about/);
   data.queue.requests[0].since = new Date(Date.now() - 600000).toISOString();
-  assert.equal(note(), "2/3 passed");
+  assert.equal(note(), "10/12 passed");
 });
 
 test("batch labels stay centered beside their dots when one run wraps", async () => {

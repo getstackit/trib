@@ -1,5 +1,6 @@
 // Made-up reports for components.js, in the shape of what trib serve sends. The project is a
-// shop. Times count back from now, so that nothing here gets old.
+// shop. Times count back from now, so that nothing here gets old. Its people, changes, commits, checks
+// and times are generated, by samples/generated.js.
 //
 // Each file in samples/ has those of one thing. A state of the whole project goes in the file of
 // samples/states/ that it is most like.
@@ -20,6 +21,7 @@ export * from "./samples/away.js";
 export * from "./samples/promotions.js";
 export * from "./samples/marks.js";
 export * from "./samples/events.js";
+export * from "./samples/log.js";
 export * from "./samples/code.js";
 export * from "./samples/tests.js";
 
