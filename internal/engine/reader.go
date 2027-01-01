@@ -15,7 +15,8 @@ type Reader struct {
 	// verifies origin's branch, and its tags are the ones that count.
 	local   bool
 	inputs  *inputCache
-	indexes fileIndexes // temporary, private to a batch of evidence comparisons
+	indexes fileIndexes       // temporary, private to a batch of evidence comparisons
+	trees   map[string]string // full object ID to tree, also private to the batch
 	usual   *usualCache
 	mutes   *mutes
 	reading struct {

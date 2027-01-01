@@ -417,6 +417,33 @@ func TestOnlyJobsNeedFilteredCommits(t *testing.T) {
 	}
 }
 
+func TestInputBatchResolvesTreesByObjectID(t *testing.T) {
+	f := newFixture(t)
+	first := f.git("rev-parse", "HEAD")
+	batch := f.inputBatch()
+	defer batch.indexes.close()
+	check := func(reader *Reader, rev string) {
+		t.Helper()
+		want := f.git("rev-parse", rev+"^{tree}")
+		in, err := reader.input(plannedCheck{}, rev)
+		if err != nil || in.tree != want {
+			t.Fatalf("tree of %s = %s, %v, want %s", rev, in.tree, err, want)
+		}
+	}
+	check(batch, "HEAD")
+	check(batch, first)
+	second := f.more("another")
+	check(batch, "HEAD")
+	check(batch, second)
+	check(batch, first)
+
+	// A new batch must see replacements even for IDs the last batch used.
+	f.git("replace", second, first)
+	next := f.inputBatch()
+	defer next.indexes.close()
+	check(next, second)
+}
+
 func TestReuseSelectedFilesAcrossTrees(t *testing.T) {
 	for pattern, cost := range map[string]struct{ reads, writes int }{"web": {0, 1}, "web/**": {0, 1}, "web/*": {3, 2}} {
 		reads := cost.reads

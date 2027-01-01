@@ -283,7 +283,7 @@ func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*E
 }
 
 func (t *Trib) stageSnapshot(head string, config *Config, stage Stage) (*StageSnapshot, error) {
-	p, err := t.plan(head, stage.Name)
+	p, err := t.planStage(head, config, stage)
 	if err != nil {
 		return nil, err
 	}

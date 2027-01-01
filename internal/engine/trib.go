@@ -187,6 +187,11 @@ func (t *Trib) plan(ref, stageName string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	return t.planStage(head, config, stage)
+}
+
+// A snapshot already has the resolved head and its configuration for every stage.
+func (t *Trib) planStage(head string, config *Config, stage Stage) (*plan, error) {
 	target, err := t.reached(config, stage, head)
 	if err != nil {
 		return nil, err
@@ -261,7 +266,7 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
-	var checks []plannedCheck
+	checks := make([]plannedCheck, 0, len(stage.Checks))
 	rank := slices.IndexFunc(config.Stages, func(s Stage) bool { return s.Name == stage.Name })
 	for _, name := range stage.Checks {
 		c := plannedCheck{name: name, Check: config.Used(stage, name), keep: stage.Environment == "", kind: stage.Name, rank: rank, outside: stage.Environment != ""}
