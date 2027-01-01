@@ -1,6 +1,6 @@
 import { defineRailway, image, project, service, volume } from "railway/iac";
 
-// create substitutes the same release tag in both image names.
+// prepare substitutes the same release tag in both image names.
 const version = "@VERSION@";
 
 export default defineRailway(() => {

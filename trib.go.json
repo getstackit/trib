@@ -10,6 +10,7 @@
   "page": ["./internal/ui/design"],
   "quickstart": ["./internal/integration/quickstart"],
   "races": ["./internal/engine"],
+  "railway-template": [],
   "soak": ["./internal/engine"],
   "static-analysis": ["./..."],
   "test": ["./internal/engine"],

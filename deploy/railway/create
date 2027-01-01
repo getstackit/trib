@@ -13,10 +13,9 @@ if ! printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
 	exit 1
 fi
 dir=$(mktemp -d)
-sed "s/@VERSION@/${tag#v}/" railway.ts >"$dir/railway.ts"
+./prepare "${tag#v}" "$dir"
 cd "$dir"
 echo "Keeping the Railway project files in $dir"
-npm install --ignore-scripts --no-audit --no-fund --save-exact railway@3.26.0
 railway init --name TRIB --workspace "$workspace" --json
 # The SDK looks up the CLI version through _, which sh can leave set to this script.
 env _="$(command -v railway)" railway config apply --file railway.ts --yes

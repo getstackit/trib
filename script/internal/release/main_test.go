@@ -112,13 +112,19 @@ func TestPublished(t *testing.T) {
 		}
 		return head, nil
 	}
-	if err := published(t.TempDir(), fetch, git); err == nil || !strings.Contains(err.Error(), "promoted commit") {
+	if _, err := publishedVersion(t.TempDir(), fetch, git); err == nil || !strings.Contains(err.Error(), "promoted commit") {
 		t.Fatal(err)
 	}
 	head = "commit"
-	must(t, published(t.TempDir(), fetch, git))
+	tmp := t.TempDir()
+	version, err := publishedVersion(tmp, fetch, git)
+	must(t, err)
+	if version != "1.2.3" {
+		t.Fatal(version)
+	}
+	must(t, published(tmp, version, fetch))
 	tap = "out of date"
-	if err := published(t.TempDir(), fetch, git); err == nil || !strings.Contains(err.Error(), "Homebrew tap") {
+	if err := published(tmp, version, fetch); err == nil || !strings.Contains(err.Error(), "Homebrew tap") {
 		t.Fatal(err)
 	}
 }

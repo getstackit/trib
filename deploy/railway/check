@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+case ${1:-} in
+	"") version=$(script/check-release --published-version) ;;
+	--test) version=1.2.3 ;;
+	*) echo "usage: deploy/railway/check [--test]" >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")"
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+./prepare "$version" "$dir"
+cp template.mjs "$dir/"
+if [ "${1:-}" = --test ]; then
+	cp template.test.mjs "$dir/"
+	node --test "$dir/template.test.mjs"
+else
+	cd "$dir"
+	node --input-type=module -e "import { check } from './template.mjs'; await check()"
+fi

@@ -40,13 +40,21 @@ func run(args []string) error {
 		}
 		fmt.Print(formula(version, sums))
 		return nil
-	case slices.Equal(args, []string{"check", "--published"}):
+	case slices.Equal(args, []string{"check", "--published"}), slices.Equal(args, []string{"check", "--published-version"}):
 		dir, err := os.MkdirTemp("", "published-")
 		if err != nil {
 			return err
 		}
 		defer os.RemoveAll(dir)
-		return published(dir, fetch, git)
+		version, err := publishedVersion(dir, fetch, git)
+		if err != nil {
+			return err
+		}
+		if args[1] == "--published-version" {
+			fmt.Println(version)
+			return nil
+		}
+		return published(dir, version, fetch)
 	case slices.Equal(args, []string{"check", "--snapshot"}):
 		cmd := exec.Command("goreleaser", "release", "--snapshot")
 		cmd.Env = append(os.Environ(), "GORELEASER_CURRENT_TAG=v0.0.0")
@@ -56,7 +64,7 @@ func run(args []string) error {
 		}
 	case slices.Equal(args, []string{"check"}):
 	default:
-		return errors.New("usage: script/check-release [--snapshot|--published] or script/homebrew TAG")
+		return errors.New("usage: script/check-release [--snapshot|--published|--published-version] or script/homebrew TAG")
 	}
 	data, err := os.ReadFile("dist/metadata.json")
 	if err != nil {
@@ -92,29 +100,29 @@ func fetch(url, path string) error {
 	return cmd.Run()
 }
 
-func published(dir string, download func(string, string) error, query func(...string) (string, error)) error {
+func publishedVersion(dir string, download func(string, string) error, query func(...string) (string, error)) (string, error) {
 	manifest := filepath.Join(dir, "checksums.txt")
 	if err := download(repo+"/releases/latest/download/checksums.txt", manifest); err != nil {
-		return err
+		return "", err
 	}
 	data, err := os.ReadFile(manifest)
 	if err != nil {
-		return err
+		return "", err
 	}
 	match := regexp.MustCompile(`  trib-([0-9]+\.[0-9]+\.[0-9]+)-`).FindSubmatch(data)
 	if match == nil {
-		return errors.New("latest release has no stable version")
+		return "", errors.New("latest release has no stable version")
 	}
 	version := string(match[1])
 	tag := "v" + version
 	ref := "refs/tags/" + tag
 	refs, err := query("ls-remote", repo+".git", ref, ref+"^{}")
 	if err != nil {
-		return err
+		return "", err
 	}
 	head, err := query("rev-parse", "HEAD")
 	if err != nil {
-		return err
+		return "", err
 	}
 	commits := map[string]string{}
 	for line := range strings.Lines(refs) {
@@ -128,8 +136,13 @@ func published(dir string, download func(string, string) error, query func(...st
 		commit = commits[ref]
 	}
 	if commit == "" || commit != head {
-		return fmt.Errorf("%s does not point at the promoted commit", tag)
+		return "", fmt.Errorf("%s does not point at the promoted commit", tag)
 	}
+	return version, nil
+}
+
+func published(dir, version string, download func(string, string) error) error {
+	tag := "v" + version
 	for _, target := range targets {
 		name := archive(version, target)
 		if err := download(repo+"/releases/download/"+tag+"/"+name, filepath.Join(dir, name)); err != nil {
@@ -151,7 +164,7 @@ func published(dir string, download func(string, string) error, query func(...st
 	if string(actual) != expected {
 		return fmt.Errorf("the Homebrew tap does not match %s", tag)
 	}
-	fmt.Println("Verified the public tap and release for", head)
+	fmt.Println("Verified the public tap and release for", tag)
 	return nil
 }
 
