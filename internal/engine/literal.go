@@ -28,6 +28,15 @@ func literalPaths(patterns []string) bool {
 	return true
 }
 
+func defaultPathspecs() bool {
+	for _, key := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
+		if os.Getenv(key) != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // Expand directory/** with literal exclusions on small trees only.
 // Require a surviving file for every inclusion. Let Git diagnose empty
 // matches and typos, and handle other pathspecs and larger trees.
@@ -54,10 +63,8 @@ func (r Repo) recursivePaths(tree string, patterns []string) []string {
 			include = append(include, p+"/")
 		}
 	}
-	for _, key := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
-		if os.Getenv(key) != "" {
-			return nil
-		}
+	if !defaultPathspecs() {
+		return nil
 	}
 	if len(include) == 0 || !r.plainHistory() {
 		return nil
