@@ -13,6 +13,16 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var releasesCmd = command{
+	name: "releases", run: releasesCommand, shared: refHelp + localHelp,
+	help: `  trib releases stage                    show what went to a stage's environment, newest
+                                         first: when, who promoted it and each change that
+                                         came with it
+      -n 10                              how many of the last ones
+      -json                              show it for programs, with the files of each change
+`,
+}
+
 func releasesCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var asJSON bool
 	var most int

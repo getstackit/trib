@@ -8,21 +8,66 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"runtime"
 	"time"
 
 	"github.com/getstackit/trib/internal/engine"
 	"github.com/getstackit/trib/internal/server"
 )
 
+var runCmd = command{
+	name: "run", run: verifyCommand, shared: checksHelp + localHelp,
+	help: `  trib run [-ref main] [-stage name]     check the newest commit, skipping what
+                                         has evidence, and move the stage's tag
+`,
+}
+
+var watchCmd = command{
+	name: "watch", run: verifyCommand, shared: refHelp + "      -stage name                        follow a single stage\n" + checksHelp + localHelp,
+	help: `  trib watch [-every 10s]                keep doing that as new commits arrive;
+                                         takes the same flags as run; without
+                                         -stage, it follows every stage
+      -managed                           create and reuse a separate watcher repository
+                                         for this clone's origin
+      -forge-status https://...          say on each pull request where it stands, with a
+                                         link to the dashboard at this address
+      -land                              also land the work handed over by trib
+                                         land, together if they pass together
+      -batch 64                          cap requests per landing (0 for no cap)
+      -split-concurrency 8               investigate a failed batch in up to eight
+                                         parts at once (default 1, requires -land)
+      -ahead-min 6                       minimum requests for the next batch
+      -ahead                             try the next batch while one is still being
+                                         checked, as if that had landed, on workers
+                                         that are idle; needs -land and -workers
+      -drain 20s                         finish the active landing for up to 20s on shutdown
+      -revert                            also take out commits that break a check;
+                                         needs -land
+      -quarantine                        also keep work landing when a check breaks,
+                                         by quarantining what may have broken it;
+                                         needs -land
+      -page https://...                  also carry out what people promote on that page;
+                                         needs its password in TRIB_PASSWORD
+      -check-user name                   run the checks as another user, who
+                                         can't read your credentials; needs root
+      -workers :7338                     run the checks on the workers that connect to that
+                                         address, and none here; they need the same
+                                         TRIB_WORK_PASSWORD
+      -scale 1-4                         start and stop workers as there is work, within
+                                         these limits
+      -scale-with local                  with this adapter, trib-workers-local
+      -clean-every 1h                    how often to check from nothing what has
+                                         already passed; 0 for never
+`,
+}
+
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var statusURL string
 	var stage, checkUser, workers, page, scale, scaleWith string
-	var ahead, landing, reverting, quarantining, clean, managed, hosted bool
+	var ahead, landing, reverting, quarantining, managed, hosted bool
 	var drain, every, cleanEvery time.Duration
 	aheadMin := engine.DefaultAheadMin
 	splitConcurrency, batch := 1, engine.DefaultBatch
-	jobs := runtime.GOMAXPROCS(0) // which knows of a container's limit
+	checks := checkFlags(flags)
 	if flags.Name() == "watch" {
 		flags.BoolVar(&hosted, "hosted", false, "") // combined trib host only
 		flags.IntVar(&aheadMin, "ahead-min", aheadMin, "")
@@ -43,8 +88,6 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		flags.StringVar(&scale, "scale", "", "")
 		flags.StringVar(&scaleWith, "scale-with", "", "")
 	}
-	flags.BoolVar(&clean, "clean", false, "")
-	flags.IntVar(&jobs, "jobs", jobs, "")
 	repo := repositoryFlags(flags)
 	flags.StringVar(&stage, "stage", "", "")
 	if err := parse(flags, args); err != nil {
@@ -53,8 +96,8 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	if flags.Name() == "watch" && every <= 0 {
 		return errors.New("-every must be more than zero")
 	}
-	if jobs < 1 {
-		return errors.New("-jobs must be at least 1")
+	if err := checks.validate(); err != nil {
+		return err
 	}
 	if landing && repo.local {
 		return errors.New("-land needs a remote, so it can't go with -local")
@@ -102,8 +145,8 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		dir = watcher
 	}
 	t, err := engine.Open(dir, out, engine.Options{
-		BudgetLocal: flags.Name() != "watch", Jobs: jobs, SplitConcurrency: splitConcurrency, Batch: batch, Ahead: ahead, AheadMin: aheadMin, CheckUser: checkUser, Local: repo.local, Revert: reverting,
-		Quarantine: quarantining, Clean: clean, CleanEvery: cleanEvery, Drain: drain,
+		BudgetLocal: flags.Name() != "watch", Jobs: checks.jobs, SplitConcurrency: splitConcurrency, Batch: batch, Ahead: ahead, AheadMin: aheadMin, CheckUser: checkUser, Local: repo.local, Revert: reverting,
+		Quarantine: quarantining, Clean: checks.clean, CleanEvery: cleanEvery, Drain: drain,
 	})
 	if err != nil {
 		return err

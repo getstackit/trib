@@ -19,6 +19,35 @@ import (
 // projectsVariable has projects to begin with, as name=address, with spaces between them.
 const projectsVariable = "TRIB_PROJECTS"
 
+var hostCmd = command{
+	name: "host", run: hostCommand,
+	help: `  trib host [-addr 127.0.0.1:7337]       look after several projects, with one page for
+                                         all; each has its own trib watch, and workers
+                                         run the checks
+      -dir trib-host                     where to keep its settings and clones
+      -connect name                      let people connect accounts on the page, with the
+                                         adapter trib-connect-<name>; with -watch, let that
+                                         log in to the projects whose addresses are https://
+      -workers :7338                     also listen for workers for all projects here
+                                         with TRIB_WORK_PASSWORD, on a private network
+      -pages                             only show the projects in TRIB_PROJECTS, each
+                                         with a trib watch that runs elsewhere
+      -people name                       with -pages, let people sign in and see the
+                                         projects that they have access to
+      -watch                             only run a trib watch for each of the projects in
+                                         TRIB_PROJECTS; -addr is where workers connect, and
+                                         each one takes work from all projects
+      -page http://...                   with -watch, the page of trib host -pages
+      -forge-status https://...          with -watch, as for trib watch, with that page's
+                                         address in public; needs -land after the --
+      -share TRIB_ADAPTER_...            share only adapter variables with this prefix
+      -deploys url                       give the rest to the watcher for this exact https://
+                                         repository address. With -watch use a project name
+      -scale 1-4 -scale-with name        with -watch, as for trib watch, for all projects
+      -- -land ...                       with -watch, flags for each trib watch
+`,
+}
+
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var dir, addr, connect, people, workers string
 	var pages, watch bool

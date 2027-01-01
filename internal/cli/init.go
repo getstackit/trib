@@ -14,6 +14,26 @@ import (
 	"golang.org/x/term"
 )
 
+var initCmd = command{
+	name: "init", run: initCommand,
+	help: `  trib init                              choose checks and where to keep them in a
+                                         terminal, or draft project files in a script
+      -interactive                       ask even with flags or redirected input
+      -plain                             use line prompts without terminal controls
+      -interactive=false                 draft project files without prompting
+      -dry-run                           preview files without writing them
+      -local                             draft checks for trib check and trib commit
+                                         in this clone, shared by its worktrees
+      -shared                            for a project that joins a running trib: its
+                                         workers have none of the project's tools, no
+                                         database and little memory
+      -split-mise task                   separate the dependencies of an aggregate
+      -mise task[,task...]               choose mise tasks instead of detecting checks.
+                                         Repeat for separate checks. Tasks in one flag
+                                         run in order in the same checkout.
+`,
+}
+
 func initCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	terminal := term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 	interactive := flags.Bool("interactive", terminal && len(args) == 0, "")

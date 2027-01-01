@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/getstackit/trib/internal/engine"
 )
@@ -20,32 +18,46 @@ type messages []string
 func (m *messages) String() string     { return "" }
 func (m *messages) Set(s string) error { *m = append(*m, s); return nil }
 
+var commitCmd = command{
+	name: "commit", run: commitCommand, shared: checksHelp,
+	help: `  trib commit [-stage name] -m message   check the staged files, then commit
+                                         them with the evidence attached; stops at the
+                                         first failure, and run again shows the rest
+      -shadow                            record predicted inputs for evidence -stats
+      -ref main                          the branch the work is for; it stops if the
+                                         work conflicts with that, and warns about
+                                         conflicts with others' work
+      -wait 90s                          stop waiting after this long, with exit
+                                         status 3; the checks go on, and the same
+                                         command waits for them and commits
+      -skip test,soak -why "reason"      leave these checks out, for a hotfix that can't
+                                         wait for them; they run after it has landed
+`,
+}
+
 func commitCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var msgs messages
 	var opts engine.CommitOptions
-	var clean, worker bool
-	var limit time.Duration
-	jobs := runtime.GOMAXPROCS(0) // which knows of a container's limit
+	var worker bool
+	wait := waitLimit(flags)
+	checks := checkFlags(flags)
 	flags.StringVar(&opts.Stage, "stage", "", "")
 	flags.StringVar(&opts.Target, "ref", "main", "")
 	flags.BoolVar(&opts.Shadow, "shadow", os.Getenv("TRIB_SHADOW") == "1", "")
-	flags.BoolVar(&clean, "clean", false, "")
-	flags.IntVar(&jobs, "jobs", jobs, "")
 	flags.Var(&msgs, "m", "")
-	flags.DurationVar(&limit, "wait", 0, "")
 	flags.StringVar(&opts.Skip, "skip", "", "")
 	flags.StringVar(&opts.Why, "why", "", "")
 	flags.BoolVar(&worker, "worker", false, "") // for trib itself, see steps.go
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if limit < 0 {
-		return errors.New("-wait must be more than zero, and can't go with -no-wait")
+	if err := validateWait(wait); err != nil {
+		return err
 	}
-	if jobs < 1 {
-		return errors.New("-jobs must be at least 1")
+	if err := checks.validate(); err != nil {
+		return err
 	}
-	t, err := engine.Open(".", os.Stdout, engine.Options{BudgetLocal: true, Jobs: jobs, Clean: clean})
+	t, err := engine.Open(".", os.Stdout, engine.Options{BudgetLocal: true, Jobs: checks.jobs, Clean: checks.clean})
 	if err != nil {
 		return err
 	}
@@ -60,11 +72,11 @@ func commitCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		gitArgs = append(gitArgs, "-m", m)
 	}
 	opts.Title, _, _ = strings.Cut(strings.TrimSpace(msgs[0]), "\n")
-	return t.CommitInSteps(ctx, opts, gitArgs, limit, func() *exec.Cmd {
+	return t.CommitInSteps(ctx, opts, gitArgs, wait.Timeout, func() *exec.Cmd {
 		self, err := os.Executable()
 		if err != nil {
 			self = os.Args[0]
 		}
-		return exec.Command(self, "commit", "-worker", fmt.Sprintf("-shadow=%t", opts.Shadow), "-stage", opts.Stage, "-jobs", strconv.Itoa(jobs), fmt.Sprintf("-clean=%t", clean), "-skip", opts.Skip, "-why", opts.Why, "-ref", opts.Target)
+		return exec.Command(self, "commit", "-worker", fmt.Sprintf("-shadow=%t", opts.Shadow), "-stage", opts.Stage, "-jobs", strconv.Itoa(checks.jobs), fmt.Sprintf("-clean=%t", checks.clean), "-skip", opts.Skip, "-why", opts.Why, "-ref", opts.Target)
 	})
 }

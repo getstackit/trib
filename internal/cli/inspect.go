@@ -14,6 +14,65 @@ import (
 	"github.com/getstackit/trib/internal/server"
 )
 
+var statusCmd = command{
+	name: "status", run: inspectCommand, shared: localHelp,
+	help: `  trib status [-ref main] [-json]        show each stage's tag, what's missing,
+                                         what is being checked, what is waiting and
+                                         what is being worked on
+`,
+}
+
+var conflictsCmd = command{
+	name: "conflicts", run: inspectCommand, shared: localHelp,
+	help: `  trib conflicts [-ref main] [-json]     preview HEAD against the target and other
+                                         branches, showing conflicts and shared files
+`,
+}
+
+var eventsCmd = command{
+	name: "events", run: inspectCommand, shared: localHelp,
+	help: `  trib events [-ref main] [-json]        show what happened, oldest first: work, checks,
+                                         landings, tags and promotions
+      -work branch, -stage name          only events naming this work or stage
+      -run id, -landing id               only events naming this run or landing
+      -kind kind, -reason reason         match the names in EVENTS.md
+      -by name                           author or actor
+      -failed                            only failures and work handed back
+      -since 2h                          start this far back
+      -n 50                              how many of the last matching events
+      -follow                            keep showing them as they happen; with the page's
+                                         address in TRIB_PAGE, it listens there
+`,
+}
+
+var explainCmd = command{
+	name: "explain", run: inspectCommand, shared: localHelp,
+	help: `  trib explain [-ref main] [-json]       show all there is to know about what is
+                                         broken or was handed back: the output, the
+                                         suspects and how to reproduce it
+      -compact                           print a JSON array with up to 2 KiB per break
+      -only name                         leave out all that isn't about that branch
+                                         or commit
+`,
+}
+
+var timesCmd = command{
+	name: "times", run: inspectCommand, shared: localHelp,
+	help: `  trib times [-ref main]                 show how long recent checks took, how long work
+                                         waited to land and what was broken
+      -json                              include the watcher build and checks run per landing
+`,
+}
+
+var serveCmd = command{
+	name: "serve", run: inspectCommand, shared: refHelp + localHelp,
+	help: `  trib serve [-addr 127.0.0.1:7337]      show the same on a web page; to let other
+                                         machines in, set TRIB_PASSWORD
+      -people name                       let people sign in with their own account, with
+                                         the adapter trib-people-<name>
+`,
+}
+
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var addr, only, people, forge string
 	var asJSON, compact, follow, hosted bool

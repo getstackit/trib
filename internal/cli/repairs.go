@@ -12,6 +12,30 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var failuresCmd = command{
+	name: "failures", run: repairCommand,
+	help: `  trib failures [-ref main] [-json]      show handed-back work and who has it
+`,
+}
+
+var claimCmd = command{
+	name: "claim", run: repairCommand,
+	help: `  trib claim [-ref main] [-json] branch  take or renew a repair
+      -next                              take an available check failure or conflict
+                                         instead of naming a branch
+      -by name                           identify this person or agent session
+      -for 30m                           how long to keep it, at most 24h
+`,
+}
+
+var releaseCmd = command{
+	name: "release", run: repairCommand,
+	help: `  trib release [-ref main] [-json] branch
+                                         give up your claim on a repair
+      -by name                           the name used to claim it
+`,
+}
+
 func repairCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := targetFlags(flags)
 	var asJSON bool

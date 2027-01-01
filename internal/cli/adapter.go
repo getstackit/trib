@@ -6,6 +6,17 @@ import (
 	"flag"
 )
 
+var adapterCmd = command{
+	name: "adapter", run: adapterCommand, shared: refHelp + localHelp,
+	help: `  trib adapter check forge github        run trib-forge-github the way that trib does, and
+                                         say which rules for adapters it keeps to; this
+                                         only asks, and also goes for stacks, deploy and
+                                         workers
+      -stage production                  the stage to ask a deploy adapter about, instead
+                                         of those that name it in trib.yaml
+`,
+}
+
 func adapterCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	usage := errors.New("adapter needs check, a kind and a name, such as trib adapter check forge github; flags go last")
 	if len(args) < 3 || args[0] != "check" {

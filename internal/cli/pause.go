@@ -8,6 +8,30 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var pauseCmd = command{
+	name: "pause", run: pauseCommand,
+	help: `  trib pause [-ref main]                 land nothing until trib resume, only if a person
+                                         asked for that; work can still be handed over,
+                                         checks that run finish, and hotfixes go through
+      -new                               take no new work but land what is in line
+      -landing                           stop landing work (the default); combine with
+                                         -new to pause both
+      -by "Ann"                          who asked for it
+      -why "reason"                      show this to everybody who waits
+`,
+}
+
+var resumeCmd = command{
+	name: "resume", run: pauseCommand,
+	help: `  trib resume [-ref main]                end what trib pause began, only if a person asked
+                                         for that
+      -landing                           resume only landing work
+      -new                               resume only taking new work
+      -by "Ann"                          who asked for it
+      -why "reason"                      record why work resumed
+`,
+}
+
 // pauseCommand is both trib pause and trib resume.
 func pauseCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var opts engine.PauseOptions

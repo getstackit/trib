@@ -11,6 +11,16 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var fixCmd = command{
+	name: "fix", run: fixCommand,
+	help: `  trib fix [-ref main] name              send one available repair to trib-fix-name
+      -dry-run                           show what would be sent without claiming it
+      -watch                             keep looking for repairs
+      -every 1m                          how often to look with -watch
+      -limit 2                           most dispatches per branch in 24h
+`,
+}
+
 func fixCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := targetFlags(flags)
 	var opts engine.FixOptions

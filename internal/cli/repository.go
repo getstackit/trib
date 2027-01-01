@@ -8,6 +8,10 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+const localHelp = "      -local                             use only this repository\n"
+
+const refHelp = "      -ref main                          select the target branch\n"
+
 type repositoryOptions struct {
 	ref   string
 	local bool

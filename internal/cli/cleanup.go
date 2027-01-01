@@ -16,6 +16,13 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var cleanupCmd = command{
+	name: "cleanup", run: cleanupCommand, shared: refHelp,
+	help: `  trib cleanup -dry-run [-json]          show which branches trib watch -land would delete
+                                         now that they landed, when, and which stay
+`,
+}
+
 func cleanupCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := targetFlags(flags)
 	dry := flags.Bool("dry-run", false, "")

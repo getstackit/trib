@@ -14,6 +14,25 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var workCmd = command{
+	name: "work", run: workCommand,
+	help: `  trib work -for http://...:7338         run checks for the trib watch at that address, in a
+                                         clone or an empty repository; it fetches from there;
+                                         for a host with -watch or -workers, all projects
+      -take fast=4,soak=3                how many checks of which stages to run at once;
+                                         other=1 is for the rest, and all if left out;
+                                         release=1 takes only the steps of deployments
+      -most 5                            how many at once in all
+      -most-of one=1,two=2               how many at once of these projects, if there are
+                                         several; no limit of their own for the others
+      -alone one,two                     never run checks of these projects while those of
+                                         another one run here
+      -check-user name                   as for trib watch
+      -with "mise exec --"               run each check through this command, which gives
+                                         it the tools that the project asks for
+`,
+}
+
 func workCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var watcher, taking, mostOf, alone, checkUser, with string
 	var most int

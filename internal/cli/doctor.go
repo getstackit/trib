@@ -54,6 +54,13 @@ func hookAdvice(ctx context.Context, repo git.Repository, out io.Writer) error {
 	return nil
 }
 
+var doctorCmd = command{
+	name: "doctor", run: doctorCommand,
+	help: `  trib doctor [-ref main]                say whether the project is ready to land work: its
+                                         settings, hooks, the forge and the watcher
+`,
+}
+
 func doctorCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	ref := flags.String("ref", "main", "")
 	if err := parse(flags, args); err != nil {

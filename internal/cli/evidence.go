@@ -16,6 +16,20 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var evidenceCmd = command{
+	name: "evidence", run: evidenceCommand, shared: localHelp,
+	help: `  trib evidence [-ref main] [commit]     show which checks passed on a commit, or else on
+                                         HEAD, and where that is written down
+      -in-toto                           print an in-toto test result for each pass, for
+                                         other tools to sign or to check
+      -stats                             explain reuse and reruns in recent landings
+      -n 100, -since 2h                  limit -stats by run count or age
+      -without 'dir/*.go'                estimate reuse if these files could be left out
+                                         of checks, repeat for more patterns
+      -json                              print -stats for programs
+`,
+}
+
 func evidenceCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := repositoryFlags(flags)
 	stats := flags.Bool("stats", false, "")

@@ -9,6 +9,36 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var landCmd = command{
+	name: "land", run: landCommand,
+	help: `  trib land [-ref main] [-m title]       hand over the current branch to be merged
+                                         into main, and say where it is in line; go on
+                                         with other work meanwhile, and the next trib
+                                         command says if it was handed back
+      -wait 90s                          wait this long for it to land; exit status 3
+                                         means that it is still queued
+      -again                             hand over the same commits once more after they
+                                         were handed back, or although they conflict
+                                         with main
+      -with-below                        land the branches that it is built on with it,
+                                         although nobody handed those over; without this
+                                         it names them and stops
+      -heal TOP [-dry-run]               restack and resubmit your queued branches up
+                                         to TOP after fixing this returned parent
+      --stack                            land the whole stack below this branch at once,
+                                         and wait for that
+      --stack --dry-run                  show its members and what is missing
+      --stack --resume PR                resume a combined PR from any clone
+      --stack --abort                    withdraw it and put the stack back
+      -hotfix production                 put it on top of what that stage runs, instead of
+                                         on main, and wait for that; trib then merges it
+                                         into main too
+      -answer "..."                      answer a question that the stage asks about
+                                         hotfixes; once for each, in their order
+      -no-wait                           don't wait for a stack or a hotfix either
+`,
+}
+
 func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var resume int
 	flags.IntVar(&resume, "resume", 0, "")

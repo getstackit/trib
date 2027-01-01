@@ -12,6 +12,17 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var impactCmd = command{
+	name: "impact", run: impactCommand, shared: localHelp,
+	help: `  trib impact [-ref main] [-graph] [-json] [path ...]
+                                         preview first-stage checks, review paths and
+                                         overlaps with other work. Name files from the
+                                         root or leave them out for the staged tree
+      -graph                             compare inputs with dependencies, advice only
+      -graph-driver name[,name...]       try these drivers together, implies -graph
+`,
+}
+
 func impactCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := repositoryFlags(flags)
 	graph := flags.Bool("graph", false, "")
