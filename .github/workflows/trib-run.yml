@@ -46,23 +46,26 @@ jobs:
             'check:release-template:deploy/railway/check') ;;
             *) exit 1 ;;
           esac
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.commit }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Confirm the requested commit
+      - name: Require a release commit from main before checking it out
         env:
           COMMIT: ${{ inputs.commit }}
-        run: test "$(git rev-parse HEAD)" = "$COMMIT"
-      - uses: actions/setup-go@v7
+        run: |
+          git merge-base --is-ancestor "$COMMIT" "$GITHUB_SHA"
+          git checkout --detach "$COMMIT"
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
           cache: ${{ inputs.fresh != 'true' }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: inputs.check == 'release-template'
         with:
           node-version: 24
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         if: inputs.check == 'release-rehearsal'
         with:
           version: v2.18.0
