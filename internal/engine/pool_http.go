@@ -30,7 +30,7 @@ const (
 )
 
 // Workers has checks run on workers that connect to addr, instead of on this machine.
-func (t *Trib) Workers(addr, password string) error {
+func (t *Trib) Workers(addr, password string, setup http.Handler) error {
 	if len(password) < shortestWorkPassword {
 		return fmt.Errorf("%s needs at least %d characters", WorkPasswordVariable, shortestWorkPassword)
 	}
@@ -41,8 +41,14 @@ func (t *Trib) Workers(addr, password string) error {
 	pool := newPool(t.repo, password, t.out)
 	t.backend = pool
 	fmt.Fprintf(t.out, "waiting for workers on %s\n", listener.Addr())
+	mux := http.NewServeMux()
+	mux.Handle("/", pool)
+	if setup != nil {
+		// Only the combined host can reach this, outside the workers' /work/ routes.
+		mux.Handle("/try", setup)
+	}
 	go func() {
-		server := &http.Server{Handler: pool, ReadHeaderTimeout: 10 * time.Second}
+		server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 		fmt.Fprintf(t.out, "can't hear workers any more: %v\n", server.Serve(listener))
 	}()
 	return nil

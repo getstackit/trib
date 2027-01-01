@@ -52,3 +52,13 @@ main > :is(section, ul):empty { display: none; }
 #connections p a { margin-right: var(--between); }
 .connect { display: grid; gap: var(--around); padding-top: 1rem; max-width: 40rem; }
 #add input, #connect input, #add select { flex: 1 1 16rem; min-height: var(--press-height); padding: 0 .75rem; border: 1px solid var(--edge); border-radius: var(--round); background: none; color: inherit; font: inherit; }
+.trial { margin-inline: auto; padding-top: 0; overflow-wrap: anywhere; }
+.trial h1 { font-size: var(--view); }
+.trial pre { margin: 0; }
+.trial pre + pre { margin-top: calc(-1 * var(--around)); border-radius: 0 0 var(--round) var(--round); padding-top: 0; }
+.trial pre:has(+ pre) { border-radius: var(--round) var(--round) 0 0; padding-bottom: var(--near); }
+.trial form { display: grid; gap: var(--between); min-width: 0; }
+.trial textarea, .trial pre { width: 100%; min-width: 0; padding: .75rem; background: var(--picked); color: inherit; font: var(--small)/1.5 ui-monospace, monospace; white-space: pre-wrap; border-radius: var(--round); }
+.trial textarea { border: 1px solid var(--edge); resize: vertical; }
+.trial button { justify-self: start; }
+.trial .failure { color: var(--bad); }

@@ -20,8 +20,9 @@ var (
 
 // These pages are rendered on the server, outside both static file trees.
 var (
-	SignIn  = template.Must(template.ParseFS(files, "templates/sign-in.html"))
-	Connect = template.Must(template.ParseFS(files, "templates/connect.html"))
+	FirstCheck = template.Must(template.ParseFS(files, "templates/first-check.html"))
+	SignIn     = template.Must(template.ParseFS(files, "templates/sign-in.html"))
+	Connect    = template.Must(template.ParseFS(files, "templates/connect.html"))
 )
 
 func subtree(dir string) fs.FS {

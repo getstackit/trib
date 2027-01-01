@@ -5,23 +5,26 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"runtime"
 	"time"
 
 	"github.com/getstackit/trib/internal/engine"
+	"github.com/getstackit/trib/internal/server"
 )
 
 func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var statusURL string
 	var stage, checkUser, workers, page, scale, scaleWith string
-	var ahead, landing, reverting, quarantining, clean, managed bool
+	var ahead, landing, reverting, quarantining, clean, managed, hosted bool
 	var drain, every, cleanEvery time.Duration
 	aheadMin := engine.DefaultAheadMin
 	splitConcurrency, batch := 1, engine.DefaultBatch
 	jobs := runtime.GOMAXPROCS(0) // which knows of a container's limit
 	if flags.Name() == "watch" {
+		flags.BoolVar(&hosted, "hosted", false, "") // combined trib host only
 		flags.IntVar(&aheadMin, "ahead-min", aheadMin, "")
 		flags.BoolVar(&ahead, "ahead", false, "")
 		flags.IntVar(&batch, "batch", batch, "")
@@ -106,7 +109,11 @@ func verifyCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 		return err
 	}
 	if workers != "" {
-		if err := t.Workers(workers, os.Getenv(engine.WorkPasswordVariable)); err != nil {
+		var setup http.Handler
+		if hosted {
+			setup = server.FirstCheck(t, os.Getenv(engine.SecretProjectVariable), os.Getenv(engine.PasswordVariable))
+		}
+		if err := t.Workers(workers, os.Getenv(engine.WorkPasswordVariable), setup); err != nil {
 			return err
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -383,5 +384,86 @@ func TestWhatAProjectCanBe(t *testing.T) {
 		if (host.Project{Name: name, URL: "/x"}).Validate() == nil {
 			t.Errorf("%q can be a name", name)
 		}
+	}
+}
+
+func TestTryChecksBeforeFirstPush(t *testing.T) {
+	h, srv := started(t)
+	remote, clone := project(t, "'true'")
+	git(t, clone, "rm", "trib.yaml")
+	git(t, clone, "commit", "-qm", "no settings yet")
+	git(t, clone, "push", "-q", "origin", "HEAD:main")
+	head := func() string {
+		out, err := exec.Command("git", "ls-remote", remote, "refs/heads/*", "refs/tags/*").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	before := head()
+	if err := h.Put(host.Project{Name: "shop", URL: remote}); err != nil {
+		t.Fatal(err)
+	}
+	at := srv.URL + "/projects/shop/try"
+	eventually(t, "the draft is offered", func() bool {
+		code, body := ask(t, "GET", at, password, "")
+		return code == http.StatusOK && strings.Contains(body, "test -s trib.yaml")
+	})
+	const draft = "checks:\n  verify: test -s trib.yaml && echo '<script>printed</script>'\nstages:\n  - name: fast\n    checks: [verify]\n"
+	try := func(data, secret, origin string) (int, string) {
+		req, err := http.NewRequest("POST", at, strings.NewReader(url.Values{"draft": {data}}.Encode()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		req.SetBasicAuth("someone", secret)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, string(body)
+	}
+	for _, secret := range []string{"", h.WorkPassword("shop")} {
+		if code, _ := try(draft, secret, ""); code != http.StatusUnauthorized {
+			t.Fatalf("accepted another password: %d", code)
+		}
+	}
+	if code, _ := try(draft, password, "https://elsewhere.example"); code != http.StatusForbidden {
+		t.Fatalf("accepted a cross-site draft: %d", code)
+	}
+	if _, body := try(draft, password, ""); !strings.Contains(body, "no connected worker") {
+		t.Fatal(body)
+	}
+	work(t, h, srv.URL, "shop")
+	eventually(t, "the worker tries the draft", func() bool {
+		_, body := try(draft, password, "")
+		if strings.Contains(body, "no connected worker") {
+			return false
+		}
+		if !strings.Contains(body, "First stage passed") || !strings.Contains(body, "verify passed on") ||
+			!strings.Contains(body, "&lt;script&gt;printed&lt;/script&gt;") || strings.Contains(body, "<script>") {
+			t.Fatal(body)
+		}
+		return true
+	})
+	for _, tc := range []struct{ data, want string }{
+		{"checks: [", "role=\"alert\""},
+		{strings.Replace(draft, "test -s", "test ! -s", 1), "verify failed on"},
+		{strings.Replace(draft, "test -s trib.yaml && echo '<script>printed</script>'", "{run: echo ok, secrets: [TOKEN]}", 1), "named worker or secrets"},
+	} {
+		if _, body := try(tc.data, password, ""); !strings.Contains(body, tc.want) || strings.Contains(body, "First stage passed") {
+			t.Fatal(body)
+		}
+	}
+	if after := head(); after != before {
+		t.Fatalf("changed branches or tags: %s to %s", before, after)
 	}
 }

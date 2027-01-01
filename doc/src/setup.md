@@ -29,6 +29,9 @@ Run `trib init` in a terminal. Choose [Try it myself](adopt.md#try-checks-on-you
 3. Review the changes. **Finish and run checks** tests staged files with the proposed settings without changing what you
    staged. If a check fails, retry or edit the command. Your settings are saved either way.
 
+With a combined Host and Worker, [try your draft on the connected worker](railway.md#check-a-github-repository)
+before committing it. Include only commands that can run with the files already on `main`.
+
 Run `trib init` again to edit checks or inspect the setup. If TRIB can't preserve a custom configuration exactly, it
 offers a read-only preview. Edit that file directly.
 
