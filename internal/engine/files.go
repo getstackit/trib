@@ -257,7 +257,11 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 		}
 	}
 	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
-	matched, err := source("", append(slices.Clone(list), pathspecs(patterns)...)...)
+	matched, ok := index.simpleMatches(patterns)
+	var err error
+	if !ok {
+		matched, err = source("", append(slices.Clone(list), pathspecs(patterns)...)...)
+	}
 	if exitCode(err) == 1 {
 		for _, p := range patterns {
 			if strings.HasPrefix(p, "!") {
