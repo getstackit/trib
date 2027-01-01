@@ -242,6 +242,7 @@ func TestLocalCommitDefersNamedChecks(t *testing.T) {
 
 func TestOnDemandStepDoesNotRetryOrUseLocalSecrets(t *testing.T) {
 	a, p, _ := buildsOn(t)
+	p.checksOnly = true // connected workers are restricted, the separate adapter can still release
 	for name, script := range map[string]string{
 		"passed":    `echo '{"passed":true}'`,
 		"failed":    `echo '{"passed":false}'`,

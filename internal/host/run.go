@@ -123,6 +123,11 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 				watch = append(watch, "-forge-status", at)
 			}
 			watch = append(watch, h.Watching.Flags...)
+			for _, pool := range h.pools {
+				if pool.allows(p) && pool.ChecksOnly {
+					watch = append(watch, "-worker-checks-only")
+				}
+			}
 		} else {
 			watch = append(watch, "-page", "http://"+page, "-hosted")
 			if p.Landing {

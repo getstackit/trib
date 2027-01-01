@@ -108,7 +108,7 @@ Public access to the page has no effect on worker access.
 
 ```json
 [
-  {"name":"public","projects":["one=https://github.com/you/one.git","two=https://github.com/you/two.git"]},
+  {"name":"public","checks_only":true,"projects":["one=https://github.com/you/one.git","two=https://github.com/you/two.git"]},
   {"name":"private","projects":["shop=https://github.com/you/shop.git"],"password":"REPLACE_ME"}
 ]
 ```
@@ -118,6 +118,10 @@ and is the only pool that `TRIB_SCALE` manages. For each other pool, generate a 
 password of at least 20 random characters. Store the JSON as a secret. Start a separate
 worker service with its pool's password as `TRIB_WORK_PASSWORD` and at least one replica.
 Keep its credentials, volumes and Depot separate. Restrict network access to what its checks need.
+
+Set `checks_only` to `true` to keep deployment steps and checks that request secrets off a pool.
+They fail immediately unless you direct them to a separate runner with [`runs_on`](monitoring.md#running-checks-on-other-machines).
+For a single `trib watch` use `-worker-checks-only` with `-workers`. Keep credentials off these machines.
 
 Upgrade the watcher before adding a private repository. Keep the allowlist in place on rollback.
 An older watcher that ignores it would give the original workers access to every repository.

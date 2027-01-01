@@ -388,8 +388,38 @@ func TestWorkersNeedThePassword(t *testing.T) {
 	if job, err := w.next(context.Background(), w.offer); err == nil || job != nil || !strings.Contains(err.Error(), "wrong password") {
 		t.Errorf("got %v, %v", job, err)
 	}
-	if err := b.Workers("127.0.0.1:0", "short", nil); err == nil {
+	if err := b.Workers("127.0.0.1:0", "short", nil, false); err == nil {
 		t.Error("a short password will do")
+	}
+}
+
+func TestWorkersRestrictedToChecksWithoutSecrets(t *testing.T) {
+	p := newPool(Repo{}, testPassword, io.Discard)
+	p.checksOnly = true
+	p.register(Offer{Name: "public", Take: map[string]int{Other: 1}, Most: 1, Steps: true, Secrets: []string{"KEY"}, CheckSecrets: []string{"KEY"}}, make(chan attemptID, 1))
+	for _, job := range []Job{
+		StepJob{Kind: "release"}.scheduled(),
+		StepJob{Kind: "release", Secrets: []string{"KEY"}}.scheduled(),
+		CheckJob{Kind: "fast", Secrets: []string{"KEY"}}.scheduled(),
+	} {
+		if p.startIdle(t.Context(), job) != nil {
+			t.Fatal("an idle worker got a restricted job")
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		queued := make(chan struct{})
+		_, err := p.runQueued(ctx, job, io.Discard, queued)
+		cancel()
+		if err == nil || !strings.Contains(err.Error(), "only takes checks without secrets") {
+			t.Fatalf("expected a policy error, got %v", err)
+		}
+		select {
+		case <-queued:
+		default:
+			t.Fatal("the next check is still waiting to be submitted")
+		}
+	}
+	if p.startIdle(t.Context(), CheckJob{Kind: "release"}.scheduled()) == nil {
+		t.Fatal("ordinary check in a stage named release should still run")
 	}
 }
 
