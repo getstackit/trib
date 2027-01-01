@@ -409,7 +409,7 @@ func (r Repo) historyWithQueue(ref string, skip, n int, q *Queue) ([]Commit, err
 			Quarantined: strings.Fields(f[5]), Back: strings.Fields(f[6]), Reverts: f[7], Hotfixes: words(f[8:9]),
 			Makers: readMakers(said(f[10], agentTrailer), said(f[10], personTrailer)).or(f[2])}
 		c.parent, _, _ = strings.Cut(f[1], " ")
-		l := Landing{Together: 1}
+		var l Landing
 		if f[4] != "" {
 			l.read(f[4])
 			c.Branch, c.Waited, c.Together, c.Run, c.landing = l.Branch, l.Waited, l.Together, l.Run, l.ID

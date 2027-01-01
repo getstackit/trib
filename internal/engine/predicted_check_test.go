@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/git"
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestPredictedCheckLandsWithBothPasses(t *testing.T) {
@@ -50,7 +51,7 @@ stages:
 		a.commit("work")
 		tip := a.git("rev-parse", "HEAD")
 		tr := trailer("good", evidenceKey(tip, "old"), 20*time.Second, thisPlatform)
-		merge, err := a.repo.makeLanding(git.TreeID(a.git("write-tree")), git.CommitID(head), Request{Branch: "old", SHA: tip}, 1, []string{tr}, time.Second, "")
+		merge, err := a.repo.makeLanding(git.TreeID(a.git("write-tree")), git.CommitID(head), Request{Branch: "old", SHA: tip}, []string{tr}, protocol.Landing{Together: 1, Waited: time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}
