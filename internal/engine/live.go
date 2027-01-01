@@ -66,6 +66,7 @@ func (s *CheckStatus) stop(reason Reason, why string) {
 
 // CheckStatus is how far one check has got on one commit.
 type CheckStatus struct {
+	Recheck        string     `json:"recheck,omitempty"`
 	why            string     // passed to the event recorder only
 	reason         Reason     // the same, for a check that doesn't go on
 	lost           Turn       // last worker turn, including a move back to waiting

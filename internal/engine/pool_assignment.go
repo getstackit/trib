@@ -147,7 +147,7 @@ func (p *Pool) give(t *task, w *poolWorker) {
 	t.job.Tape.begin()
 	p.tell()
 	if t.job.Turn != nil {
-		t.job.Turn(Turn{Running: true, Worker: w.Name})
+		t.job.Turn(Turn{Running: true, Worker: w.Name, On: w.On})
 	}
 	t.took += time.Since(t.queued)
 	t.lane, _ = w.lane(t.job.Kind)

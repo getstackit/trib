@@ -66,6 +66,33 @@ func TestAPassFromAnotherPlatform(t *testing.T) {
 	}
 }
 
+func TestRecheckingOnAnotherPlatform(t *testing.T) {
+	f := newFixture(t)
+	f.decide()
+	head := f.git("rev-parse", "HEAD")
+	cfg, err := f.repo.config(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.planCommit(head, cfg, cfg.Stages[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &p.checks[0]
+	f.requestProof(c, []Request{{marker: "submitted", proofs: []evidence{{check: c.name, key: c.key, on: elsewhere}}}})
+	w := Worker{Checks: checkStatuses(p.checks)}
+	var running string
+	_, err = f.runChecks(t.Context(), head, p.checks, func(i int, update func(*CheckStatus)) {
+		update(&w.Checks[i])
+		if w.Checks[i].State == CheckStateRunning {
+			running = w.ProgressText()
+		}
+	})
+	if err != nil || !strings.Contains(running, "passed on "+string(elsewhere)+", rechecking on "+string(thisPlatform)) {
+		t.Fatal(running, err)
+	}
+}
+
 func TestPassesOfSeveralPlatforms(t *testing.T) {
 	found := passes{}
 	for i, on := range []Platform{elsewhere, thisPlatform, elsewhere} {
