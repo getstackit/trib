@@ -82,7 +82,9 @@ func comeIn(t *testing.T, at, name, view string) (v visitor, code int, to string
 	return v, code, to
 }
 
-func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
+// signingIn has a host with two projects that people sign in to, and returns where it is.
+func signingIn(t *testing.T, public ...string) string {
+	t.Helper()
 	program, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +94,7 @@ func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := new(output)
-	h, err := host.Open(host.Options{Dir: t.TempDir(), Password: password, Out: out, Program: program, OnlyPages: true, People: people})
+	h, err := host.Open(host.Options{Dir: t.TempDir(), Password: password, Out: out, Program: program, OnlyPages: true, People: people, Public: public})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,20 +132,24 @@ func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
 		two, _ := ask(t, "GET", srv.URL+"/p/secret/asked.json", password, "")
 		return one == http.StatusOK && two == http.StatusOK
 	})
+	return srv.URL
+}
 
-	ann, code, to := comeIn(t, srv.URL, "ann", "/p/secret/commits/abc?at=1")
+func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
+	at := signingIn(t)
+	ann, code, to := comeIn(t, at, "ann", "/p/secret/commits/abc?at=1")
 	if code != http.StatusSeeOther || to != "/p/secret/commits/abc?at=1" {
 		t.Fatal("ann came back to", code, to)
 	}
-	bob, code, to := comeIn(t, srv.URL, "bob", "https://elsewhere.example/")
+	bob, code, to := comeIn(t, at, "bob", "https://elsewhere.example/")
 	if code != http.StatusSeeOther || to != "/" {
 		t.Fatal("bob came back to", code, to)
 	}
-	cat, _, _ := comeIn(t, srv.URL, "cat", "/")
-	if _, code, _ := comeIn(t, srv.URL, "eve", "/"); code != http.StatusForbidden {
+	cat, _, _ := comeIn(t, at, "cat", "/")
+	if _, code, _ := comeIn(t, at, "eve", "/"); code != http.StatusForbidden {
 		t.Error("eve got in:", code)
 	}
-	if _, code, _ := comeIn(t, srv.URL, "dee", "/"); code != http.StatusBadGateway && code != http.StatusForbidden {
+	if _, code, _ := comeIn(t, at, "dee", "/"); code != http.StatusBadGateway && code != http.StatusForbidden {
 		t.Error("dee got in:", code)
 	}
 
@@ -203,7 +209,7 @@ func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
 
 	// The password is for programs.
 	for path, want := range map[string]int{"/p/shop/asked.json": 200, "/asked.json": 200, "/p/shop/": 401, "/p/shop/status.json": 401, "/projects.json": 401, "/": 401} {
-		if code, _ := ask(t, "GET", srv.URL+path, password, ""); code != want {
+		if code, _ := ask(t, "GET", at+path, password, ""); code != want {
 			t.Errorf("with the password, %s: %d", path, code)
 		}
 	}
@@ -216,5 +222,57 @@ func TestPeopleSeeOnlyTheirProjects(t *testing.T) {
 	}
 	if code, _, _ := ann.do("GET", "/projects.json"); code != http.StatusUnauthorized {
 		t.Error("ann is still signed in:", code)
+	}
+}
+
+func TestGuestsSeeOnlyPublicProjects(t *testing.T) {
+	at := signingIn(t, "shop")
+	guest := visitor{t, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, at}
+	eve, code, _ := comeIn(t, at, "eve", "/")
+	if code != http.StatusSeeOther {
+		t.Fatal("eve can't sign in:", code)
+	}
+	for name, who := range map[string]visitor{"a guest": guest, "eve": eve} {
+		if code, said, _ := who.do("GET", "/projects.json"); code != http.StatusOK || !strings.Contains(said, `"name":"shop"`) || strings.Contains(said, "secret") {
+			t.Errorf("%s: the list is %d %s", name, code, said)
+		}
+		for _, path := range []string{"/", "/host.js", "/page/page.css", "/p/shop/", "/p/shop/page.js", "/p/shop/status.json", "/status.json"} {
+			if code, said, _ := who.do("GET", path); code != http.StatusOK {
+				t.Errorf("%s: GET %s: %d %s", name, path, code, said)
+			}
+		}
+		for _, path := range []string{"", "/", "/status.json", "/page.js", "/live", "/commits/abc"} {
+			code, said, _ := who.do("GET", "/p/secret"+path)
+			absent, other, _ := who.do("GET", "/p/missing"+path)
+			if code != http.StatusUnauthorized || code != absent || strings.ReplaceAll(said, "secret", "missing") != other {
+				t.Errorf("%s: /p/secret%s gives %d, and %d for one that isn't there", name, path, code, absent)
+			}
+		}
+		for _, path := range []string{"/p/shop/asked.json", "/p/shop/metrics", "/p/shop/changes.jsonl?on=main", "/p/shop/watch.jsonl"} {
+			if code, _, _ := who.do("GET", path); code == http.StatusOK {
+				t.Errorf("%s gets %s", name, path)
+			}
+		}
+		if code, _, _ := who.do("POST", "/p/shop/promote"); code != http.StatusUnauthorized && code != http.StatusForbidden {
+			t.Errorf("%s promotes: %d", name, code)
+		}
+		if code, said, _ := who.do("GET", "/p/shop/code.json?of=nothing"); code != http.StatusBadRequest || said != "trib can't show that\n" {
+			t.Errorf("%s learns why: %d %s", name, code, said)
+		}
+	}
+	for _, path := range []string{"/", "/p/shop/"} {
+		if _, said, _ := guest.do("GET", path); !strings.Contains(said, `data-person="" data-guest data-looks`) {
+			t.Error("the page doesn't know that it is a guest at", path)
+		}
+	}
+	if _, said, _ := eve.do("GET", "/p/shop/"); !strings.Contains(said, `data-person="eve" data-looks`) {
+		t.Error("eve isn't on the page")
+	}
+	ann, _, _ := comeIn(t, at, "ann", "/")
+	if code, _, _ := ann.do("GET", "/p/secret/status.json"); code != http.StatusOK {
+		t.Error("ann can't see the other project:", code)
+	}
+	if code, said, _ := ann.do("POST", "/p/shop/promote"); code == http.StatusForbidden || code == http.StatusUnauthorized {
+		t.Error("ann can't promote:", code, said)
 	}
 }

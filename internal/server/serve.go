@@ -39,6 +39,9 @@ const personMark = `data-person=""`
 
 func signedInAs(index []byte, v visitor) []byte {
 	if v.name == "" {
+		if v.can == mayVisit {
+			return bytes.Replace(index, []byte(personMark), []byte(personMark+" data-guest data-looks"), 1)
+		}
 		return index
 	}
 	mark := `data-person="` + html.EscapeString(v.name) + `"`
@@ -66,8 +69,8 @@ func pageVersion(files fs.FS) (string, error) {
 // Serve shows a branch on a web page until ctx is cancelled. It only reads, and
 // keeps what people decide there for the trib watch that asks for it.
 // Without a password, it only listens to this machine. signIn names the adapter that people
-// sign in with, if they don't all use that password.
-func Serve(ctx context.Context, t *engine.Trib, out io.Writer, branch, addr, password, signIn string, hosted bool) error {
+// sign in with, if they don't all use that password. If it is public, others can look too.
+func Serve(ctx context.Context, t *engine.Trib, out io.Writer, branch, addr, password, signIn string, public, hosted bool) error {
 	if err := httpx.CheckPassword(password, engine.PasswordVariable); err != nil {
 		return err
 	}
@@ -84,7 +87,7 @@ func Serve(ctx context.Context, t *engine.Trib, out io.Writer, branch, addr, pas
 	}
 	var who *people
 	if signIn != "" {
-		if who, err = openPeople(ctx, t, signIn, password, hosted); err != nil {
+		if who, err = openPeople(ctx, t, signIn, password, public, hosted); err != nil {
 			listener.Close()
 			return err
 		}
@@ -233,14 +236,14 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(signedInAs(bytes.ReplaceAll(index, []byte(`="./`), []byte(`="`+toRoot(r.URL.EscapedPath()))), visitorOf(r)))
 	})
-	mux.HandleFunc("GET /status.json", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /status.json", func(w http.ResponseWriter, r *http.Request) {
 		data, err := say(cache.soon(ctx))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(data)
+		w.Write(statusFor(r, data))
 	})
 	mux.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, r *http.Request) {
 		m, err := t.Manifest(t.Here(branch), r.FormValue("stage"), r.FormValue("commit"))

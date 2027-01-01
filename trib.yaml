@@ -117,11 +117,11 @@ checks:
     mise: races
     tests: junit.xml
     files: *engine
-  # The page is up, can read the repository, and keeps strangers out.
+  # The page is up, can read the repository, and lets no stranger change anything.
   staging-page: |
     url=https://staging-page-staging.up.railway.app
     curl -fsS --max-time 20 --retry 3 "$url/health" &&
-    test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' "$url/status.json")" = 401
+    test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' -d '' "$url/promote")" = 401
   # Production's watcher serves these too. One that can't read a project's trib.yaml stops all of
   # its work, as when a setting got a new name. Keep the old name until the project has the new one.
   other-projects:
@@ -130,7 +130,7 @@ checks:
   production-page: |
     url=https://trib.up.railway.app
     curl -fsS --max-time 20 --retry 3 "$url/health" &&
-    test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' "$url/status.json")" = 401
+    test "$(curl -s --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' -d '' "$url/promote")" = 401
   # Railway deploys the page first. Check the public heartbeat on main
   # from a fresh repository, since a worker's checkout can lack that ref.
   # This runs in the code production has deployed, which can be older than this

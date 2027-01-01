@@ -16,6 +16,12 @@ export default {
     n.querySelector("#me").append(new Option("Highlight my work"));
     showAccount(n, "Ann Lindqvist");
   })],
+    ["A guest", () => own("header", n => {
+    n.querySelector("#repo").textContent = "shop";
+    n.querySelector("#fresh").textContent = "";
+    n.querySelector("#me").append(new Option("Highlight my work"));
+    n.querySelector("#enter").hidden = false;
+  })],
     ["Searching", () => own("header", n => {
     n.querySelector("#find").value = "cart";
     n.querySelector("#fresh").textContent = "";

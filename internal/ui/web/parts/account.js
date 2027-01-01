@@ -14,3 +14,10 @@ export function showAccount(header, name) {
   menu.addEventListener("toggle", () => { if (menu.matches(":popover-open")) below(menu, button); });
   closeOnMove(menu);
 }
+
+// signIn has somebody sign in and come back to what they look at. A guest asks for that. If
+// somebody's sign-in ended, the page itself asks and says why.
+export function signIn() {
+  if (document.documentElement.dataset.guest === undefined) location.reload();
+  else location.assign(`/sign-in?to=${encodeURIComponent(location.pathname + location.search)}`);
+}

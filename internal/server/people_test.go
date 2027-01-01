@@ -338,9 +338,10 @@ func TestThePasswordIsForPrograms(t *testing.T) {
 func TestThePageSaysWhoLooks(t *testing.T) {
 	index := []byte(`<html ` + personMark + `>`)
 	for want, v := range map[string]visitor{
-		`<html data-person="">`:                   {},
-		`<html data-person="ann">`:                {name: "ann", can: mayPromote},
-		`<html data-person="a&#34;b" data-looks>`: {name: `a"b`, can: mayLook},
+		`<html data-person="">`:                       {},
+		`<html data-person="" data-guest data-looks>`: {can: mayVisit},
+		`<html data-person="ann">`:                    {name: "ann", can: mayPromote},
+		`<html data-person="a&#34;b" data-looks>`:     {name: `a"b`, can: mayLook},
 	} {
 		if got := string(signedInAs(index, v)); got != want {
 			t.Errorf("got %s, want %s", got, want)

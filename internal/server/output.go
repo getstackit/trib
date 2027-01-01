@@ -41,10 +41,10 @@ type output struct {
 
 func newOutputs(l *live) *outputs { return &outputs{live: l, by: map[string]*output{}} }
 
-func (o *outputs) join(tape string) *output {
+func (o *outputs) join(tape string, most int) *output {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.viewers == maxStreams {
+	if o.viewers >= most {
 		return nil
 	}
 	out := o.by[tape]
@@ -118,7 +118,7 @@ func (o *outputs) follow(ctx context.Context) http.HandlerFunc {
 			http.Error(w, "which check?", http.StatusBadRequest)
 			return
 		}
-		out := o.join(tape)
+		out := o.join(tape, streamsFor(r))
 		if out == nil {
 			http.Error(w, "too many people are looking", http.StatusServiceUnavailable)
 			return

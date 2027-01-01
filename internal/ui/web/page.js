@@ -9,7 +9,7 @@ import { matcher } from "./lists.js";
 import { updates } from "./live.js";
 import * as events from "./events.js";
 import { below, root } from "./address.js";
-import { showAccount } from "./parts/account.js";
+import { showAccount, signIn } from "./parts/account.js";
 import { below as placeMenu, closeOnMove, dropdowns } from "./parts/pop.js";
 import * as away from "./away.js";
 import * as code from "./code.js";
@@ -409,11 +409,12 @@ document.addEventListener("toggle", e => {
 }, true);
 
 $("reload").addEventListener("click", () => location.reload());
-$("enter").addEventListener("click", () => location.reload()); // which asks them to sign in
+$("enter").addEventListener("click", signIn);
 
 // Whoever signed in is on the page itself, since the status is the same for everybody.
-const { person } = document.documentElement.dataset;
+const { person, guest } = document.documentElement.dataset;
 showAccount(document.querySelector("header"), person);
+$("enter").hidden = guest === undefined;
 dropdowns();
 riverKey($("symbols"));
 closeOnMove($("symbols"));
@@ -472,7 +473,8 @@ addEventListener("resize", pin);
 addEventListener("scroll", pin, { passive: true });
 
 function session(ended) {
-  $("signed-out").hidden = $("enter").hidden = !(person && ended);
+  $("signed-out").hidden = !(person && ended);
+  $("enter").hidden = guest === undefined && !(person && ended);
   $("person").hidden = !person || ended;
 }
 

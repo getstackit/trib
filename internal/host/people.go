@@ -18,12 +18,20 @@ import (
 // openPeople gets the adapter that people sign in with ready.
 func (h *Host) openPeople(ctx context.Context) (err error) {
 	if h.People == "" {
+		if len(h.Public) > 0 {
+			return errors.New("public projects are for a page that the others sign in to")
+		}
 		return nil
 	}
 	if !h.OnlyPages {
 		return errors.New("people can only sign in to a host that just shows pages")
 	}
-	h.people, err = server.NewPeople(ctx, h.Password, h.askPeople, server.Projects{Names: h.names, At: h.projectAt})
+	for _, name := range h.Public {
+		if !slices.Contains(h.names(), name) {
+			return fmt.Errorf("there is no project %q to make public", name)
+		}
+	}
+	h.people, err = server.NewPeople(ctx, h.Password, h.askPeople, server.Projects{Names: h.names, At: h.projectAt, Public: func(name string) bool { return slices.Contains(h.Public, name) }})
 	if err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(h.People), err)
 	}

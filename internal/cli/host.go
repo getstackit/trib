@@ -34,6 +34,8 @@ var hostCmd = command{
                                          with a trib watch that runs elsewhere
       -people name                       with -pages, let people sign in and see the
                                          projects that they have access to
+      -public "one two"                  with -people, let anyone look at these projects
+                                         without signing in
       -watch                             only run a trib watch for each of the projects in
                                          TRIB_PROJECTS; -addr is where workers connect, and
                                          each one takes work from all projects
@@ -49,7 +51,7 @@ var hostCmd = command{
 }
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var dir, addr, connect, people, workers string
+	var dir, addr, connect, people, public, workers string
 	var pages, watch bool
 	var page, statusPage, share, deploys, scale, scaleWith string
 	var forWatch []string
@@ -68,6 +70,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.StringVar(&dir, "dir", "trib-host", "")
 	flags.StringVar(&connect, "connect", "", "")
 	flags.StringVar(&people, "people", "", "")
+	flags.StringVar(&public, "public", "", "")
 	flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -77,6 +80,9 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	if people != "" && !pages {
 		return errors.New("-people only goes with -pages, since whoever can look at one project could change the others")
+	}
+	if public != "" && people == "" {
+		return errors.New("-public needs -people, for the people who can change something")
 	}
 	if !watch && (page != "" || statusPage != "" || forWatch != nil) {
 		return errors.New("-page, -forge-status and what comes after -- only go with -watch")
@@ -120,7 +126,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err != nil {
 		return err
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Watching: watching,
+	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Public: strings.Fields(public), Watching: watching,
 		Scale: limits, ScaleWith: scaleWith, Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable)})
 	if err != nil {
 		return err

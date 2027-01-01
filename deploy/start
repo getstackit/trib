@@ -61,7 +61,7 @@ if [ "$1" = pages ]; then
 		TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET="${TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET:-}" \
 		TRIB_ADAPTER_GITHUB_SIGN_IN_KEY="${TRIB_ADAPTER_GITHUB_SIGN_IN_KEY:-}" \
 		trib host -pages -dir "$HOME/pages" -addr "0.0.0.0:${PORT:-8080}" \
-		${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} "$@"
+		${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} ${TRIB_PUBLIC:+-public "$TRIB_PUBLIC"} "$@"
 fi
 # A trib watch for each project. With a GitHub App in TRIB_ADAPTER_LOGIN_GITHUB_APP_ID and _KEY, it
 # gets a login for each https:// address. TRIB_DEPLOY_KEY is for the other addresses.
@@ -138,5 +138,5 @@ serve) exec env -i TRIB_DIRECT_READS="${TRIB_DIRECT_READS:-}" TRIB_METRICS_TOKEN
 	TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET="${TRIB_ADAPTER_GITHUB_SIGN_IN_SECRET:-}" \
 	TRIB_ADAPTER_GITHUB_SIGN_IN_KEY="${TRIB_ADAPTER_GITHUB_SIGN_IN_KEY:-}" \
 	TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" trib serve -addr "0.0.0.0:${PORT:-8080}" \
-	${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} "$@" ;;
+	${TRIB_PEOPLE:+-people "$TRIB_PEOPLE"} $([ "${TRIB_PUBLIC:-}" != yes ] || echo -public) "$@" ;;
 esac

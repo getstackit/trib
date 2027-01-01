@@ -105,6 +105,9 @@ func (h *Host) Handler() http.Handler {
 			if r := h.runner(p.Name); r != nil {
 				_, _, s.Problem = r.at()
 			}
+			if s.Problem != "" && server.IsGuest(r) {
+				s.Problem = "not running"
+			}
 			if h.Workers != "" {
 				s.Work = &Work{Automatic: true}
 			} else if !h.OnlyPages {

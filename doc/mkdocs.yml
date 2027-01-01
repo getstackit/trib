@@ -20,6 +20,7 @@ nav:
       - Adopt TRIB as a team: adopt.md
       - Install and configure: setup.md
       - Add a project to a running TRIB: add-project.md
+      - Let anyone look at the page: public.md
   - Guides:
       - Checks and evidence: checks.md
       - Dependency graphs: graph.md
@@ -98,6 +99,7 @@ plugins:
           - adopt.md: Move an existing repository over step by step, beside its CI
           - setup.md: Write trib.yaml, turn on the queue, use mise, report and mute tests
           - add-project.md: One more repository for a watcher that already runs
+          - public.md: A page that people can look at without signing in
         Guides:
           - checks.md: What a check sees, when a pass is reused, caches, time limits
           - graph.md: Choose or write a dependency graph driver for trib impact

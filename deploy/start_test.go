@@ -103,3 +103,32 @@ func TestWorkerLFSCheckout(t *testing.T) {
 		}
 	}
 }
+
+func TestPagesThatAnyoneCanLookAt(t *testing.T) {
+	script, err := filepath.Abs("start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		how  []string
+		want string
+	}{
+		{[]string{"TRIB_PROJECTS=a=b c=d", "TRIB_PUBLIC=a c"}, " -people github -public a c\n"},
+		{[]string{"TRIB_PROJECTS=a=b c=d"}, " -people github\n"},
+		{[]string{"TRIB_REPO=a", "TRIB_DEPLOY_KEY=b", "TRIB_PUBLIC=yes"}, " -people github -public\n"},
+		{[]string{"TRIB_REPO=a", "TRIB_DEPLOY_KEY=b", "TRIB_PUBLIC=no"}, " -people github\n"},
+	} {
+		dir := t.TempDir()
+		for tool, does := range map[string]string{"trib": `echo "$*"`, "git": `mkdir -p repo`} {
+			if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"+does+"\n"), 0o755); err != nil { //nolint:gosec // it has to run
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.CommandContext(t.Context(), "sh", script, "serve")
+		cmd.Dir = dir
+		cmd.Env = append([]string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "TRIB_PASSWORD=page", "TRIB_PEOPLE=github"}, tt.how...)
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.HasSuffix(string(out), tt.want) {
+			t.Errorf("%q: %v %s", tt.how, err, out)
+		}
+	}
+}
