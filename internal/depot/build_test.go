@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuild(t *testing.T) {
@@ -92,5 +96,65 @@ func TestBuildFallback(t *testing.T) {
 		if got := Build(context.Background(), s, "key", filepath.Join(t.TempDir(), "file"), nil, func() error { return want }); !errors.Is(got, want) {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestOverlappingBuilds(t *testing.T) {
+	s := &service{dir: t.TempDir(), secret: password, limit: 2 << 20, slots: make(chan struct{}, 2)}
+	waiting := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.ServeHTTP(w, r)
+		if w.Header().Get("Retry-After") != "" {
+			select {
+			case waiting <- struct{}{}:
+			default:
+			}
+		}
+	}))
+	defer server.Close()
+	store := Open(Access(server.URL, password, "project"))
+	key := strings.Repeat("a", 64)
+	if _, err := store.Get(t.Context(), key); err == nil || errors.Is(err, errBuilding) {
+		t.Fatal("first worker should build")
+	}
+	peer := make(chan error, 1)
+	go func() {
+		body, err := store.Get(t.Context(), key)
+		if err == nil {
+			defer body.Close()
+			var data []byte
+			data, err = io.ReadAll(body)
+			if string(data) != "product" {
+				err = errors.New("wrong product")
+			}
+		}
+		peer <- err
+	}()
+	select {
+	case <-waiting:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no retry hint")
+	}
+	file, err := os.CreateTemp(t.TempDir(), "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := file.WriteAt([]byte("product"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(t.Context(), key, file); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-peer; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAbandonedBuild(t *testing.T) {
+	s := new(service)
+	now := time.Now()
+	if s.buildingElsewhere("one", now) || !s.buildingElsewhere("one", now) || s.buildingElsewhere("other", now) || s.buildingElsewhere("one", now.Add(buildWindow)) {
+		t.Fatal("a miss must delay only simultaneous builds of the same output")
 	}
 }

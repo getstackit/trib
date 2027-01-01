@@ -69,6 +69,8 @@ func (d directory) Put(_ context.Context, key string, f *os.File) error {
 
 type remote struct{ base, grant string }
 
+var errBuilding = errors.New("another worker may be building")
+
 var transport = &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (r remote) request(ctx context.Context, method, key string, body io.Reader) (io.ReadCloser, error) {
@@ -83,13 +85,27 @@ func (r remote) request(ctx context.Context, method, key string, body io.Reader)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		res.Body.Close()
+		if res.StatusCode == http.StatusNotFound && res.Header.Get("Retry-After") == "1" {
+			return nil, errBuilding
+		}
 		return nil, errors.New(res.Status)
 	}
 	return res.Body, nil
 }
 
 func (r remote) Get(ctx context.Context, key string) (io.ReadCloser, error) {
-	return r.request(ctx, http.MethodGet, key, nil)
+	until := time.Now().Add(buildWindow)
+	for {
+		body, err := r.request(ctx, http.MethodGet, key, nil)
+		if !errors.Is(err, errBuilding) || time.Until(until) < time.Second {
+			return body, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func (r remote) Put(ctx context.Context, key string, f *os.File) error {

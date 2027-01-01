@@ -56,6 +56,7 @@ type service struct {
 	slots       chan struct{}
 	mu          sync.Mutex // serialize publication and eviction, never transfers
 	used        int64
+	building    map[string]time.Time
 }
 
 func Serve(ctx context.Context, addr, dir, secret string, limit int64) error {
@@ -112,6 +113,9 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET":
 		f, err := os.Open(path)
 		if err != nil {
+			if os.IsNotExist(err) && s.buildingElsewhere(path, start) {
+				w.Header().Set("Retry-After", "1")
+			}
 			status = http.StatusNotFound
 			w.WriteHeader(status)
 			break
@@ -133,6 +137,34 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("Depot transfer", "method", r.Method, "status", status, "bytes", n, "elapsed_ms", time.Since(start).Milliseconds())
 }
+
+// A miss is only a hint that a worker is about to build. Never require
+// a claim to publish. A failed or abandoned build delays peers at most
+// one window, and unrelated keys never have to wait for it.
+func (s *service) buildingElsewhere(path string, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if now.Before(s.building[path]) {
+		return true
+	}
+	if s.building == nil {
+		s.building = make(map[string]time.Time)
+	}
+	const limit = 1024
+	if len(s.building) >= limit {
+		for k, until := range s.building {
+			if !now.Before(until) {
+				delete(s.building, k)
+			}
+		}
+	}
+	if len(s.building) < limit {
+		s.building[path] = now.Add(buildWindow)
+	}
+	return false
+}
+
+const buildWindow = 30 * time.Second
 
 func (s *service) put(path string, body io.Reader) (int64, int) {
 	f, err := os.CreateTemp(s.dir, ".upload-")
@@ -160,6 +192,7 @@ func (s *service) put(path string, body io.Reader) (int64, int) {
 	if err := os.Link(f.Name(), path); err != nil {
 		return n, http.StatusInsufficientStorage
 	}
+	delete(s.building, path)
 	s.used += n
 	return n, http.StatusCreated
 }
