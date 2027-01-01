@@ -522,11 +522,13 @@ stages:
 
 func TestSelectionKeySeparatesPatterns(t *testing.T) {
 	seen := map[string]bool{}
+	var buf [16]byte // exercise both reuse and growth
 	for _, lists := range [][2][]string{
 		{{"a", "b"}, nil}, {{"a"}, {"b"}}, {{"a b"}, nil}, {{"a\x00b"}, nil},
 		{{"b", "a"}, nil}, {{"a", "b", ""}, nil}, {{"a", "b"}, {""}},
+		{{strings.Repeat("a", 1024)}, {"b"}}, {{strings.Repeat("a", 1024) + "b"}, nil},
 	} {
-		key := selectionKey("tree", lists[0], lists[1])
+		key := string(appendSelectionKey(buf[:0], "tree", lists[0], lists[1]))
 		if seen[key] {
 			t.Fatalf("duplicate key for %q", lists)
 		}
