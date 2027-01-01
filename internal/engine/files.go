@@ -39,8 +39,24 @@ func (t *Reader) checkInput(c plannedCheck, commit string, checkout bool) (in in
 	return in, err
 }
 
-func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, error) {
+// Checks and their prerequisite steps often ask for the same commit. Resolve
+// names afresh and let the next batch see any changes to Git replacements.
+func (t *Reader) inputTree(commit string) (string, error) {
+	if t.trees == nil || !isID(commit) {
+		return t.repo.tree(commit)
+	}
+	if tree, ok := t.trees[commit]; ok {
+		return tree, nil
+	}
 	tree, err := t.repo.tree(commit)
+	if err == nil {
+		t.trees[commit] = tree
+	}
+	return tree, err
+}
+
+func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, error) {
+	tree, err := t.inputTree(commit)
 	if err != nil || len(c.Files) == 0 || c.all {
 		return input{commit: commit, tree: tree}, err
 	}
@@ -268,5 +284,5 @@ func (cache subsetCache) writeSubset(git func(string, ...string) (string, error)
 // Share one source index, listing and set of tool files across the checks
 // in a plan. A concurrent plan owns its own temporary files.
 func (t *Reader) inputBatch() *Reader {
-	return &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}}
+	return &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}, trees: map[string]string{}}
 }
