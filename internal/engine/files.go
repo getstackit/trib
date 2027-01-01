@@ -78,7 +78,7 @@ func (t *Reader) filesFor(c plannedCheck, commit string, checkout bool) (input, 
 	// must first put the selected tree in Git, even on a cache hit.
 	preview := t.repo.view != nil && !checkout
 	if !ok || in.preview && !preview {
-		selection := fileSelection{cache: t.inputs.subsets, indexes: t.indexes, preview: preview}
+		selection := fileSelection{matches: t.matches, cache: t.inputs.subsets, indexes: t.indexes, preview: preview}
 		subset, unmatched, err := t.repo.only(tree, c.Files, always, selection)
 		if err != nil {
 			return input{}, err
@@ -141,6 +141,7 @@ func pathspecs(patterns []string) (specs []string) {
 }
 
 type fileSelection struct {
+	matches *pathMatches
 	cache   subsetCache
 	indexes fileIndexes
 	preview bool
@@ -167,10 +168,11 @@ func (r Repo) only(tree string, patterns, always []string, selection fileSelecti
 // Keep a source index read-only while several checks select different
 // paths from it. Each subset is written to a separate, empty index.
 type fileIndex struct {
-	dir    string
-	all    string
-	always []string
-	more   string
+	matches map[string][]bool
+	dir     string
+	all     []string
+	always  []string
+	more    string
 }
 
 type fileIndexes map[string]*fileIndex
@@ -218,9 +220,37 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 		return write(entries)
 	}
 	source := run("source")
-	if index.all == "" {
+	if index.all == nil {
 		if _, err := source("", "read-tree", tree); err != nil {
 			return "", "", err
+		}
+		all, err := source("", "ls-files", "-z", "--stage")
+		if err != nil {
+			return "", "", err
+		}
+		index.all = strings.Split(strings.TrimSuffix(all, "\x00"), "\x00")
+		if selection.preview && selection.matches != nil {
+			index.matches = selection.matches.forListing(index.all, len(tree))
+		}
+	}
+	entries, why, err := index.selectedEntries(source, patterns, always, selection.matches)
+	if err != nil || why != "" {
+		return "", why, err
+	}
+	if selection.preview {
+		if id, ok := git.IndexTreeID(entries, len(tree)); ok {
+			return id, "", nil
+		}
+	}
+	return write(entries)
+}
+
+func (index *fileIndex) selectedEntries(source func(string, ...string) (string, error), patterns, always []string, matches *pathMatches) (string, string, error) {
+	var key string
+	if index.matches != nil {
+		key = selectionKey("", patterns, always)
+		if keep := index.matches[key]; keep != nil {
+			return index.rows(keep), "", nil
 		}
 	}
 	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
@@ -257,27 +287,27 @@ func (r Repo) selectFiles(tree string, patterns, always []string, literal bool, 
 			dirs[dir] = true
 		}
 	}
-	if index.all == "" {
-		all, err := source("", "ls-files", "-z", "--stage")
-		if err != nil {
-			return "", "", err
-		}
-		index.all = all
-	}
-	var entries strings.Builder
-	for entry := range strings.SplitSeq(strings.TrimSuffix(index.all, "\x00"), "\x00") {
+	keep := make([]bool, len(index.all))
+	for i, entry := range index.all {
 		_, file, _ := strings.Cut(entry, "\t")
 		name := path.Base(file)
-		if files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes") {
-			entries.WriteString(entry + "\x00")
+		keep[i] = files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes")
+	}
+	if index.matches != nil && matches.reserve(len(key)+len(keep)+64) {
+		index.matches[key] = keep
+	}
+	return index.rows(keep), "", nil
+}
+
+func (index *fileIndex) rows(keep []bool) string {
+	var entries strings.Builder
+	for i, selected := range keep {
+		if selected {
+			entries.WriteString(index.all[i])
+			entries.WriteByte(0)
 		}
 	}
-	if selection.preview {
-		if id, ok := git.IndexTreeID(entries.String(), len(tree)); ok {
-			return id, "", nil
-		}
-	}
-	return write(entries.String())
+	return entries.String()
 }
 
 // Different source trees can select identical files. Hash the exact index
@@ -305,7 +335,7 @@ func (cache subsetCache) writeSubset(git func(string, ...string) (string, error)
 // Share one source index, listing and set of tool files across the checks
 // in a plan. A concurrent plan owns its own temporary files.
 func (t *Reader) inputBatch() *Reader {
-	return &Reader{repo: t.repo, inputs: t.inputs, indexes: fileIndexes{}, trees: map[string]string{}}
+	return &Reader{repo: t.repo, inputs: t.inputs, matches: t.matches, indexes: fileIndexes{}, trees: map[string]string{}}
 }
 
 // Lengths keep pattern boundaries and the two lists distinct, including
