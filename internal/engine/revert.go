@@ -369,13 +369,13 @@ func (r *reporter) fix(asks string, v *revert, why string) {
 		s := &rep.Searches[i]
 		switch {
 		case why != "":
-			s.Fix = "not reverted, because " + why
+			s.FixState, s.Fix = SearchFixBlocked, "not reverted, because "+why
 		case v == nil:
-			s.Fix = "trying without it"
+			s.FixState, s.Fix = SearchFixTrying, "trying without it"
 		case v.landed == "":
-			s.Fix = "reverting it"
+			s.FixState, s.Fix = SearchFixReverting, "reverting it"
 		default:
-			s.Fix = "reverted in " + short(v.landed)
+			s.FixState, s.Fix = SearchFixReverted, "reverted in "+short(v.landed)
 			if o := rep.outage(); o != nil {
 				o.Culprit, o.Reverted = v.culprit, v.landed
 			}

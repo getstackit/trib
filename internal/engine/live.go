@@ -87,14 +87,26 @@ type CheckStatus struct {
 	Muted []string `json:"muted,omitempty"`
 }
 
+// SearchFixState says how far trib has got with a culprit.
+type SearchFixState string
+
+const (
+	SearchFixManual    SearchFixState = "manual"
+	SearchFixTrying    SearchFixState = "trying"
+	SearchFixReverting SearchFixState = "reverting"
+	SearchFixReverted  SearchFixState = "reverted"
+	SearchFixBlocked   SearchFixState = "blocked"
+)
+
 // SearchStatus is a hunt for the commit that broke a check.
 type SearchStatus struct {
-	Check   string `json:"check"`
-	Command string `json:"command"`           // and the files it sees, if it declares those
-	Among   int    `json:"among"`             // how many commits it could be
-	Answer  string `json:"answer,omitempty"`  // empty while still looking
-	Culprit string `json:"culprit,omitempty"` // only if the search is sure
-	Fix     string `json:"fix,omitempty"`     // what trib is doing about the culprit
+	Check    string         `json:"check"`
+	Command  string         `json:"command"`           // and the files it sees, if it declares those
+	Among    int            `json:"among"`             // how many commits it could be
+	Answer   string         `json:"answer,omitempty"`  // empty while still looking
+	Culprit  string         `json:"culprit,omitempty"` // only if the search is sure
+	Fix      string         `json:"fix,omitempty"`     // what trib is doing about the culprit
+	FixState SearchFixState `json:"fix_state,omitempty"`
 	// Left are the commits that can still be to blame, oldest first, and Trying is the one that is
 	// being tested. That can also be the one before them, to make sure that it passes.
 	Left   []string `json:"left,omitempty"`
@@ -256,6 +268,9 @@ func (r *reporter) check(i int, change func(*CheckStatus)) {
 
 // search records a search, replacing what was known about the same check.
 func (r *reporter) search(s SearchStatus) {
+	if s.Culprit != "" {
+		s.FixState = SearchFixManual
+	}
 	r.update(func(rep *Report) {
 		i := slices.IndexFunc(rep.Searches, func(old SearchStatus) bool { return old.Command == s.Command })
 		if i < 0 {
