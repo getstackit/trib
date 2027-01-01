@@ -9,6 +9,14 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var reconcileCmd = command{
+	name: "reconcile", run: reconcileCommand, shared: localHelp,
+	help: `  trib reconcile [-ref main] [-json] [branch ...]
+                                         refresh the queue and show local tips and their
+                                         pending ancestors. Defaults to the current branch.
+`,
+}
+
 func reconcileCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	repo := repositoryFlags(flags)
 	asJSON := flags.Bool("json", false, "")

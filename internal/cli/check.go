@@ -12,23 +12,54 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+const checksHelp = "      -clean                             start checks from nothing\n      -jobs 2                            limit concurrent checks\n"
+
+type checkOptions struct {
+	jobs  int
+	clean bool
+}
+
+func checkFlags(flags *flag.FlagSet) *checkOptions {
+	c := &checkOptions{}
+	flags.IntVar(&c.jobs, "jobs", runtime.GOMAXPROCS(0), "") // respects container limits
+	flags.BoolVar(&c.clean, "clean", false, "")
+	return c
+}
+
+func (c *checkOptions) validate() error {
+	if c.jobs < 1 {
+		return errors.New("-jobs must be at least 1")
+	}
+	return nil
+}
+
+var checkCmd = command{
+	name: "check", run: checkCommand, shared: checksHelp,
+	help: `  trib check [check ...]                 run these checks on the staged files, or all of
+                                         the stage's, without committing; it stops at the
+                                         first failure, and trib commit doesn't run again
+                                         what passed
+      -quiet                             print only on failure
+      -stage name                        whose checks to run
+      -ref main                          the branch the work is for
+`,
+}
+
 func checkCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var opts engine.CommitOptions
-	var clean, quiet bool
+	var quiet bool
 	flags.BoolVar(&quiet, "quiet", false, "")
-	jobs := runtime.GOMAXPROCS(0)
+	checks := checkFlags(flags)
 	flags.StringVar(&opts.Stage, "stage", "", "")
 	flags.StringVar(&opts.Target, "ref", "main", "")
-	flags.BoolVar(&clean, "clean", false, "")
-	flags.IntVar(&jobs, "jobs", jobs, "")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if jobs < 1 {
-		return errors.New("-jobs must be at least 1")
+	if err := checks.validate(); err != nil {
+		return err
 	}
 	opts.Only = flags.Args()
-	return runCheck(ctx, opts, jobs, clean, quiet)
+	return runCheck(ctx, opts, checks.jobs, checks.clean, quiet)
 }
 
 func runCheck(ctx context.Context, opts engine.CommitOptions, jobs int, clean, quiet bool) error {

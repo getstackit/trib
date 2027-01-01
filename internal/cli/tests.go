@@ -18,6 +18,21 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var testsCmd = command{
+	name: "tests", run: testsCommand, shared: localHelp,
+	help: `  trib tests [-ref main]                 show which tests fail at random, got slower or
+                                         never run, for checks that say in trib.yaml where
+                                         their test reports are
+      -retries                           show retry costs, recoveries and related failures
+      -json                              show it for programs
+      mute NAME -why "reason"            have the failures of a test that fails at random
+                                         not count for 7 days; it still runs
+      unmute NAME                        have them count again
+      -by "Ann"                          who asked for mute or unmute
+      -check name                        mute or unmute it only in this check
+`,
+}
+
 func testsCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	if len(args) > 0 && (args[0] == "mute" || args[0] == "unmute") {
 		return muteCommand(ctx, flags, args[0], args[1:])

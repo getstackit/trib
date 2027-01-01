@@ -13,6 +13,19 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var promoteCmd = command{
+	name: "promote", run: promoteCommand, shared: refHelp + localHelp,
+	help: `  trib promote stage [commit]            show what a stage's environment would get if it ran
+                                         that commit, or else the newest one that is ready,
+                                         and how far each change was checked
+      -from commit                       do it, in place of the commit that runs there now;
+                                         also goes back to an older one
+      -with version=1.2.0                say what the stage asks for, each with its own -with
+      -json                              show it for programs
+      -wait 90s, -no-wait                wait at most this long, or not at all
+`,
+}
+
 func promoteCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var from string
 	var asJSON bool

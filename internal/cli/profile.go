@@ -18,6 +18,16 @@ import (
 // profiled are the commands that go on for long enough to look into.
 var profiled = []string{"watch", "work", "serve"}
 
+var profileCmd = command{
+	name: "profile", run: profileCommand,
+	help: `  trib profile cpu|heap|trace|goroutines [-of watch]
+                                         look into the trib watch that runs in this clone, or
+                                         with -of the trib work or serve; for go tool pprof,
+                                         or go tool trace for a trace; goroutines are text
+      -for 10s                           how long to look, for cpu and trace
+`,
+}
+
 func profileCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var of string
 	var over time.Duration

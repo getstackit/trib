@@ -10,6 +10,16 @@ import (
 	"github.com/getstackit/trib/internal/depot"
 )
 
+var depotCmd = command{
+	name: "depot", run: depotCommand,
+	help: `  trib depot -dir path                   share build outputs on a private network
+      -addr 127.0.0.1:7339               listen here
+      -size-gib 40                       limit stored outputs to this many GiB
+      build -out path -key toolchain     reuse one build output, or build it locally
+                                         with the command following --
+`,
+}
+
 func depotCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	if len(args) > 0 && args[0] == "build" {
 		return depotBuild(ctx, flags, args[1:])

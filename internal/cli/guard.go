@@ -18,6 +18,21 @@ import (
 	"github.com/getstackit/trib/internal/setup"
 )
 
+var guardCmd = command{
+	name: "guard", run: guardCommand,
+	help: `  trib guard [on|off]                    say whether this clone's git hooks keep work from
+                                         going around trib, or turn them on or off: one
+                                         refuses a push to main, and one says which checks
+                                         a commit has no pass for
+      -ref main                          the branch that work lands on; flags go first
+      -commit-only                       change just the pre-commit hook, leaving pushes alone
+      -checks                            check staged files in pre-commit instead of warning
+      -share                             check and share local passes in commit messages
+      -only fmt,lint                     check just these names in pre-commit
+      -run script/trib                   what the hooks run, if not the trib on the PATH
+`,
+}
+
 func guardCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	g := setup.Guard{Out: os.Stdout}
 	flags.BoolVar(&g.CommitOnly, "commit-only", false, "")

@@ -18,6 +18,22 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var bottlenecksCmd = command{
+	name: "bottlenecks", run: bottlenecksCommand, shared: localHelp,
+	help: `  trib bottlenecks [-ref main]           show where the time goes that work takes to land,
+                                         what was handed back and why, and what would make
+                                         it land sooner, by going through the last landing
+                                         runs again
+      -n 100                             how many runs to look at, so that it stays quick
+                                         however busy the branch is
+      -since 2h                          only runs that began in this time, such as after
+                                         a change to the checks
+      -if test=30s, -if 'test*=50%'      how long runs would take if checks took that long,
+                                         or that part of their time; can be repeated
+      -json                              show it for programs
+`,
+}
+
 func bottlenecksCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var options engine.BottleneckOptions
 	var asJSON bool

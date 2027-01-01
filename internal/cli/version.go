@@ -10,6 +10,12 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var versionCmd = command{
+	name: "version", run: versionCommand,
+	help: `  trib version                           say which release this is, or which commit
+`,
+}
+
 func versionCommand(_ context.Context, flags *flag.FlagSet, args []string) error {
 	if err := parse(flags, args); err != nil {
 		return err

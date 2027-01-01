@@ -8,6 +8,29 @@ import (
 	"os"
 )
 
+var startCmd = command{
+	name: "start", run: branchCommand, shared: refHelp,
+	help: `  trib start "what it is"                show that work on the current branch has begun,
+                                         before there is anything to push
+`,
+}
+
+var dropCmd = command{
+	name: "drop", run: branchCommand, shared: refHelp,
+	help: `  trib drop                              stop showing it, if it won't land; its commits
+                                         stay, and pushing another brings it back
+`,
+}
+
+var hotfixCmd = command{
+	name: "hotfix", run: branchCommand,
+	help: `  trib hotfix [-ref main] stage [branch]
+                                         make a branch for a hotfix, off what the stage's
+                                         environment runs; without a branch, show the
+                                         hotfixes there and whether main has them
+`,
+}
+
 func branchCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var title string
 	repo := targetFlags(flags)

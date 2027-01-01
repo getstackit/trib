@@ -13,6 +13,19 @@ import (
 	"github.com/getstackit/trib/internal/engine"
 )
 
+var hookCmd = command{
+	name: "hook", run: hookCommand, shared: refHelp + localHelp,
+	help: `  trib hook risk [branch]                show what the hook that says how risky work is would
+                                         hear about a branch, what it answers, and what trib
+                                         would do then; it runs here and changes nothing
+      -use name                          the hook to ask, instead of the one in trib.yaml;
+                                         or the path of a program, such as ./my-rules
+      -queued agent                      as if an agent, or a person, had queued it
+      -approved ann,kim                  as if they had approved its pull requests
+      -json                              show it for programs
+`,
+}
+
 func hookCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	if len(args) == 0 || args[0] != "risk" {
 		return errors.New("only the hook for risk can be tried, with trib hook risk")

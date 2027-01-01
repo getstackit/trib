@@ -10,6 +10,13 @@ import (
 	"github.com/getstackit/trib/internal/tui"
 )
 
+var tuiCmd = command{
+	name: "tui", run: tuiCommand, shared: refHelp + localHelp,
+	help: `  trib tui                               follow the queue, checks and workers in a terminal
+      -demo                              explore sample data without opening a repository
+`,
+}
+
 func tuiCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	ref := flags.String("ref", "main", "")
 	local := flags.Bool("local", false, "")

@@ -195,7 +195,7 @@ func isStage(stages []any, name string) bool {
 
 var (
 	inline   = regexp.MustCompile("`((?:script/)?trib [^`]+)`")
-	command  = regexp.MustCompile(`^\t\{"([a-z-]+)", ` + "`")
+	command  = regexp.MustCompile("`  trib ([a-z-]+) ") // first line of each command's help
 	declared = regexp.MustCompile(`\.(?:Bool|String|Int|Int64|Float64|Duration|Func|)(?:Var)?\((?:&?[\w.]+, )?"([a-z][a-z-]*)"`)
 	used     = regexp.MustCompile(`(?:^|[\s(])trib ([a-z][a-z-]+)((?: [^|&;>#\n]*)?)`)
 	flagHere = regexp.MustCompile(`(?:^| )--?([a-z][a-z-]*)`)
@@ -210,16 +210,15 @@ func declaredFlags(t *testing.T) (found map[string][]string) {
 	}
 	found = map[string][]string{"help": nil}
 	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if filepath.Base(file) == "cli.go" {
-			for line := range strings.Lines(string(data)) {
-				if m := command.FindStringSubmatch(line); m != nil {
-					found[m[1]] = nil
-				}
-			}
+		for _, m := range command.FindAllStringSubmatch(string(data), -1) {
+			found[m[1]] = nil
 		}
 		for _, m := range declared.FindAllStringSubmatch(string(data), -1) {
 			found[""] = append(found[""], m[1])

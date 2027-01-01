@@ -64,20 +64,26 @@ func TestCommandValidation(t *testing.T) {
 		"host -workers :7338 -scale 0-0 -scale-with railway": "-scale needs the fewest",
 		"host -watch -scale 0-0 -scale-with railway":         "-scale needs the fewest",
 
-		"help unknown":            "unknown command",
-		"commit -jobs 0":          "-jobs",
-		"land --abort":            "--stack",
-		"watch -revert":           "-land",
-		"events -n -1":            "-n",
-		"promote":                 "stage",
-		"releases":                "stage",
-		"releases -n 0 x":         "-n",
-		"work -most -1":           "-most",
-		"drop extra":              "unexpected argument",
-		"adapter check":           "forge github",
-		"hook":                    "hook risk",
-		"hook risk -queued robot": "agent or person",
-		"hook risk one two":       "one branch",
+		"help unknown":                   "unknown command",
+		"check -jobs 0":                  "-jobs",
+		"run -jobs 0":                    "-jobs",
+		"watch -jobs 0":                  "-jobs",
+		"commit -wait -1s":               "-wait needs a nonnegative duration",
+		"land -no-wait -wait 1s":         "-wait can't go with -no-wait",
+		"promote -no-wait -wait 1s prod": "-wait can't go with -no-wait",
+		"commit -jobs 0":                 "-jobs",
+		"land --abort":                   "--stack",
+		"watch -revert":                  "-land",
+		"events -n -1":                   "-n",
+		"promote":                        "stage",
+		"releases":                       "stage",
+		"releases -n 0 x":                "-n",
+		"work -most -1":                  "-most",
+		"drop extra":                     "unexpected argument",
+		"adapter check":                  "forge github",
+		"hook":                           "hook risk",
+		"hook risk -queued robot":        "agent or person",
+		"hook risk one two":              "one branch",
 		"adapter check forge github -stage production": "only for deploy",
 	} {
 		var out strings.Builder
@@ -104,6 +110,57 @@ func TestExitCode(t *testing.T) {
 		if tc.err != nil {
 			if got := exitCode(fmt.Errorf("command: %w", tc.err)); got != tc.want {
 				t.Errorf("wrapped %v: got %d, want %d", tc.err, got, tc.want)
+			}
+		}
+	}
+}
+
+// Exercise the real parsers. --help stops them before opening a repository.
+func TestDocumentedFlags(t *testing.T) {
+	t.Chdir(t.TempDir())
+	prefixes := map[string][]string{
+		"agent": {"install"}, "hook": {"risk"}, "adapter": {"check forge github"},
+		"depot": {"", "build"}, "profile": {"cpu"}, "tests": {"", "mute NAME", "unmute NAME"},
+	}
+	option := regexp.MustCompile(`(?:^|[ \[])-{1,2}([a-z][a-z0-9-]*)`)
+	for _, cmd := range commands {
+		registered := map[string]bool{}
+		variants := prefixes[cmd.name]
+		if variants == nil {
+			variants = []string{""}
+		}
+		for _, prefix := range variants {
+			flags := flag.NewFlagSet(cmd.name, flag.ContinueOnError)
+			flags.Usage = func() {}
+			args := append(strings.Fields(prefix), "--help")
+			if err := cmd.run(t.Context(), flags, args); !errors.Is(err, flag.ErrHelp) {
+				t.Fatalf("trib %s %s: %v", cmd.name, prefix, err)
+			}
+			flags.VisitAll(func(f *flag.Flag) {
+				registered[f.Name] = true
+			})
+		}
+		listed := map[string]bool{}
+		for line := range strings.SplitSeq(cmd.usage(), "\n") {
+			if strings.HasPrefix(line, "        ") {
+				continue
+			}
+			left, _, _ := strings.Cut(strings.TrimSpace(line), "  ")
+			left, _, _ = strings.Cut(left, "-- ") // host forwards the rest to watch
+			for _, m := range option.FindAllStringSubmatch(left, -1) {
+				listed[m[1]] = true
+				if !registered[m[1]] {
+					t.Errorf("trib %s documents unknown flag -%s", cmd.name, m[1])
+				}
+			}
+		}
+		for name := range registered {
+			switch cmd.name + " " + name {
+			case "commit worker", "watch hosted", "serve hosted", "serve hosted-forge":
+				continue // internal
+			}
+			if !listed[name] {
+				t.Errorf("trib %s: missing help for -%s", cmd.name, name)
 			}
 		}
 	}
