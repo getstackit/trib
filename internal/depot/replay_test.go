@@ -69,6 +69,7 @@ func replayDepot(t *testing.T, actions []string) []depotRow {
 			}
 			delete(pending, w)
 		}
+		var restore func() string
 		defer func() {
 			for w := range pending {
 				abort(w)
@@ -128,6 +129,10 @@ func replayDepot(t *testing.T, actions []string) []depotRow {
 				row.Reply = "gone"
 			case "Expire":
 				time.Sleep(buildWindow)
+			case "ReadIndex":
+				restore = indexReader(t, file)
+			case "Restore":
+				row.Reply = restore()
 			case "Evict":
 				if r := call(s, "PUT", strings.Repeat("b", 64), strings.NewReader("xx")); r.Code != 201 {
 					t.Fatalf("eviction: %d", r.Code)
@@ -169,11 +174,52 @@ func replayDepot(t *testing.T, actions []string) []depotRow {
 	return rows
 }
 
+// Map the two-byte service fixture to a real compressed part. If the
+// published name disappears or changes, that part is no longer available.
+func indexReader(t *testing.T, file string) func() string {
+	t.Helper()
+	expected, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "entry"), expected, 0600); err != nil {
+		t.Fatal(err)
+	}
+	index := directory(t.TempDir())
+	s := snapshot{blobs: directory(t.TempDir())}
+	if err := s.publish(t.Context(), index, source, "index", &Activity{}); err != nil {
+		t.Fatal(err)
+	}
+	return func() string {
+		current, err := os.ReadFile(file)
+		if err != nil || string(current) != string(expected) {
+			s.blobs = directory(t.TempDir())
+		}
+		target := filepath.Join(t.TempDir(), "checkout")
+		if err := restoreIndex(t.Context(), &s, index, target, &Activity{}); err != nil {
+			if !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(target); !os.IsNotExist(err) {
+				t.Fatal("partial cache installed")
+			}
+			return "miss"
+		}
+		data, err := os.ReadFile(filepath.Join(target, "entry"))
+		if err != nil || string(data) != string(expected) {
+			t.Fatal("wrong part installed")
+		}
+		return "hit"
+	}
+}
+
 func TestDepotCounterexamples(t *testing.T) {
 	cases := []struct {
 		Fault   string
 		Actions []string
 	}{
+		{"incomplete", strings.Fields("Lookup1 Stage1 Publish1 ReadIndex Evict Restore")},
 		{"partial", strings.Fields("Lookup1 Stage1")},
 		{"overwrite", strings.Fields("Lookup1 Stage1 Expire Lookup2 Stage2 Publish2 Publish1")},
 		{"lost", strings.Fields("Lookup1 Stage1 Publish1 Restart")},
@@ -193,6 +239,8 @@ func TestDepotCounterexamples(t *testing.T) {
 			before, last := rows[len(rows)-2], rows[len(rows)-1]
 			var ok bool
 			switch c.Fault {
+			case "incomplete":
+				ok = last.Action == "Restore" && last.Reply == "miss"
 			case "partial":
 				ok = last.Action == "Stage" && last.Object == before.Object
 			case "overwrite":
@@ -221,7 +269,8 @@ func sawWait(rows []depotRow, w int) bool {
 func TestDepotTrace(t *testing.T) {
 	var traces [][]depotRow
 	for _, steps := range []string{
-		"Lookup1 Stage1 Lookup2 Publish1 Lookup2",
+		"Lookup1 Stage1 Lookup2 Publish1 Lookup2 ReadIndex Evict Restore",
+		"Lookup1 Stage1 Lookup2 Publish1 Lookup2 ReadIndex Restart Restore",
 		"Lookup1 Lookup2 Abandon1 Expire Lookup2 Stage2 Publish2",
 		"Lookup1 Stage1 Expire Lookup2 Stage2 Publish2 Publish1 Restart",
 		"Lookup1 Stage1 Expire Lookup2 Stage2 Publish1 Evict Publish2",

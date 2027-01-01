@@ -18,6 +18,12 @@ against the new source on every run. A warm checkout skips both transfers. A rep
 start with the last snapshot published for the check and publish a new one after success. A watcher
 restart can lose track of the previous snapshot.
 
+When a worker needs a snapshot, it downloads a manifest and fetches the file groups missing from its
+local cache. Reserve up to 256 MiB per worker account for compressed groups in addition to the
+checkouts. A worker publishing an update sends the manifest and changed files. It occasionally
+repackages the snapshot to limit requests and space taken by deleted files. A missing group makes
+the worker rebuild. No other check can supply these groups.
+
 Set `packs` to restrict or extend the list. A check’s list replaces the project list.
 Use `depot: false` to run without Depot.
 

@@ -70,6 +70,14 @@ echo ran >> checks`
 }
 
 func TestIncrementalPackSnapshots(t *testing.T) {
+	for _, parts := range []bool{false, true} {
+		t.Run(fmt.Sprint(parts), func(t *testing.T) { testIncrementalPackSnapshots(t, parts) })
+	}
+}
+func testIncrementalPackSnapshots(t *testing.T, parts bool) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv(BlobToken, "")
 	dir := t.TempDir()
 	address := "file://" + t.TempDir()
 	program := filepath.Join(dir, "trib-pack-example")
@@ -102,7 +110,7 @@ func TestIncrementalPackSnapshots(t *testing.T) {
 	} {
 		t.Chdir(t.TempDir())
 		script := `#!/bin/sh
-test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN" || exit 1
+test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN$TRIB_DEPOT_BLOB_TOKEN" || exit 1
 echo '{"caches":[{"env":"DEMO_CACHE","path":"entries","key":"` + run.version + `","incremental":true}]}'
 `
 		if err := os.WriteFile(program, []byte(script), 0700); err != nil {
@@ -112,12 +120,15 @@ echo '{"caches":[{"env":"DEMO_CACHE","path":"entries","key":"` + run.version + `
 		t.Setenv(Report, report.Name())
 		t.Setenv(Token, grant("explicit"+run.commit))
 		t.Setenv(PackToken, grant(run.commit))
+		if parts {
+			t.Setenv(BlobToken, grant("parts"))
+		}
 		t.Setenv(PreviousToken, grant(run.base))
 		t.Setenv("COMMIT", run.commit)
 		t.Setenv("WANT", run.want)
 		t.Setenv("RC", fmt.Sprint(run.exit))
 		got := RunCheck(t.Context(), `set -e
-test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN" || exit 10
+test -z "$TRIB_DEPOT_TOKEN$TRIB_DEPOT_PACK_TOKEN$TRIB_DEPOT_PREVIOUS_TOKEN$TRIB_DEPOT_BLOB_TOKEN" || exit 10
 test -n "$DEMO_CACHE" || exit 11
 mkdir -p "$DEMO_CACHE/entries"
 test "$(cat "$DEMO_CACHE/entries/history" 2>/dev/null || true)" = "$WANT" || exit 12

@@ -17,9 +17,12 @@ Advance ==
             [] r.Action = "Expire" -> Expire
             [] r.Action = "Evict" -> Evict
             [] r.Action = "Restart" -> Restart
+            [] r.Action = "ReadIndex" -> ReadIndex
+            [] r.Action = "Restore" -> Restore
             [] OTHER -> FALSE
        /\ object' = r.Object
-       /\ IF r.Worker = 0 THEN r.Reply = "" ELSE pc'[r.Worker] = r.Reply
+       /\ IF r.Action = "Restore" THEN r.Reply = (IF reader' = 3 THEN "hit" ELSE "miss")
+          ELSE IF r.Worker = 0 THEN r.Reply = "" ELSE pc'[r.Worker] = r.Reply
 Finished == cursor > Len(rows)
 Allowed == IF Finished THEN Done ELSE ENABLED Advance
 Follow == IF Finished THEN UNCHANGED <<vars,index,cursor>> ELSE Advance
