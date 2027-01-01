@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"runtime/debug"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -27,14 +29,17 @@ import (
 
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "commit" {
-		// Run the commit worker in the repository prepared by the parent.
+		// Match cli.Main. A conflict can stop this worker during git write-tree.
+		// Let it reap Git before the parent uses the index again.
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
 		worker, err := Open(".", os.Stdout, Options{Jobs: 2})
 		if err == nil {
 			opts := CommitOptions{}
 			if slices.Contains(os.Args, "-shadow") {
 				opts.Shadow, opts.Target = true, "main"
 			}
-			err = worker.CheckStaged(context.Background(), opts)
+			err = worker.CheckStaged(ctx, opts)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

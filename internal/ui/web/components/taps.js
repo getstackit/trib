@@ -39,9 +39,9 @@ function stepsFor() {
   return all.flatMap(view => [...view.everywhere ?? [], ...view[size] ?? []]);
 }
 
-export async function pressed() {
+export async function pressed(tick) {
   for (const [what, where, happened] of stepsFor()) {
-    if (typeof where === "function") where();
+    if (typeof where === "function") where(tick);
     else {
       const node = document.querySelector(where);
       if (!node) return [`Pressing: ${what} isn’t there`];

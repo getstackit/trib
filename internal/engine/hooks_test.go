@@ -158,12 +158,13 @@ steps:
 	line := "broken fast " + bad + " " + testSecrets["KEY"] + "\n"
 	eventually(t, "it is asked again", func() bool { return strings.HasPrefix(a.stepped(), line+line) })
 	a.leave("ok", "")
+	// The retry appends its line before rewriting the payload. Wait for the final writer.
+	eventually(t, "it is done", func() bool { return strings.Contains(b.said(), "step  page-us      on "+short(bad)+": done") })
 	var in HookInput
 	data, err := os.ReadFile(a.log + ".steps.break")
 	if err != nil || json.Unmarshal(data, &in) != nil || in.Event != "broken" || in.Break.Commit != bad {
 		t.Errorf("%s, %v", data, err)
 	}
-	eventually(t, "it is done", func() bool { return strings.Contains(b.said(), "step  page-us      on "+short(bad)+": done") })
 	if strings.Contains(b.said(), testSecrets["KEY"]) {
 		t.Error("a secret shows")
 	}
