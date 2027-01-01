@@ -105,18 +105,13 @@ func (g *groups) tryPreview(head string, waiting []Request) {
 		g.discardPreview()
 		return
 	}
-	config, err := g.repo.config(m.merges.tree())
+	required, err := g.requirements(m.head, m.merges.tree(), m.merges.requests())
 	if err != nil {
 		g.discardPreview()
 		return
 	}
-	stage, err := g.stageFor(config, m.head, m.merges.requests())
-	if err != nil || stage.Environment != "" {
-		g.discardPreview()
-		return
-	}
 	commit := m.merges.tip()
-	plan, err := g.planCommit(commit, config, stage, m.merges.requests()...)
+	plan, err := required.planAt(g.Trib, commit)
 	if err != nil {
 		g.discardPreview()
 		return

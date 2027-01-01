@@ -187,24 +187,6 @@ func (l *lander) asks(work []Request) (names []string) {
 	return names
 }
 
-// stageFor returns the stage that some work has to pass before it lands, with those checks.
-func (l *lander) stageFor(config *Config, head string, work []Request) (Stage, error) {
-	stage, err := l.stageOf(config, head, work[0].skipped)
-	if err != nil {
-		return stage, err
-	}
-	for _, name := range l.asks(work) {
-		if slices.Contains(stage.Checks, name) {
-			continue
-		}
-		if _, ok := config.Checks[name]; !ok {
-			return stage, fmt.Errorf("the risk hook asks for the check %q, which the trib.yaml of this work doesn't have", name)
-		}
-		stage.Checks = append(slices.Clip(stage.Checks), name)
-	}
-	return stage, nil
-}
-
 // askRisk takes in what the hook said, and asks it about what is new in line.
 func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests []Request) error {
 	var hook config.Hook

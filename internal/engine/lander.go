@@ -565,14 +565,6 @@ func (b mergedBatch) tree() string {
 	return string(b[len(b)-1].tree)
 }
 
-// A landingPlan pins the base and the merges selected for verification.
-type landingPlan struct {
-	head         string
-	result       *attempt
-	merges       mergedBatch
-	verification *plan
-}
-
 // A preparedLanding keeps the checked requests and trees separate from
 // the report of the attempt. Only the last merge gets the batch evidence.
 type preparedLanding struct {
@@ -697,56 +689,6 @@ func (m *merging) add(q Request) error {
 	}
 	m.merges = append(m.merges, mergedRequest{request: q, tree: tree, commit: git.CommitID(commit)})
 	return nil
-}
-
-// planLanding creates Git objects without moving refs. Conflicts and invalid
-// configuration go on the attempt even when there's nothing to check.
-func (l *lander) planLanding(chosen chosenWork, a *attempt) (*landingPlan, error) {
-	head, merges := chosen.head, chosen.prepared()
-	if len(merges) == 0 {
-		m := merging{lander: l, head: head}
-		for _, q := range chosen.requests() {
-			if err := m.add(q); err != nil {
-				return nil, err
-			}
-		}
-		for i := range m.conflicts {
-			m.conflicts[i].Run = string(a.run.ID)
-		}
-		a.conflicts = append(a.conflicts, m.conflicts...)
-		merges = m.merges
-	}
-	if len(merges) == 0 {
-		return nil, nil
-	}
-	a.work, a.tree = merges.requests(), merges.tree()
-	l.startRun(a.run, a.work, l.checkedBefore(a.work))
-	fmt.Fprintf(l.out, "landing %s\n", describe(a.work))
-	config, err := l.repo.config(a.tree)
-	if err != nil {
-		a.outcome = &failedLanding{why: err.Error()}
-		return nil, nil
-	}
-	stage, err := l.stageFor(config, head, a.work)
-	if err != nil {
-		a.outcome = &failedLanding{why: err.Error()}
-		return nil, nil
-	}
-	if stage.Environment != "" {
-		return nil, fmt.Errorf("%s checks what is running, so it can't check work before it lands", stage.Name)
-	}
-	p, err := l.planCommit(merges.tip(), config, stage, a.work...)
-	if err != nil {
-		return nil, err
-	}
-	previous := l.batch.search().failuresFor(a.work)
-	for i := range p.checks {
-		c := &p.checks[i]
-		c.telling = len(a.work) == 1 || pinpoints(*c, p.checks)
-		c.once = len(a.work) > 1 || l.canWait(a)                    // nothing is handed back for that yet
-		c.second = l.canWait(a) && slices.Contains(previous, c.key) // it failed among other work
-	}
-	return &landingPlan{head: head, result: a, merges: merges, verification: p}, nil
 }
 
 // prepareLanding records failures and changes of base on the attempt. Neither
@@ -965,18 +907,6 @@ func describe(work []Request) string {
 		branches = append(branches, q.Branch)
 	}
 	return fmt.Sprintf("%d together (%s)", len(work), strings.Join(branches, ", "))
-}
-
-// stageOf returns the stage that work has to pass before it lands.
-func (l *lander) stageOf(config *Config, head string, skipped []string) (Stage, error) {
-	if l.hotfix != "" {
-		rules, err := l.repo.hotfixRules(l.main, l.hotfix, head)
-		if err != nil {
-			return Stage{}, err
-		}
-		return rules.before(config, skipped)
-	}
-	return config.Stage(l.stage)
 }
 
 // passes says whether a check is known to pass on a commit of the branch.
