@@ -8,6 +8,8 @@ import (
 	"io"
 	"net"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -101,7 +103,11 @@ func (h *Host) once(ctx context.Context, r *runner) error {
 	var programs [][]string
 	var work string
 	if h.Watching == nil {
-		programs = append(programs, []string{"serve", "-hosted", "-addr", page})
+		serve := []string{"serve", "-hosted", "-addr", page}
+		if name, ok := strings.CutPrefix(filepath.Base(h.Connector), "trib-connect-"); ok && p.Connection != "" {
+			serve = append(serve, "-hosted-forge", name)
+		}
+		programs = append(programs, serve)
 	}
 	if !h.OnlyPages {
 		if work, err = freeAddress(); err != nil {

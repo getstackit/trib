@@ -15,7 +15,7 @@ import (
 )
 
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var addr, only, people string
+	var addr, only, people, forge string
 	var asJSON, compact, follow, hosted bool
 	var last int
 	var filter eventFilter
@@ -23,6 +23,7 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 	switch flags.Name() {
 	case "serve":
 		flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
+		flags.StringVar(&forge, "hosted-forge", "", "")
 		flags.StringVar(&people, "people", "", "")
 		flags.BoolVar(&hosted, "hosted", false, "") // for trib host, which has other projects two levels up
 	case "events":
@@ -89,6 +90,10 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		t.NewsFrom(os.Getenv(engine.PageVariable), os.Getenv(engine.NewsTokenVariable))
 		return t.StreamEvents(ctx, repo.ref, every, filter.printer(os.Stdout, repo.ref, last, asJSON, follow))
 	case "serve":
+		if forge != "" && (!hosted || !config.ValidName(forge)) {
+			return errors.New("-hosted-forge needs -hosted and the name of an adapter")
+		}
+		t.ConnectedForge = forge
 		defer offerProfiles(t, "serve", os.Stdout)()
 		return server.Serve(ctx, t, os.Stdout, repo.ref, addr, os.Getenv(engine.PasswordVariable), people, hosted)
 	case "times":

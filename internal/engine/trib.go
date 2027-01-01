@@ -31,6 +31,7 @@ func (f *failure) Unwrap() error { return ErrChecksFailed }
 
 // Trib ties a repository to a backend and somewhere to print.
 type Trib struct {
+	ConnectedForge string // verifies webhooks before the project names a forge
 	ForgeStatusURL string // optional public link for the forge's commit statuses
 	Reader
 	nextRunID func(branch string) RunID // simulations supply repeatable IDs

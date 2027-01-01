@@ -57,14 +57,17 @@ var ErrNotForge = errors.New("that isn't from the forge")
 // ForgeNews has the forge's adapter read what somebody sent to the page.
 func (t *Trib) ForgeNews(ctx context.Context, branch string, headers map[string]string, body []byte) ([]PageNews, error) {
 	config, err := t.repo.config(t.Here(branch))
-	if err != nil {
+	forge := t.ConnectedForge
+	if err == nil && config.Adapters.Forge != "" {
+		forge = config.Adapters.Forge
+	} else if err != nil && forge == "" {
 		return nil, err
 	}
-	if config.Adapters.Forge == "" {
+	if forge == "" {
 		return nil, errors.New("trib.yaml names no adapter for the forge")
 	}
 	var answer adapter.NewsAnswer
-	if err := t.repo.askAdapter(ctx, "trib-forge-"+config.Adapters.Forge, adapter.NewsRequest{Version: adapter.Version, Ask: "news", Headers: headers, Body: body}, &answer); err != nil {
+	if err := t.repo.askAdapter(ctx, "trib-forge-"+forge, adapter.NewsRequest{Version: adapter.Version, Ask: "news", Headers: headers, Body: body}, &answer); err != nil {
 		return nil, err
 	}
 	if answer.Refused {
