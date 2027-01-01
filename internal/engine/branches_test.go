@@ -192,3 +192,38 @@ func TestBranchAndTagShareName(t *testing.T) {
 		}
 	}
 }
+
+func TestExtentPrefersUsableBranchEvidence(t *testing.T) {
+	a := newFixture(t)
+	a.withParts("evidence: anyone\n" + parts)
+	config, err := a.repo.config("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := plannedCheck{name: "web", Check: config.Checks["web"]}
+	in, err := a.input(check, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := trailer("web", in.key(check), time.Second, "")
+	a.git("commit", "-q", "--allow-empty", "-m", "landed\n\n"+proof)
+	landed := a.git("rev-parse", "HEAD")
+	a, _ = shareFixture(t, a)
+	// All three tips leave web unchanged. Only one adds a usable pass.
+	a.work("own", "api/one", "one")
+	a.git("commit", "-q", "--amend", "-m", "branch\n\n"+proof)
+	own := a.git("rev-parse", "HEAD")
+	a.work("expired", "api/two", "two")
+	a.git("commit", "-q", "--amend", "-m", "muted\n\n"+afterMuted(proof, []string{"gone"}))
+	a.work("without", "api/three", "three")
+	a.git("push", "-q", "origin", "own", "expired", "without")
+
+	got := map[string]string{}
+	for _, branch := range a.queued().Branches {
+		got[branch.Name] = branch.Evidence["web"]
+	}
+	want := map[string]string{"own": own, "expired": landed, "without": landed}
+	if !maps.Equal(got, want) {
+		t.Fatalf("web evidence = %v, want %v", got, want)
+	}
+}

@@ -258,7 +258,7 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 	return p, t.passedThere(p)
 }
 
-func (t *Trib) planChecks(config *Config, stage Stage, commit string, found passes) ([]plannedCheck, error) {
+func (t *Trib) planChecks(config *Config, stage Stage, commit string, sources ...passes) ([]plannedCheck, error) {
 	inputs := t.inputBatch()
 	defer inputs.indexes.close()
 	var checks []plannedCheck
@@ -282,7 +282,7 @@ func (t *Trib) planChecks(config *Config, stage Stage, commit string, found pass
 				c.note = in.note
 			}
 		}
-		if sha, why := t.proofReason(c, found); sha != "" && !t.disproved(stage.Name, c.key) {
+		if sha, why := t.proofReason(c, sources...); sha != "" && !t.disproved(stage.Name, c.key) {
 			c.evidence = sha
 		} else {
 			c.miss = why

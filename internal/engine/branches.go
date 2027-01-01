@@ -332,10 +332,9 @@ func (t *Trib) extents(head string, config *Config, q *Queue) error {
 			e.Unproven = config.Stages[0].Checks
 			return e, nil
 		}
-		for key, all := range landed {
-			found[key] = append(found[key], all...)
-		}
-		checks, err := t.planChecks(config, config.Stages[0], tip, found)
+		// Prefer the branch's own passes. Look up only the keys it needs
+		// in the shared history, even when its own pass no longer counts.
+		checks, err := t.planChecks(config, config.Stages[0], tip, found, landed)
 		for _, c := range checks {
 			t.requestProof(&c, work)
 			if c.carried != "" {

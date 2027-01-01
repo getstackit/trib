@@ -52,16 +52,18 @@ func (t *Trib) proof(c plannedCheck, found passes) string {
 	return sha
 }
 
-func (t *Trib) proofReason(c plannedCheck, found passes) (string, string) {
+func (t *Trib) proofReason(c plannedCheck, sources ...passes) (string, string) {
 	var why string
 	places := platformsOf(t.backend, c.kind)
-	for _, p := range found[c.key] {
-		miss := c.passProblem(p.on, places, t.muted(c.name, p.muted))
-		if miss == "" {
-			return p.commit, ""
-		}
-		if why == "" || miss == otherPlatform {
-			why = miss
+	for _, found := range sources {
+		for _, p := range found[c.key] {
+			miss := c.passProblem(p.on, places, t.muted(c.name, p.muted))
+			if miss == "" {
+				return p.commit, ""
+			}
+			if why == "" || miss == otherPlatform {
+				why = miss
+			}
 		}
 	}
 	return "", why
