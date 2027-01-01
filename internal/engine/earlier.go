@@ -12,9 +12,6 @@ import (
 // That only goes for commits on top. If the branch no longer has the commits, somebody
 // changed them or gave them up, and that takes them back, as does trib drop.
 
-// goesOn is what a worker says that leaves work in line while its branch goes on.
-const goesOn = "branches-go-on"
-
 // earlierName names what was handed over before a branch went on.
 func earlierName(branch, commit string) string { return branch + "@" + short(commit) }
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -28,9 +27,6 @@ const ErrNotTaken RejectionError = "the work wasn't handed over"
 
 // longestWhy is how much of a reason everybody gets to see.
 const longestWhy = 300
-
-// pausing is what a watcher says that looks for pauses.
-const pausing = "pauses"
 
 // pauseTrailer has a QueuePause, on the commit that the pause branch points to.
 const pauseTrailer = "Trib-Pause"
@@ -290,7 +286,7 @@ func heedsPauses(w Worker, target string) error {
 	switch {
 	case w.OnlyChecks:
 		return fmt.Errorf("trib watch doesn't land anything on %s, so there is nothing to pause", target)
-	case !slices.Contains(w.Capabilities, pausing):
+	case !w.Supports(pausing):
 		return fmt.Errorf("the trib watch that lands work on %s doesn't know pauses, so it would go on; it needs a newer version", target)
 	}
 	return nil

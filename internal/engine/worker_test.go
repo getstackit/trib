@@ -3,12 +3,25 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/getstackit/trib/internal/protocol"
 )
+
+func TestWatcherCapabilities(t *testing.T) {
+	for _, predict := range []bool{false, true} {
+		if got := capabilities(false, predict); !slices.Equal(got, []string{"progressive-stacks", "branches-go-on"}) {
+			t.Errorf("checks only, predict=%t: %v", predict, got)
+		}
+		w := Worker{Capabilities: capabilities(true, predict)}
+		if !w.Supports("request-evidence") || w.Supports("predict-checks") != predict {
+			t.Errorf("landing, predict=%t: %v", predict, w.Capabilities)
+		}
+	}
+}
 
 func TestWorkerHeartbeat(t *testing.T) {
 	t.Setenv("TRIB_VERSION", "deployed")
