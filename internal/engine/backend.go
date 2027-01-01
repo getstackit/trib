@@ -485,6 +485,15 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if isStep || len(secrets) > 0 {
 		out = hide
 	}
+	jobs := 0
+	if l.numbers != nil && !isStep {
+		slots := cap(l.slots)
+		jobs = l.group.buildJobs(slots)
+		_, prefix := checkCPUs(slots, jobs)
+		if len(prefix) != 0 {
+			shell = append(prefix, shell...)
+		}
+	}
 	cmd := l.command(limited, dir, out, shell[0], shell[1:]...)
 	stop := cmd.Cancel
 	cmd.Cancel = func() error {
@@ -505,7 +514,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 	if l.numbers != nil {
 		cmd.Env = append(cmd.Env, SlotVariable+"="+job.slot, "TMPDIR="+temp)
 		if !isStep {
-			cmd.Env = buildEnv(cmd.Env, l.group.buildJobs(cap(l.slots)))
+			cmd.Env = buildEnv(cmd.Env, jobs)
 		}
 	}
 	if job.scratch != "" {

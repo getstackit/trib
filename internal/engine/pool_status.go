@@ -67,7 +67,8 @@ type WorkerStatus struct {
 
 // PoolDone is a job that a worker finished.
 type PoolDone struct {
-	Unanswered bool `json:"unanswered,omitempty"`
+	Memory     Memory `json:"memory,omitempty"`
+	Unanswered bool   `json:"unanswered,omitempty"`
 	PoolJob
 	State   CheckState `json:"state"` // passed or failed
 	Seconds float64    `json:"seconds"`
@@ -159,7 +160,21 @@ func (s *PoolStatus) String() string {
 		if len(w.Elsewhere) > 0 {
 			fmt.Fprintf(&b, "; for other projects %s", counts(w.Elsewhere))
 		}
+		if w.VisibleCPUs > 0 {
+			fmt.Fprintf(&b, ", %s", plural(w.VisibleCPUs, "visible CPU"))
+		}
 		b.WriteString(w.WorkerMemory.description())
+		var peaks []string
+		seen := map[CheckName]bool{}
+		for _, done := range w.Done {
+			if done.Memory > 0 && !seen[done.Check] {
+				peaks = append(peaks, fmt.Sprintf("%s %s", done.Check, done.Memory))
+				seen[done.Check] = true
+			}
+		}
+		if len(peaks) > 0 {
+			fmt.Fprintf(&b, "\n  recent peak app memory: %s", strings.Join(peaks, ", "))
+		}
 		b.WriteString("\n")
 	}
 	if s.Wanted != nil && *s.Wanted != len(s.Workers) {

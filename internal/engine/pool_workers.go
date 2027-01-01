@@ -25,9 +25,9 @@ type poolWorker struct {
 // mostDone is how many finished jobs of each worker the status names.
 const mostDone = 8
 
-func (w *poolWorker) finished(t *task, passed bool) {
-	d := PoolDone{PoolJob: t.status(t.given), State: CheckStateFailed, Seconds: time.Since(t.given).Seconds()}
-	if passed {
+func (w *poolWorker) finished(t *task, result Result) {
+	d := PoolDone{PoolJob: t.status(t.given), State: CheckStateFailed, Seconds: time.Since(t.given).Seconds(), Memory: result.Memory}
+	if result.Passed() {
 		d.State = CheckStatePassed
 	}
 	w.done = slices.Insert(w.done, 0, d)
@@ -48,6 +48,8 @@ type Offer struct {
 	Secrets []string `json:"secrets,omitempty"`
 	// Legacy workers never offer credentials for ordinary checks.
 	CheckSecrets []string `json:"check_secrets,omitempty"`
+	// VisibleCPUs counts the logical CPUs available to a check.
+	VisibleCPUs int `json:"visible_cpus,omitempty"`
 	// WorkerMemory is informational and never affects job assignment.
 	WorkerMemory WorkerMemory `json:"worker_memory,omitzero"`
 	// Elsewhere is how many jobs it runs for other projects now, by what they count as in Take.

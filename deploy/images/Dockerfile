@@ -25,7 +25,7 @@ ENTRYPOINT ["tini", "--", "trib-start"]
 # and they stay for the next ones. A project that needs more builds its own image from this one.
 FROM base AS worker
 RUN apt-get update && apt-get install -y --no-install-recommends \
-	build-essential curl git-lfs gnupg jq libssl-dev pkg-config python3 unzip xz-utils zip \
+	build-essential curl git-lfs gnupg jq libssl-dev pkg-config python3 unzip util-linux xz-utils zip \
 	&& rm -rf /var/lib/apt/lists/*
 COPY --from=jdxcode/mise:2026.12.16 /usr/local/bin/mise /usr/local/bin/mise
 # A worker runs what the project says anyway, so there is nothing to gain from asking first.
