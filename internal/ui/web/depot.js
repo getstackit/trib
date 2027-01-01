@@ -4,7 +4,8 @@ import { measure, small, strip } from "./parts/chart.js";
 
 const ms = n => length((n ?? 0) / 1000);
 const size = n => n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GiB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MiB` : n >= 1024 ? `${Math.round(n / 1024)} KiB` : `${n} B`;
-const pack = b => ({ go: "Go", node: "Node.js" })[b.pack] ?? b.pack ?? "Custom build";
+const pack = b => b.pack === "go" ? "Go" : b.pack === "node" ? "Node.js" : b.pack ?? "Custom build";
+const cache = b => b.pack && !b.build_ms;
 const hit = b => b.result === "hit";
 const percent = n => `${Math.round(100 * n)}%`;
 const reasons = { cold: "no matching output", busy: "wait expired", invalid: "invalid output", unavailable: "Depot unavailable", existing: "output already present", output: "unsuitable output", upload: "upload failed", build: "" };
@@ -19,6 +20,10 @@ export function summarize(builds) {
 }
 
 export function detail(b) {
+  if (cache(b)) {
+    if (hit(b)) return `${pack(b)} cache restored in ${ms(b.lookup_ms)}`;
+    return [`${pack(b)} cache`, b.reason === "cold" ? "cold" : reasons[b.reason]].filter(Boolean).join(" · ");
+  }
   if (hit(b)) return `${b.waited ? "Waited and restored" : "Restored"} in ${ms(b.lookup_ms)}`;
   return [b.reason === "build" ? "Local build failed" : "Built locally", reasons[b.reason]].filter(Boolean).join(" · ");
 }
@@ -29,7 +34,7 @@ export function overview(checks) {
   const link = el("button", "fold", "Depot");
   link.type = "button";
   link.dataset.show = link.dataset.key = "depot";
-  return el("p", "detail", link, ` · ${s.hits} of ${plural(all.length, "build")} restored · ${s.rate} hit rate`);
+  return el("p", "detail", link, ` · ${plural(s.hits, "hit")} in ${plural(all.length, "lookup")} · ${s.rate} hit rate`);
 }
 
 function trend(checks) {
@@ -44,7 +49,7 @@ function trend(checks) {
 function buildRow(c, b) {
   const timings = hit(b) ? "" : [`lookup ${ms(b.lookup_ms)}`, b.build_ms && `build ${ms(b.build_ms)}`, b.upload_ms && `upload ${ms(b.upload_ms)}`].filter(Boolean).join(" · ");
   return line("li", { sign: dot("closed"), title: c.check, time: day(c.time), loud: true,
-    by: [pack(b), c.stage, detail(b), timings, b.bytes && size(b.bytes)].filter(Boolean).join(" · ") });
+    by: [cache(b) ? null : pack(b), c.stage, detail(b), timings, b.bytes && size(b.bytes)].filter(Boolean).join(" · ") });
 }
 
 export function view(checks) {
@@ -64,11 +69,11 @@ export function view(checks) {
     sample ? el("ul", "measures", measure("Used", size(sample.used ?? 0), `of ${size(sample.limit)}`,
       strip(`${percent((sample.used ?? 0) / sample.limit)} used`, [{kind: "kept", size: (sample.used ?? 0) / sample.limit}, {kind: "ran", size: 1 - (sample.used ?? 0) / sample.limit}]))) : null,
     sample ? el("p", "detail", `Sampled at ${day(storage.time)} · ${plural(sample.evicted ?? 0, "eviction")} since Depot started`) : null,
-    el("h3", "part", "Builds by pack"),
+    el("h3", "part", "Hit rate by pack"),
     el("ul", "measures", ...packs.map(name => {
       const group = builds.filter(b => pack(b) === name), totals = summarize(group);
       return measure(name, totals.rate, `${totals.hits} of ${group.length}`);
     })),
-    el("h3", "part", "Recent builds"),
+    el("h3", "part", "Recent lookups"),
     el("ul", "jobs", ...checks.flatMap(c => c.builds.map(b => buildRow(c, b))))];
 }

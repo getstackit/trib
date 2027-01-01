@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/getstackit/trib/internal/protocol"
 )
 
 func TestDepotGrantsOnlyForKeptChecks(t *testing.T) {
@@ -48,5 +51,24 @@ func TestDepotReportsReachStatus(t *testing.T) {
 	recent := depotChecks([]Event{e, {Kind: CheckSkipped}})
 	if !ok || len(recent) != 1 || recent[0].Builds[0].Build != 42 {
 		t.Fatal(recent)
+	}
+}
+
+func TestDepotWithoutLanding(t *testing.T) {
+	a, b := twoMachines(t)
+	report := asJSON(t, Worker{Updated: time.Now(), OnlyChecks: true})
+	if err := b.repo.publish(t.Context(), protocol.Workers+"main", report, true); err != nil {
+		t.Fatal(err)
+	}
+	events := []Event{{Kind: CheckPassed, Check: "test", Depot: []DepotActivity{{Pack: "node", Result: "hit"}}}}
+	if err := newEventLog(b.repo, "main").add(t.Context(), events, nil); err != nil {
+		t.Fatal(err)
+	}
+	s, err := a.Status(t.Context(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Queue.Worker.OnlyChecks || len(s.Depot) != 1 || s.Depot[0].Check != "test" || s.Dials != nil {
+		t.Fatalf("worker=%+v depot=%v dials=%v", s.Queue.Worker, s.Depot, s.Dials)
 	}
 }

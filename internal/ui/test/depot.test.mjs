@@ -10,3 +10,8 @@ test("only restored builds contribute estimated work, including those shared aft
   assert.match(detail({result: "fallback", reason: "unavailable"}), /unavailable/);
   assert.match(detail({result: "hit", waited: true, lookup_ms: 120}), /Waited and restored in 120ms/);
 });
+
+test("restoring a tool cache does not imply the command was skipped", () => {
+  assert.equal(detail({pack: "node", result: "hit", lookup_ms: 12}), "Node.js cache restored in 12ms");
+  assert.equal(detail({pack: "go", result: "miss", reason: "cold"}), "Go cache · cold");
+});
