@@ -19,7 +19,7 @@ type limits struct {
 	least time.Duration
 }
 
-var watchLimits = limits{times: 3, again: 2, least: 5 * time.Minute}
+var watchLimits = limits{times: 3, again: 2, least: 15 * time.Minute}
 
 // of returns how long a check can run, or zero for as long as it likes. Later stages give
 // way to others and don't hold up anything, so those only have a limit that trib.yaml sets.
