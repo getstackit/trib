@@ -3,6 +3,7 @@ package engine
 import (
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -11,32 +12,32 @@ import (
 // other pathspec and diagnose missing inputs and empty selections.
 // On fallback the second result lists the patterns Git may still need to
 // diagnose individually, starting at the first unconfirmed match.
-func (index *fileIndex) simpleMatches(patterns []string) (string, []string) {
+func (index *fileIndex) simpleMatches(patterns []string) ([]bool, []string) {
 	if index.matches == nil || len(patterns) == 0 || len(patterns) > 32 || !defaultPathspecs() {
-		return "", patterns
+		return nil, patterns
 	}
 	specs := make([]simplePath, 0, len(patterns))
 	onlyExclusions := true
 	for _, pattern := range patterns {
 		spec, ok := simplePattern(pattern)
 		if !ok {
-			return "", patterns
+			return nil, patterns
 		}
 		onlyExclusions = onlyExclusions && spec.exclude
 		specs = append(specs, spec)
 	}
 
 	seen := make([]bool, len(specs))
-	var matched strings.Builder
-	for _, row := range index.all {
+	matched := make([]bool, len(index.all))
+	for pos, row := range index.all {
 		if strings.HasPrefix(row, "160000 ") {
-			return "", patterns // leave submodule pathspecs to Git
+			return nil, patterns // leave submodule pathspecs to Git
 		}
 		_, file, _ := strings.Cut(row, "\t")
 		// ls-tree would include these directories whole, whereas
 		// ls-files treats the metadata as individual files.
 		if strings.Contains(file, ".gitignore/") || strings.Contains(file, ".gitattributes/") {
-			return "", patterns
+			return nil, patterns
 		}
 		keep := onlyExclusions
 		for i, spec := range specs {
@@ -49,17 +50,17 @@ func (index *fileIndex) simpleMatches(patterns []string) (string, []string) {
 			}
 			seen[i], keep = true, true
 		}
-		if keep {
-			matched.WriteString(file)
-			matched.WriteByte(0)
-		}
+		matched[pos] = keep
 	}
 	for i, spec := range specs {
 		if !spec.exclude && !seen[i] {
-			return "", patterns[i:]
+			return nil, patterns[i:]
 		}
 	}
-	return matched.String(), nil
+	if !slices.Contains(matched, true) {
+		return nil, nil
+	}
+	return matched, nil
 }
 
 type simplePath struct {
