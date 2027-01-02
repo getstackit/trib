@@ -1,1 +1,1 @@
-[{"n":65239,"time":"2027-01-02T19:10:59.966Z","kind":"work-started","branch":"verify/publication-fuzz","commit":"016724d220ae31779fb059723792d5ee44f0fb47","title":"Fuzz real Git publication schedules against TLA+ and minimize failing replays","by":"jonnii","actor":"jonnii","agent":{"name":"codex","session":"01a2d60f-b398-7403-877b-117000459327"}}]
+[{"n":65240,"time":"2027-01-02T19:11:12.571Z","kind":"noted","changes":{"live/fast":[{"at":["updated"],"to":"2027-01-02T19:11:12.566048683Z"}]}}]
