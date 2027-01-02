@@ -160,6 +160,8 @@ func (r Result) Passed() bool { return r.outcome == jobPassed }
 
 // Result is the answer to a job, and where the time went.
 type Result struct {
+	timings []phaseTiming // worker diagnostics only
+
 	// The pool fills these in locally to match watcher logs to the worker's attempt.
 	joined bool // this group waited for an existing execution
 	worker string
@@ -532,7 +534,7 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		cmd.Env = onlyEnv(cmd.Env, job.Env)
 	}
 	if job.depotAddress != "" {
-		defer l.depotReport(cmd, temp, res)()
+		defer l.checkReport(cmd, temp, depot.Report, func(r io.Reader) { res.Depot = depot.Read(r) })()
 		cmd.Env = append(cmd.Env, "TRIB_DEPOT="+job.depotAddress)
 	}
 	if !job.Began.IsZero() {
@@ -542,6 +544,11 @@ func (l *Local) check(ctx context.Context, job Job, dir, temp string, out io.Wri
 		cmd.Env = append(cmd.Env, SlotVariable+"="+job.slot, "TMPDIR="+temp)
 		if !isStep {
 			cmd.Env = buildEnv(cmd.Env, jobs)
+			if check, ok := job.check(); ok && len(check.Secrets) == 0 {
+				defer l.checkReport(cmd, temp, timingsVariable, func(r io.Reader) {
+					res.timings = append(res.timings, readTimings(r)...)
+				})()
+			}
 		}
 	}
 	if job.scratch != "" {

@@ -31,15 +31,15 @@ fi
 
 [tasks.vet]
 description = "Run go vet on every package"
-run = "script/with-engine both go vet ./..."
+run = "script/with-engine time vet script/with-engine both go vet ./..."
 
 [tasks.proof]
 description = "Check engine lock contracts and scheduler bounds"
-run = "script/proof"
+run = "script/with-engine time proof script/proof"
 
 [tasks.lint]
 description = "Lint the full tree, including in checkouts without Git history"
-run = "script/lint --all"
+run = "script/with-engine time lint script/lint --all"
 
 [tasks."lint:changed"]
 description = "Lint changes since the branch split from origin/main"

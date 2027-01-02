@@ -177,8 +177,8 @@ type workshop struct {
 	bench    *bench // nil if nobody else uses this machine
 
 	mu      sync.Mutex
-	running map[*SentJob]int // peak concurrent jobs during each assignment, including itself
-	trouble time.Time        // when this machine last couldn't run something
+	running map[*SentJob]jobOverlap
+	trouble time.Time // when this machine last couldn't run something
 }
 
 func _() {
@@ -505,27 +505,51 @@ func (n *slotNumbers) back(i int) {
 	n.used[i] = false
 }
 
+type jobOverlap struct {
+	peak   int
+	since  time.Time // start of the current interval with at least one other assignment
+	shared time.Duration
+}
+
 // measure counts overlapping assignments, including ones that are cancelled.
 // cpu.stat is cumulative across the whole cgroup. A delta describes the
 // worker during the job, and cannot be attributed to the check alone.
 func (w *workshop) measure(sent *SentJob, logger *slog.Logger) func() {
-	start := time.Now()
 	before := throttleTime(w.group.read("cpu.stat"))
 	w.mu.Lock()
+	start := time.Now()
 	if w.running == nil {
-		w.running = make(map[*SentJob]int)
+		w.running = make(map[*SentJob]jobOverlap)
 	}
-	w.running[sent] = 1
-	for job, peak := range w.running {
-		w.running[job] = max(peak, len(w.running))
+	w.running[sent] = jobOverlap{peak: 1}
+	if len(w.running) > 1 {
+		for job, overlap := range w.running {
+			overlap.peak = max(overlap.peak, len(w.running))
+			if overlap.since.IsZero() {
+				overlap.since = start
+			}
+			w.running[job] = overlap
+		}
 	}
 	w.mu.Unlock()
 	return func() {
 		w.mu.Lock()
-		peak := w.running[sent]
+		end := time.Now()
+		overlap := w.running[sent]
 		delete(w.running, sent)
+		if !overlap.since.IsZero() {
+			overlap.shared += end.Sub(overlap.since)
+		}
+		if len(w.running) == 1 {
+			for job, last := range w.running {
+				last.shared += end.Sub(last.since)
+				last.since = time.Time{}
+				w.running[job] = last
+			}
+		}
 		w.mu.Unlock()
-		took := time.Since(start)
+		took := end.Sub(start)
+		peak := overlap.peak
 		throttle := ""
 		if after := throttleTime(w.group.read("cpu.stat")); before >= 0 && after >= before {
 			logger = logger.With("cgroup_throttled_ms", (after - before).Milliseconds())
@@ -535,7 +559,7 @@ func (w *workshop) measure(sent *SentJob, logger *slog.Logger) func() {
 		if memory != (WorkerMemory{}) {
 			logger = logger.With("worker_memory_at_end", memory)
 		}
-		logger.Info("Worker resources during job", "event", "worker.job.resources", "elapsed_ms", took.Milliseconds(), "peak_jobs", peak,
+		logger.Info("Worker resources during job", "event", "worker.job.resources", "elapsed_ms", took.Milliseconds(), "peak_jobs", peak, "overlap_ms", overlap.shared.Milliseconds(),
 			linef("  worker %s %s on %s: elapsed %s, peak jobs %d%s", w.offer.Name, sent.Job.Check, short(sent.Job.Commit), round(took), peak, throttle+memory.description()))
 	}
 }
