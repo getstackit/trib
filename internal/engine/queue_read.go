@@ -104,6 +104,14 @@ func (r Repo) queueDetails(branch, head string) (*Queue, error) {
 		if req.Pull, err = r.queuePull(rep.Pulls, req.Branch, req.SHA); err != nil {
 			return nil, err
 		}
+		if req.State == QueueStateHeld && req.Reason == ReasonNeedsApproval && req.Risk != nil && req.Risk.PageReview {
+			if cfg, err := r.config(head); err == nil && len(cfg.Approval) == 0 {
+				if target, ok := req.reviewTarget(branch, head, *req.Risk, rep.Pulls); ok &&
+					(req.Pull == nil && req.AboutPull == 0 || req.Pull != nil && req.Pull.State == "review" && req.AboutPull == target.Pull) {
+					req.Review = &target
+				}
+			}
+		}
 		if req.Stack, err = r.stackOf(u, head, *req, rep.Pulls); err != nil {
 			return nil, err
 		}

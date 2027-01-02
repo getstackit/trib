@@ -389,12 +389,12 @@ func visitorOf(r *http.Request) visitor {
 
 // forTribWatch says whether only trib watch, which has the password, may do something. Asking
 // for what people decided makes the page think that somebody will do it. All that people can
-// change here is what runs in an environment, and which tests are muted.
+// change here is what runs in an environment, which tests are muted and which changes they approve.
 func forTribWatch(method, path string) bool {
 	if method == http.MethodGet || method == http.MethodHead {
-		return path == engine.AskedPath || path == engine.AskedMutesPath || path == engine.WatchPath
+		return path == engine.AskedPath || path == engine.AskedMutesPath || path == engine.AskedReviewsPath || path == engine.WatchPath
 	}
-	return path != "/promote" && path != mutePath
+	return path != "/promote" && path != mutePath && path != approvePath
 }
 
 // forPrograms says whether the password opens something. People sign in instead, or a password

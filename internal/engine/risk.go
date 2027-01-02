@@ -37,6 +37,8 @@ type Risk struct {
 	Hook string `json:"hook,omitempty"` // the one that said so
 	// Approval is why the work is held, until the hook leaves this out.
 	Approval string `json:"approval,omitempty"`
+	// PageReview allows a writer to satisfy this hold on the page for this exact submission.
+	PageReview bool `json:"page_review,omitempty"`
 	// Checks are what the work has to pass besides the usual checks.
 	Checks []string `json:"checks,omitempty"`
 }
@@ -153,7 +155,7 @@ func riskWork(u *unlanded, q Request, v reviewed, files []string) adapter.RiskWo
 
 // riskSaid is what trib keeps of the answer of a hook that was told that of reviews.
 func riskSaid(w adapter.Risk, hook, told string) Risk {
-	return Risk{ForHead: w.ForHead, Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: hook, Approval: oneLine(w.Approval, 300)}
+	return Risk{ForHead: w.ForHead, Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: hook, Approval: oneLine(w.Approval, 300), PageReview: w.PageReview}
 }
 
 func (r Risk) applies(hook, head string) bool {
@@ -231,7 +233,11 @@ func (l *lander) gate(u *unlanded, settings *Config, head string, q Request) (*V
 	if why == "" {
 		return nil, nil
 	}
-	if p := l.report.Pulls; reason == ReasonNeedsApproval && p != nil && !p.has(q.work()) {
+	if reason == ReasonNeedsApproval && k.PageReview {
+		if l.pageReviewer(head, q) != "" {
+			return nil, nil
+		}
+	} else if p := l.report.Pulls; reason == ReasonNeedsApproval && p != nil && !p.has(q.work()) {
 		reason = ReasonNeedsPull
 	}
 	return &Verdict{Why: why, Reason: reason}, nil

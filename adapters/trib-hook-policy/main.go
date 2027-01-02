@@ -157,10 +157,12 @@ func (p policy) judge(head string, w adapter.RiskWork) adapter.Risk {
 		}
 		switch r.Review {
 		case "independent":
+			a.PageReview = false
 			a.Approval = file + " needs approval from someone other than the pull request author"
 		case "required":
 			if w.TipReview != "own" && a.Approval == "" {
-				a.Approval = file + " needs approval on a pull request for this change"
+				a.PageReview = true
+				a.Approval = file + " needs approval"
 			}
 		}
 	}
