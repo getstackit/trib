@@ -226,7 +226,8 @@ func TestAStepGoesWhereItsSecretsAre(t *testing.T) {
 	a, b, _, first := rolling(t, "release", `
   release: {run: "echo ran >>LOG", secrets: [KEY, ELSEWHERE]}
 `)
-	_, address := pooled(t, b)
+	p, address := pooled(t, b)
+	p.quiet = 5 * time.Second // trigger the missing-worker notice within eventually's wait
 	worker(t, a, address, "other=2", 2)
 	b.watch()
 	a.passed(first)
