@@ -325,7 +325,7 @@ func (l *lander) approval(u *unlanded, config *Config, head string, q Request) (
 	if v, err := l.pullApproval(u, config, head, q); v != nil || err != nil {
 		return v, err
 	}
-	return l.gate(u, config, q)
+	return l.gate(u, config, head, q)
 }
 
 func (l *lander) pullApproval(u *unlanded, config *Config, head string, q Request) (*Verdict, error) {

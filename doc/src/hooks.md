@@ -119,8 +119,40 @@ until its `limit` is over.
 
 ## Saying how risky work is
 
-trib doesn't judge how risky a change is or who has to approve it. The hook `risk` can. trib asks it about each commit that is
-handed over, and again when its reviews change:
+### Requiring review for certain files
+
+The Railway Host and the release archive include `trib-hook-policy`. To require an explicit approval for changes to the
+root `trib.yaml`, configure a [forge](landing.md#asking-for-a-persons-approval) and add this to `.trib/risk.yaml` on main.
+
+<!-- not tested: .trib/risk.yaml is checked by TestTribsPolicy -->
+```yaml
+rules:
+  - files: [trib.yaml]
+    review: required
+```
+
+The hook reads the policy from the target commit. A change to the rules applies to subsequent work. Include `.trib/risk.yaml`
+in `files` if changing the rules should also require review.
+
+Run `trib hook risk -use policy my-branch` to preview the result. Once the watcher has the hook, enable it in `trib.yaml`.
+
+```yaml
+hooks:
+  risk: {use: policy, required: true}
+```
+
+With `required: true`, ordinary work waits if the hook is missing or the policy cannot be read or parsed.
+[Hotfixes](stages.md#what-a-hotfix-needs) have their own rules.
+
+- `files` matches paths from the repository root. Use `*.go` for Go files at the root, `deploy/**` for a directory tree
+  or `"**"` for everything. Quote patterns that start with `*`.
+- `review: required` accepts an explicit approval by the pull request author. Use `review: independent` to require someone
+  else. An approval of a parent alone never covers a new commit above it.
+- Add `checks: [scan]` for extra checks or `alone: true` to test the change by itself. All matching rules apply.
+
+### Writing a risk hook
+
+trib asks the hook about each commit that is handed over and again when its reviews change.
 
 ```yaml
 hooks:
@@ -136,12 +168,13 @@ It gets up to 100 pieces of work, in a clone that has the commits:
 {"version": 1, "event": "risk", "repo": "shop", "branch": "main", "head": "4f1c…",
  "work": [{"commit": "9ab2…", "branch": "faster-checkout", "title": "Retry failed payments",
            "author": "Kim", "person": "Kim", "agents": ["codex"], "queued": "agent",
-           "files": ["payments/retry.go"], "review": "reviewed",
+           "files": ["payments/retry.go"], "review": "reviewed", "tip_review": "reviewed",
            "pulls": [{"number": 32, "url": "https://…", "by": "kim", "approved": ["ann"]}]}]}
 ```
 
 - `queued` says whether an `agent` or a `person` handed it over, by [what the work says about itself](agents.md#who-made-each-change).
   It is missing if trib took it from an approved pull request.
+- `tip_review` covers just the pull requests at this commit. `review` covers the stack.
 - `review` is `reviewed` if somebody else approved it, `own` if only its author did, and `none` otherwise. It and `pulls` are
   missing without a [forge](landing.md#asking-for-a-persons-approval) or while that doesn't answer. Don't take that for `none`.
 
@@ -154,6 +187,7 @@ It answers with any of these, for each commit:
 
 | Field | What trib does |
 |---|---|
+| `for_head` | set to the request's `head` to ask again when the target branch moves |
 | `level`, `reason` | shows them, and nothing else |
 | `approval` | holds the work with that text as the reason, and asks again every 5 minutes and when reviews change, until it is left out |
 | `checks` | runs these too before the work lands. They have to be in `trib.yaml`, but in no stage |

@@ -450,8 +450,11 @@ type RiskWork struct {
 	// Review is "reviewed" if somebody else approved it, "own" if only whoever opened its pull
 	// request did, and "none" if nobody has. It is left out if trib doesn't know, which is so
 	// for projects without an adapter for their forge. If it changes, trib asks again.
-	Review string     `json:"review,omitempty"`
-	Pulls  []RiskPull `json:"pulls,omitempty"` // its open pull requests, several for a stack
+	Review string `json:"review,omitempty"`
+	// TipReview counts only reviews of a PR at this commit. An approved parent
+	// in a stack doesn't cover changes above it.
+	TipReview string     `json:"tip_review,omitempty"`
+	Pulls     []RiskPull `json:"pulls,omitempty"` // its open pull requests, several for a stack
 }
 
 // RiskPull is a pull request, and who approved the commits that wait to land.
@@ -471,10 +474,12 @@ type RiskAnswer struct {
 // Risk is what a team makes of a piece of work. Level can be any short text: trib only
 // shows it. The others make a difference. With Alone, the work is tested by itself.
 type Risk struct {
-	Commit string `json:"commit"`
-	Level  string `json:"level"`
-	Reason string `json:"reason,omitempty"`
-	Alone  bool   `json:"alone,omitempty"`
+	// ForHead limits the answer to this target commit when policy lives in Git.
+	ForHead string `json:"for_head,omitempty"`
+	Commit  string `json:"commit"`
+	Level   string `json:"level"`
+	Reason  string `json:"reason,omitempty"`
+	Alone   bool   `json:"alone,omitempty"`
 	// Approval holds the work and says why, such as "needs somebody from the data team". trib
 	// asks again once the reviews change, and every few minutes. The work goes on when the
 	// answer leaves this out.

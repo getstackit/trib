@@ -28,9 +28,10 @@ const (
 
 // Risk is what a project's own hook makes of some work.
 type Risk struct {
-	Level  string `json:"level"`
-	Reason string `json:"reason,omitempty"`
-	Alone  bool   `json:"alone,omitempty"` // it is tested by itself
+	ForHead string `json:"for_head,omitempty"`
+	Level   string `json:"level"`
+	Reason  string `json:"reason,omitempty"`
+	Alone   bool   `json:"alone,omitempty"` // it is tested by itself
 	// Told is what the hook heard about reviews, so that it is asked again once that changes.
 	Told string `json:"told,omitempty"`
 	Hook string `json:"hook,omitempty"` // the one that said so
@@ -44,10 +45,11 @@ type Risk struct {
 type reviewed struct {
 	pulls  []LandedPull
 	review string // empty if trib doesn't know
+	tip    string // only reviews of the submitted tip
 }
 
 func (v reviewed) String() string {
-	parts := []string{v.review}
+	parts := []string{v.review, v.tip}
 	for _, p := range v.pulls {
 		parts = append(parts, fmt.Sprintf("#%d %s", p.Number, strings.Join(p.Approved, ",")))
 	}
@@ -70,7 +72,30 @@ func (l *lander) reviewed(u *unlanded, q Request) (reviewed, error) {
 func (r Repo) reviewed(p *Pulls, u *unlanded, sha string) (reviewed, error) {
 	reach := u.reach(sha)
 	pulls, err := r.landedPulls(p, func(sha string) bool { return reach[sha] })
-	return reviewed{pulls, reviewOf(pulls)}, err
+	if err != nil {
+		return reviewed{}, err
+	}
+	atTip := map[int]bool{}
+	for branch, pr := range p.Open {
+		if p.Seen[branch].Commit == sha {
+			atTip[pr.Number] = true
+		}
+	}
+	tip := notReviewed
+	for _, pull := range pulls {
+		if !atTip[pull.Number] || len(pull.Approved) == 0 {
+			continue
+		}
+		// With no author, we can confirm approval but not independence.
+		if pull.By == "" || !slices.ContainsFunc(pull.Approved, func(by string) bool {
+			return by != "" && !strings.EqualFold(by, pull.By)
+		}) {
+			tip = reviewedByAuthor
+			break
+		}
+		tip = reviewedByOthers
+	}
+	return reviewed{pulls: pulls, review: reviewOf(pulls), tip: tip}, nil
 }
 
 func (r Repo) riskRequest(branch, head string) adapter.RiskRequest {
@@ -79,7 +104,7 @@ func (r Repo) riskRequest(branch, head string) adapter.RiskRequest {
 
 // riskWork is what the hook hears about some work.
 func riskWork(u *unlanded, q Request, v reviewed, files []string) adapter.RiskWork {
-	w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files...), Review: v.review}
+	w := adapter.RiskWork{Commit: q.SHA, Branch: q.Branch, Title: q.Title, Author: q.Author, Files: append([]string{}, files...), Review: v.review, TipReview: v.tip}
 	by := madeBy(u.own(q.SHA, ""), q.handedBy).or(q.Author)
 	w.Person, w.Queued = by.Person, q.queuedBy()
 	for _, a := range by.Agents {
@@ -95,7 +120,11 @@ func riskWork(u *unlanded, q Request, v reviewed, files []string) adapter.RiskWo
 
 // riskSaid is what trib keeps of the answer of a hook that was told that of reviews.
 func riskSaid(w adapter.Risk, hook, told string) Risk {
-	return Risk{Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: hook, Approval: oneLine(w.Approval, 300)}
+	return Risk{ForHead: w.ForHead, Level: oneLine(w.Level, 40), Reason: oneLine(w.Reason, 300), Alone: w.Alone || len(w.Checks) > 0, Checks: w.Checks, Told: told, Hook: hook, Approval: oneLine(w.Approval, 300)}
+}
+
+func (r Risk) applies(hook, head string) bool {
+	return r.Hook == hook && (r.ForHead == "" || r.ForHead == head)
 }
 
 // holds says why work with that answer can't land on a branch, or nothing if it can.
@@ -140,13 +169,13 @@ type riskAnswer struct {
 // gate holds work back as long as the project's hook asks for an approval, or has yet to answer
 // if it has to. trib doesn't judge who approved: the hook hears that, and says when it is enough.
 // Hotfixes have rules of their own, and what trib puts back or reverts by itself needs none.
-func (l *lander) gate(u *unlanded, settings *Config, q Request) (*Verdict, error) {
+func (l *lander) gate(u *unlanded, settings *Config, head string, q Request) (*Verdict, error) {
 	hook := settings.Hooks[config.RiskHook]
 	if hook.Use == "" || !l.usesRisk(q) {
 		return nil, nil
 	}
 	k, ok := l.report.Risks[q.SHA]
-	ok = ok && k.Hook == hook.Use
+	ok = ok && k.applies(hook.Use, head)
 	if hook.Required {
 		v, err := l.reviewed(u, q)
 		if err != nil {
@@ -207,7 +236,7 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 	program := "trib-hook-" + name
 	known := map[string]Risk{}
 	for _, q := range requests {
-		if v, ok := l.report.Risks[q.SHA]; ok && v.Hook == name {
+		if v, ok := l.report.Risks[q.SHA]; ok && v.applies(name, head) {
 			known[q.SHA] = v
 		}
 	}
@@ -226,8 +255,11 @@ func (l *lander) askRisk(ctx context.Context, u *unlanded, head string, requests
 			answered := map[string]bool{}
 			for _, w := range a.Work {
 				if told, ok := r.about[w.Commit]; ok && contains(requests, w.Commit) {
-					known[w.Commit] = riskSaid(w, name, told)
 					answered[w.Commit] = true
+					if w.ForHead != "" && w.ForHead != head {
+						continue // the target moved while the hook was running
+					}
+					known[w.Commit] = riskSaid(w, name, told)
 					delete(r.mute, w.Commit)
 				}
 			}

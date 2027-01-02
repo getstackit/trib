@@ -1,0 +1,72 @@
+package main
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/getstackit/trib/adapter"
+)
+
+func TestTribsPolicy(t *testing.T) {
+	data, err := os.ReadFile("../../" + policyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := parse(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		file, tip string
+		held      bool
+	}{
+		{"trib.yaml", "", true},
+		{"trib.yaml", "none", true},
+		{"trib.yaml", "own", false},
+		{"trib.yaml", "reviewed", false},
+		{"dir/trib.yaml", "none", false},
+		{"trib.yaml.example", "none", false},
+		{"README.md", "none", false},
+	} {
+		// The stack as a whole can have an approval even if the tip has none.
+		w := adapter.RiskWork{Commit: "tip", Files: []string{tc.file}, Review: "reviewed", TipReview: tc.tip}
+		a := p.judge("base", w)
+		if a.Commit != w.Commit || a.ForHead != "base" || (a.Approval != "") != tc.held || a.Alone || len(a.Checks) != 0 {
+			t.Errorf("%+v got %+v", w, a)
+		}
+	}
+}
+
+func TestRulesCombine(t *testing.T) {
+	p, err := parse("rules:\n  - {files: ['services/*/auth/**'], review: independent, checks: [scan]}\n  - {files: ['*.go', '*.js'], review: required, checks: [scan, vet]}\n  - {files: ['**'], alone: true}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := adapter.RiskWork{Files: []string{"services/a/auth/sub/a.go", "main.js"}}
+	for _, tip := range []string{"none", "own", "reviewed"} {
+		w.TipReview = tip
+		a := p.judge("base", w)
+		if !a.Alone || !slices.Equal(a.Checks, []string{"scan", "vet"}) || strings.Contains(a.Approval, "other than") != (tip != "reviewed") {
+			t.Errorf("tip %q got %+v", tip, a)
+		}
+	}
+	a := p.judge("base", adapter.RiskWork{Files: []string{"services/a/other/auth/a.go"}})
+	if !a.Alone || a.Approval != "" || len(a.Checks) != 0 {
+		t.Errorf("unexpected recursive match %+v", a)
+	}
+}
+
+func TestInvalidRules(t *testing.T) {
+	for _, rule := range []string{
+		"{}", "{review: required}", "{files: [x]}", "{files: [x], reveiw: required, alone: true}",
+		"{files: [x], review: yes}", "{files: [x], checks: ['']}", "{files: ['['], alone: true}",
+		"{files: ['../x'], alone: true}", "{files: ['/x'], alone: true}", "{files: ['a/**/b'], alone: true}",
+		"{files: [x], alone: true}\n---\n{}",
+	} {
+		if _, err := parse("rules:\n  - " + rule); err == nil {
+			t.Errorf("accepted %q", rule)
+		}
+	}
+}

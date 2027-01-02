@@ -36,6 +36,10 @@ builds:
     main: ./adapters/trib-graph-go
     binary: trib-graph-go
   - <<: *common
+    id: trib-hook-policy
+    main: ./adapters/trib-hook-policy
+    binary: trib-hook-policy
+  - <<: *common
     id: trib-merge-mergiraf
     main: ./adapters/trib-merge-mergiraf
     binary: trib-merge-mergiraf
