@@ -11,7 +11,8 @@ Checks run code from the repository. Only put projects whose contributors trust 
 Choose **Deploy** and keep the generated variables. The template pins both services to the same
 TRIB release. **Host** has a public HTTPS address, a volume at `/data` and a generated password.
 **Worker** connects over Railway's private network and picks up each repository you add.
-Leave Host at one replica. Check the resource limits on each service, especially on older deployments.
+Leave Host at one replica. To cap resource use after deployment, open each service in your Railway project
+and choose [Settings → Deploy → Replica Limits](https://docs.railway.com/pricing/cost-control#replica-limits).
 Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker. Each Worker replica runs one check
 at a time. On older deployments set the Worker start command to `tini -s -- trib-start work -most 1`.
 Raise `-most` only when the replica can fit concurrent builds with room for Git and TRIB.

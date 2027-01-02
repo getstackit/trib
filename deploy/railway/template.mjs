@@ -39,9 +39,13 @@ export function changes({ data, errors }) {
     set("image", actual.source?.image, expected.source.image);
     set("start command", actual.deploy?.startCommand, deploy.startCommand);
     set("health check", actual.deploy?.healthcheckPath ?? "off", deploy.healthcheckPath ?? "off");
-    const limits = actual.deploy?.limitOverride?.containers;
-    set("CPU limit (vCPU)", limits?.cpu, deploy.limitOverride.containers.cpu);
-    set("memory limit (bytes)", limits?.memoryBytes, deploy.limitOverride.containers.memoryBytes);
+    // Replica limits belong to deployed services. The marketplace editor
+    // omits the override entirely. Still check any override it does publish.
+    if (actual.deploy?.limitOverride != null) {
+      const limits = actual.deploy.limitOverride.containers;
+      set("CPU limit (vCPU)", limits?.cpu, deploy.limitOverride.containers.cpu);
+      set("memory limit (bytes)", limits?.memoryBytes, deploy.limitOverride.containers.memoryBytes);
+    }
 
     // Never echo values returned by the API, even for a public template.
     for (const [key, variable] of Object.entries(variables)) {
