@@ -176,7 +176,8 @@ Old files can mislead a check, so
 
 - a check that fails runs again from nothing, and that answer counts
 - `trib watch` checks the newest verified commit from nothing once an hour. If that fails, `trib status` says so, and the
-  check always runs from nothing until it passes. Change how often with `-clean-every`
+  check always runs from nothing until it passes. Without a clear answer, trib runs that check again later. Change how
+  often with `-clean-every`
 
 Add `-clean` to `trib commit`, `trib run` or `trib watch` to start from nothing yourself. The files are in `trib` in your
 user cache directory, usually `~/.cache`. You can delete them while no check is running.
