@@ -17,7 +17,13 @@ These docs follow `main`, so a release can lack something described here. To get
 go install github.com/getstackit/trib@main
 ```
 
-If you use Claude Code or Codex, run [`trib agent install`](agents.md#from-an-agent) for your account.
+For Claude Code or Codex, run `trib agent install` for your account.
+If you [stack branches with Stackit](stackit.md), install [both skills](agents.md#from-an-agent) instead.
+
+```sh
+trib agent install
+stackit agent install
+```
 
 ## Configure your project
 

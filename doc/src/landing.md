@@ -148,6 +148,8 @@ What is landing at that second may still land.
 
 ## Landing a stack
 
+For Stackit worktrees, branch creation and pull requests, see [Using TRIB with Stackit](stackit.md).
+
 ### Landing each branch separately
 
 Run `trib land` from the bottom up, or `trib land -with-below` on top. A child never lands without its parent, but can

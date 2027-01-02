@@ -39,6 +39,8 @@ If you use Claude Code or Codex, install the [TRIB skill](doc/src/agents.md) for
 trib agent install
 ```
 
+For [stacked development with Stackit](doc/src/stackit.md), run `stackit agent install` too.
+
 Run `trib init` in your repository to draft a `trib.yaml` from existing CI checks. To share the skill with your team,
 select it during setup and commit the files it adds.
 
