@@ -59,7 +59,8 @@ Web, API and mobile each [name the files they need](checks.md#checking-only-what
 
 With `trib commit` the agent saves its check results in Git. After `trib land` it can start the next task. If a branch comes back, `trib explain` shows the failure and how to reproduce it.
 
-Any agent that can use a shell can do this. `trib init` adds a [skill](agents.md) that Claude Code, Codex, Gemini CLI and GitHub Copilot can read.
+Run `trib agent install` for Claude Code or Codex on your machine. Use `trib init` to share the [skill](agents.md)
+with your team, including people using Gemini CLI or GitHub Copilot.
 
 [Coding agents →](agents.md)
 

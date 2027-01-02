@@ -28,7 +28,10 @@ the project file. Once staged, it takes precedence over the private file.
 
 ## 1. Try your existing checks
 
-[Install the CLI](setup.md#install-the-cli) on your machine and on the one that will run the watcher. Then look at a draft on a new branch:
+[Install the CLI](setup.md#install-the-cli) on your machine and on the one that will run the watcher.
+If you use Claude Code or Codex, run [`trib agent install`](agents.md#from-an-agent) on your development machine.
+
+Preview the project settings on a new branch.
 
 ```sh
 git switch -c adopt-trib
@@ -50,7 +53,8 @@ stages:
 If that task only lists others, as in `depends = ["lint", "test"]`, `trib init -split-mise check` makes a check of each. Keep them
 [together](setup.md#projects-using-mise) if one needs files that the other makes.
 
-Run your command without `-dry-run`, and try the checks:
+Run your command without `-dry-run` and try the checks. To share the [skill](agents.md) with your team,
+stage the skill files alongside `trib.yaml` before committing.
 
 ```sh
 trib init -mise check
@@ -60,7 +64,7 @@ git commit -m "Configure TRIB"
 ```
 
 A check that only works in your own folder may need a file that isn't staged, or tools such as `node_modules`. Have the check install them.
-To share the [skill for agents](agents.md) that this adds, commit that too. Then get it all onto `main` the way you usually do.
+Get the changes onto `main` the way you usually do.
 
 ## 2. Check main alongside CI
 

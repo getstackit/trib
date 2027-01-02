@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/getstackit/trib/internal/cli"
+	"github.com/getstackit/trib/skills"
 )
 
 // TestMain is trib itself when the test runs its own program under that name.
@@ -33,7 +34,8 @@ func TestQuickstartWorks(t *testing.T) {
 	}
 	root := t.TempDir()
 	bin, home, work := filepath.Join(root, "bin"), filepath.Join(root, "home"), filepath.Join(root, "work")
-	for _, dir := range []string{bin, home, work} {
+	agents := []string{filepath.Join(home, ".claude"), filepath.Join(home, ".codex")}
+	for _, dir := range append([]string{bin, home, work}, agents...) {
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -93,6 +95,15 @@ func TestQuickstartWorks(t *testing.T) {
 			if strings.Contains(commands, command) && !strings.Contains(out, says) {
 				t.Errorf("%s should say %q:\n%s", command, says, out)
 			}
+		}
+	}
+	for _, dir := range agents {
+		path := filepath.Join(dir, "skills", "trib", "SKILL.md")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Error(err)
+		} else if string(data) != skills.Trib {
+			t.Errorf("quickstart installed a different skill at %s", path)
 		}
 	}
 	if failed != 1 {

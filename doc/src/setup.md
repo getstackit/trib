@@ -17,6 +17,8 @@ These docs follow `main`, so a release can lack something described here. To get
 go install github.com/getstackit/trib@main
 ```
 
+If you use Claude Code or Codex, run [`trib agent install`](agents.md#from-an-agent) for your account.
+
 ## Configure your project
 
 Run `trib init` in a terminal. Choose [Try it myself](adopt.md#try-checks-on-your-own) for private checks or

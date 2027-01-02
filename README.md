@@ -33,7 +33,16 @@ To run TRIB locally, use Linux or macOS with Git 2.38 or newer.
 brew install getstackit/tap/trib
 ```
 
-In your repository, `trib init` drafts a `trib.yaml` from the checks your CI already runs:
+If you use Claude Code or Codex, install the [TRIB skill](doc/src/agents.md) for your account.
+
+```sh
+trib agent install
+```
+
+Run `trib init` in your repository to draft a `trib.yaml` from existing CI checks. To share the skill with your team,
+select it during setup and commit the files it adds.
+
+A Go project might start with these checks.
 
 ```yaml
 checks:

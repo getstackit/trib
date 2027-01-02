@@ -15,6 +15,12 @@ brew install getstackit/tap/trib
 
 [Go can install it too](setup.md#install-the-cli).
 
+If you use Claude Code or Codex, you can install the [TRIB skill](agents.md) for your account.
+
+```sh
+trib agent install
+```
+
 ## Define one check
 
 This one looks for a line with exactly `hello`:
