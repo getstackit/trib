@@ -2,6 +2,7 @@ package depot
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -67,7 +68,7 @@ func (d directory) Put(_ context.Context, key string, f *os.File) error {
 	return os.Link(tmp.Name(), filepath.Join(dir, key))
 }
 
-type remote struct{ base, grant string }
+type remote struct{ base, grant, builder string }
 
 var errBuilding = errors.New("another worker may be building")
 
@@ -79,6 +80,9 @@ func (r remote) request(ctx context.Context, method, key string, body io.Reader)
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+r.grant)
+	if r.builder != "" && method != http.MethodPut {
+		req.Header.Set(builderHeader, r.builder)
+	}
 	res, err := transport.Do(req)
 	if err != nil {
 		return nil, err
@@ -112,6 +116,25 @@ func (r remote) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	}
 }
 
+// Keep the hint alive through compilation and upload. A failed renewal
+// only permits duplicate work. It must never fail or delay the build.
+func (r remote) keepAlive(ctx context.Context, key string) {
+	tick := time.NewTicker(buildLease / 3)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			body, err := r.request(ctx, http.MethodHead, key, nil)
+			if err != nil {
+				return
+			}
+			body.Close()
+		}
+	}
+}
+
 func (r remote) Put(ctx context.Context, key string, f *os.File) error {
 	body, err := r.request(ctx, http.MethodPut, key, io.LimitReader(f, maxObject))
 	if err != nil {
@@ -129,7 +152,7 @@ func Open(address, grant string) Store {
 		return directory(filepath.Join(u.Path, grant))
 	}
 	if (u.Scheme == "https" || u.Scheme == "http") && grant != "" {
-		return remote{address, grant}
+		return remote{base: address, grant: grant}
 	}
 	return nil
 }
@@ -146,6 +169,7 @@ func BuildFor(ctx context.Context, store Store, packName, toolchain, out string,
 	}
 	a := Activity{Pack: packName, Result: "fallback", Reason: "existing"}
 	defer func() { a.report() }()
+	parent := ctx
 	ctx = context.WithValue(ctx, activityKey{}, &a)
 	if _, err := os.Lstat(out); !os.IsNotExist(err) {
 		return build()
@@ -155,6 +179,10 @@ func BuildFor(ctx context.Context, store Store, packName, toolchain, out string,
 		fmt.Fprintf(h, "%d:%s", len(part), part)
 	}
 	key := hex.EncodeToString(h.Sum(nil))
+	if r, ok := store.(remote); ok {
+		r.builder = rand.Text()
+		store = r
+	}
 	start := time.Now()
 	body, err := store.Get(ctx, key)
 	switch {
@@ -170,6 +198,12 @@ func BuildFor(ctx context.Context, store Store, packName, toolchain, out string,
 		a.Reason = "invalid"
 	case errors.Is(err, os.ErrNotExist):
 		a.Result, a.Reason = "miss", "cold"
+		if r, ok := store.(remote); ok {
+			// Renewal requests must not update the foreground activity.
+			renew, cancel := context.WithTimeout(parent, buildWindow)
+			defer cancel()
+			go r.keepAlive(renew, key)
+		}
 	case errors.Is(err, errBuilding):
 		a.Result, a.Reason = "miss", "busy"
 	default:

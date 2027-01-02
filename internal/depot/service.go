@@ -59,7 +59,7 @@ type service struct {
 	mu          sync.Mutex // serialize publication and eviction, never transfers
 	used        int64
 	evicted     int64
-	building    map[string]time.Time
+	building    map[string]buildHint
 }
 
 func _() {
@@ -144,7 +144,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET":
 		f, err := os.Open(path)
 		if err != nil {
-			if os.IsNotExist(err) && s.buildingElsewhere(path, start) {
+			if os.IsNotExist(err) && s.buildingElsewhere(path, r.Header.Get(builderHeader), start) {
 				w.Header().Set("Retry-After", "1")
 			}
 			status = http.StatusNotFound
@@ -159,6 +159,12 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			status = http.StatusInternalServerError
 		}
+	case "HEAD":
+		status = http.StatusNotFound
+		if s.renew(path, r.Header.Get(builderHeader), start) {
+			status = http.StatusNoContent
+		}
+		w.WriteHeader(status)
 	case "PUT":
 		n, status = s.put(path, r.Body)
 		w.WriteHeader(status)
@@ -169,33 +175,59 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	slog.Info("Depot transfer", "method", r.Method, "status", status, "bytes", n, "elapsed_ms", time.Since(start).Milliseconds())
 }
 
-// A miss is only a hint that a worker is about to build. Never require
-// a claim to publish. A failed or abandoned build delays peers at most
-// one window, and unrelated keys never have to wait for it.
-func (s *service) buildingElsewhere(path string, now time.Time) bool {
+const (
+	builderHeader = "Trib-Depot-Builder"
+	buildLease    = 30 * time.Second
+	buildWindow   = 90 * time.Second
+)
+
+type buildHint struct {
+	owner           string
+	until, deadline time.Time
+}
+
+// A miss is only a hint. Never require a claim to publish. Older clients
+// and abandoned builds leave a short hint that no peer can extend.
+func (s *service) buildingElsewhere(path, owner string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if now.Before(s.building[path]) {
+	if now.Before(s.building[path].until) {
 		return true
 	}
 	if s.building == nil {
-		s.building = make(map[string]time.Time)
+		s.building = make(map[string]buildHint)
 	}
 	const limit = 1024
 	if len(s.building) >= limit {
-		for k, until := range s.building {
-			if !now.Before(until) {
+		for k, hint := range s.building {
+			if !now.Before(hint.until) {
 				delete(s.building, k)
 			}
 		}
 	}
 	if len(s.building) < limit {
-		s.building[path] = now.Add(buildWindow)
+		if len(owner) > 64 {
+			owner = ""
+		}
+		s.building[path] = buildHint{owner, now.Add(buildLease), now.Add(buildWindow)}
 	}
 	return false
 }
 
-const buildWindow = 30 * time.Second
+func (s *service) renew(path, owner string, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	hint := s.building[path]
+	if owner == "" || owner != hint.owner || !now.Before(hint.until) {
+		return false
+	}
+	hint.until = now.Add(buildLease)
+	if hint.deadline.Before(hint.until) {
+		hint.until = hint.deadline
+	}
+	s.building[path] = hint
+	return true
+}
 
 func (s *service) put(path string, body io.Reader) (int64, int) {
 	f, err := os.CreateTemp(s.dir, ".upload-")

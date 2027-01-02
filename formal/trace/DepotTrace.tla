@@ -11,6 +11,8 @@ Advance ==
     /\ UNCHANGED index /\ cursor' = cursor + 1
     /\ LET r == rows[cursor] IN
        /\ CASE r.Action = "Lookup" -> Lookup(r.Worker)
+            \* Renewal preserves the busy hint until Expire. Go tests bound elapsed time.
+            [] r.Action = "Renew" -> hint /\ UNCHANGED vars
             [] r.Action = "Stage" -> Stage(r.Worker)
             [] r.Action = "Publish" -> Publish(r.Worker)
             [] r.Action = "Abandon" -> Abandon(r.Worker)
