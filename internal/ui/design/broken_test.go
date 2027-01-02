@@ -28,6 +28,8 @@ func TestPageThatCannotLoadSaysWhy(t *testing.T) {
 				document.documentElement.dataset.faults = 1;
 			}, 200);
 			throw new Error("no");`,
+		"/slow.js": `document.body.innerHTML = "<ul id=faults><li>late</li></ul>"; Object.assign(document.documentElement.dataset, { slower: 10.1, faults: 1 });`,
+		"/late.js": `document.body.innerHTML = "<ul id=faults><li>late</li></ul>"; Object.assign(document.documentElement.dataset, { slower: 10, faults: 1 });`,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if name := r.URL.Query().Get("script"); name != "" {
@@ -58,5 +60,12 @@ func TestPageThatCannotLoadSaysWhy(t *testing.T) {
 		if err != nil || len(faults) != 1 || faults[0] != want {
 			t.Errorf("got %q, %v, want %q", faults, err, want)
 		}
+	}
+	// What fails on a machine that is far too slow is no answer. On a slow one it still is.
+	if _, err := browser.faults(srv.URL+"/?script=slow.js", 400, 400); err == nil || !strings.Contains(err.Error(), "says nothing about the page: late") {
+		t.Errorf("a far too slow machine: got %v", err)
+	}
+	if faults, err := browser.faults(srv.URL+"/?script=late.js", 400, 400); err != nil || len(faults) != 1 {
+		t.Errorf("a slow machine: got %q, %v", faults, err)
 	}
 }

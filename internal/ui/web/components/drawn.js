@@ -1,3 +1,5 @@
+import { slower } from "./speed.js";
+
 // The sample replies are local, but reading a body still takes time. A status
 // reply can start more reads, for instance for events or for each project.
 let reading = 0;
@@ -22,12 +24,18 @@ export async function drawn() {
   }
 }
 
-// A press may take another turn, for example when going back in the history.
+// A press may take another turn, for example when going back in the history. A slow machine
+// gets longer, and browser_test.go hears how slow it is, as that can be why nothing happened.
 export async function until(happened) {
-  const end = performance.now() + 2000;
-  do {
+  const start = performance.now();
+  for (let patience = 2000; ;) {
     await frame();
     if (!reading && happened()) return true;
-  } while (performance.now() < end);
-  return false;
+    const waited = performance.now() - start;
+    if (waited < patience) continue;
+    const times = slower();
+    document.documentElement.dataset.slower = times;
+    patience = 2000 * Math.min(times, 10);
+    if (waited >= patience) return false;
+  }
 }

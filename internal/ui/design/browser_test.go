@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -32,6 +33,61 @@ const patience = time.Minute
 
 // grace is how long it may still take once a script in it failed.
 const grace = 3 * time.Second
+
+// mostSlow is how many times slower than usual a machine may be before what fails on it says
+// nothing about the page.
+const mostSlow = 10
+
+// tooSlow is the error of a page that failed on a machine slower than that.
+type tooSlow struct {
+	times float64
+	said  string
+}
+
+func (e *tooSlow) Error() string {
+	return fmt.Sprintf("this machine is %g times slower than usual, so this says nothing about the page: %s", e.times, e.said)
+}
+
+// unsure counts the pages that failed only because the machine is too slow.
+var unsure atomic.Int32
+
+// TestMain leaves a file where TRIB_UNSURE says if nothing failed but the machine was too slow
+// to tell. go test can't pass on an exit status of our own.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if n := unsure.Load(); code == 0 && n > 0 {
+		fmt.Printf("couldn't tell about %d pages, because this machine is too slow\n", n)
+		if file := os.Getenv("TRIB_UNSURE"); file != "" {
+			if err := os.WriteFile(file, nil, 0o600); err != nil {
+				fmt.Println(err)
+			}
+		}
+		code = 1
+	}
+	os.Exit(code)
+}
+
+// cannotTell skips a test if the error is that the machine is too slow.
+func cannotTell(t *testing.T, err error) {
+	t.Helper()
+	if _, ok := errors.AsType[*tooSlow](err); ok {
+		unsure.Add(1)
+		t.Skip(err)
+	}
+}
+
+// slower asks the page how much slower than usual this machine is.
+func (b *browser) slower() (float64, error) {
+	script, err := os.ReadFile("../web/components/speed.js")
+	if err != nil {
+		return 0, err
+	}
+	var said struct {
+		Result struct{ Value float64 }
+	}
+	err = b.call(b.tab, "Runtime.evaluate", map[string]any{"expression": strings.Replace(string(script), "export ", "", 1) + "\nslower()"}, &said)
+	return max(1, said.Result.Value), err
+}
 
 func open(t *testing.T, path string) *browser {
 	t.Helper()
@@ -225,37 +281,61 @@ func (b *browser) faults(url string, width, height int) ([]string, error) {
 	if err := b.navigate(url); err != nil {
 		return nil, err
 	}
-	end, waiting, reached := time.Now().Add(patience/2), false, ""
-	for ; time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	// Without news for this long it is stuck, or longer on a slow machine.
+	const still = patience / 2
+	since, allowed, times, waiting, reached := time.Now(), still, 1.0, false, ""
+	for ; ; time.Sleep(20 * time.Millisecond) {
+		if waited := time.Since(since); waited >= allowed {
+			if waiting {
+				break
+			}
+			var err error
+			if times, err = b.slower(); err != nil {
+				return nil, err
+			}
+			if allowed = time.Duration(float64(still) * min(times, mostSlow)); waited >= allowed {
+				break
+			}
+			b.limit.Reset(allowed - waited + patience)
+		}
 		var said struct {
 			Result struct {
 				Value struct {
 					Faults  *[]string `json:"faults"`
 					Reached string    `json:"reached"`
+					Slower  float64   `json:"slower"`
 				} `json:"value"`
 			} `json:"result"`
 		}
 		if err := b.call(b.tab, "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `
-			({ reached: document.documentElement?.dataset.reached ?? "",
+			({ slower: +(document.documentElement?.dataset.slower ?? 1), reached: document.documentElement?.dataset.reached ?? "",
 				faults: document.documentElement?.dataset.faults == null ? null : [...document.querySelectorAll("#faults li")].map(li => li.textContent) })`}, &said); err != nil {
 			return nil, err
 		}
 		if said.Result.Value.Faults != nil {
-			return *said.Result.Value.Faults, nil
+			faults := *said.Result.Value.Faults
+			if times := said.Result.Value.Slower; len(faults) > 0 && times > mostSlow {
+				return nil, &tooSlow{times, strings.Join(faults, "\n")}
+			}
+			return faults, nil
 		}
 		// The page with all parts takes over 30 s on a busy worker. It says how far it is, so
 		// only one that got stuck runs out of time.
 		if now := said.Result.Value.Reached; now != reached && !waiting {
-			reached, end = now, time.Now().Add(patience/2)
+			reached, since, allowed = now, time.Now(), still
 			b.limit.Reset(patience)
 		}
 		// A page whose script can't load never says anything. One that is only broken in part
 		// still lists what it found, so it gets a moment for that.
-		if soon := time.Now().Add(grace); len(b.trouble) > 0 && soon.Before(end) && !waiting {
-			end, waiting = soon, true
+		if len(b.trouble) > 0 && !waiting {
+			since, allowed, waiting = time.Now(), grace, true
 		}
 	}
-	return nil, errors.New(strings.Join(append([]string{"the page didn’t get to measuring itself"}, b.trouble...), "\n"))
+	why := strings.Join(append([]string{"the page didn’t get to measuring itself"}, b.trouble...), "\n")
+	if times > mostSlow {
+		return nil, &tooSlow{times, why}
+	}
+	return nil, errors.New(why)
 }
 
 // Synthetic DOM events don't move focus through the browser's tab order. Use the

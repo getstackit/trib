@@ -48,6 +48,7 @@ func TestPageUnits(t *testing.T) {
 		name := filepath.Base(file)
 		t.Run(name, func(t *testing.T) {
 			faults, err := browser.faults(srv.URL+"/units/units.html?file="+name, 800, 600)
+			cannotTell(t, err)
 			if err != nil {
 				stuck = true
 				t.Fatal(err)

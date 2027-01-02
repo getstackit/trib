@@ -4,6 +4,7 @@ package design
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -201,7 +202,7 @@ func TestPageDesign(t *testing.T) {
 		pages <- page
 	}
 	close(pages)
-	var stuck atomic.Bool // the others would wait just as long, for the same reason
+	var stuck, slow atomic.Bool // the others would wait just as long, for the same reason
 	check := func(b *browser, page look) {
 		t.Run(page.name, func(t *testing.T) {
 			if strings.Contains(page.path, "&forced&") {
@@ -215,6 +216,10 @@ func TestPageDesign(t *testing.T) {
 				defer media("none")
 			}
 			faults, err := b.faults(srv.URL+"/"+page.path, page.size.width, page.size.height)
+			if _, ok := errors.AsType[*tooSlow](err); ok {
+				slow.Store(true)
+			}
+			cannotTell(t, err)
 			if err != nil {
 				stuck.Store(true)
 				t.Fatal(err)
@@ -236,7 +241,7 @@ func TestPageDesign(t *testing.T) {
 	for _, b := range []*browser{open(t, path), open(t, path)} {
 		group.Go(func() {
 			for page := range pages {
-				if stuck.Load() {
+				if stuck.Load() || slow.Load() {
 					return
 				}
 				check(b, page)

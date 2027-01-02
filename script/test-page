@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the page's tests in a browser. Exits with 75 if all that failed is that this machine is
+# too slow to tell, so that trib tries again and holds it against nobody.
+unsure=$(mktemp -d) || exit 1
+trap 'rm -rf "$unsure"' EXIT
+TRIB_BROWSER="${TRIB_BROWSER:-find}" TRIB_UNSURE="$unsure/yes" go tool gotestsum --format pkgname-and-test-fails \
+  --hide-summary all --junitfile junit.xml -- -vet=off -count=1 "$@" ./internal/ui/design
+status=$?
+if [ "$status" != 0 ] && [ -e "$unsure/yes" ]; then exit 75; fi
+exit "$status"

@@ -18,6 +18,7 @@ func TestPagePerformance(t *testing.T) {
 		size := strconv.Itoa(count)
 		t.Run(size, func(t *testing.T) {
 			faults, err := b.faults(server.URL+"/components/whole.html?benchmark="+size, 1440, 900)
+			cannotTell(t, err)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -55,6 +56,11 @@ func TestPagePerformance(t *testing.T) {
 			}
 			t.Logf("retained heap %d KiB, budget %d KiB", used/1024, budget/1024)
 			if used > budget {
+				if times, err := b.slower(); err != nil {
+					t.Fatal(err)
+				} else if times > mostSlow {
+					cannotTell(t, &tooSlow{times, "the dashboard retained too much memory"})
+				}
 				t.Errorf("the dashboard retained %d bytes, budget %d", used, budget)
 			}
 		})

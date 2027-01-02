@@ -1,6 +1,7 @@
 // Open whole.html?benchmark=1000 to see the same measurements as the page
 // check. Count element creation even when put discards an unchanged tree.
 import { drawn } from "./drawn.js";
+import { slower } from "./speed.js";
 import { $, search } from "./taps/tools.js";
 
 function sample(act) {
@@ -20,20 +21,6 @@ function sample(act) {
   }
 }
 
-// The same work each time, of the kind that a redraw is: making elements, and their layout.
-// It takes about 7 ms on a machine that has nothing else to do.
-const usual = 7;
-function reference() {
-  const list = document.createElement("ul"), start = performance.now();
-  for (let i = 0; i < 1500; i++) list.append(Object.assign(document.createElement("li"), { textContent: "Row " + i }));
-  document.body.append(list);
-  void document.body.offsetHeight;
-  const ms = performance.now() - start;
-  list.remove();
-  void document.body.offsetHeight;
-  return ms;
-}
-
 function check(name, samples, { ms, html, vector }, faults) {
   const fastest = Math.min(...samples.map(s => s.ms));
   const peak = key => Math.max(...samples.map(s => s[key]));
@@ -45,14 +32,14 @@ function check(name, samples, { ms, html, vector }, faults) {
 }
 
 export async function measure(count, tick) {
-  const faults = [], results = {}, clock = [], references = [];
+  const faults = [], results = {}, clock = [], speeds = [];
   if ($("dots").querySelectorAll(".pip").length !== count) faults.push("Expected " + count + " dots");
   const moving = $("log").querySelector("[data-duration]"), before = moving?.textContent;
   const now = Date.now, start = now();
   try {
     for (let i = 1; i <= 15; i++) {
       Date.now = () => start + i * 1000;
-      references.push(reference());
+      speeds.push(slower(1));
       clock.push(sample(tick));
     }
   } finally {
@@ -61,9 +48,9 @@ export async function measure(count, tick) {
   if (!moving?.isConnected || moving.textContent === before) faults.push("The stage clock must advance in place");
   // Other checks on the same worker make single samples slow, so the fastest one counts. If even
   // the fixed work is slow, the machine is, and the time allowed grows with it.
-  const slower = Math.max(1, Math.min(...references) / usual);
-  results.slower = +slower.toFixed(1);
-  const budget = ms => +(ms * slower).toFixed(1);
+  results.slower = Math.min(...speeds);
+  document.documentElement.dataset.slower = results.slower;
+  const budget = ms => +(ms * results.slower).toFixed(1);
   // The element limits apply to every sample, independent of queue length.
   results.clock = check("Clock", clock, { ms: budget(20), html: 30, vector: 0 }, faults);
 
