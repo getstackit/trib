@@ -568,7 +568,7 @@ func TestApproveOnPage(t *testing.T) {
 				return target.Commit == sha && (target.Pull != 0) == pr
 			})
 			approve := func(r ReviewTarget, at time.Time) {
-				l.page.approved = []PageReview{{ReviewTarget: r, By: "ann", Time: at}}
+				l.page.reviewsForWork = []PageReview{{ReviewTarget: r, By: "ann", Time: at}}
 				turn()
 			}
 			stale := target
@@ -592,4 +592,80 @@ func TestApproveOnPage(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRequestChangesOnPage(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: {use: policy, required: true}}\n")
+	buildAdapter(t, "trib-hook-policy", "trib-hook-policy")
+	a.write(".trib/risk.yaml", "rules: [{files: [sensitive], review: required}]\n")
+	a.recordStaged("require review")
+	a.git("push", "-q", "origin", "main")
+	a.onTop("work", "origin/main", "sensitive")
+	a.handOver()
+	a.onTop("child", "work", "another")
+	a.handOver()
+	l, turn := b.watcher()
+	l.page = newPageLink(nil)
+	review := func() (target ReviewTarget) {
+		t.Helper()
+		eventually(t, "waiting for the writer", func() bool {
+			turn()
+			for _, q := range a.queued().Requests {
+				if q.Branch == "work" && q.Review != nil {
+					target = *q.Review
+					return true
+				}
+			}
+			return false
+		})
+		return
+	}
+	target := review()
+	reject := PageReview{ReviewTarget: target, By: "ann", Time: time.Now(), Feedback: "Use a longer timeout"}
+	stale := reject
+	stale.Head = "previous"
+	expired := reject
+	expired.Time = time.Now().Add(-2 * AskFresh)
+	l.page.reviewsForWork = []PageReview{stale, expired}
+	turn()
+	if got := review(); got != target {
+		t.Fatalf("target changed: %+v", got)
+	}
+	l.page.reviewsForWork = []PageReview{reject}
+	if ok, err := l.recheck(t.Context(), target.Head, []Request{l.about[target.Request]}); err != nil || ok {
+		t.Fatalf("rejection before final push: %v, %v", ok, err)
+	}
+	returned := func() {
+		t.Helper()
+		eventually(t, "feedback returned and child blocked", func() bool {
+			turn()
+			q := a.queued()
+			if len(q.Requests) != 2 || len(q.Landed) > 0 {
+				t.Fatalf("queue after decision: %+v", q)
+			}
+			work, child := q.Requests[0], q.Requests[1]
+			return work.State == QueueStateReturned && work.Reason == ReasonChangesRequested &&
+				strings.Contains(work.Why, "ann requested changes") && strings.Contains(work.Why, reject.Feedback) &&
+				strings.Contains(work.Next, "commit the changes") && work.Review == nil && child.State == QueueStateHeld &&
+				child.Reason == ReasonBranchCameBack
+		})
+	}
+	returned()
+	// A fresh watcher has no page history. A new handover of that SHA is still rejected.
+	l, turn = b.watcher()
+	l.page = newPageLink(nil)
+	a.handOverBranch("work")
+	returned()
+	a.write("sensitive", "fixed\n")
+	a.recordStaged("respond to ann")
+	a.handOver()
+	next := review()
+	if next.Commit == target.Commit {
+		t.Fatal("old commit offered again")
+	}
+	l.page.reviewsForWork = []PageReview{reject, {ReviewTarget: target, By: "ann", Time: time.Now()}}
+	turn()
+	a.wantLanded("")
+	l.page.reviewsForWork = []PageReview{{ReviewTarget: next, By: "ann", Time: time.Now()}}
+	eventually(t, "the newly reviewed fix lands", func() bool { turn(); return strings.HasPrefix(a.landed(), "work") })
 }

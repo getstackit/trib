@@ -115,14 +115,14 @@ func (b bell) ring() {
 // pageLink is trib watch's side of that. A nil one does nothing.
 type pageLink struct {
 	*pageAsks
-	news     bell // there is something for the page
-	asked    bell // there is something for whoever promotes
-	reviews  bell
-	approved []PageReview // guarded by mu
-	mutes    bell         // there may be something for whoever mutes tests
-	pushed   bell         // there is something for whoever lands work
-	seen     bell         // the same for whoever writes down what others do
-	tapes    *tapes
+	news           bell // there is something for the page
+	asked          bell // there is something for whoever promotes
+	reviews        bell
+	reviewsForWork []PageReview // guarded by mu
+	mutes          bell         // there may be something for whoever mutes tests
+	pushed         bell         // there is something for whoever lands work
+	seen           bell         // the same for whoever writes down what others do
+	tapes          *tapes
 
 	mu    sync.Mutex
 	alive time.Time // when the page last said something

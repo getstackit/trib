@@ -80,6 +80,8 @@ func (r *Request) returnedStep(target, ref string) string {
 	switch {
 	case r.consolidated():
 		return fmt.Sprintf("Use trib land --stack%s to retry or trib land --stack --abort%s to withdraw before changing the stack.", ref, ref)
+	case r.Reason == ReasonChangesRequested && !r.reviewRefused:
+		return fmt.Sprintf("Address the feedback on %s, commit the changes and run trib land%s for another review.", r.work(), ref)
 	case r.Pull != nil && r.Pull.State == "refused":
 		return fmt.Sprintf("Address the requested changes on %s and request another review of %s.", r.Branch, r.Pull)
 	case r.Pull.over() && r.Pull.State == "closed":

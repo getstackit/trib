@@ -84,7 +84,11 @@ func (p *pageAsks) get(ctx context.Context, path string, into any) (code int, er
 	if res.StatusCode != http.StatusOK {
 		return res.StatusCode, fmt.Errorf("asking the page: it answered %s", res.Status)
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(into); err != nil {
+	limit := int64(64 << 10)
+	if _, ok := into.(*[]PageReview); ok {
+		limit = 4 << 20 // includes reviewer feedback for every pending decision
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, limit)).Decode(into); err != nil {
 		return res.StatusCode, fmt.Errorf("asking the page: %w", err)
 	}
 	return res.StatusCode, nil

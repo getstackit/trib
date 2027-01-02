@@ -312,7 +312,7 @@ func TestLosingAccess(t *testing.T) {
 
 func TestThePasswordIsForPrograms(t *testing.T) {
 	_, _, b := signingIn(t)
-	for path, method := range map[string]string{"/": "GET", "/status.json": "GET", "/live": "GET", engine.OutputPath: "GET", "/promote": "POST", mutePath: "POST", approvePath: "POST"} {
+	for path, method := range map[string]string{"/": "GET", "/status.json": "GET", "/live": "GET", engine.OutputPath: "GET", "/promote": "POST", mutePath: "POST", approvePath: "POST", requestChangesPath: "POST"} {
 		if w := b.do(method, path, withPassword); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "" {
 			t.Errorf("the password gives %d at %s", w.Code, path)
 		}

@@ -420,6 +420,7 @@ func (l *lander) holdBack(u *unlanded, head string, requests []Request) error {
 	if err != nil {
 		config = &Config{} // whoever needs it says so, and what mends it can land
 	}
+	l.requestedChanges(head, requests)
 	u.passBy(&l.report, requests)
 	var behind, joined []Verdict
 	l.below = u.foundations(requests)

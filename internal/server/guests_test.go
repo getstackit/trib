@@ -42,7 +42,7 @@ func TestGuestsOnlyLook(t *testing.T) {
 			}
 		}
 		for path, method := range map[string]string{engine.AskedPath: "GET", engine.AskedMutesPath: "GET", engine.AskedReviewsPath: "GET", engine.WatchPath: "GET", engine.ChangesPath: "GET", "/metrics": "GET",
-			engine.NewsPath: "POST", engine.OutputPath: "POST", "/promote": "POST", mutePath: "POST", approvePath: "POST", "/added-later": "GET", "/future.json": "HEAD", "/v/1/unknown.js": "GET", "/future": "DELETE"} {
+			engine.NewsPath: "POST", engine.OutputPath: "POST", "/promote": "POST", mutePath: "POST", approvePath: "POST", requestChangesPath: "POST", "/added-later": "GET", "/future.json": "HEAD", "/v/1/unknown.js": "GET", "/future": "DELETE"} {
 			if w := b.do(method, path); w.Code != 401 && w.Code != 403 {
 				t.Errorf("%s gets %d for %s %s", who, w.Code, method, path)
 			}

@@ -394,7 +394,7 @@ func forTribWatch(method, path string) bool {
 	if method == http.MethodGet || method == http.MethodHead {
 		return path == engine.AskedPath || path == engine.AskedMutesPath || path == engine.AskedReviewsPath || path == engine.WatchPath
 	}
-	return path != "/promote" && path != mutePath && path != approvePath
+	return path != "/promote" && path != mutePath && path != approvePath && path != requestChangesPath
 }
 
 // forPrograms says whether the password opens something. People sign in instead, or a password

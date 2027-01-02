@@ -99,6 +99,11 @@ const recentAnswer = 10 * time.Second
 // can change while checks run, so it asks the forge again before the normal last check of
 // the remote refs.
 func (l *lander) recheck(ctx context.Context, head string, work []Request) (bool, error) {
+	for _, q := range work {
+		if l.changesFor(head, q).Feedback != "" {
+			return false, nil
+		}
+	}
 	stacked := slices.ContainsFunc(work, Request.consolidated)
 	if !stacked && !slices.ContainsFunc(work, func(q Request) bool { return q.autoPull != 0 || l.report.Risks[q.SHA].PageReview }) && (l.report.Pulls == nil || time.Since(l.askPulls.at) < recentAnswer && !l.page.asksPulls(l.askPulls.at)) {
 		return true, nil
