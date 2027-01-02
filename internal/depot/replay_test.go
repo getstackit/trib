@@ -53,6 +53,9 @@ func replayDepot(t *testing.T, actions []string) []depotRow {
 		call := func(server *service, method, k string, body io.Reader) *httptest.ResponseRecorder {
 			r := httptest.NewRequest(method, "/v1/"+k, body)
 			r.Header.Set("Authorization", "Bearer "+grant)
+			if method == "GET" || method == "HEAD" {
+				r.Header.Set(builderHeader, "builder")
+			}
 			rec := httptest.NewRecorder()
 			server.ServeHTTP(rec, r)
 			return rec
@@ -92,6 +95,11 @@ func replayDepot(t *testing.T, actions []string) []depotRow {
 					}
 				default:
 					t.Fatalf("lookup: %d", r.Code)
+				}
+			case "Renew":
+				time.Sleep(20 * time.Second)
+				if code := call(s, "HEAD", key, nil).Code; code != http.StatusNoContent {
+					t.Fatalf("renewal: %d", code)
 				}
 			case "Stage":
 				reader, writer := io.Pipe()
@@ -269,6 +277,7 @@ func sawWait(rows []depotRow, w int) bool {
 func TestDepotTrace(t *testing.T) {
 	var traces [][]depotRow
 	for _, steps := range []string{
+		"Lookup1 Renew Renew Lookup2 Stage1 Publish1 Lookup2",
 		"Lookup1 Stage1 Lookup2 Publish1 Lookup2 ReadIndex Evict Restore",
 		"Lookup1 Stage1 Lookup2 Publish1 Lookup2 ReadIndex Restart Restore",
 		"Lookup1 Lookup2 Abandon1 Expire Lookup2 Stage2 Publish2",

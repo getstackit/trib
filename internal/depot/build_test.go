@@ -92,7 +92,7 @@ func TestCorruptBuildAndSymlink(t *testing.T) {
 
 func TestBuildFallback(t *testing.T) {
 	want := errors.New("command failed")
-	for _, s := range []Store{nil, remote{"http://127.0.0.1:1", "no"}, directory(t.TempDir())} {
+	for _, s := range []Store{nil, remote{base: "http://127.0.0.1:1", grant: "no"}, directory(t.TempDir())} {
 		if got := Build(context.Background(), s, "key", filepath.Join(t.TempDir(), "file"), nil, func() error { return want }); !errors.Is(got, want) {
 			t.Fatal(got)
 		}
@@ -154,7 +154,7 @@ func TestOverlappingBuilds(t *testing.T) {
 func TestAbandonedBuild(t *testing.T) {
 	s := new(service)
 	now := time.Now()
-	if s.buildingElsewhere("one", now) || !s.buildingElsewhere("one", now) || s.buildingElsewhere("other", now) || s.buildingElsewhere("one", now.Add(buildWindow)) {
+	if s.buildingElsewhere("one", "first", now) || !s.buildingElsewhere("one", "first", now) || s.buildingElsewhere("other", "second", now) || s.buildingElsewhere("one", "second", now.Add(30*time.Second)) {
 		t.Fatal("a miss must delay only simultaneous builds of the same output")
 	}
 }

@@ -202,7 +202,8 @@ OS, architecture, command and key. Include tool versions, target, build settings
 outside Git in the key. Only share reproducible builds without secrets. Checks that share inputs
 can supply one another's builds, so use this only among trusted contributors.
 
-HTTP workers wait up to 30 seconds for an identical build in progress. Filesystem workers may build in parallel.
+HTTP workers wait up to 90 seconds for an identical build in progress. If the builder stops reporting,
+another worker can take over within 30 seconds. Filesystem workers may build in parallel.
 
 Without Depot or on a clean run, the command builds locally. So do checks with secrets.
 To stop reuse, unset `TRIB_DEPOT` on the workers.
