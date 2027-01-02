@@ -60,6 +60,7 @@ var timesCmd = command{
 	name: "times", run: inspectCommand, shared: localHelp,
 	help: `  trib times [-ref main]                 show how long recent checks took, how long work
                                          waited to land and what was broken
+      -compare BEFORE AFTER              compare two finished landing runs by ID
       -json                              include the watcher build and checks run per landing
 `,
 }
@@ -76,6 +77,7 @@ var serveCmd = command{
 
 func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	var addr, only, people, forge string
+	var compare bool
 	var asJSON, compact, follow, public, hosted bool
 	var last int
 	var filter eventFilter
@@ -102,14 +104,30 @@ func inspectCommand(ctx context.Context, flags *flag.FlagSet, args []string) err
 		flags.DurationVar(&since, "since", 0, "")
 	case "status", "conflicts", "explain", "times":
 		flags.BoolVar(&asJSON, "json", false, "")
+		if flags.Name() == "times" {
+			flags.BoolVar(&compare, "compare", false, "")
+		}
 		if flags.Name() == "explain" {
 			flags.BoolVar(&compact, "compact", false, "")
 			flags.StringVar(&only, "only", "", "")
 		}
 	}
 	repo := repositoryFlags(flags)
-	if err := parse(flags, args); err != nil {
+	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if compare {
+		if flags.NArg() != 2 {
+			return errors.New("use trib times -compare BEFORE AFTER with two run IDs")
+		}
+		t, err := repo.open()
+		if err != nil {
+			return err
+		}
+		return t.StreamEvents(ctx, repo.ref, 0, func(events []engine.Event) error { return compareRuns(os.Stdout, events, flags.Args(), asJSON) })
+	}
+	if flags.NArg() != 0 {
+		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
 	if people != "" && !config.ValidName(people) {
 		return fmt.Errorf("-people needs the name of an adapter, not %q", people)
