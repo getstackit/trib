@@ -29,8 +29,17 @@ func (m *pathMatches) forListing(all []string, width int) map[string][]bool {
 	if len(all) > maxPathMatchBytes/8 {
 		return nil
 	}
+	// Each row loses " <id> 0" and gains a NUL separator. Size the key
+	// before copying the paths, even when another tree already has it.
+	size := 0
+	for _, entry := range all {
+		size += len(entry) - width - 2
+	}
+	if size <= 0 || size > maxPathMatchBytes {
+		return nil
+	}
 	var names strings.Builder
-
+	names.Grow(size)
 	for _, entry := range all {
 		meta, name, ok := strings.Cut(entry, "\t")
 		if !ok || name == "" {
@@ -45,9 +54,6 @@ func (m *pathMatches) forListing(all []string, width int) map[string][]bool {
 		names.WriteByte('\t')
 		names.WriteString(name)
 		names.WriteByte(0)
-		if names.Len() > maxPathMatchBytes {
-			return nil
-		}
 	}
 	key := names.String()
 	if saved := m.listings[key]; saved != nil {
