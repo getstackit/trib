@@ -41,6 +41,10 @@ export async function measure(count, tick) {
       Date.now = () => start + i * 1000;
       speeds.push(slower(1));
       clock.push(sample(tick));
+      if (i % 5 === 0) {
+        document.documentElement.dataset.reached = "clock " + i;
+        await new Promise(requestAnimationFrame);
+      }
     }
   } finally {
     Date.now = now;
@@ -54,10 +58,18 @@ export async function measure(count, tick) {
   // The element limits apply to every sample, independent of queue length.
   results.clock = check("Clock", clock, { ms: budget(20), html: 30, vector: 0 }, faults);
 
+  // Let browser_test.go time out a stalled step even when the whole benchmark
+  // takes longer. Report progress between samples, outside the timed work.
+  let step = 0;
+  async function nextStep() {
+    await drawn();
+    document.documentElement.dataset.reached = ++step;
+  }
+
   // Entering search can change the layout. Refinements keep it, even
   // when half the dots and stack connections change their highlight.
   search("item/");
-  await drawn();
+  await nextStep();
   const broad = [], narrow = [], first = $("dots").querySelector(".tie");
   for (let i = 0; i < 5; i++) {
     narrow.push(sample(() => search("item/ blue")));
@@ -65,11 +77,11 @@ export async function measure(count, tick) {
       faults.push("Search highlights should update without fading");
     if ($("list").firstElementChild.textContent !== count / 2 + " matches" ||
         $("dots").querySelectorAll(".pip:not(.dim)").length !== count / 2) faults.push("Narrow search missed work");
-    await drawn();
+    await nextStep();
     broad.push(sample(() => search("item/")));
     if ($("list").firstElementChild.textContent !== count - 1 + " matches" ||
         $("dots").querySelectorAll(".pip.dim").length !== 1) faults.push("Broad search missed work");
-    await drawn();
+    await nextStep();
   }
   if (!first?.isConnected) faults.push("A search refinement replaced the river");
   const limits = { ms: budget(35 + count * .05), html: 360, vector: 64 };
@@ -83,14 +95,14 @@ export async function measure(count, tick) {
   if (hidden() || !fold()) faults.push("Search should defer the rest of the list");
   else {
     fold().click();
-    await drawn();
+    await nextStep();
     if (!hidden()) faults.push("Show more did not draw the remaining work");
     fold().click();
-    await drawn();
+    await nextStep();
     if (hidden()) faults.push("Folding the list kept the hidden work");
   }
   search("");
-  await drawn();
+  await nextStep();
   results.elements = document.querySelectorAll("*").length;
   if (results.elements > 1100 + 6 * count) faults.push("Too many elements after clearing search: " + results.elements);
 
@@ -100,13 +112,13 @@ export async function measure(count, tick) {
   const press = key => drafts.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
   press("ArrowLeft");
   press("Enter");
-  await drawn();
+  await nextStep();
   const picked = $("list").querySelector('details[open][data-key="rest drafts"] .piece[open]');
   const name = "item/" + (count - 5);
   if (picked?.dataset.key !== "piece " + name || new URL(location).searchParams.get("work") !== name)
     faults.push("Keyboard navigation did not reveal and link the last draft");
   $("close").click();
-  await drawn();
+  await nextStep();
   const output = document.createElement("pre");
   output.id = "measurements";
   output.textContent = JSON.stringify({ count, ...results }, null, 2);
