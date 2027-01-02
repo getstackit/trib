@@ -1,1 +1,1 @@
-[{"n":65541,"time":"2027-01-02T19:40:30.217Z","kind":"stage-passed","commit":"8aabe34fa8cca286192fd5c185cfd8cb6f06bd48","stage":"staging","stage_attempt":65535}]
+[{"n":65542,"time":"2027-01-02T19:40:31.046Z","kind":"noted","changes":{"live/soak":[{"at":["updated"],"to":"2027-01-02T19:40:31.046538474Z"}]}}]
