@@ -107,6 +107,15 @@ even after the watcher creates a separate merge commit on the target.
 While the request waits, the same row says `queued`. A newer tip can be `unsubmitted` while the previous one waits.
 Look for `why` and `next` when work stops. Use [`trib status`](inspect.md#trib-status) for the whole queue.
 
+### Following a task
+
+Use `trib reconcile -scope cart` to include announced work, queued requests and recorded landings across clones.
+Local branches known to the stack adapter can also appear before submission. Unpublished work in another clone
+is invisible. Give each task a fresh scope.
+
+Add `-wait 90s` for exit 0 when the known work has landed, 1 on handback, 2 for an unknown or incomplete
+scope and 3 when work remains. With `-json` check the exit status even when rows were printed.
+
 ## trib drop
 
 Withdraw the current branch from the queue and stop announcing it. Check the branch name first.
