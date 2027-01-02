@@ -1,5 +1,5 @@
 --------------------------- MODULE Disproof ---------------------------
-EXTENDS Naturals
+EXTENDS Naturals, FiniteSets
 CONSTANTS Keys, Fault, Repeat
 \* Each number names a particular failure. 0 is a later failure of key 1.
 \* A clean pass was already due for key 1. The replacement watcher
@@ -12,6 +12,24 @@ Init ==
     /\ owner = 1 /\ quiet = FALSE /\ tip = 0
     /\ old = Idle /\ new = Idle /\ reader = Idle
 
+\* follow coalesces the pending changes for one stage. Collapse the
+\* buffer to two slots: live, saved, then one or two ordinary events.
+\* limitPending drops the oldest eligible entries until the excess is gone.
+Live == 1
+Saved == 2
+Disposable(i) == i > Saved \/ Fault = "overflow" \/ (i = Live /\ Fault = "live")
+Kept(extra,i) == ~Disposable(i) \/ Cardinality({j \in 1..i : Disposable(j)}) > extra
+Bounded == \A extra \in 0..2 : Cardinality({i \in 1..(2+extra) : Kept(extra,i)}) = 2
+
+FloodFailure ==
+    /\ new.pc = "fail" /\ new.extra = 0
+    /\ new' = [new EXCEPT !.extra = 2]
+    /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,old,reader>>
+FloodPass ==
+    /\ old.pc = "clean" /\ old.extra = 0
+    /\ old' = [old EXCEPT !.extra = 1]
+    /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,new,reader>>
+
 \* live.go update and invalidations.go openStage, readClaimed
 Claim ==
     /\ new = Idle /\ owner' = 2 /\ quiet' = FALSE /\ tip' = tip+1
@@ -20,38 +38,39 @@ Claim ==
 Failures == IF Repeat THEN {0} \cup (2..Keys) ELSE 2..Keys
 Add(prior,k) == (IF k = 0 THEN prior \ {1} ELSE prior) \cup {k}
 Fail(k) ==
-    /\ new.pc = "open" /\ new' = [pc |-> "fail", saw |-> new.saw, key |-> k]
+    /\ new.pc = "open" /\ new' = [pc |-> "fail", saw |-> new.saw, key |-> k, extra |-> 0]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,old,reader>>
 Stage ==
     /\ new.pc = "fail"
-    /\ new' = [pc |-> "push", saw |-> new.saw, key |-> new.key, parent |-> tip]
+    /\ new' = [pc |-> "push", saw |-> new.saw, key |-> new.key, extra |-> new.extra, parent |-> tip]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,old,reader>>
 Retry ==
     /\ new.pc = "push" /\ new.parent # tip
-    /\ new' = [pc |-> "fail", saw |-> new.saw, key |-> new.key]
+    /\ new' = [pc |-> "fail", saw |-> new.saw, key |-> new.key, extra |-> new.extra]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,old,reader>>
 Publish ==
     /\ new.pc = "push" /\ new.parent = tip
-    /\ saved' = Add(new.saw,new.key) /\ live' = saved'
+    /\ saved' = IF Kept(new.extra,Saved) THEN Add(new.saw,new.key) ELSE saved
+    /\ live' = IF Kept(new.extra,Live) THEN Add(new.saw,new.key) ELSE live
     /\ needed' = Add(needed,new.key)
     /\ owner' = 2 /\ quiet' = FALSE /\ tip' = tip+1
     /\ new' = [pc |-> "done"] /\ UNCHANGED <<old,reader>>
 
 \* checks.go trust, then eventLog.add on the retiring watcher
 Fresh ==
-    /\ old = Idle /\ old' = [pc |-> "clean"]
+    /\ old = Idle /\ old' = [pc |-> "clean", extra |-> 0]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,new,reader>>
 Prepare ==
     /\ old.pc = "clean" /\ (owner = 1 \/ quiet)
-    /\ old' = [pc |-> "push", parent |-> tip]
+    /\ old' = [pc |-> "push", extra |-> old.extra, parent |-> tip]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,new,reader>>
 Retire ==
     /\ old.pc = "push"
     /\ IF old.parent # tip
-       THEN /\ old' = [pc |-> "clean"]
+       THEN /\ old' = [pc |-> "clean", extra |-> old.extra]
             /\ UNCHANGED <<saved,live,needed,owner,quiet,tip>>
-       ELSE /\ saved' = IF Fault = "snapshot" THEN {} ELSE saved \ {1}
-            /\ live' = {}
+       ELSE /\ saved' = IF ~Kept(old.extra,Saved) THEN saved ELSE IF Fault = "snapshot" THEN {} ELSE saved \ {1}
+            /\ live' = IF Kept(old.extra,Live) THEN {} ELSE live
             /\ needed' = needed \ {1}
             /\ old' = [pc |-> "sent", seen |-> saved', due |-> needed']
             /\ owner' = 1 /\ quiet' = FALSE /\ tip' = tip+1
@@ -68,16 +87,21 @@ ReplaceProgress ==
     /\ live # {} /\ live' = {}
     /\ UNCHANGED <<old,new,saved,needed,owner,quiet,tip,reader>>
 Restart ==
-    /\ reader = Idle /\ reader' = [pc |-> "open", saw |-> saved, due |-> needed]
+    /\ reader = Idle
+    /\ reader' = [pc |-> "open", saw |-> saved, due |-> needed, retired |-> old.pc \in {"sent","done"}]
     /\ UNCHANGED <<old,new,saved,live,needed,owner,quiet,tip>>
 ReadProgress ==
     /\ reader.pc = "open"
-    /\ reader' = [pc |-> "ready", blocked |-> IF Fault = "progress" THEN live ELSE reader.saw \cup live, due |-> reader.due]
+    /\ reader' = [pc |-> "ready", blocked |-> IF Fault = "progress" THEN live ELSE reader.saw \cup live,
+                   due |-> reader.due, retired |-> reader.retired]
     /\ UNCHANGED <<old,new,saved,live,needed,owner,quiet,tip>>
 
-Next == Claim \/ (\E k \in Failures : Fail(k)) \/ Stage \/ Retry \/ Publish \/ Fresh \/ Prepare
+Next == FloodFailure \/ FloodPass \/ Claim \/ (\E k \in Failures : Fail(k)) \/ Stage \/ Retry \/ Publish \/ Fresh \/ Prepare
         \/ Retire \/ Replan \/ Timeout \/ ReplaceProgress \/ Restart \/ ReadProgress
         \/ UNCHANGED vars
+\* After a clean publication, a restart with no competing writer must
+\* not resurrect the retired key from either report.
+Retired == (reader.pc = "ready" /\ reader.retired /\ new = Idle) => 1 \notin reader.blocked
 Recorded == needed \subseteq saved
 Refreshed == old.pc = "done" => old.due \subseteq old.blocked
 NoSuccessYet == ~(owner = 1 /\ new.pc = "done" /\ reader.pc = "ready"

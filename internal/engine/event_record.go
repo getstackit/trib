@@ -14,7 +14,8 @@ import (
 	"github.com/getstackit/trib/internal/held"
 )
 
-// maxPending is how many can wait while the remote can't be reached.
+// maxPending limits the backlog while the remote can't be reached.
+// Keep at least the latest change to each report, even if those alone exceed it.
 const maxPending = 2000
 
 // recorded counts the events of this process.
@@ -61,12 +62,26 @@ func (r *recorder) record(events ...Event) {
 		all = append(all, r.tries.follow(e)...)
 	}
 	r.noteReturns(all)
-	r.pending = follow(r.pending, all)
-	if extra := len(r.pending) - maxPending; extra > 0 {
-		r.pending = slices.Delete(r.pending, 0, extra)
-	}
+	r.pending = limitPending(follow(r.pending, all))
 	r.mu.Unlock()
 	r.poke()
+}
+
+// Drop the oldest ordinary events first. Losing either the live report
+// or its invalidations can change which passes the next watcher trusts.
+// follow has already coalesced changes to the same report.
+func limitPending(events []Event) []Event {
+	extra := len(events) - maxPending
+	if extra <= 0 {
+		return events
+	}
+	return slices.DeleteFunc(events, func(e Event) bool {
+		if extra == 0 || e.about != "" {
+			return false
+		}
+		extra--
+		return true
+	})
 }
 
 // follow puts events after others that weren't written down yet. What those said about a
@@ -129,7 +144,7 @@ func (r *recorder) flush(ctx context.Context, with git.Transaction, events ...Ev
 	err := r.log.add(ctx, follow(slices.Clone(pending), events), with)
 	if err != nil {
 		r.mu.Lock()
-		r.pending = follow(pending, r.pending)
+		r.pending = limitPending(follow(pending, r.pending))
 		r.mu.Unlock()
 	}
 	return err

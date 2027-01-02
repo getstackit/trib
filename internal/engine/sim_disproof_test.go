@@ -22,12 +22,15 @@ type disproofCase struct {
 // Use the order of actions and the outstanding obligations in the TLC
 // trace. Never import the mutant's saved state or its (wrong) decision.
 func TestDisproofCounterexamples(t *testing.T) {
-	if *disproofCases == "" {
-		t.Skip("run with script/formal --counterexamples")
+	cases := []disproofCase{
+		{Fault: "overflow", Actions: []string{"Claim", "Fail", "FloodFailure", "Stage/Publish"}, Failure: 2, Needed: []int{1, 2}},
+		{Fault: "live", Actions: []string{"Fresh", "FloodPass", "Prepare/Retire", "Restart/ReadProgress"}},
 	}
-	var cases []disproofCase
-	if err := json.Unmarshal([]byte(*disproofCases), &cases); err != nil || len(cases) == 0 {
-		t.Fatalf("invalid Disproof schedules: %v", err)
+	if *disproofCases != "" {
+		cases = nil
+		if err := json.Unmarshal([]byte(*disproofCases), &cases); err != nil || len(cases) == 0 {
+			t.Fatalf("invalid Disproof schedules: %v", err)
+		}
 	}
 	for _, schedule := range cases {
 		t.Run(schedule.Fault, func(t *testing.T) {
@@ -47,6 +50,13 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 		}
 		w.live.cleaned(CleanCheck{}, Timing{}, nil, []Disproof{{Key: keys[k], Time: time.Now()}})
 	}
+	flood := func(w *Trib, count int) {
+		events := make([]Event, count)
+		for i := range events {
+			events[i] = Event{Kind: CheckSkipped, Run: "other", Check: "other"}
+		}
+		w.events.record(events...)
+	}
 	// Disproof.Init starts with the first failure already published.
 	old := traceWatcher(t, a, stage)
 	fail(old, 1)
@@ -60,6 +70,11 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 			next = traceWatcher(t, b, stage)
 		case "Fail":
 			fail(next, s.Failure)
+		case "FloodFailure":
+			flood(next, maxPending)
+		case "FloodPass":
+			// Leave room for the invalidation but displace the earlier live report.
+			flood(old, maxPending-1)
 		case "Stage/Publish":
 			if next == nil {
 				t.Fatal("publication without a claim")
@@ -83,10 +98,10 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 			t.Fatalf("unsupported Disproof action %q", action)
 		}
 	}
-	// Recorded concerns the actual invalidation ref. Refreshed and
-	// Survives concern what a watcher will trust without an extra sync.
+	// Recorded concerns the actual invalidation ref. The other invariants
+	// concern what a watcher will trust without an extra sync.
 	var saved invalidations
-	if s.Fault == "snapshot" {
+	if s.Fault == "snapshot" || s.Fault == "overflow" {
 		if _, _, err := b.sync(ctx, "main"); err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +113,7 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 	}
 	for _, k := range []int{1, 2} {
 		blocked := disprovedBy(saved.Disproved, keys[k])
-		if s.Fault != "snapshot" {
+		if reader != nil {
 			blocked = reader.disproved(stage, keys[k])
 		}
 		if want := slices.Contains(s.Needed, k); blocked != want {
