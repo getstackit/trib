@@ -49,7 +49,7 @@ checks:
     env: [TRIB_DEPOT]
     tests: junit.xml
     anywhere: true
-    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-graph-go, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/depot, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
+    files: &engine [go.mod, go.sum, mise.toml, script/test-engine, script/with-engine, adapter, adapters/trib-graph-go, adapters/trib-hook-policy, adapters/trib-stacks-stackit, internal/adapterexec, internal/config, internal/depot, internal/engine, internal/git, internal/held, internal/httpx, internal/protocol, "internal/server/*.go", "internal/ui/*.go", internal/ui/host/host.css, internal/ui/web/favicon.svg, internal/ui/templates]
   test-2:
     mise: test:engine:2
     env: [TRIB_DEPOT]
@@ -73,7 +73,7 @@ checks:
     mise: test:adapters
     tests: junit-adapters.xml
     anywhere: true
-    files: [go.mod, go.sum, mise.toml, adapter, adapters, internal/adapterexec, internal/depot, internal/config, internal/git, internal/protocol, internal/setup, skills]
+    files: [go.mod, go.sum, mise.toml, .trib/risk.yaml, adapter, adapters, internal/adapterexec, internal/depot, internal/config, internal/git, internal/protocol, internal/setup, skills]
   # Compares the documents with the code: events, examples, commands, settings, variables and links.
   # A check of its own keeps a change to a document from running all other tests.
   events-doc:

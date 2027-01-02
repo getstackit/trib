@@ -125,6 +125,7 @@ func (t *Trib) TryRisk(ctx context.Context, target string, try RiskTrial) (*Risk
 			}
 		}
 		v.review = reviewOf(v.pulls)
+		v.tip = v.review
 	}
 	files, err := t.repo.changes(head, []Request{q})
 	if err != nil {

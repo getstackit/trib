@@ -284,20 +284,33 @@ func (r Repo) changes(head string, work []Request) (map[string][]string, error) 
 	for _, q := range work {
 		tips = append(tips, q.SHA)
 	}
-	out, err := r.log(head, tips, "--name-only", "--no-renames", "--no-ext-diff", "-z", "--format=%x01%H %P")
+	// Include changes introduced by merge resolutions. Two empty fields mark each header
+	// since no path can contain it and a file name can start with any other byte.
+	out, err := r.log(head, tips, "--diff-merges=combined", "--name-only", "--no-renames", "--no-ext-diff", "-z", "--format=%x00%x00%H %P")
 	if err != nil {
 		return nil, err
 	}
 	parents, changes := map[string][]string{}, map[string][]string{}
 	commit := ""
+	empty := 0
 	for f := range strings.SplitSeq(out, "\x00") {
-		f = strings.TrimPrefix(f, "\n")
-		if ids, ok := strings.CutPrefix(f, "\x01"); ok {
-			f := strings.Fields(ids)
-			commit, parents[f[0]] = f[0], f[1:]
-		} else if f != "" {
+		if f == "" {
+			empty++
+			continue
+		}
+		if empty >= 2 {
+			ids := strings.Fields(f)
+			if len(ids) == 0 || !isID(ids[0]) {
+				return nil, fmt.Errorf("unexpected commit in git log: %q", f)
+			}
+			commit, parents[ids[0]] = ids[0], ids[1:]
+		} else {
+			if empty == 0 && len(changes[commit]) == 0 {
+				f = strings.TrimPrefix(f, "\n")
+			}
 			changes[commit] = append(changes[commit], f)
 		}
+		empty = 0
 	}
 	found := map[string][]string{}
 	for _, tip := range tips {

@@ -100,6 +100,82 @@ func (f *fixture) watcher() (l *lander, turn func()) {
 	}
 }
 
+func TestRiskSeesMergeResolutions(t *testing.T) {
+	a, _ := twoMachines(t)
+	a.work("left", "one", "left")
+	a.work("right", "two", "right")
+	a.git("merge", "--no-commit", "left")
+	a.write("trib.yaml", a.git("show", "origin/main:trib.yaml")+"\n# resolution\n")
+	a.git("commit", "-qm", "resolve")
+	tip := a.git("rev-parse", "HEAD")
+	got, err := a.repo.changes(a.git("rev-parse", "origin/main"), []Request{{SHA: tip}})
+	if err != nil || !slices.Equal(got[tip], []string{"one", "trib.yaml", "two"}) {
+		t.Fatalf("changes = %v, %v", got, err)
+	}
+}
+
+func TestPolicyFollowsTheTarget(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: {use: policy, required: true}}\n")
+	buildAdapter(t, "trib-hook-policy", "trib-hook-policy")
+	changeRule := func(file string) {
+		a.write(".trib/risk.yaml", "rules: [{files: ["+file+"], review: required}]\n")
+		a.recordStaged("review " + file)
+		a.git("push", "-q", "origin", "main")
+	}
+	changeRule("other")
+	a.work("work", "pay", "edit")
+	a.handOver()
+	l, turn := b.watcher()
+	turn()
+	select {
+	case <-l.risk.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first hook did not answer")
+	}
+	a.git("switch", "-q", "main")
+	changeRule("pay")
+	eventually(t, "the new rule holds work even with an earlier answer in flight", func() bool {
+		turn()
+		q := a.queued().Requests
+		return len(q) == 1 && strings.Contains(q[0].Why, "pay needs approval")
+	})
+	a.wantLanded("")
+	changeRule("other")
+	eventually(t, "the cached hold expires when the policy changes", func() bool {
+		turn()
+		return a.landed() == "work"
+	})
+}
+
+func TestPolicyRequiresApprovalOfTheTip(t *testing.T) {
+	a, b := withForge(t, "hooks: {risk: {use: policy, required: true}}\n")
+	buildAdapter(t, "trib-hook-policy", "trib-hook-policy")
+	a.write(".trib/risk.yaml", "rules: [{files: [trib.yaml], review: required}]\n")
+	a.recordStaged("require review")
+	a.git("push", "-q", "origin", "main")
+	a.onTop("parent", "origin/main", "one")
+	a.git("push", "-q", "origin", "parent")
+	a.branchOff("work", "parent")
+	a.write("trib.yaml", a.git("show", "origin/main:trib.yaml")+"\n# edit\n")
+	a.write(".trib/risk.yaml", "rules: [{files: [other], review: required}]\n")
+	a.recordStaged("change config and policy together")
+	trial, err := a.TryRisk(t.Context(), "main", RiskTrial{})
+	if err != nil || !strings.Contains(trial.Held, "trib.yaml") {
+		t.Fatalf("trial = %+v, %v", trial, err)
+	}
+	a.handOver()
+	parent := adapter.Pull{Branch: "parent", Author: "kim", Reviews: approved(a.git("rev-parse", "parent"))}
+	b.pulls(parent)
+	_, turn := b.watcher()
+	eventually(t, "the target policy holds the new change despite the parent approval", func() bool {
+		turn()
+		q := a.queued()
+		return len(q.Requests) == 1 && q.Requests[0].State == "held" && strings.Contains(q.Requests[0].Why, "trib.yaml")
+	})
+	b.pulls(parent, adapter.Pull{Branch: "work", Author: "ann", Reviews: approved(a.git("rev-parse", "work"))})
+	eventually(t, "the author's explicit approval lets it land", func() bool { turn(); return a.landed() == "work" })
+}
+
 // The hook decides whose approval counts, and trib holds the work until it is content.
 func TestTheRiskHookHoldsWorkForAnApproval(t *testing.T) {
 	a, b := withForge(t, "hooks: {risk: gate}\n")
@@ -339,7 +415,7 @@ func TestTheRiskHookHearsOfReviews(t *testing.T) {
 		t.Fatalf("asked %d times, want 3", len(all))
 	}
 	want := []adapter.RiskPull{{Number: 1, URL: "https://forge.example/work", By: "kim", Approved: []string{"kim", "ann"}}}
-	if last := all[2]; last.Review != "reviewed" || last.Queued != "person" || len(last.Agents) != 0 || !reflect.DeepEqual(last.Pulls, want) {
+	if last := all[2]; last.Review != "reviewed" || last.TipReview != "reviewed" || last.Queued != "person" || len(last.Agents) != 0 || !reflect.DeepEqual(last.Pulls, want) {
 		t.Errorf("told %+v, want %+v", last, want)
 	}
 }
