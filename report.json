@@ -1,1 +1,1 @@
-[{"n":66069,"time":"2027-01-02T20:39:37.823Z","kind":"noted","changes":{"@activity/live/fast":[{"to":"5f8c6ac33736 2027-01-02T20:39:37.823Z"}],"@receipt/DEFTOTL6K5RE2P547DVA5QNT4M":[{"to":"66069 285"}],"live/fast":[{"at":["updated"],"to":"2027-01-02T20:39:37.822710484Z"}]}}]
+[{"n":66070,"time":"2027-01-02T20:39:52.981Z","kind":"noted","changes":{"@activity/promote/done/production":[{"to":"5f8c6ac33736 2027-01-02T20:39:52.981Z"}],"@receipt/DEFTOTL6K5RE2P547DVA5QNT4M":[{"to":"66070 287"}],"promote/done/production":[{"at":["past",0,"why"],"to":"worker is deploying"}]}}]
