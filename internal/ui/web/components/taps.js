@@ -26,7 +26,7 @@ function stepsFor() {
   // Choose by request so a missing control fails its own step.
   const asked = new URLSearchParams(location.search);
   if (asked.has("overlay")) return events.overlay;
-  if (asked.has("person")) return [...account.everywhere, ...search.everywhere];
+  if (asked.has("person")) return [...account.everywhere, ...search.everywhere, ...asked.has("hosted") ? search.jumps : []];
   if (asked.has("away")) return away.everywhere;
   switch (asked.get("state")) {
     case "versioned": return promote.versioned;

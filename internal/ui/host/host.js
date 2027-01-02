@@ -1,5 +1,6 @@
 // Lists the projects. Their names and addresses, and all that their pages say, only ever go on
 // the page as text.
+import { searchBox } from "./page/interactions/search.js";
 import { move, shortcuts } from "./page/interactions/shortcuts.js";
 import { showAccount, signIn } from "./page/parts/account.js";
 import { ask, asked as asksOf, at, calm, course, landed } from "./home.js";
@@ -12,7 +13,19 @@ const states = new Map(); // what each project's page last said, by name
 let connected = false;    // whether the connected accounts were asked for
 const asked = new Set();  // projects that someone is about to remove
 
-shortcuts(() => [["j ↓", "Next project"], ["k ↑", "Previous project"]], e => {
+const search = searchBox({
+  projects: () => (projects ?? []).map(({ name, problem }) => ({ name, problem, base: new URL(at(name), import.meta.url), data: states.get(name) })),
+});
+function closeSearch() {
+  $("find").value = "";
+  $("browse").classList.remove("editing");
+  $("find").blur();
+  ($("begin-search").offsetWidth ? $("begin-search") : $("shortcuts")).focus();
+}
+$("end-search").addEventListener("click", closeSearch);
+shortcuts(() => [["/", "Search or jump to"], ["j ↓", "Next project"], ["k ↑", "Previous project"]], e => {
+  if (e.key === "/") { e.preventDefault(); $("begin-search").click(); }
+  if (e.key === "Escape" && $("browse").contains(e.target)) { e.preventDefault(); closeSearch(); }
   if (["j", "k", "ArrowDown", "ArrowUp"].includes(e.key)) move(e, "#projects h2 a");
 });
 
@@ -138,7 +151,10 @@ async function look() {
       return;
     }
     if (!reply.ok) throw new Error(await reply.text());
-    projects = await reply.json();
+    const list = await reply.json();
+    const changed = projects?.map(p => p.name).join() !== list.map(p => p.name).join();
+    projects = list;
+    if (changed) search.refresh();
     await Promise.all(projects.filter(p => !p.problem).map(async p => {
       try {
         const reply = await fetch(`p/${encodeURIComponent(p.name)}/status.json`, { signal: AbortSignal.timeout(20_000) });

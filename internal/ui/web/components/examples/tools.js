@@ -1,5 +1,6 @@
 // What the examples use to draw a part of the page by itself.
 import { groupsFor, lanesOf } from "../../groups.js";
+import { searchField } from "../../interactions/search.js";
 import { logOf } from "../../log.js";
 import { headline as drawHeadline } from "../../parts/headline.js";
 import { headline } from "../../rows.js";
@@ -22,6 +23,7 @@ export const sheets = [...imported, css].map(rules => {
   return made;
 }), sheet = sheets.at(-1);
 const page = new DOMParser().parseFromString(html, "text/html");
+searchField(page.getElementById("browse"));
 for (const image of page.images) image.setAttribute("src", `../${image.getAttribute("src")}`);
 // What the parts ask trib serve for is answered here, so nothing leaves this page.
 export const answers = {};
