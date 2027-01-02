@@ -431,7 +431,17 @@ func (r Repo) reportCommit(ctx context.Context, subject, report string, parents 
 
 // report returns what was last published about a stage, or an empty report.
 func (r Repo) report(stage string) (rep Report, err error) {
+	var reports map[string]*Report
+	if r.snapshotPast != nil {
+		reports = r.snapshotPast.reports
+	}
+	if saved := reports[stage]; saved != nil {
+		return *saved, nil
+	}
 	err = r.readReport(protocol.Live+stage, &rep)
+	if err == nil && reports != nil {
+		reports[stage] = &rep
+	}
 	return rep, err
 }
 

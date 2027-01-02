@@ -35,3 +35,26 @@ func TestSnapshotSuppliesFixStatesForOlderReports(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotRefreshesDisproofs(t *testing.T) {
+	f := newFixture(t)
+	key := evidenceKey(f.git("rev-parse", "HEAD^{tree}"), f.command())
+	f.git("commit", "--allow-empty", "-qm", "passed", "-m", trailer("good", key, time.Second, ""))
+	head := f.git("rev-parse", "HEAD")
+	wrong := []Disproof{{Check: "good", Key: key, Commit: head}}
+	for _, step := range []struct {
+		report Report
+		want   string
+	}{
+		{Report{}, head},
+		{Report{Disproved: wrong}, ""},
+		{Report{}, head},
+	} {
+		if err := f.repo.publish(t.Context(), protocol.Live+"fast", asJSON(t, step.report), false); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.see().Checks[0].Evidence; got != step.want {
+			t.Fatalf("evidence = %q, want %q", got, step.want)
+		}
+	}
+}
