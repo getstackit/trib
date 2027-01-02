@@ -1,6 +1,6 @@
 // Draws status.json. Everything in it came from someone's commit, so it only
 // ever goes on the page as text.
-import { keyboard } from "./interactions/keyboard.js";
+import { focusDetails, keyboard } from "./interactions/keyboard.js";
 import { raised, sheet } from "./interactions/sheets.js";
 import { placeAt, tooltips } from "./interactions/tooltips.js";
 import { riverControls } from "./interactions/river.js";
@@ -37,7 +37,7 @@ let data, reached = 0, drawn = [], plan, arrived = false;
 let spotted = 0; // the number of the event that someone picked
 
 const mobile = matchMedia("(max-width: 899px)");
-const river = riverControls(() => plan, mobile, show);
+const river = riverControls(() => plan, mobile, show, focusDetails);
 const explained = tooltips(() => data);
 keyboard({ mobile, show, river, togglePanel });
 let current, section;
@@ -344,7 +344,9 @@ $("work").addEventListener("click", e => {
   // Picking the same again in the river changes nothing. Close lets go of it.
   const again = to.show === view.show && !view.find && $("flow").contains(e.target) && (!name || view.open.has(`piece ${name}`));
   if (panel.overlay()) panel.toggle(besides);
+  const fromRiver = !e.detail && $("flow").contains(e.target);
   if (!again) show(to.show, name);
+  if (fromRiver) focusDetails();
   if (to.show === "environments") $("close").focus({ preventScroll: true });
   if ($("happened").contains(e.target) && !mobile.matches) $("pane").scrollIntoView({ block: "nearest" });
   revealRow();

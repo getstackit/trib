@@ -1,5 +1,6 @@
 // Lists the projects. Their names and addresses, and all that their pages say, only ever go on
 // the page as text.
+import { move, shortcuts } from "./page/interactions/shortcuts.js";
 import { showAccount, signIn } from "./page/parts/account.js";
 import { ask, asked as asksOf, at, calm, course, landed } from "./home.js";
 import { el } from "./page/words.js";
@@ -10,6 +11,10 @@ let projects = null;
 const states = new Map(); // what each project's page last said, by name
 let connected = false;    // whether the connected accounts were asked for
 const asked = new Set();  // projects that someone is about to remove
+
+shortcuts(() => [["j ↓", "Next project"], ["k ↑", "Previous project"]], e => {
+  if (["j", "k", "ArrowDown", "ArrowUp"].includes(e.key)) move(e, "#projects h2 a");
+});
 
 function say(problem) {
   $("problem").hidden = !problem;

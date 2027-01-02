@@ -54,3 +54,18 @@ h1:has(+ #hosted:not([hidden])) { display: none; }
   header { --press-height: var(--touch); }
 }
 header .enter:last-child { margin-left: auto; }
+
+#shortcuts { flex: none; justify-content: center; width: var(--press-height); min-height: var(--press-height); border-radius: var(--round); color: var(--quiet); font-weight: 600; }
+#shortcuts:hover { background: var(--picked); color: var(--ink); }
+@media (pointer: coarse) and (max-width: 374px) {
+  header:has(#sections) { column-gap: 0; }
+}
+dialog.shortcuts { inset: 0; margin: auto; padding: var(--around); width: 21rem; font-size: var(--text); }
+.shortcuts::backdrop { background: var(--shade); }
+.shortcuts > div { display: flex; align-items: center; justify-content: space-between; }
+.shortcuts button.fold { width: auto; color: var(--link); }
+.shortcuts dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--beside) var(--around); margin: var(--between) 0; }
+.shortcuts dt { display: flex; justify-content: end; gap: var(--near); }
+.shortcuts dd { margin: 0; }
+.shortcuts kbd { min-width: 1.5rem; padding: 0 var(--near); text-align: center; border: 1px solid var(--bed); border-radius: var(--near); background: var(--surface); font: var(--small)/1.6 ui-monospace, monospace; }
+.shortcuts label { display: flex; align-items: center; gap: var(--beside); padding-top: var(--between); border-top: 1px solid var(--line); }

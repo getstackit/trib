@@ -9,17 +9,17 @@ import { poolOf } from "./workers.js";
 // is the river. A section only shows if there is something in it, given the page, and opens says
 // what that is.
 const sections = [
-  { name: "History", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
-  { name: "Releases", has: /^(environments|promote|(releases|rollback) .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
+  { name: "History", shortcut: "h", has: /^(main|quarantine|(stage|commit) .+)$/, opens: () => "main" },
+  { name: "Releases", shortcut: "l", has: /^(environments|promote|(releases|rollback) .+)$/, opens: page => page.data.stages.some(s => s.environment) && "environments" },
   // What is off is what people want to know about.
-  { name: "Speed", has: /^dial .+$/, opens: ({ measured }, show) => {
+  { name: "Speed", shortcut: "s", has: /^dial .+$/, opens: ({ measured }, show) => {
     if (show.startsWith("dial ")) return show;
     const d = measured.find(d => d.off) ?? measured.find(d => d.key === "wait") ?? measured[0];
     return d && `dial ${d.key}`;
   } },
-  { name: "Tests", has: /^tests$/, opens: page => page.data.test_book && "tests" },
-  { name: "Depot", has: /^depot$/, opens: page => page.data.depot?.length && "depot" },
-  { name: "Workers", has: /^workers?( .+)?$/, opens: page => poolOf(page.data) && "workers" },
+  { name: "Tests", shortcut: "t", has: /^tests$/, opens: page => page.data.test_book && "tests" },
+  { name: "Depot", shortcut: "d", has: /^depot$/, opens: page => page.data.depot?.length && "depot" },
+  { name: "Workers", shortcut: "w", has: /^workers?( .+)?$/, opens: page => poolOf(page.data) && "workers" },
 ];
 
 const river = { name: "River" };
@@ -35,6 +35,7 @@ export function sectionsFor(page, show) {
     const a = el("a", "", icon(s.name.toLowerCase()), s.name);
     a.href = below(write({ show: to, open: [], unfold: [] }));
     a.dataset.show = to;
+    a.setAttribute("aria-keyshortcuts", s.shortcut);
     a.dataset.key = `section ${s.name}`;
     if (s === here) a.setAttribute("aria-current", "page");
     return a;
