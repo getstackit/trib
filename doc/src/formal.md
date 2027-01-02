@@ -120,7 +120,11 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   Progress needs a survivor and timeouts after silence.
 - **Publication** retries one event alongside a new one, with up to 1/2/4 each of competing appends,
   compactions and failed ancestry checks. It assumes a surviving recorder with a unique ID, compaction
-  by writers that preserve receipts, visible events within retention and atomic pushes with leases.
+  by writers that preserve report edits, visible events within retention and atomic pushes with leases.
+  Run the trace to check induction for a pending proposal across arbitrary cuts. New compactors
+  discard receipts at least 5,000 event numbers old. If a missing receipt could have expired,
+  inspect the remote history before restarting the recorder. A restart loses unsent events.
+  Older recorders need their original receipts, which have no collection frontier.
   Progress requires continued retries and eventual access to Git history.
 - **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
   legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.

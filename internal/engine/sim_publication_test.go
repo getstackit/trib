@@ -159,7 +159,7 @@ func replayPublication(t *testing.T, actions []string) []publicationRow {
 				t.Fatal("internal receipt in visible events")
 			}
 		}
-		rows = append(rows, publicationRow{action, got, err != nil, fresh.receipts[r.log.sender] != 0})
+		rows = append(rows, publicationRow{action, got, err != nil, fresh.metadata[receiptKey+r.log.sender] != ""})
 	}
 	return rows
 }
