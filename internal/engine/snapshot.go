@@ -181,10 +181,25 @@ func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
 		found:   found,
 		timings: timings,
 		behind: sync.OnceValue(func() map[string]int {
-			return maps.Collect(firstParentSteps(head, past))
+			steps := maps.Collect(firstParentSteps(head, past))
+			steps[head] = 0
+			return steps
 		}),
 		flakes: historyFlakes(past),
 	}, nil
+}
+
+// distance is positive when to is newer on the snapshot's first-parent
+// line. A side branch or a gap in the walk still needs Git's answer.
+// Only a count from the root can use the empty parent as its start.
+func (h *snapshotHistory) distance(from, to string) (int, bool) {
+	if h == nil || to == "" {
+		return 0, false
+	}
+	steps := h.behind()
+	a, left := steps[from]
+	b, right := steps[to]
+	return a - b, left && right
 }
 
 // Queue branches live under refs/trib. For a fully qualified branch we
