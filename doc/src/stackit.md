@@ -41,7 +41,7 @@ Create each branch **before editing**. If you stage changes first, `stackit crea
 Stage the API files once they're ready and let TRIB record the checks.
 
 ```sh
-trib commit -wait 90s -m "Expose the catalog API"
+trib commit -m "Expose the catalog API"
 ```
 
 If the API can land independently and needs no review, run `trib land` now. For stacked review or a combined
@@ -50,7 +50,7 @@ landing, wait to submit. Either way, you can start the page immediately.
 ```sh
 stackit create catalog-page --no-interactive
 # Edit and stage the page files.
-trib commit -wait 90s -m "Show the catalog page"
+trib commit -m "Show the catalog page"
 ```
 
 ## Publish for review or submit to the queue

@@ -167,8 +167,8 @@ func (t *Trib) sayQueued(ctx context.Context, target, branch, request string) er
 	if goOn, err := t.repo.submissionState(target).leavesInLine(); err == nil && goOn {
 		next = "here if it needs this work, or else on a branch off " + target
 	}
-	fmt.Fprintln(t.out, "No need to wait. Go on with what comes next: "+next+".\n"+
-		"If this is handed back, the next trib command here says so. Skip polling. Run trib reconcile when you finish.")
+	fmt.Fprintln(t.out, "No need to wait or to check on it. Stop here, or go on with what comes next: "+next+".\n"+
+		"If this is handed back, the next trib command here says so.")
 	return nil
 }
 

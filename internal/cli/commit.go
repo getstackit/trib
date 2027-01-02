@@ -27,7 +27,7 @@ var commitCmd = command{
       -ref main                          the branch the work is for; it stops if the
                                          work conflicts with that, and warns about
                                          conflicts with others' work
-      -wait 90s                          stop waiting after this long, with exit
+      -wait 9m                           stop waiting after this long, with exit
                                          status 3; the checks go on, and the same
                                          command waits for them and commits
       -skip test,soak -why "reason"      leave these checks out, for a hotfix that can't

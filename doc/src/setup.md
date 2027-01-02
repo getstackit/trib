@@ -153,7 +153,7 @@ checks:
 
 A check that you run by hand, outside trib, counts for nothing.
 
-`trib commit` returns at the first failure while the other checks go on. Run it again to see how they did. `-wait 90s`
+`trib commit` returns at the first failure while the other checks go on. Run it again to see how they did. `-wait 9m`
 also returns after that time, and the same command goes on waiting. Staging something else or Ctrl-C stops the checks.
 
 All trib commands on a machine share four places for checks. Change that with `TRIB_LOCAL_JOBS`, the same in all your shells.

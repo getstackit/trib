@@ -147,7 +147,7 @@ func (t *Trib) await(ctx context.Context, target, branch, request string, every 
 		news.pause(ctx, delay)
 		if ctx.Err() != nil {
 			progress.clear()
-			again := "trib land -wait 90s"
+			again := ""
 			if stage, ok := strings.CutPrefix(target, protocol.HotfixBranches); ok {
 				again = "trib land -hotfix " + stage
 			}
@@ -155,6 +155,11 @@ func (t *Trib) await(ctx context.Context, target, branch, request string, every 
 				return errors.Join(ErrWaiting, err)
 			} else if m, ok := requestFor(markers, branch, request); ok && m.stack != nil {
 				again = "trib land --stack"
+			}
+			if again == "" {
+				fmt.Fprintln(t.out, "stopped waiting; the work is still queued and needs nothing more from you.\n"+
+					"If it is handed back, the next trib command here says so.")
+				return ErrWaiting
 			}
 			fmt.Fprintf(t.out, "stopped waiting, but the work is still queued; to go on waiting, run %s again\n", again)
 			return ErrWaiting

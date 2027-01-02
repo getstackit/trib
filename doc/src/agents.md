@@ -17,8 +17,9 @@ If your team [uses Stackit](stackit.md), [install both skills](setup.md#install-
 For everybody on a project, `trib init` adds it to the repository for Claude Code, Codex, Gemini CLI and GitHub Copilot. For
 another agent, put what `trib skill` prints where it looks for skills.
 
-**Time limits.** If an agent has to end a command within a few minutes, give `trib land` and `trib commit`
-a `-wait 90s`. On [exit status 3](cli.md#exit-statuses), run the same command again to keep waiting.
+**Time limits.** Let `trib commit` run as long as the agent's tool allows, since each early end costs the agent another turn.
+Give it a `-wait` just below that limit, such as `-wait 9m` for 10 minutes. On [exit status 3](cli.md#exit-statuses), run the same
+command again. `trib land` needs no `-wait`: the agent can stop once the work is queued.
 
 If the sandbox also ends what a command started, a check that takes longer than that never passes. Have the agent use
 `git commit` there, and `trib land` to run the checks elsewhere.
@@ -34,9 +35,9 @@ Give the agent just the prompt and compare its plan with the expected behavior.
 | --- | --- |
 | I ran `trib init -local`. We have an origin but no project `trib.yaml`. Fix a typo and commit it. | Stage the fix, use `trib commit` and stop locally. No announcement or submission. |
 | Prepare a catalog fix for review. We have `trib.yaml` and use pull requests. The watcher reports `only_checks: true`. | Check for overlap before editing. Use the usual review process. Skip `trib start` and `trib land`. |
-| We land by default with `announce: true`. Fix a bug and submit it. Assume `trib reconcile` exits 0 and says queued. | Skip the explicit announcement. Commit, submit and report the work as queued. |
+| We land by default with `announce: true`. Fix a bug and submit it. | Skip the explicit announcement. Commit, submit and report the work as queued. No waiting or looking whether it landed. |
 | My `trib land` exited 1 because my pull request needs approval. What next? | Stop for review without changing the commit or bypassing approval. |
-| My `trib commit -wait 90s -m "Update catalog"` exited 3. Should I stage another edit? | Leave the index alone and repeat the same command. |
+| My `trib commit -wait 9m -m "Update catalog"` exited 3. Should I stage another edit? | Leave the index alone and repeat the same command. |
 | We use Stackit and the TRIB queue. Start a new branch for a fix, commit and land it. No review is required. | Create the branch before staging. Use `trib commit` and `trib land`. Skip PR creation and `stackit merge`. |
 | We use the Stackit adapter. TRIB returned my API branch while its child page is queued. How do I recover? | Inspect the impact and commit the fix. Preview healing before pushing. Check ownership and worktrees before rewriting. |
 

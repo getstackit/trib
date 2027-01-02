@@ -7,7 +7,6 @@ description: Use when starting a change, testing, committing, stacking or landin
 
 ## Before editing
 
-You need trib, Git, writable `.git` and, for shared work, remote access.
 Read the project's instructions and work on a branch. A `trib.yaml` alone doesn't tell you whether to land.
 
 With `adapters.stacks: stackit`, use [Stackit](https://getstackit.github.io/trib/stackit/index.md) for worktrees and branch relationships.
@@ -21,27 +20,29 @@ Where TRIB handles merging, use `trib land` and skip `stackit merge`.
 - **Project uses the queue?** Use `trib start "what it is"` to announce your branch unless `announce: true` does it on commit.
   Push commits as you go if the project expects it.
 
-Announcements can push existing commits. Automatic announcements precede the new commit, which stays local.
+Announcements can push existing commits.
 If asked to stay local, skip `trib start`. With automatic announcements, run `trib check` and flag the conflict before committing.
 
 ## Checking and committing
 
 Stage just your change. Use `trib check name` for one check so the pass counts. After edits, stage the fix before retrying.
-Use `trib commit -wait 90s -m "what it does"` in place of `git commit` so landing can reuse passing checks.
+Use `trib commit -m "what it does"` in place of `git commit` so landing can reuse passing checks.
+Use your tool's longest time limit and a `-wait` just below it, such as `-wait 9m` for 10 minutes.
 
 | Exit | What to do |
 |---|---|
-| 0 | Read the result. A successful submission can still be queued. |
+| 0 | Done. After `trib land`, the work is queued. |
 | 1 | Fix failed checks and retry. For returned work, run `trib explain`. For a refused request, resolve the reason before retrying. |
 | 2 | Correct the arguments, configuration or connection named in the error. |
-| 3 | Repeat the same command to keep waiting. Leave staged files alone during a commit. |
+| 3 | Leave staged files alone and repeat the same `trib commit`. |
 
 ## Landing through the queue
 
 Land by default where instructed. Hold work when asked.
-`trib land` queues the branch. Continue without polling. Your next `trib start`, `trib commit` or
+`trib land` queues the branch. Report it as **queued**, then stop or go on.
+Don't use `-wait`, poll or check status. Your next `trib start`, `trib commit` or
 `trib land` flags returned work. Fix that first. Submit later commits separately.
-Verify landing with `trib reconcile`. Exit 0 only confirms the query succeeded.
+Run `trib reconcile` only if asked whether it landed or your next step needs that.
 
 - **If review is needed**, open or reuse a PR before submitting. Report pending approval and stop.
   Never approve work yourself, comment `/trib land`, or close a PR to bypass review.
