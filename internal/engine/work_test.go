@@ -106,7 +106,7 @@ func TestWorkerJobLogs(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- a.Work(ctx, ctx, address, testPassword, map[string]int{"fast": 1}, 1, Sharing{}) }()
-	job := b.unpushed("echo private-output; exit 1", "fast")
+	job := b.unpushed(`echo private-output; echo "vet 42" >> "$TRIB_TIMINGS"; exit 1`, "fast")
 	var out bytes.Buffer
 	res, err := p.Run(ctx, job, &out)
 	cancel()
@@ -147,6 +147,9 @@ func TestWorkerJobLogs(t *testing.T) {
 		case "worker.job.started":
 			id, _ = record["job_id"].(string)
 		case "check.completed":
+			if !strings.Contains(line, `"timings":[{"name":"vet","ms":42}]`) {
+				t.Fatal(line)
+			}
 			if record["result"] != "failed" || record["level"] != "error" {
 				t.Fatal(line)
 			}

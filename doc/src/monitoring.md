@@ -269,10 +269,11 @@ still read the repository and use the network, so keep the container off network
 
 ### Reading check logs
 
-The images log checks as one JSON object per line. `TRIB_LOG_FORMAT` changes that to `text`, or to `json` outside the images.
+Set `TRIB_LOG_FORMAT` to `json` (default in images) or `text`. Count checks once with `component=watcher`
+and `event=check.completed`. Match `queue_ms`, `setup_ms` and `run_ms` to worker logs by `job_id`.
 
-Filter for `component=watcher` and `event=check.completed` to count each check once. It has `stage`, `check`, `commit`, `result`, and
-the times `queue_ms`, `setup_ms` and `run_ms`. The same `job_id` is in the worker's log.
+Compare `overlap_ms` in `worker.job.resources` for time sharing a worker. To log phase `timings` in the worker's
+`check.completed`, append elapsed milliseconds with `echo "compile 150" >> "$TRIB_TIMINGS"` when set (checks without secrets).
 
 ### Looking into a running trib
 

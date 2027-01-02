@@ -77,6 +77,9 @@ func logCheckResult(logger *slog.Logger, check string, res Result) {
 	}
 	logger = logger.With("event", "check.completed", "run_ms", res.Run.Milliseconds(),
 		"setup_ms", res.Setup.Milliseconds(), "queue_ms", res.Queue.Milliseconds())
+	if len(res.timings) > 0 {
+		logger = logger.With("timings", res.timings)
+	}
 	if len(res.Depot) > 0 {
 		logger = logger.With("depot", res.Depot)
 	}

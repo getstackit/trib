@@ -2,7 +2,6 @@ package engine
 
 import (
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -88,22 +87,4 @@ func depotChecks(events []Event) []DepotCheck {
 		}
 	}
 	return recent
-}
-
-func (l *Local) depotReport(cmd *exec.Cmd, temp string, res *Result) func() {
-	f, err := os.CreateTemp(temp, "depot-")
-	if err != nil {
-		return func() {}
-	}
-	if l.as != nil {
-		err = f.Chown(l.as.uid, l.as.gid)
-	}
-	if err == nil {
-		cmd.Env = append(cmd.Env, depot.Report+"="+f.Name())
-	}
-	return func() {
-		defer f.Close()
-		defer os.Remove(f.Name())
-		res.Depot = depot.Read(f)
-	}
 }

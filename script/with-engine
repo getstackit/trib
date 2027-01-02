@@ -10,6 +10,31 @@
 # the others then find it in Go's cache. For that they need the same flags, which are here.
 set -eu
 cd "$(dirname "$0")/.."
+# Workers can collect phase times even if the command fails.
+now_ms() {
+    if [ -n "${TRIB_TIMINGS:-}" ]; then
+        date +%s%3N 2>/dev/null || :
+    fi
+}
+record_ms() {
+    end=$(now_ms)
+    case "$2$end" in *[!0-9]*) return ;; esac
+    if [ -n "$2" ] && [ -n "$end" ]; then
+        printf '%s %s\n' "$1" "$((end - $2))" >> "$TRIB_TIMINGS" || :
+    fi
+}
+if [ "${1:-}" = time ]; then
+    phase=$2
+    shift 2
+    if [ -z "${TRIB_TIMINGS:-}" ]; then exec "$@"; fi
+    export engine_phase="$phase"
+    began=$(now_ms)
+    status=0
+    "$@" || status=$?
+    record_ms "$phase" "$began"
+    exit "$status"
+fi
+
 case "${1:-}" in
     imported|both|tests) race= ;;
     races) race=-race ;;
@@ -29,7 +54,9 @@ export GOGC="${GOGC:-50}"
         cache=$(go env GOCACHE)
         mkdir -p "$cache"
         exec 9>"$cache/trib-engine.lock"
+        waiting=$(now_ms)
         flock 9
+        record_ms "${engine_phase:-engine}_lock" "$waiting"
     fi
     # Leave room for a second check on a 2 GB worker. Keep the compiler's
     # soft limit out of the tests, including the long-running simulations.

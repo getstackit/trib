@@ -69,6 +69,7 @@ var notInImages = []string{
 	"TRIB_ADAPTER_LOCAL_WORKER",      // for one machine without images
 	"TRIB_ADAPTER_GITHUB_TOKEN_FILE", // trib sets it for a project's watcher
 	"TRIB_SECRETS_PROJECT",           // trib sets it as well
+	"TRIB_TIMINGS",                   // set for checks without secrets
 	// Only a machine of your own can read these files, see "Limit access on a machine".
 	"TRIB_SECRETS_FILE", "TRIB_PROVIDER_GITHUB_APP_ID", "TRIB_PROVIDER_GITHUB_KEY_FILE",
 }
