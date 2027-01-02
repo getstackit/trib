@@ -141,7 +141,7 @@ func TestServicesAreDeployedInOrder(t *testing.T) {
 	want("deploying", "watcher is queued", 2)
 	want("deploying", "watcher is building", 2)
 	f.add("s-watcher", "new", "CRASHED", time.Now())
-	want("failed", "watcher is crashed, but page already runs new", 2)
+	want("failed", "watcher is crashed, but new is already running on page", 2)
 	f.add("s-watcher", "new", "SUCCESS", time.Now())
 	want("deployed", "", 2)
 }
@@ -322,6 +322,31 @@ func TestRailwayResumesAnEarlierPin(t *testing.T) {
 	f.meanwhile = `, "sharedVariables": {}`
 	if err := f.pin(t.Context(), "e", []string{"page", "worker"}, "new", nil); err != nil || f.applied != 1 || f.saved["page"] != "new" || f.saved["worker"] != "new" {
 		t.Fatalf("saved %v, applied %d, error %v", f.saved, f.applied, err)
+	}
+}
+
+// A Railway redeploy can restart the old watcher while the worker is rolling out.
+func TestRetryAfterWatcherRedeploy(t *testing.T) {
+	f := newFake(t)
+	now := time.Now()
+	req := adapter.DeployRequest{Stage: "production", Commit: "new", Since: now.Add(-time.Minute)}
+	services := []string{"page", "worker", "watcher"}
+	f.add("s-page", "new", "SUCCESS", now)
+	f.add("s-worker", "new", "SUCCESS", now)
+	f.add("s-watcher", "old", "REMOVED", now.Add(-time.Hour))
+	redeploy := fmt.Sprintf(`{"id":"retry","status":"SUCCESS","createdAt":%q,"meta":{"commitHash":"old","reason":"redeploy"}}`, now.Format(time.RFC3339Nano))
+	f.deployments["s-watcher"] = append([]string{redeploy}, f.deployments["s-watcher"]...)
+	a, err := f.deploy(t.Context(), req, services)
+	want := "watcher was redeployed on old, which conflicts with promotion of new, but new is already running on page and worker. Check Railway activity before retrying the promotion"
+	if err != nil || a.State != adapter.Failed || a.Why != want || len(f.started) != 0 || len(f.next) != 0 {
+		t.Fatalf("conflict: %+v, %v, started %v, staged %v", a, err, f.started, f.next)
+	}
+
+	// A new request after the conflict can resume at the watcher.
+	req.Since = now.Add(time.Second)
+	a, err = f.deploy(t.Context(), req, services)
+	if err != nil || a.State != adapter.Deploying || len(f.started) != 1 || f.started[0] != "s-watcher" {
+		t.Fatalf("retry: %+v, %v, started %v", a, err, f.started)
 	}
 }
 

@@ -173,8 +173,11 @@ After you change a variable, Railway offers **Deploy**. That builds the newest c
 
 If it happened anyway, `trib status` says that a service runs a commit that nobody promoted. Promoting puts it right.
 
-Don't edit the environment while a promotion ends, because TRIB then saves the promoted commit there. If it warns that it couldn't, look at
-the staged changes before you apply them.
+Wait for a promotion to finish before editing the environment or redeploying any service. **Redeploy** can restart
+the previous commit on a service still waiting its turn. If TRIB reports a conflict, check Railway activity for an
+intentional rollback. If the promoted commit is still wanted, promote it again. TRIB skips services already running it.
+
+If TRIB warns that it couldn't save the promoted commit in Railway, review the staged changes before applying them.
 
 ## Changing the login
 
