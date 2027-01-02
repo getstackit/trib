@@ -287,7 +287,11 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		json.NewEncoder(w).Encode(tests)
 	})
 	mux.HandleFunc("GET /code.json", func(w http.ResponseWriter, r *http.Request) {
-		code, err := t.Code(r.Context(), branch, r.FormValue("of"))
+		var queue *engine.Queue
+		if reply := cache.soon(ctx); reply.Snapshot != nil && reply.Problem == "" {
+			queue = reply.Queue
+		}
+		code, err := t.CodeInQueue(r.Context(), branch, r.FormValue("of"), queue)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

@@ -136,6 +136,7 @@ func (r rule) matches(file string) bool {
 // Accumulate every matching rule. An approved parent doesn't approve the tip.
 func (p policy) judge(head string, w adapter.RiskWork) adapter.Risk {
 	a := adapter.Risk{Commit: w.Commit, ForHead: head, Level: "usual"}
+	pending := map[string]bool{}
 	for _, r := range p.Rules {
 		i := slices.IndexFunc(w.Files, r.matches)
 		if i < 0 {
@@ -152,15 +153,21 @@ func (p policy) judge(head string, w adapter.RiskWork) adapter.Risk {
 				a.Checks = append(a.Checks, check)
 			}
 		}
-		if w.TipReview == "reviewed" {
+		if r.Review == "" || w.TipReview == "reviewed" || r.Review == "required" && w.TipReview == "own" {
 			continue
+		}
+		for _, name := range w.Files[i:] {
+			if !pending[name] && r.matches(name) {
+				pending[name] = true
+				a.ApprovalFiles = append(a.ApprovalFiles, name)
+			}
 		}
 		switch r.Review {
 		case "independent":
 			a.PageReview = false
 			a.Approval = file + " needs approval from someone other than the pull request author"
 		case "required":
-			if w.TipReview != "own" && a.Approval == "" {
+			if a.Approval == "" {
 				a.PageReview = true
 				a.Approval = file + " needs approval"
 			}

@@ -488,6 +488,8 @@ type Risk struct {
 	Approval string `json:"approval,omitempty"`
 	// PageReview allows a writer to satisfy this hold on the page for this exact submission.
 	PageReview bool `json:"page_review,omitempty"`
+	// ApprovalFiles are exact paths to show first while Approval holds this change.
+	ApprovalFiles []string `json:"approval_files,omitempty"`
 	// Checks are names of checks in trib.yaml that the work has to pass before it lands,
 	// besides the usual ones. It is then tested by itself.
 	Checks []string `json:"checks,omitempty"`

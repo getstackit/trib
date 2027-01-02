@@ -99,3 +99,36 @@ func TestALongDiffEndsAfterAWholeFile(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeShowsApprovalFilesFirst(t *testing.T) {
+	a, _ := twoMachines(t)
+	a.write("old name", "old\n")
+	a.recordStaged("before")
+	a.git("push", "-q", "origin", "main")
+	a.branchOff("work", "origin/main")
+	a.git("mv", "old name", "renamed")
+	a.write("a", "ordinary")
+	a.write("z", "protected")
+	a.recordStaged("work")
+	a.git("push", "-q", "origin", "work")
+	tip := a.git("rev-parse", "work")
+	q := &Queue{Requests: []Request{{Branch: "work", SHA: tip, State: QueueStateHeld, Reason: ReasonNeedsApproval,
+		Risk: &Risk{Approval: "requires approval", ApprovalFiles: []string{"old name", "z"}}}}}
+	got, err := a.CodeInQueue(t.Context(), "main", "work", q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Approval == nil || !strings.HasPrefix(got.Diff, "diff --git a/old name b/renamed") ||
+		!strings.Contains(got.Diff, "diff --git a/z b/z") || strings.Index(got.Diff, "diff --git a/a b/a") < strings.Index(got.Diff, "diff --git a/z b/z") || strings.Contains(got.Diff, "\x00") {
+		t.Fatalf("missing or misplaced approvals: %+v", got)
+	}
+	q.Requests[0].SHA = "stale"
+	if q.codeApproval(got) != nil {
+		t.Fatal("stale approval on changed tip")
+	}
+	q.Requests[0].SHA = tip
+	q.Requests[0].State = QueueStateChecking
+	if q.codeApproval(got) != nil {
+		t.Fatal("approval on work already checking")
+	}
+}

@@ -203,6 +203,7 @@ It answers with any of these, for each commit:
 | `for_head` | set to the request's `head` to ask again when the target branch moves |
 | `level`, `reason` | shows them, and nothing else |
 | `approval` | holds the work with that reason and asks again every 5 minutes and when reviews change until the hook clears it or an allowed page review arrives |
+| `approval_files` | list the repository paths that need approval to mark them and show them first in **View code** |
 | `page_review` | set to `true` with `for_head` and `approval` to accept approval from a signed-in writer on the page for this submission |
 | `checks` | runs these too before the work lands. They have to be in `trib.yaml`, but in no stage |
 | `alone` | tests the work by itself, so that it can't sink a batch |
