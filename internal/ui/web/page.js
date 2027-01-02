@@ -1,5 +1,6 @@
 // Draws status.json. Everything in it came from someone's commit, so it only
 // ever goes on the page as text.
+import { searchBox } from "./interactions/search.js";
 import { focusDetails, keyboard } from "./interactions/keyboard.js";
 import { raised, sheet } from "./interactions/sheets.js";
 import { placeAt, tooltips } from "./interactions/tooltips.js";
@@ -108,15 +109,19 @@ function pin() {
 }
 
 // showProjects lists the other projects of a trib host, once.
-let listed = false;
+let listed = false, projects = [], projectName = "";
 async function showProjects() {
   if (listed) return;
   listed = true;
   try {
     const reply = await fetch(below("../../projects.json"));
     if (!reply.ok) throw new Error(reply.status);
-    const here = decodeURIComponent(root.pathname.split("/").at(-2));
-    $("project").replaceChildren(...(await reply.json()).map(p => new Option(p.name, p.name, false, p.name === here)), new Option("All projects", ""));
+    projectName = decodeURIComponent(root.pathname.split("/").at(-2)) || data.repo;
+    const all = await reply.json();
+    $("project").replaceChildren(...all.map(p => new Option(p.name, p.name, false, p.name === projectName)), new Option("All projects", ""));
+    projects = all.filter(p => p.name !== projectName).map(({ name, problem }) => ({ name, problem, base: below(`../${encodeURIComponent(name)}/`) }));
+    projects.push({ name: "All projects", base: below("../../"), home: true });
+    search.refresh();
     $("hosted").hidden = false;
   } catch (err) {
     console.warn("trib: no list of projects:", err);
@@ -134,6 +139,7 @@ function freshness() {
 function feed() {
   if (spotted || view.show === "checking" || view.show.startsWith("run ")) draw();
   else if (data?.stages) drawEvents(null);
+  search.draw();
 }
 
 let painted = 0;
@@ -184,11 +190,16 @@ function draw() {
   const measured = dialsOf(data);
   colorLevels($("work"), data.stages);
   drawWork(h, measured);
+  search.draw();
   explained();
   put($("times"), measured.length ? [] : times(data)); // it is behind the dials
   $("more").hidden = !$("times").children.length;
   if (arrived) return;
   arrived = true;
+  if (/^n:\d+$/.test(view.find) || view.show === "events" && view.feed === "all") {
+    if (mobile.matches && !view.open.has("events")) $("raise").click();
+    else if ($("events").hidden) togglePanel();
+  }
   const opened = [...view.open].find(key => key.startsWith("piece "));
   if (opened) reveal(opened.slice(6), false);
   revealRow();
@@ -356,26 +367,28 @@ mobile.addEventListener("change", () => {
   pin();
   draw();
 });
-$("find").addEventListener("focus", () => $("browse").classList.add("editing"));
-$("find").addEventListener("keydown", e => {
-  if (e.key !== "Enter" || e.isComposing || !view.find.trim()) return;
-  const heading = $("list").querySelector("h2");
-  if (heading) {
-    heading.tabIndex = -1;
-    heading.focus();
-  }
-});
-$("begin-search").addEventListener("click", () => {
-  $("browse").classList.add("editing");
-  $("find").focus();
+const search = searchBox({
+  projects: () => projects,
+  current: text => current && { page: current, name: projectName || data.repo, base: root, events: events.results(text) },
+  beforeOpen: () => { if ($("pane").classList.contains("sheet")) show("events"); },
+  visit: item => {
+    show(item.show, item.piece);
+    if (item.show === "events") $("front").focus();
+    else if (item.piece || item.show.startsWith("commit ")) focusDetails(item.piece);
+    else $("close").focus();
+  },
+  submit: () => {
+    const heading = $("list").querySelector("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  },
 });
 $("end-search").addEventListener("click", () => {
   if (view.find) show("events");
   $("browse").classList.remove("editing");
   $("begin-search").focus();
-});
-$("browse").addEventListener("focusout", e => {
-  if (!$("browse").contains(e.relatedTarget)) $("browse").classList.remove("editing");
 });
 $("find").addEventListener("input", () => {
   navigation.search($("find").value);

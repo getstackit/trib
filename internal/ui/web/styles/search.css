@@ -21,3 +21,19 @@
 @media (pointer: coarse) {
   #find { font-size: var(--body); }
 }
+
+/* Results are below the field, which keeps the caret while people browse. */
+#browse { z-index: 4; }
+#suggestions { position: absolute; top: calc(100% + var(--beside)); left: 0; width: min(32rem, 100%); max-width: none; max-height: min(30rem, 60dvh); }
+#suggestions > b { padding: var(--beside); font-weight: 600; }
+#suggestions > a + b { margin-top: var(--near); border-top: 1px solid var(--line); }
+#suggestions > a { display: flex; gap: var(--beside); align-items: center; min-height: var(--press-height); padding: var(--near) var(--beside); border-radius: var(--round); color: var(--ink); font-size: var(--text); text-decoration: none; }
+#suggestions > a:hover { background: var(--raised-picked); }
+#suggestions > a[aria-selected=true] { background: var(--raised-picked); box-shadow: inset 3px 0 var(--link); }
+#suggestions .icon, #suggestions small { color: var(--quiet); }
+#suggestions :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#suggestions small { flex: none; max-width: 36%; margin-left: auto; font-size: var(--small); }
+#suggestions p { padding: var(--beside); }
+@media (min-width: 1400px) {
+  #suggestions { left: 50%; transform: translateX(-50%); width: 32rem; }
+}

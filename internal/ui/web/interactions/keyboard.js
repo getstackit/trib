@@ -10,7 +10,7 @@ const events = "#happened summary, #happened button.line";
 
 function guide() {
   return [
-    ["/", "Find work and events"],
+    ["/", "Search or jump to"],
     ...sections().map(a => [a.ariaKeyShortcuts, a.ariaLabel || a.textContent]),
     ["e", "Events"],
     ["j ↓", "Next row"], ["k ↑", "Previous row"],
@@ -62,7 +62,7 @@ export function keyboard({ mobile, show, river, togglePanel }) {
       if (view.find || $("end-search").offsetWidth) {
         e.preventDefault();
         if ($("end-search").offsetWidth) $("end-search").click();
-        else { show("events"); $("find").focus(); }
+        else { show("events"); $("find").blur(); }
         return;
       }
       if (e.target === $("find")) e.target.blur();
@@ -79,10 +79,7 @@ export function keyboard({ mobile, show, river, togglePanel }) {
       e.preventDefault();
     } else if (e.key === "/") {
       e.preventDefault();
-      if ($("pane").classList.contains("sheet")) show("events");
-      if ($("begin-search").offsetWidth) $("begin-search").click();
-      $("find").focus();
-      $("find").select();
+      $("begin-search").click();
     } else {
       const link = sections().find(a => a.ariaKeyShortcuts === e.key);
       if (!link || e.repeat) return;

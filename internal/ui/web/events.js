@@ -48,6 +48,7 @@ export function look(picked, changed) {
 
 // complete says whether all that is known about what people picked is here.
 export const isComplete = () => complete;
+export const results = text => text && text === find ? events ?? [] : [];
 
 // landingRun works out a landing run from its events, if there are any here.
 export function landingRun(id) {

@@ -64,3 +64,10 @@ main > :is(section, ul):empty { display: none; }
 .trial textarea { border: 1px solid var(--edge); resize: vertical; }
 .trial button { justify-self: start; }
 .trial .failure { color: var(--bad); }
+@media (min-width: 1400px) {
+  #browse { width: 16rem; }
+  #suggestions { left: auto; right: 0; transform: none; }
+}
+@media (max-width: 1399px) {
+  header:has(#browse.editing, #find:not(:placeholder-shown)) > :not(#browse) { display: none; }
+}

@@ -71,7 +71,7 @@ export function overview(page) {
   const { data, mobile } = page;
   put($("tracking"), tracking(page));
   drawNames(page);
-  $("find").placeholder = mobile ? "Find work and events" : "Find work and events  /";
+  $("find").placeholder = mobile ? "Search or jump to…" : "Search or jump to…  /";
   put($("away"), away.summary(data));
 }
 

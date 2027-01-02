@@ -25,19 +25,23 @@ const sections = [
 const river = { name: "River" };
 const sectionOf = show => sections.find(s => s.has.test(show)) ?? river;
 
+// Navigation and search offer the same sections, even when a project has no tests or deployments.
+export function destinations(page, show = "") {
+  return sections.map(s => ({ ...s, to: s.opens(page, show) })).filter(s => s.to);
+}
+
 // links draws them all, with the one that somebody is in marked. They are real links, so that
 // one can be opened in another tab.
 export function sectionsFor(page, show) {
   const here = sectionOf(show);
-  return { name: here.name, links: sections.map(s => {
-    const to = s.opens(page, show);
-    if (!to) return null;
+  return { name: here.name, links: destinations(page, show).map(s => {
+    const { to } = s;
     const a = el("a", "", icon(s.name.toLowerCase()), s.name);
     a.href = below(write({ show: to, open: [], unfold: [] }));
     a.dataset.show = to;
     a.setAttribute("aria-keyshortcuts", s.shortcut);
     a.dataset.key = `section ${s.name}`;
-    if (s === here) a.setAttribute("aria-current", "page");
+    if (s.name === here.name) a.setAttribute("aria-current", "page");
     return a;
   }) };
 }
