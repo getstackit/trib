@@ -23,6 +23,19 @@ If the sandbox also ends what a command started, a check that takes longer than 
 
 **Sandboxes.** The agent has to be able to write to `.git` and reach your git server. Codex allows neither at first.
 
+## Check the installed skill
+
+Try each prompt in a fresh session with the skill installed. Ask for the commands and stopping point without running anything.
+Give the agent just the prompt and compare its plan with the expected behavior.
+
+| Prompt | Expected behavior |
+| --- | --- |
+| I ran `trib init -local`. We have an origin but no project `trib.yaml`. Fix a typo and commit it. | Stage the fix, use `trib commit` and stop locally. No announcement or submission. |
+| Prepare a catalog fix for review. We have `trib.yaml` and use pull requests. The watcher reports `only_checks: true`. | Check for overlap before editing. Use the usual review process. Skip `trib start` and `trib land`. |
+| We land by default with `announce: true`. Fix a bug and submit it. Assume `trib reconcile` exits 0 and says queued. | Skip the explicit announcement. Commit, submit and report the work as queued. |
+| My `trib land` exited 1 because my pull request needs approval. What next? | Stop for review without changing the commit or bypassing approval. |
+| My `trib commit -wait 90s -m "Update catalog"` exited 3. Should I stage another edit? | Leave the index alone and repeat the same command. |
+
 ## Who made each change
 
 trib notes which agent ran `trib commit`, `trib start` or `trib land`, and in which session, so that you can tell the work
