@@ -13,7 +13,7 @@ New to TRIB? [Try one check without a remote](quickstart.md).
 | Test an integration | [`adapter check`](cli/setup.md#trib-adapter-check) [`hook risk`](cli/setup.md#trib-hook-risk) |
 | Work on a branch | [`start`](cli/branches.md#trib-start) [`conflicts`](cli/branches.md#trib-conflicts) [`check`](cli/branches.md#trib-check) [`commit`](cli/branches.md#trib-commit) |
 | Submit or withdraw work | [`land`](cli/branches.md#trib-land) [`reconcile`](cli/branches.md#trib-reconcile) [`drop`](cli/branches.md#trib-drop) |
-| See what's happening | [`status`](cli/inspect.md#trib-status) [`tui`](cli/inspect.md#trib-tui) [`events`](cli/inspect.md#trib-events) |
+| See what's happening | [`status`](cli/inspect.md#trib-status) [`tui`](cli/inspect.md#trib-tui) [`events`](cli/inspect.md#trib-events) [`who`](cli/inspect.md#trib-who) |
 | Investigate slow or repeated checks | [`evidence`](cli/inspect.md#trib-evidence) [`times`](cli/inspect.md#trib-times) [`tests`](cli/inspect.md#trib-tests) [`bottlenecks`](cli/inspect.md#trib-bottlenecks) |
 | Fix returned work | [`explain`](cli/queue.md#trib-explain) [`failures`](cli/queue.md#trib-failures) [`claim`](cli/queue.md#trib-claim) [`release`](cli/queue.md#trib-release) |
 | Manage the queue | [`prioritize`](cli/queue.md#trib-prioritize) [`pause`](cli/queue.md#trib-pause) [`resume`](cli/queue.md#trib-resume) [`cleanup`](cli/queue.md#trib-cleanup) |

@@ -78,6 +78,7 @@ var commands = []command{
 	depotCmd,
 	workCmd,
 	reconcileCmd,
+	whoCmd,
 	tuiCmd,
 	statusCmd,
 	impactCmd,
