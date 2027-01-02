@@ -221,7 +221,8 @@ Trib-Pull: 32 by=kim approved=ann url=https://github.com/acme/shop/pull/32
 
 ### Submitting from GitHub
 
-Run `trib land` or submit with a pull request comment.
+In the [watcher's comment](adapters/forge.md#adding-a-checkbox), check **Approve and land** for the commit shown, or **Cancel landing** to withdraw it.
+After a push, wait for the comment to show the new commit. You can also run `trib land` or write a comment.
 
 | Comment | What it does |
 |---|---|

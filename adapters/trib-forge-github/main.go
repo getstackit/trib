@@ -42,8 +42,10 @@ type review struct {
 // comment is the same for an ordinary comment, which isn't about any commit. See
 // https://docs.github.com/en/rest/issues/comments.
 type comment struct {
-	User *github.User
-	Body string
+	ID     int64
+	NodeID string `json:"node_id"`
+	User   *github.User
+	Body   string
 	// Editing a comment doesn't change this, so it can't move an approval to newer work.
 	Time time.Time `json:"created_at"`
 }
@@ -108,7 +110,7 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 			return a, err
 		}
 	}
-	bot := botName()
+	bot, app := botName(), commentApp()
 	heard := make([][]review, len(chosen))
 	said := make([][]adapter.Review, len(chosen))
 	if err := each(ctx, len(chosen), func(ctx context.Context, i int) error {
@@ -117,12 +119,23 @@ func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a 
 			return err
 		}
 		comments, err := github.List[comment](ctx, repo, fmt.Sprintf("/issues/%d/comments", chosen[i].Number))
+		if err != nil {
+			return err
+		}
 		for _, c := range comments {
+			if c.ours(app) {
+				requests, err := clicks(ctx, repo, c, app, chosen[i].Head.SHA)
+				if err != nil {
+					return err
+				}
+				reviews = append(reviews, requests...)
+				continue
+			}
 			reviews = append(reviews, review{User: c.User, State: "COMMENTED", Body: c.Body, Time: c.Time})
 		}
 		slices.SortStableFunc(reviews, func(a, b review) int { return a.Time.Compare(b.Time) })
 		heard[i], said[i] = reviews, lastWords(reviews, bot)
-		return err
+		return nil
 	}); err != nil {
 		return a, err
 	}

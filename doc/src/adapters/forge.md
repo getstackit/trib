@@ -98,3 +98,12 @@ if you can't tell, since an empty list says that nothing is in the way.
   handing work over adds a commit. trib checks that itself.
 - **Stacked pull requests** wait until their base is the branch that they land on. GitHub changes it if you delete the branch below once
   that is merged.
+
+### Adding a checkbox
+
+To let people queue work from the conversation, turn on the [check](../landing.md#showing-it-on-github).
+Give the watcher's GitHub App write access to **Issues** or **Pull requests** and accept the change on its installation.
+Set `TRIB_ADAPTER_GITHUB_COMMENT` on the watcher to the app name from its URL. For `github.com/apps/trib-shop`, use `trib-shop`.
+This covers all projects on that watcher.
+
+If you can't edit the checkbox, use a [comment](../landing.md#submitting-from-github).
