@@ -47,6 +47,17 @@ func TestTribsPolicy(t *testing.T) {
 			t.Errorf("%+v got %+v", w, a)
 		}
 	}
+	t.Run("both protected files in one change", func(t *testing.T) {
+		w := adapter.RiskWork{Commit: "tip", Files: []string{".trib/risk.yaml", "README.md", "trib.yaml"}, TipReview: "none"}
+		want := []string{".trib/risk.yaml", "trib.yaml"}
+		if a := p.judge("base", w); !a.PageReview || a.Approval == "" || !slices.Equal(a.ApprovalFiles, want) {
+			t.Fatalf("expected one review covering %v, got %+v", want, a)
+		}
+		w.TipReview = "reviewed"
+		if a := p.judge("base", w); a.PageReview || a.Approval != "" || len(a.ApprovalFiles) != 0 {
+			t.Errorf("approval did not clear both paths: %+v", a)
+		}
+	})
 }
 
 func TestRulesCombine(t *testing.T) {
