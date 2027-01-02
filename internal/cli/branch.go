@@ -12,6 +12,7 @@ var startCmd = command{
 	name: "start", run: branchCommand, shared: refHelp,
 	help: `  trib start "what it is"                show that work on the current branch has begun,
                                          before there is anything to push
+      -scope name                        group this work with a task
 `,
 }
 
@@ -31,10 +32,26 @@ var hotfixCmd = command{
 `,
 }
 
+func checkNames(flags *flag.FlagSet) error {
+	var err error
+	flags.Visit(func(f *flag.Flag) {
+		if (f.Name == "scope" || f.Name == "after") && f.Value.String() == "" {
+			err = fmt.Errorf("-%s needs a name", f.Name)
+		}
+	})
+	return err
+}
+
 func branchCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var title string
+	var title, scope string
+	if flags.Name() == "start" {
+		flags.StringVar(&scope, "scope", os.Getenv("TRIB_SCOPE"), "")
+	}
 	repo := targetFlags(flags)
 	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if err := checkNames(flags); err != nil {
 		return err
 	}
 	switch flags.Name() {
@@ -58,7 +75,7 @@ func branchCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	}
 	switch flags.Name() {
 	case "start":
-		return t.Start(ctx, repo.ref, title)
+		return t.StartScoped(ctx, repo.ref, title, scope)
 	case "drop":
 		return t.Drop(ctx, repo.ref)
 	default:

@@ -14,10 +14,11 @@ import (
 
 // LandOptions says how to hand work over.
 type LandOptions struct {
-	Title string
-	Again bool // even if the same commits were handed back, or conflict with the target
-	Below bool // with the branches below it, even if nobody handed those over
-	Wait  WaitOptions
+	Scope, After string
+	Title        string
+	Again        bool // even if the same commits were handed back, or conflict with the target
+	Below        bool // with the branches below it, even if nobody handed those over
+	Wait         WaitOptions
 }
 
 // Land hands over the current branch, to be merged into the target branch by whichever
@@ -64,7 +65,7 @@ func (t *Trib) Land(ctx context.Context, target string, opts LandOptions) error 
 	}
 	head, err = t.submit(ctx, state, submission{
 		Head: git.CommitID(head), Base: git.Revision(ref),
-		Branch: git.BranchName(branch), Title: opts.Title, Warn: true, Anyway: opts.Again, Below: opts.Below,
+		Branch: git.BranchName(branch), Title: opts.Title, Scope: opts.Scope, After: opts.After, Warn: true, Anyway: opts.Again, Below: opts.Below,
 	})
 	if err != nil {
 		return err

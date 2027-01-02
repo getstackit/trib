@@ -12,6 +12,9 @@ trib start "Round cart totals"
 The title follows the branch into the queue. If [announcements](../landing.md#showing-what-you-work-on) are automatic,
 you can leave this to `trib commit`.
 
+Group branches for a task with `trib start -scope cart "Round cart totals"`. Choose one word without commas,
+up to 128 bytes. Use [the same scope](../agents.md#who-made-each-change) on related branches.
+
 ## trib conflicts
 
 See which files your last commit shares with the target and other branches. Commit your edits first if you want them
@@ -72,6 +75,13 @@ trib land
   To preview **one combined pull request**, use `trib land --stack --dry-run`. Review the members before running `trib land --stack`.
 - If work comes back, [inspect the failure](queue.md#trib-explain), commit the fix and submit again.
   Reserve `-again` for retrying the same commits.
+
+### Waiting for another branch
+
+Run `trib land -after api` on an independent branch after submitting `api`. The watcher waits for the
+published tip of `api` to reach the target before checking your branch for landing. A retry or a fix that
+includes that tip counts. After a rewrite, review the replacement and run `trib land -after api` again.
+To remove the requirement, withdraw the request with `trib drop` before resubmitting.
 
 ## trib reconcile
 

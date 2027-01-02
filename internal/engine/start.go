@@ -130,6 +130,11 @@ func (t *Trib) ownBranch(ctx context.Context, target string) (branch, head, ref 
 
 // Start shows that somebody works on something, before there is anything to push.
 func (t *Trib) Start(ctx context.Context, target, title string) error {
+	return t.StartScoped(ctx, target, title, "")
+}
+
+// StartScoped stores the task with the announcement until handover.
+func (t *Trib) StartScoped(ctx context.Context, target, title, scope string) error {
 	if title = strings.Join(strings.Fields(title), " "); title == "" {
 		return errors.New("start needs a title, such as trib start \"Show pull requests\"")
 	}
@@ -157,6 +162,13 @@ func (t *Trib) Start(ctx context.Context, target, title string) error {
 	if err != nil {
 		return err
 	}
+	if scope == "" && old != nil && !old.dropped {
+		scope = old.scope
+	}
+	scope, err = t.scopeFor(ctx, target, ref, branch, scope)
+	if err != nil {
+		return err
+	}
 	_, began := announced(work, branch)
 	if old != nil && !old.dropped {
 		shown, err := t.repo.ref(protocol.Branches + branch)
@@ -165,13 +177,13 @@ func (t *Trib) Start(ctx context.Context, target, title string) error {
 		}
 		if shown != "" {
 			began = old.began
-			if old.title == title && old.head == head && shown == head && branchState(old.when) == "active" {
+			if old.scope == scope && old.title == title && old.head == head && shown == head && branchState(old.when) == "active" {
 				fmt.Fprintf(t.out, "%s is already announced as %q\n", branch, title)
 				return nil
 			}
 		}
 	}
-	next := announcement{head: head, title: title, began: began}
+	next := announcement{head: head, title: title, began: began, scope: scope}
 	if err := t.tell(ctx, branch, next, old, nil); err != nil {
 		return err
 	}
@@ -305,6 +317,9 @@ func (t *Trib) tell(ctx context.Context, branch string, next announcement, old *
 		trailer = dropTrailer
 	}
 	message := fmt.Sprintf("%s\n\n%s: %s\n", next.title, trailer, branch)
+	if next.scope != "" {
+		message += scopeTrailer + ": " + next.scope + "\n"
+	}
 	if !next.began.IsZero() {
 		message += beganTrailer + ": " + next.began.Format(time.RFC3339) + "\n"
 	}

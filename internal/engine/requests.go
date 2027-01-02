@@ -183,15 +183,16 @@ func (s *submissionState) leavesInLine() (bool, error) {
 // A submission names the work and where it should land. Base can be a
 // tracking ref or the commit currently deployed for a hotfix.
 type submission struct {
-	Head   git.CommitID
-	Base   git.Revision
-	Branch git.BranchName
-	Title  string
-	Stack  *stackLanding
-	Warn   bool // about conflicts, before handing it over, and stop if it can't land with them
-	Anyway bool // even if it can't
-	Below  bool // with what it is built on, even if nobody handed that over
-	Anew   bool // even if it is in line, because the trailers are new
+	Scope, After string
+	Head         git.CommitID
+	Base         git.Revision
+	Branch       git.BranchName
+	Title        string
+	Stack        *stackLanding
+	Warn         bool // about conflicts, before handing it over, and stop if it can't land with them
+	Anyway       bool // even if it can't
+	Below        bool // with what it is built on, even if nobody handed that over
+	Anew         bool // even if it is in line, because the trailers are new
 }
 
 // submit returns the tip to watch, which may be earlier than a new announcement.
@@ -220,7 +221,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 		return head, err
 	}
 	for _, m := range keep {
-		if title == "" && m.head == work[i].sha {
+		if title == "" && m.head == work[i].sha && s.After == "" && (s.Scope == "" || s.Scope == m.scope) {
 			return m.head, nil // what came after it only says something about the work
 		}
 	}
@@ -228,7 +229,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 	if err != nil {
 		return head, err
 	}
-	if pending && title == "" && !s.Anew {
+	if pending && title == "" && !s.Anew && s.After == "" && (s.Scope == "" || m.scope == s.Scope) {
 		return head, nil
 	}
 	if !pending { // or it only says something new about work that is in line
@@ -268,6 +269,17 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 		}
 	}
 	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id, scope: m.scope, after: m.after}
+	if isHotfixBranch(target) && (s.After != "" || s.Scope != "") {
+		return "", errors.New("use -scope and -after with ordinary branch submissions")
+	}
+	if s.Warn && s.Stack == nil && !isHotfixBranch(target) {
+		if err := t.coordinate(ctx, state, s, &request, notice); err != nil {
+			return "", err
+		}
+		if pending && s.Title == "" && !s.Anew && request.scope == m.scope && request.after == m.after {
+			return head, nil
+		}
+	}
 	if request.pushesBranch() {
 		request.notice = notice
 		if m.id != "" {

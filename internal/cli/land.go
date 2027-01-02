@@ -17,6 +17,8 @@ var landCmd = command{
                                          command says if it was handed back
       -wait 90s                          wait this long for it to land; exit status 3
                                          means that it is still queued
+      -scope name                        record the task on this request and landing
+      -after branch                      wait for this published tip to land first
       -again                             hand over the same commits once more after they
                                          were handed back, or although they conflict
                                          with main
@@ -44,6 +46,9 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.IntVar(&resume, "resume", 0, "")
 	var stack, preview, abort bool
 	var title, hotfix, heal string
+	var scope, after string
+	flags.StringVar(&scope, "scope", "", "")
+	flags.StringVar(&after, "after", "", "")
 	var again, below bool
 	var answers messages
 	wait := waitFlags(flags)
@@ -60,6 +65,9 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err := parse(flags, args); err != nil {
 		return err
 	}
+	if err := checkNames(flags); err != nil {
+		return err
+	}
 	resumeSet, healSet := false, false
 	flags.Visit(func(f *flag.Flag) {
 		if f.Name == "heal" {
@@ -69,6 +77,9 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 			resumeSet = true
 		}
 	})
+	if (scope != "" || after != "") && (stack || hotfix != "" || healSet) {
+		return errors.New("use -scope and -after with ordinary branch submissions")
+	}
 	if healSet && (heal == "" || stack || again || below || abort || hotfix != "" || title != "" || resumeSet || wait.Timeout != 0) {
 		return errors.New("use land -heal TOP with only -ref, -dry-run or -no-wait")
 	}
@@ -119,5 +130,8 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	// Landing goes on by itself. A stack and a hotfix have more to do here once they landed.
 	wait.NoWait = wait.Timeout == 0
-	return t.Land(ctx, repo.ref, engine.LandOptions{Title: title, Again: again, Below: below, Wait: *wait})
+	if scope == "" {
+		scope = os.Getenv("TRIB_SCOPE")
+	}
+	return t.Land(ctx, repo.ref, engine.LandOptions{Title: title, Scope: scope, After: after, Again: again, Below: below, Wait: *wait})
 }

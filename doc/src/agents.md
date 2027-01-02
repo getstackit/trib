@@ -38,11 +38,15 @@ to correct it:
 | Variable | Meaning |
 |---|---|
 | `TRIB_AGENT` | the name of the agent, or `none` to leave agents out |
+| `TRIB_SCOPE` | task shared across branches and sessions |
 | `TRIB_SESSION` | what tells it apart from others like it |
 | `TRIB_PERSON` | whom it works for, if it commits under a name of its own |
 
 This is in the commit, for anyone who can read the repository, and nothing checks that it is true. On the page, **By person**
 and **By session** group the work by it. `trib status -json` has it as `agents` and `person`.
+
+For ordinary submissions, `trib land -scope cart` overrides `TRIB_SCOPE`, then the existing request or
+announcement, then the local stack adapter. Anyone with repository access can see the scope.
 
 ## Sending work back to an agent
 

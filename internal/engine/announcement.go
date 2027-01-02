@@ -13,6 +13,7 @@ const beganTrailer = "Trib-Began"
 // An announcement is an empty commit beside the branch. Its parent is the
 // tip when it was made. A later push revives dropped work with its old title.
 type announcement struct {
+	scope                                string
 	id, head, ref, title, author, hotfix string
 	when, began                          time.Time
 	by                                   Makers
@@ -41,7 +42,7 @@ func (r Repo) announcements(branch string) (map[string]*announcement, error) {
 		if !dropped && !slices.Contains(said(rec.body, startTrailer), name) {
 			continue
 		}
-		a := &announcement{id: rec.id, head: rec.parent, ref: ref, title: rec.title, author: rec.author, when: rec.when, began: rec.when, dropped: dropped,
+		a := &announcement{scope: readScope(rec.body), id: rec.id, head: rec.parent, ref: ref, title: rec.title, author: rec.author, when: rec.when, began: rec.when, dropped: dropped,
 			by: rec.makers()}
 		if values := said(rec.body, beganTrailer); len(values) > 0 {
 			if began, err := time.Parse(time.RFC3339, values[0]); err == nil {
