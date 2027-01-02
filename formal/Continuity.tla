@@ -32,9 +32,12 @@ Launch ==
     /\ ~down /\ phase = "ready" /\ phase' = "running"
     /\ effects' = effects + 1 /\ local' = TRUE
     /\ UNCHANGED <<queue,marker,saved,restored,down,crashes>>
+\* The induction check forgets the count. It never disables a crash.
+CanCrash == Limit = 0 \/ crashes < Limit
+CountCrash == crashes' = IF Limit = 0 THEN crashes ELSE crashes + 1
 ArmCrash ==
-    /\ ~down /\ phase = "ready" /\ crashes < Limit
-    /\ phase' = "running" /\ crashes' = crashes + 1 /\ down' = TRUE
+    /\ ~down /\ phase = "ready" /\ CanCrash
+    /\ phase' = "running" /\ CountCrash /\ down' = TRUE
     /\ local' = FALSE /\ restored' = FALSE /\ UNCHANGED <<queue,marker,saved,effects>>
 Collect ==
     /\ ~down /\ phase = "running"
@@ -47,7 +50,7 @@ Confirm ==
     /\ UNCHANGED <<queue,marker,saved,restored,local,effects,down,crashes>>
 
 Crash ==
-    /\ ~down /\ crashes < Limit /\ crashes' = crashes+1 /\ down' = TRUE
+    /\ ~down /\ CanCrash /\ CountCrash /\ down' = TRUE
     /\ local' = FALSE /\ restored' = FALSE /\ UNCHANGED <<disk,effects>>
 \* Claim queue/main and read the report from the claimed event history.
 Restart ==

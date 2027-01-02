@@ -440,6 +440,21 @@ func (r runner) publication(dir string) error {
 }
 
 func (r runner) continuity(dir string) error {
+	fmt.Println("ContinuityProof induction and progress after the final crash")
+	if _, err := r.check(dir, "ContinuityProof", mutation{}, false, true); err != nil {
+		return err
+	}
+	// Each obligation must independently reject a faulty successor.
+	for _, check := range []mutation{{"guess", "Inductive"}, {"repeat", "Descent"}} {
+		fmt.Println("ContinuityProof reject", check.fault, check.invariant)
+		cfg := fmt.Sprintf("INIT Init\nNEXT Next\nCONSTANTS Limit = 0 Fault = %q\nINVARIANT %s\n", check.fault, check.invariant)
+		if err := os.WriteFile(filepath.Join(dir, "ContinuityProof.cfg"), []byte(cfg), 0600); err != nil {
+			return err
+		}
+		if _, err := r.check(dir, "ContinuityProof", check, false, true); err != nil {
+			return err
+		}
+	}
 	var traces [][]struct {
 		Action, Queue, Phase string
 		Marker, Restored     bool
