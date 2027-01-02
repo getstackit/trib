@@ -187,6 +187,9 @@ type repairTrace struct {
 }
 
 func (r runner) quarantine(dir string) error {
+	if err := r.induction(dir, "QuarantineProof", mutation{"late", "Inductive"}, mutation{"again", "Inductive"}); err != nil {
+		return err
+	}
 	var traces []repairTrace
 	if err := observations(dir, "quarantine", &traces); err != nil {
 		return err
@@ -375,6 +378,9 @@ func (r runner) replay(dir string, o options) error {
 		return errors.New("simulator returned no traces")
 	}
 	if err := r.reuse(dir, data.Simulations, data.Requests); err != nil {
+		return err
+	}
+	if err := r.induction(dir, "TakeoverProof", mutation{"skew", "Inductive"}, mutation{"lease", "Inductive"}); err != nil {
 		return err
 	}
 	var stale []push

@@ -168,11 +168,12 @@ type eventLog struct {
 	replayed atomic.Uint64 // fetched changes to disproofs, independent of our own publications
 
 	mu      sync.Mutex
-	tip     string         // the commit that has the newest of these
-	said    map[string]any // what the reports say as far as the writer knows
-	others  bool           // someone else added events since those were compared
-	unsure  []sentEvents   // pushes to reconcile with the fetched log
-	written map[int64]bool // the events that such a push did bring, by once
+	tip     string                    // the commit that has the newest of these
+	said    map[string]any            // what the reports say as far as the writer knows
+	others  bool                      // someone else added events since those were compared
+	future  map[string]futureActivity // first local observation of a future timestamp
+	unsure  []sentEvents              // pushes to reconcile with the fetched log
+	written map[int64]bool            // the events that such a push did bring, by once
 	eventHistory
 }
 
@@ -182,6 +183,7 @@ func _() {
 	constrain.GuardedBy(&l.said, &l.mu)
 	constrain.GuardedBy(&l.others, &l.mu)
 	constrain.GuardedBy(&l.unsure, &l.mu)
+	constrain.GuardedBy(&l.future, &l.mu)
 	constrain.GuardedBy(&l.written, &l.mu)
 	constrain.GuardedBy(&l.eventHistory, &l.mu)
 }

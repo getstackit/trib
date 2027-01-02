@@ -390,7 +390,7 @@ func (r runner) simulate(dir string, o options, models []string) error {
 	}
 	if o.trace {
 		if o.model == "" {
-			engine.tests = append(engine.tests, "SimulationLandingTrace")
+			engine.tests = append(engine.tests, "SimulationLandingTrace", "PartitionedWatcher")
 			engine.flags = append(engine.flags, "-sim.trace", filepath.Join(dir, "landing.json"))
 		}
 		for _, p := range protocols {
