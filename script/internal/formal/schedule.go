@@ -90,7 +90,7 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 			switch e.name {
 			case "Restart", "Expire", "Evict", "ReadIndex", "Restore":
 				s.Actions = append(s.Actions, e.name)
-			case "Lookup", "Stage", "Publish", "Abandon":
+			case "Probe", "Lookup", "SlowRenew", "Stage", "Publish", "Abandon":
 				w := e.context["w"]
 				if w != float64(1) && w != float64(2) {
 					return s, fmt.Errorf("missing Depot worker in %s %v", e.name, e.context)
