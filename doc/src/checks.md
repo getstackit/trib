@@ -9,9 +9,11 @@ paths need approval and who else changed the same files. Include new files by na
 trib impact web shared/new.go
 ```
 
-After staging, run `trib impact` without paths. It includes commits on your branch and staged changes, leaves out unstaged edits
-and checks for merge conflicts. A pass here may need repeating if merging changes its inputs or the worker runs on another
-platform. Times add up the usual durations of individual checks. Allow for parallel runs and waiting for workers.
+After staging, run `trib impact` without paths to check your branch commits and staged changes for conflicts.
+Review dependent branches and their worktrees before rewriting. Rewritten pull requests need fresh approval.
+Git alone can miss dependencies on previous tips.
+
+Changed inputs or worker platforms can invalidate passes. Times sum individual check durations and exclude worker waits.
 
 If another request could lose a pass, consider letting it land first. Two edits can merge cleanly and still change inputs
 to the same check. The preview compares each request separately with and without your edit, using up to 16 requests

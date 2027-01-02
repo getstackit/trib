@@ -28,6 +28,12 @@ what to do about it, as in `"locked": "it is locked in Stackit. Run stackit unlo
 If the forge adapter is `github` and all your branches have pull requests, you need no adapter for stacks. If you name one, it counts
 in place of what the pull requests say. Stackit only publishes what a branch is on with `stackit submit`, so without that, hand over parents first.
 
+## Local branches
+
+For the optional `"ask": "local-stacks"` question, read `branches` in the current clone without fetching or moving refs.
+Use the same reply as `stacks`. Include the open pull request number in `pull` when known. The client
+uses these answers for previews. The watcher uses only published relationships.
+
 ## Restacking
 
 For [`land -heal`](../landing.md#restacking-after-a-failure), the optional `"ask": "restack"` takes `parent`, its corrected

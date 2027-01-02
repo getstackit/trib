@@ -40,7 +40,7 @@ func TestStacks(t *testing.T) {
 	run(clone, "", "init", "-q")
 	run(clone, "", "remote", "add", "origin", remote)
 	// Someone who uses stackit here has their own metadata, which has to stay.
-	mine := run(clone, `{"parentBranchName": "mine"}`, "hash-object", "-w", "--stdin")
+	mine := run(clone, `{"parentBranchName": "mine","scope":"unpublished","prInfo":{"state":"OPEN","number":9}}`, "hash-object", "-w", "--stdin")
 	run(clone, "", "update-ref", remoteRefs+"api", mine)
 	t.Chdir(clone)
 
@@ -53,6 +53,10 @@ func TestStacks(t *testing.T) {
 		{Name: "on-merged", On: "api"}, {Name: "round", On: "round"}}
 	if !reflect.DeepEqual(got.Branches, want) {
 		t.Errorf("got %+v, want %+v", got.Branches, want)
+	}
+	local, err := stacks(t.Context(), adapter.StacksRequest{Ask: "local-stacks", Branches: []string{"api"}})
+	if err != nil || len(local.Branches) != 1 || local.Branches[0].Scope != "unpublished" || local.Branches[0].Pull != 9 || local.Branches[0].On != "mine" {
+		t.Fatalf("%+v %v", local, err)
 	}
 	if now := run(clone, "", "rev-parse", remoteRefs+"api"); now != mine {
 		t.Error("changed the metadata of whoever uses stackit in this clone")

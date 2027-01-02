@@ -15,19 +15,21 @@ import (
 // ImpactPreview describes either edits to named files on the target or the
 // local tree as it would be committed, including work already on this branch.
 type ImpactPreview struct {
-	Target      string               `json:"target"`
-	Base        string               `json:"base"`
-	Planned     bool                 `json:"planned"`
-	Files       []string             `json:"files"`
-	Stage       string               `json:"stage"`
-	Checks      []ImpactCheck        `json:"checks"`
-	Approval    []string             `json:"approval,omitempty"`
-	ReviewPulls bool                 `json:"review_pulls,omitempty"`
-	Overlaps    []ConflictComparison `json:"overlaps,omitempty"`
-	AtRisk      []QueueImpact        `json:"at_risk,omitempty"`
-	Uncompared  int                  `json:"uncompared,omitempty"`
-	Graph       *GraphAdvice         `json:"graph,omitempty"`
-	Restack     string               `json:"restack,omitempty"`
+	Dependents   []DependentBranch    `json:"dependents,omitempty"`
+	StackWarning string               `json:"stack_warning,omitempty"`
+	Target       string               `json:"target"`
+	Base         string               `json:"base"`
+	Planned      bool                 `json:"planned"`
+	Files        []string             `json:"files"`
+	Stage        string               `json:"stage"`
+	Checks       []ImpactCheck        `json:"checks"`
+	Approval     []string             `json:"approval,omitempty"`
+	ReviewPulls  bool                 `json:"review_pulls,omitempty"`
+	Overlaps     []ConflictComparison `json:"overlaps,omitempty"`
+	AtRisk       []QueueImpact        `json:"at_risk,omitempty"`
+	Uncompared   int                  `json:"uncompared,omitempty"`
+	Graph        *GraphAdvice         `json:"graph,omitempty"`
+	Restack      string               `json:"restack,omitempty"`
 }
 
 type ImpactCheck struct {
@@ -103,6 +105,9 @@ func (t *Trib) impact(ctx context.Context, branch string, paths []string, graph 
 			return nil, err
 		}
 		p.Restack = tips.Restack
+		if err := r.impactStack(ctx, p, head, rules.Adapters.Stacks, s.Queue); err != nil {
+			return nil, err
+		}
 	}
 	p.Files, err = r.impactFiles(ctx, base, after, nil)
 	if err != nil {

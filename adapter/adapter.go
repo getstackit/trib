@@ -51,6 +51,7 @@ type StacksAnswer struct {
 
 // StackedBranch says that a branch builds on another, or directly on the target.
 type StackedBranch struct {
+	Pull  int    `json:"pull,omitempty"`
 	Scope string `json:"scope,omitempty"`
 	Name  string `json:"name"`
 	On    string `json:"on"`
