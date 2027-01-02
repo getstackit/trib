@@ -2,6 +2,8 @@ package engine
 
 import "slices"
 
+const requestOrder = "request-order"
+
 // Capabilities that clients look for in a watcher's report.
 const (
 	goesOn           = "branches-go-on" // pushing more commits leaves the earlier ones in line
@@ -19,7 +21,7 @@ func capabilities(lands, predict bool) []string {
 	if !lands {
 		return names
 	}
-	names = append(names, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, RequestEvidence, requestScopes)
+	names = append(names, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, RequestEvidence, requestScopes, requestOrder)
 	if predict {
 		names = append(names, "predict-checks")
 	}

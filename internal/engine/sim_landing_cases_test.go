@@ -55,6 +55,23 @@ func (s protocolCase) replayLanding(t *testing.T) {
 	for i, action := range s.Actions {
 		t.Logf("%d %s", i+1, action)
 		switch action {
+		case "PrepareOrdered":
+			a.work("B", "B", "work")
+			tip := a.git("rev-parse", "HEAD")
+			a.git("push", "-q", "origin", "B")
+			a.work("A", "A", "work")
+			name = protocol.RequestPrefix("main") + "A"
+			m = marker{name: "A", branch: "A", head: a.git("rev-parse", "HEAD"), title: "ordered", after: tip + " B"}
+		case "Hold":
+			b.git("fetch", "-q", "origin", "refs/heads/B:"+protocol.Branches+"B")
+			u, err := b.repo.indexTips("main", base, scan)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = l.holdBack(u, base, scan.requests); err != nil || len(scan.requests) != 1 || !l.report.blocked(scan.requests[0]) {
+				t.Fatalf("selected too soon: %v %+v", err, l.report.Behind)
+			}
+			decided = true
 		case "PrepareA", "PrepareB":
 			branch := action[len("Prepare"):]
 			a.work(branch, branch, "work")

@@ -37,6 +37,8 @@ For the partial fetch in acd706604, run `script/formal --counterexamples Landing
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
 advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
 
+For the `order` fault in Landing, the second request for A must wait until B is on main. The replay checks eligibility before any checks run.
+
 For Rollout, check the step log against the attempt in the published report. The fixture starts with an accepted
 promotion. It injects a lost worker result after a real effect and advances the confirmation deadline to test
 an environment still running the old commit. A fresh fetch shows which report survived a competing update.

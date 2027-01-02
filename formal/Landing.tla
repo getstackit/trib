@@ -7,6 +7,8 @@ CONSTANTS Watchers, Attempts, Fault
 \* A rewrite withdraws A until a new handover. No marker resurrection.
 A == 1..Attempts
 B == Attempts + 1
+\* Request 2 pins B in its marker. It cannot join B's batch.
+Ordered(base,batch) == Attempts < 2 \/ 2 \notin batch \/ "B" \in base
 IDs == A \cup {B}
 Work(i) == IF i = B THEN "B" ELSE "A"
 Works(ids) == {Work(i) : i \in ids}
@@ -71,7 +73,8 @@ Scan(w, s) ==
           IN \/ \E i \in stale :
                     Local(w, [pc |-> "confirm", saw |-> s.saw, id |-> i])
              \/ \E batch \in (SUBSET (seen \ stale)) \ {{}} :
-                    Local(w, [pc |-> "check", base |-> s.base, batch |-> batch])
+                    /\ (Fault = "order" \/ Ordered(s.base,batch))
+                    /\ Local(w, [pc |-> "check", base |-> s.base, batch |-> batch])
 
 \* cleanRequests (acd706604). RemoteRefs and leased deletion are separate.
 Cleanup(w, s) ==
@@ -137,7 +140,9 @@ PickPassing == /\ workers[1].pc = "markers" /\ Scan(1,workers[1])
 Reset == Recover(1,workers[1]) /\ ENABLED Step
 Fair == Init /\ [][Next]_vars /\ WF_vars(Step \/ Recover(1,workers[1]))
         /\ SF_vars(PickPassing) /\ <>[][~Reset]_vars
-Drain == <>[](owed = {} \/ ~Pass(Tree(main, owed)))
+Drain == <>[](owed = {} \/ ~Pass(Tree(main, owed)) \/ (owed = {2} /\ ~Ordered(main,owed)))
+Prerequisite == \A w \in 1..Watchers :
+    workers[w].pc = "check" => Ordered(workers[w].base, workers[w].batch)
 
 NoSilentLoss == owed \subseteq refs
 Once == \A j,k \in DOMAIN history : j # k => history[j] \cap history[k] = {}

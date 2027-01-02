@@ -251,6 +251,14 @@ func (s *schedule) landing(edges []edge, invariant string) error {
 		}
 		steps = append(steps, name)
 	}
+	if invariant == "Prerequisite" {
+		// The second marker alone was selected before B reached the base.
+		if !slices.Equal(steps, []string{"PrepareAgain", "SubmitAgain", "idle", "branch", "readA", "markers"}) {
+			return fmt.Errorf("unexpected ordered selection: %v", steps)
+		}
+		s.Actions = []string{"PrepareOrdered", "SubmitA", "ReadMain", "ReadBranches", "ReadMarkers", "Hold"}
+		return nil
+	}
 	scan := slices.Index(steps, "markers")
 	if scan < 0 {
 		return errors.New("no marker scan")
