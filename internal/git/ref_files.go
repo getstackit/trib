@@ -74,7 +74,11 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 	if (len(under) == 0 || overlaps([]byte("HEAD"), under)) && read(filepath.Join(own, "HEAD"), "HEAD") != nil {
 		return nil, false
 	}
-	err := filepath.WalkDir(filepath.Join(shared, "refs"), func(path string, d fs.DirEntry, err error) error {
+	// WalkDir returns this clean root and paths under it. Keep the refs/
+	// suffix without cleaning both paths again for every entry.
+	root := filepath.Join(shared, "refs")
+	start := len(root) - len("refs")
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
@@ -84,11 +88,7 @@ func (d Directories) ReadRefs(under ...string) (RefSnapshot, bool) {
 		if d.IsDir() && len(under) == 0 {
 			return nil
 		}
-		relative, err := filepath.Rel(shared, path)
-		if err != nil {
-			return err
-		}
-		name := filepath.ToSlash(relative)
+		name := filepath.ToSlash(path[start:])
 		if len(under) > 0 && !overlaps([]byte(name), under) {
 			if d.IsDir() {
 				return fs.SkipDir

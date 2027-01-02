@@ -94,6 +94,23 @@ func TestRefFilesFallback(t *testing.T) {
 	}
 }
 
+func TestReadRefsFromRelativeCommonDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("repo/refs/heads/team", 0755); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 40)
+	if err := os.WriteFile("repo/refs/heads/team/main", []byte(id+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dirs := Directories{Common: "./repo/refs/../", Worktree: "repo"}
+	for _, under := range [][]string{nil, {"refs/heads/team/"}} {
+		if refs, ok := dirs.ReadRefs(under...); !ok || len(refs) != 1 || refs["refs/heads/team/main"] != id {
+			t.Fatalf("read under %q: %v, %v", under, refs, ok)
+		}
+	}
+}
+
 func TestListRefsSkipsUnrelatedFiles(t *testing.T) {
 	root := t.TempDir()
 	dirs := Directories{Worktree: root, Common: root}
