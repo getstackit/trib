@@ -193,9 +193,9 @@ export function put(place, nodes) {
   for (const d of fresh.querySelectorAll("details")) d.open = view.open.has(d.dataset.key);
   if (fresh.isEqualNode(place)) return;
   const key = place.contains(document.activeElement) ? document.activeElement.closest("[data-key]")?.dataset.key : null;
-  const typed = [...place.querySelectorAll("input[data-key]")].map(n => [n.dataset.key, n.value, n.selectionStart, n.selectionEnd]);
+  const typed = [...place.querySelectorAll("input[data-key], textarea[data-key]")].map(n => [n.dataset.key, n.value, n.selectionStart, n.selectionEnd]);
   place.replaceChildren(...fresh.childNodes);
-  for (const n of place.querySelectorAll("input[data-key]")) {
+  for (const n of place.querySelectorAll("input[data-key], textarea[data-key]")) {
     const [, value, from, to] = typed.find(([was]) => was === n.dataset.key) ?? [];
     if (value === undefined) continue;
     n.value = value;

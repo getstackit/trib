@@ -156,6 +156,11 @@ Sign in with push access, open **To approve** and select **View code**. Choose *
 commit to let it land once checks pass. The approval lasts 15 minutes for that submission, target revision and pull
 request. Review again if any of them changes. The landing records who approved it.
 
+Choose **Request changes** to send the work back. Describe the fix in up to 500 characters. Anyone who can view the
+project can read the feedback. Once the watcher records it, resubmitting the same commit cannot clear the decision.
+Commit the fix and run `trib land` again for a fresh review. Dependent work waits for the fix.
+Use the `handed-back` hook to notify the submitter.
+
 For discussion, choose **Open a pull request** and create it on GitHub. TRIB links it by branch automatically.
 Drafts, requests for changes, combined stacks and projects with separate `approval` rules still need pull request review.
 
