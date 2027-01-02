@@ -23,27 +23,35 @@ func IndexTreeID(entries string, width int) (string, bool) {
 	default:
 		return "", false
 	}
-	sum := func(data []byte) []byte {
+	var data []byte
+	header := make([]byte, 0, 32)
+	// Each open directory starts just after its name in the parent's
+	// entry. Replace its contents with its ID once its last path ends.
+	finish := func(start int) {
 		h.Reset()
-		header := strconv.AppendInt([]byte("tree "), int64(len(data)), 10)
+		header = append(header[:0], "tree "...)
+		header = strconv.AppendInt(header, int64(len(data)-start), 10)
 		h.Write(append(header, 0))
-		h.Write(data)
-		return h.Sum(nil)
+		h.Write(data[start:])
+		data = h.Sum(data[:start])
+	}
+	entryHeader := func(mode, name string) {
+		data = append(data, mode...)
+		data = append(data, ' ')
+		data = append(data, name...)
+		data = append(data, 0)
 	}
 
 	// Index order already puts a directory where its name with a
 	// trailing slash sorts. Finish each directory as its last path ends.
 	type directory struct {
 		prefix string
-		data   []byte
+		start  int
 	}
 	stack := []directory{{}}
 	closeDir := func() {
 		i := len(stack) - 1
-		child, parent := stack[i], &stack[i-1]
-		name := child.prefix[len(parent.prefix) : len(child.prefix)-1]
-		parent.data = append(parent.data, "40000 "+name+"\x00"...)
-		parent.data = append(parent.data, sum(child.data)...)
+		finish(stack[i].start)
 		stack = stack[:i]
 	}
 
@@ -55,7 +63,10 @@ func IndexTreeID(entries string, width int) (string, bool) {
 		}
 		entries = rest
 		meta, file, ok := strings.Cut(entry, "\t")
-		if !ok || file <= last || !fs.ValidPath(file) || file == "." || strings.HasPrefix(file, last+"/") {
+		if !ok || file <= last || !fs.ValidPath(file) || file == "." {
+			return "", false
+		}
+		if rest, ok := strings.CutPrefix(file, last); ok && strings.HasPrefix(rest, "/") {
 			return "", false
 		}
 		last = file
@@ -79,19 +90,21 @@ func IndexTreeID(entries string, width int) (string, bool) {
 				return "", false
 			}
 			if !below {
-				dir.data = append(dir.data, mode+" "+name+"\x00"...)
+				entryHeader(mode, name)
 				var err error
-				dir.data, err = hex.AppendDecode(dir.data, []byte(id))
+				data, err = hex.AppendDecode(data, []byte(id))
 				if err != nil {
 					return "", false
 				}
 				break
 			}
-			stack = append(stack, directory{prefix: file[:len(dir.prefix)+len(name)+1]})
+			entryHeader("40000", name)
+			stack = append(stack, directory{prefix: file[:len(dir.prefix)+len(name)+1], start: len(data)})
 		}
 	}
 	for len(stack) > 1 {
 		closeDir()
 	}
-	return hex.EncodeToString(sum(stack[0].data)), true
+	finish(0)
+	return hex.EncodeToString(data), true
 }
