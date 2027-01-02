@@ -43,10 +43,17 @@ const broken = checks => checks.filter(c => c.state === "failed").map(c => c.nam
 export function piecesOf(data) {
   const q = data.queue;
   if (!q) return [];
-  const pieces = (q.requests ?? []).map(r => {
+  const requests = q.requests ?? [];
+  // A PR covers the current branch, including earlier handovers that can no longer land separately.
+  const current = new Set(requests.filter(r => r.pull && !r.of).map(r => r.branch));
+  const previous = requests.filter(r => r.of && current.has(r.of) && r.state === "held" && r.reason === "newer-commits");
+  const history = new Map(previous.map(r => [r.branch, r]));
+  const pieces = requests.filter(r => !history.has(r.branch)).map(r => {
     // Work whose checks failed is held until trib knows that nothing else is to blame.
     const state = r.state === "held" && (r.checks?.length || r.tries) ? "aside" : r.state === "returned" && r.pull?.state === "closed" ? "closed" : risky(r) || r.state === "held" && asks(r.pull) && aboutPull(r) ? "review" : { returned: "back", held: "held", checking: "checking" }[r.state] ?? "ready";
-    return { ...r, url: commitURL(q.forge?.commit_url, r.sha), state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: risky(r) ? sentence(r.risk.approval) : aboutPull(r) && !r.combines ? "" : r.why, risky: risky(r) };
+    const earlier = previous.filter(old => old.of === r.branch).map(old => ({ ...old, url: commitURL(q.forge?.commit_url, old.sha) }));
+    const on = history.get(r.on)?.of === r.branch ? earlier[0]?.on : r.on;
+    return { ...r, on, earlier, url: commitURL(q.forge?.commit_url, r.sha), state, handed: true, name: r.branch, at: state === "closed" ? r.pull.ended : state === "ready" ? r.time : r.since, why: risky(r) ? sentence(r.risk.approval) : aboutPull(r) && !r.combines ? "" : r.why, risky: risky(r) };
   });
   // A verified consolidation has one review decision. Keep the member
   // links on that request, and keep any independently changed branch visible.

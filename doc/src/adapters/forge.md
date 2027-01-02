@@ -13,7 +13,8 @@ To require [approval](../landing.md#asking-for-a-persons-approval), configure th
 {"pulls": [{"branch": "add-report", "into": "main", "number": 12, "title": "Add a report",
   "url": "https://github.com/o/r/pull/12", "author": "bo", "draft": false, "head": "5db743e8…",
   "reviews": [{"by": "ann", "says": "approved", "commit": "5db743e8…"}]}],
- "commit_url": "https://github.com/o/r/commit/{commit}"}
+ "commit_url": "https://github.com/o/r/commit/{commit}",
+ "new_pull_url": "https://github.com/o/r/compare/main...{branch}?expand=1&title={title}"}
 ```
 
 - **One pull request for each branch:** the open one into the target, or else the newest open one.

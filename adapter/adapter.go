@@ -90,6 +90,8 @@ type PullsAnswer struct {
 	Closed []Pull `json:"closed,omitempty"`
 	// CommitURL is where people can look at a commit, with CommitMark in place of its full hash.
 	CommitURL string `json:"commit_url,omitempty"`
+	// NewPullURL opens the forge's form with {branch} in the path and {title} in the query.
+	NewPullURL string `json:"new_pull_url,omitempty"`
 }
 
 // CommitMark is where the hash of a commit goes in an address.

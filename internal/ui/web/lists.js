@@ -109,16 +109,16 @@ function repairOf(p) {
 // work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
 // where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
 // its checks, for a list that says how they are doing.
-export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
+export function work(p, { step, end, elsewhere, holds, by, bare, review } = {}) {
   const track = el("button", "fold", view.track === p.name ? "Stop following" : "Follow branch");
   track.type = "button";
   track.dataset.track = p.name;
   track.dataset.key = `track ${p.name}`;
-  const repair = repairOf(p), summary = step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · ");
+  const repair = repairOf(p), summary = review ? [p.author, p.sha && short(p.sha), by].filter(Boolean).join(" · ") : step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · ");
   const d = more(`${elsewhere ? "step" : "piece"} ${p.name}`, line("summary", {
     sign: step ? el("span", "step", `${step}`) : dot(`${p.state}${p.dormant ? " dormant" : ""}${p.trouble ? " trouble" : ""}`), title: p.title,
     by: repair ? [summary, el("span", "detail", summary ? " · " : "", repair)] : summary,
-    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(p.trouble || p.mends || p.first || step || repair) }),
+    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(review || p.trouble || p.mends || p.first || step || repair) }),
     el("p", "detail", ...p.url ? [commit(p.sha, p.url), " · "] : [], `${p.name} · ${p.author} · ${progress(p)}`),
     p.person && p.person !== p.author ? el("p", "detail", `For ${p.person}`) : null,
     ...(p.agents ?? []).map(a => el("p", "detail", sessionName(a))),
@@ -126,14 +126,16 @@ export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
     p.folders?.length ? el("p", "detail", `changes ${p.lines ? `${plural(p.lines, "line")} in ` : ""}${p.folders.map(folderName).join(", ")}`) : null,
     bare ? null : p.running?.length ? checksOf(p.running) : p.ring ? el("p", "detail", checksText(p)) : null,
     p.run ? runLink(p.run, p.name) : null,
-    codeOf(p),
+    review ? null : codeOf(p),
+    p.earlier?.length ? more(`previous ${p.name}`, plural(p.earlier.length, "earlier submission"),
+      ...p.earlier.map(old => el("p", "detail", commit(old.sha, old.url), ` · ${old.title}`))) : null,
     p.evidence ? el("p", "detail", "Evidence for this tip · ", p.passed.map(name => `${name} @ ${short(p.evidence[name])}`).join(", ")) : null,
     p.unproven?.length ? el("p", "detail", `No matching evidence · ${p.unproven.join(", ")}`) : null,
     p.on ? el("p", "detail", `Builds on ${p.on}${p.onSource ? ` (${p.onSource})` : ""}`) : null,
     p.above.length ? el("p", "detail", `${p.above.length} more ${p.above.length > 1 ? "build" : "builds"} on it`) : null,
     p.stack ? linked({ ...linkOf(p.pull), note: approvalOf(p.stack) }) : linked(linkOf(p.pull)), p.state === "closed" ? null : track,
     p.risk ? el("p", "detail", `Risk: ${[p.risk.level, p.risk.reason, p.risk.checks?.length ? `also has to pass ${p.risk.checks.join(", ")}` : "", p.risk.alone ? "tested by itself" : ""].filter(Boolean).join(" · ")}`) : null,
-    p.why ? el("p", "why", p.why) : null,
+    p.why && !review ? el("p", "why", p.why) : null,
     p.next ? el("p", "detail", p.next) : null,
     p.output ? more(`output ${p.name}`, "Output", el("pre", "", p.output)) : null);
   d.firstElementChild.dataset.work = p.name;
@@ -216,13 +218,19 @@ export function packs(key, pieces, ends) {
 }
 
 // lines lists exactly these pieces, and those of one stack together.
-export function lines(key, pieces, first = atFirst) {
+export function lines(key, pieces, first = atFirst, draw = null) {
   const remaining = new Set(pieces);
   function take(limit) {
     const parts = [];
     let shown = 0;
     for (const p of remaining) {
       if (shown >= limit) break;
+      if (draw && !p.stack) {
+        remaining.delete(p);
+        parts.push(draw(p));
+        shown++;
+        continue;
+      }
       const group = p.group ?? [p], here = group.filter(o => remaining.has(o));
       for (const o of here) remaining.delete(o);
       parts.push(p.group || p.stack ? stack(key, group, here) : work(p));
@@ -259,10 +267,10 @@ export function groupsOf(pieces, by) {
   return [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 }
 
-export function grouped(pieces, by) {
+export function grouped(pieces, by, draw = p => work(p)) {
   return groupsOf(pieces, by).map(([name, of]) => {
     const label = by === "folder" ? name ? folderName(name) : "no files yet" : name;
-    return more(`${by} ${name}`, `${label} · ${plural(of.length, "piece")}`, ...of.map(p => work(p)));
+    return more(`${by} ${name}`, `${label} · ${plural(of.length, "piece")}`, ...of.map(draw));
   });
 }
 
