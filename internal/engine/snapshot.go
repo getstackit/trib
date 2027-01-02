@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 )
 
@@ -170,12 +171,25 @@ func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
 	}, nil
 }
 
+// Queue branches live under refs/trib. For a fully qualified branch we
+// can skip unrelated local branches, remote tracking refs and tool metadata.
+// Offline revisions such as HEAD~1 still need the full name lookup.
+func (r Repo) snapshotRefs(ref string) (git.RefSnapshot, bool) {
+	if git.Ref(ref).IsBranch() {
+		refs, ok := r.refs(ref, protocol.Root, "refs/tags/confidence", "refs/tags/env", "refs/replace")
+		if !ok || refs.ID(ref) != "" {
+			return refs, ok
+		}
+	}
+	return r.refs()
+}
+
 // snapshot is Snapshot without asking the remote for news.
 func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	// Keep the history private even when Git must resolve the refs itself.
 	reader := t.snapshotReader()
-	if all, ok := t.repo.refs(); ok {
-		reader.repo.view = &all
+	if refs, ok := t.repo.snapshotRefs(ref); ok {
+		reader.repo.view = &refs
 	} else {
 		// Preserve the live reader's platform requirements on the Git path.
 		reader.backend = t.backend

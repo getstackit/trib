@@ -68,3 +68,35 @@ func TestSnapshotReadsNewRefsEachTime(t *testing.T) {
 		t.Fatal("stale snapshot")
 	}
 }
+
+func TestSnapshotRefScope(t *testing.T) {
+	f := newFixture(t)
+	old := f.git("commit-tree", "HEAD^{tree}", "-m", "old")
+	head := f.git("rev-parse", "HEAD")
+	needed := []string{
+		"refs/remotes/origin/main", "refs/trib/branches/work",
+		"refs/tags/confidence/fast", "refs/tags/env/staging", "refs/replace/" + old,
+	}
+	for _, name := range needed {
+		f.git("update-ref", name, head)
+	}
+	f.git("branch", "unrelated")
+	f.git("pack-refs", "--all")
+	f.git("branch", "loose")
+	refs, ok := f.repo.snapshotRefs("refs/remotes/origin/main")
+	if !ok {
+		t.Fatal("missing ref view")
+	}
+	for _, name := range needed {
+		if refs.ID(name) != head {
+			t.Errorf("missing %s", name)
+		}
+	}
+	if refs.ID("refs/heads/loose") != "" || refs.ID("refs/heads/unrelated") != "" {
+		t.Fatal("read unrelated branches")
+	}
+	refs, ok = f.repo.snapshotRefs("HEAD~1")
+	if !ok || refs.ID("HEAD") != head {
+		t.Fatal("missing HEAD for offline revision")
+	}
+}

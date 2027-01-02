@@ -191,3 +191,38 @@ func BenchmarkQueueEvidence(b *testing.B) {
 		}
 	}
 }
+
+// Only the watched branch matters among a developer's local branches.
+func BenchmarkSnapshotBranches(b *testing.B) {
+	for _, n := range []int{0, 200, 600} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			repo := Repo{Dir: b.TempDir()}
+			if _, err := repo.run("init", "-qb", "main"); err != nil {
+				b.Fatal(err)
+			}
+			settings := "checks: {build: echo build}\nstages: [{name: fast, checks: [build]}]\n"
+			if err := firstCheckout(b.Context(), repo, []byte(settings)); err != nil {
+				b.Fatal(err)
+			}
+			head, err := repo.commit("refs/heads/main")
+			if err != nil {
+				b.Fatal(err)
+			}
+			var refs strings.Builder
+			for i := range n {
+				fmt.Fprintf(&refs, "create refs/heads/work/%d %s\n", i, head)
+			}
+			if _, err := repo.commands().Input(b.Context(), refs.String(), "update-ref", "--stdin"); err != nil {
+				b.Fatal(err)
+			}
+			reader := newTrib(repo, nil, io.Discard)
+			b.ReportAllocs()
+			for b.Loop() {
+				s, err := reader.snapshot("main", "refs/heads/main", false)
+				if err != nil || s.Commits[0].SHA != head {
+					b.Fatalf("wrong snapshot: %v", err)
+				}
+			}
+		})
+	}
+}
