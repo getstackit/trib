@@ -1,1 +1,1 @@
-[{"n":65051,"time":"2027-01-02T18:59:08.899Z","kind":"work-started","branch":"fix/receipt-retention","commit":"5c880f6f6b1b705f7e110386c5b77f244ad0f47d","title":"Keep retry and activity evidence through older compactors and retire receipts safely","by":"jonnii","actor":"jonnii","agent":{"name":"codex","session":"01a2d60f-b398-7403-877b-117000459327"}}]
+[{"n":65052,"time":"2027-01-02T18:59:12.568Z","kind":"noted","changes":{"live/fast":[{"at":["updated"],"to":"2027-01-02T18:59:12.56552216Z"}]}}]
