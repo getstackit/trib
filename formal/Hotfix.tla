@@ -68,16 +68,16 @@ Answer ==
             /\ UNCHANGED <<main,has,tag,tip,queued,runs>>
     /\ UNCHANGED <<hotfixer,cuts>>
 
-\* The adapter deploys, and the environment says so. rollout.go keep moves
-\* the tag before it records the end. The two are separate pushes.
+\* The adapter deploys, and the environment says so. rollout.go keep leases
+\* the report and tag together. Observe can also publish a sample early.
 Deploy ==
     /\ active # None /\ runs # active /\ runs' = active
     /\ UNCHANGED <<refs,hotfixer,promoter,cuts,back,error>>
 Finish ==
     /\ promoter = Idle /\ active # None /\ runs = active
-    /\ tag = runs \/ Fault = "late"
+    /\ tag' = IF Fault = "late" THEN tag ELSE runs
     /\ active' = None /\ revision' = revision+1
-    /\ UNCHANGED <<main,has,asked,tag,tip,queued,runs,hotfixer,promoter,cuts,back,error>>
+    /\ UNCHANGED <<main,has,asked,tip,queued,runs,hotfixer,promoter,cuts,back,error>>
 \* environment.go nowRuns, by the promoter or by whoever checks the stage,
 \* and then hotfix_watch.go track in the next round. A branch that the
 \* environment moved away from is gone.

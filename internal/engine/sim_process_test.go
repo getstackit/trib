@@ -36,18 +36,18 @@ func TestProcessRecovery(t *testing.T) {
 	a.asks(old, candidate)
 	p := &promoter{Trib: b.Trib, branch: "main"}
 	b.events = asWatch(b, time.Hour)
-	checkCrash(t, b.repo.fetch(ctx, "main"))
+	requireRecovery(t, b.repo.fetch(ctx, "main"))
 	cfg, err := b.repo.config(candidate)
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	stage, err := cfg.Stage("production")
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	id, ask, err := p.asked(stage.Name)
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	if id == "" {
 		t.Fatal("missing promotion")
 	}
 	initial := Promotion{Ask: ask, ID: id, Plan: candidate, State: PromotionStateDeploying, Accepted: time.Now().UTC()}
-	checkCrash(t, p.report(ctx, stage, &PromotionReport{Past: []Promotion{initial}}))
+	requireRecovery(t, p.report(ctx, stage, &PromotionReport{Past: []Promotion{initial}}))
 
 	killAtBoundary(t, remote, "push", filepath.Join(t.TempDir(), "push"))
 	killAtBoundary(t, remote, "recover", filepath.Join(t.TempDir(), "claim"))
@@ -55,25 +55,25 @@ func TestProcessRecovery(t *testing.T) {
 
 	w := restartFromGit(t, remote)
 	head, _, err := w.sync(ctx, "main")
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	l := &lander{Trib: w, branch: "main", stage: "fast"}
-	checkCrash(t, l.restoreQueue(ctx))
-	checkCrash(t, l.resume(head))
+	requireRecovery(t, l.restoreQueue(ctx))
+	requireRecovery(t, l.resume(head))
 	if l.report.Batch != 17 {
 		t.Fatalf("lost queue after second crash: %v", l.report.Batch)
 	}
 	resumed := &promoter{Trib: w, branch: "main"}
-	checkCrash(t, resumed.advance(ctx, cfg, head, stage))
+	requireRecovery(t, resumed.advance(ctx, cfg, head, stage))
 	resumed.steps.wg.Wait()
-	checkCrash(t, a.repo.fetch(ctx, "main"))
+	requireRecovery(t, a.repo.fetch(ctx, "main"))
 	report, err := a.repo.promotions(stage.Name)
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	if !report.needsReview() || report.answer(id).Plan != candidate || strings.TrimSpace(a.stepped()) != id {
 		t.Fatalf("lost or repeated deployment: %v, effects %q", report, a.stepped())
 	}
 }
 
-func checkCrash(t *testing.T, err error) {
+func requireRecovery(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
@@ -85,11 +85,11 @@ func interruptedWatcher(t *testing.T, mode string) {
 	gate := os.Getenv("TRIB_TEST_GATE")
 	w := restartFromGit(t, os.Getenv("TRIB_TEST_REMOTE"))
 	head, _, err := w.sync(ctx, "main")
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	switch mode {
 	case "push":
 		git, err := exec.LookPath("git")
-		checkCrash(t, err)
+		requireRecovery(t, err)
 		t.Setenv("REAL_GIT", git)
 		dir := t.TempDir()
 		wrapper := `#!/bin/sh
@@ -97,24 +97,24 @@ set -e
 if test "$1" != push; then exec "$REAL_GIT" "$@"; fi
 "$REAL_GIT" "$@"
 ` + strings.ReplaceAll(blockReply, "LOG", "\"$TRIB_TEST_GATE\"")
-		checkCrash(t, os.WriteFile(filepath.Join(dir, "git"), []byte(wrapper), 0700))
+		requireRecovery(t, os.WriteFile(filepath.Join(dir, "git"), []byte(wrapper), 0700))
 		t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
-		checkCrash(t, w.events.flush(ctx, nil, changing(nil, "queue/main", []byte("{\"batch\":17}"))...))
+		requireRecovery(t, w.events.flush(ctx, nil, changing(nil, "queue/main", []byte("{\"batch\":17}"))...))
 		t.Fatal("push returned before interruption")
 	case "recover":
 		l := &lander{Trib: w, branch: "main", stage: "fast"}
-		checkCrash(t, l.restoreQueue(ctx))
+		requireRecovery(t, l.restoreQueue(ctx))
 		if l.report.Batch != 17 {
 			t.Fatal("missing accepted push")
 		}
-		checkCrash(t, os.WriteFile(gate+".ready", nil, 0600))
+		requireRecovery(t, os.WriteFile(gate+".ready", nil, 0600))
 	case "deploy":
 		cfg, err := w.repo.config(head)
-		checkCrash(t, err)
+		requireRecovery(t, err)
 		stage, err := cfg.Stage("production")
-		checkCrash(t, err)
+		requireRecovery(t, err)
 		p := &promoter{Trib: w, branch: "main"}
-		checkCrash(t, p.advance(ctx, cfg, head, stage))
+		requireRecovery(t, p.advance(ctx, cfg, head, stage))
 		p.steps.wg.Wait()
 		t.Fatal("step returned before interruption")
 	default:
@@ -126,16 +126,16 @@ if test "$1" != push; then exec "$REAL_GIT" "$@"; fi
 func killAtBoundary(t *testing.T, remote, mode, gate string) {
 	t.Helper()
 	bin, err := os.Executable()
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-test.run=^TestProcessRecovery$")
 	cmd.Env = append(os.Environ(), "TRIB_TEST_REMOTE="+remote, "TRIB_TEST_INTERRUPT="+mode, "TRIB_TEST_GATE="+gate, "TMPDIR="+t.TempDir())
 	out, err := os.Create(gate + ".output")
-	checkCrash(t, err)
+	requireRecovery(t, err)
 	defer out.Close()
 	cmd.Stdout, cmd.Stderr = out, out
-	checkCrash(t, cmd.Start())
+	requireRecovery(t, cmd.Start())
 	exit := make(chan error, 1)
 	go func() { exit <- cmd.Wait() }()
 	for {
@@ -149,12 +149,12 @@ func killAtBoundary(t *testing.T, remote, mode, gate string) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	checkCrash(t, cmd.Process.Kill())
+	requireRecovery(t, cmd.Process.Kill())
 	if err := <-exit; err == nil || ctx.Err() != nil {
 		t.Fatalf("failed to interrupt %s: %v", mode, err)
 	}
 	if mode != "recover" {
-		checkCrash(t, os.WriteFile(gate+".release", nil, 0600))
+		requireRecovery(t, os.WriteFile(gate+".release", nil, 0600))
 		eventually(t, fmt.Sprintf("%s helper exited", mode), func() bool { _, err := os.Stat(gate + ".done"); return err == nil })
 	}
 }

@@ -98,6 +98,8 @@ part must leave the checkout untouched. Corrupted traces install a missing part 
 For Deployment, compare the confidence tag and archived passes from a second clone. In `deploying`, the environment
 tag must advance while checks wait for the deployment to finish. A change before confirmation
 must stop publication. A rollback after the confirmation sample can leave the tag ahead of the running version.
+Run the deployment trace to check delayed replies across a newer promotion, rollback or hotfix.
+A rejected completion must leave both the report and environment tag untouched.
 
 For Hotfix, check where the fix is once both tasks are done: in line, on its branch or on main. A schedule stops the
 hotfixer and the promoter only where they push. In `late`, the tag has to move before the promotion ends.

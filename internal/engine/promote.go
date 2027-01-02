@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/getstackit/trib/adapter"
+	"github.com/getstackit/trib/internal/git"
 	"github.com/getstackit/trib/internal/protocol"
 
 	cfg "github.com/getstackit/trib/internal/config"
@@ -720,13 +721,13 @@ func promotionEvent(stage string, report []byte, lease *reportLease) Event {
 // A newer watcher can also have an older copy of the report. Neither one may
 // undo an accepted request or a running step it hasn't seen. Keep the lease
 // across retries of the event push, and advance it only on success.
-func (p *promoter) report(ctx context.Context, stage Stage, rep *PromotionReport) error {
+func (p *promoter) report(ctx context.Context, stage Stage, rep *PromotionReport, with ...git.RefUpdate) error {
 	data, err := json.Marshal(rep)
 	if err != nil {
 		return err
 	}
 	lease := reportLease{old: rep.revision}
-	err = p.events.flush(ctx, nil, promotionEvent(stage.Name, data, &lease))
+	err = p.events.flush(ctx, with, promotionEvent(stage.Name, data, &lease))
 	if err == nil {
 		rep.revision = lease.next
 	}
