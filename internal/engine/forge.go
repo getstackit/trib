@@ -18,6 +18,8 @@ type ForgeSource struct {
 	Error string `json:"error,omitempty"` // why there is no newer answer from it
 	// CommitURL is where people see a commit there, with adapter.CommitMark for its hash.
 	CommitURL string `json:"commit_url,omitempty"`
+	// NewPullURL opens the forge's form with {branch} in the path and {title} in the query.
+	NewPullURL string `json:"new_pull_url,omitempty"`
 }
 
 // Pulls is what the machine landing work last heard from the adapter for the forge.
@@ -121,6 +123,7 @@ func (l *lander) learnPulls(ctx context.Context, config *Config, u *unlanded, re
 			}
 		} else {
 			l.pullsKnown = l.askPulls.about
+			p.NewPullURL = answer.NewPullURL
 			if answer.CommitURL != "" {
 				p.CommitURL = answer.CommitURL
 			}

@@ -1,11 +1,24 @@
 // A lot is on its way.
 import { minutes, named, short } from "../project.js";
 import { fewSessions, manySessions } from "../sessions.js";
-import { busy, request } from "../work.js";
+import { busy, pull, request } from "../work.js";
 import { crew, pool } from "../workers.js";
 
 export default {
   busy: () => busy(),
+  approvals: () => busy(d => {
+    d.reviews = true;
+    const title = "Give the page check longer on a slow machine";
+    const earlier = request("page@old", title, named.ann, "held", { of: "page", reason: "newer-commits" });
+    const held = (branch, title, extra) => {
+      const r = request(branch, title, named.ann, "held", { reason: "needs-approval", risk: { level: "high", page_review: true, approval: "trib.yaml needs approval" }, ...extra });
+      return { ...r, review: { request: r.sha, branch, commit: r.sha, target: "main", head: d.commits[0].sha, pull: r.aboutPull } };
+    };
+    d.queue.forge.new_pull_url = "https://forge.example/shop/compare/main...{branch}?title={title}";
+    d.queue.branches = [];
+    d.queue.requests = [earlier, held("page", title, { on: earlier.branch, pull: pull(57, title, "review"), aboutPull: 57 }),
+      held("deploy/checks", "Check the deployment before sending traffic")];
+  }),
   depot: () => busy(d => {
     d.depot = [
       {check: "test", pack: "go", result: "hit", lookup_ms: 200, build_ms: 16000, bytes: 12000000, used: 12884901888, limit: 42949672960, evicted: 4},

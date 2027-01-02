@@ -1,4 +1,5 @@
 // The work in one stretch of the river. The workers are where it is checked if nothing is.
+import { act, review } from "../review.js";
 import { landing } from "../landing.js";
 import { grouped, heading, lines, more, none } from "../lists.js";
 import { closedOf, runsOf } from "../work.js";
@@ -6,7 +7,7 @@ import { el, plural } from "../words.js";
 import { view as viewWorkers } from "../workers.js";
 
 export default {
-  key: "stretch",
+  key: "stretch", act,
   draw(page, name) {
     const stretch = page.upper.find(s => s.key === name);
     return [...listStretch(page.data, stretch, page.pieces, page.view.by), ...stretch.workers && !stretch.pieces.length ? viewWorkers(page.data) : []];
@@ -23,6 +24,12 @@ export function listStretch(data, stretch, pieces, by) {
   const left = stretch.key === "drafts" ? closed(pieces) : [];
   if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
   if (stretch.key === "checking") return landing(data, stretch, pieces, by);
+  if (stretch.key === "review") {
+    const forge = data.queue.forge;
+    const warning = forge?.error ? el("p", "why", `can’t ask ${forge.from}: ${forge.error}`) : null;
+    const draw = p => review(data, p);
+    return [title, warning, ...by ? grouped(of, by, draw) : lines("review", of, undefined, draw)];
+  }
   if (by) return [title, ...grouped(of, by)];
   if (stretch.batches) {
     const ahead = of[0].ahead;
@@ -43,7 +50,5 @@ export function listStretch(data, stretch, pieces, by) {
     return [title, source ? el("p", "detail", source) : null, ...lines("drafts", of.filter(p => !p.dormant)),
       asleep.length ? more("dormant", `${asleep.length === 1 ? "1 branch" : `${asleep.length} branches`} with nothing new for over a day`, ...lines("asleep", asleep, asleep.length)) : null, ...left];
   }
-  const forge = data.queue.forge;
-  const warning = stretch.key === "review" && forge?.error ? el("p", "why", `can’t ask ${forge.from}: ${forge.error}`) : null;
-  return [title, warning, ...lines(stretch.key, of)];
+  return [title, ...lines(stretch.key, of)];
 }

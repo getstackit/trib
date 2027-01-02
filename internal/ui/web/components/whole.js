@@ -15,6 +15,7 @@ addEventListener("error", e => broken.push(`Broken: ${e.message}`));
 addEventListener("unhandledrejection", e => broken.push(`Broken: ${e.reason}`));
 const trip = await journey(asked);
 if (trip) asked.set("state", trip.state);
+if (trip?.person) asked.set("person", trip.person);
 if (trip?.away) asked.set("away", "");
 
 const html = await (await fetch("../index.html")).text(), page = new DOMParser().parseFromString(html, "text/html");
@@ -46,6 +47,7 @@ const answers = {
   "tests.json": tested(),
   "away.json": missed(),
   mute: "taken",
+  approve: "taken",
   "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }],
 };
 // With away, somebody looks who wasn't here for three hours.

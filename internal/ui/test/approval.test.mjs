@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { holder, needs, piecesOf, standing, stretches, unsteady } from "../web/work.js";
+import { compare } from "../web/review.js";
 import { placeName } from "../web/words.js";
 
 function approvals(branches) {
@@ -119,4 +120,29 @@ test("what work waits for goes by the reason and not by the words", () => {
   assert.equal(state({ why: "pull request #4 is named here, but this waits for another", reason: "needs-approval", aboutPull: 3 }), "held");
   assert.equal(state({ why: "it builds on b, which lands first", reason: "branch-lands-first" }), "held");
   assert.equal(state({ why: "it builds on b, which lands first" }), "held");
+});
+
+test("prior handovers under the same PR are history, not extra stack steps", () => {
+  const earlier = { of: "work", state: "held", reason: "newer-commits" };
+  const data = { stages: [], queue: { requests: [
+    { branch: "base", state: "waiting" },
+    { ...earlier, branch: "work@1", on: "base" },
+    { ...earlier, branch: "work@2", on: "work@1" },
+    { branch: "work", on: "work@2", state: "held", reason: "needs-approval", risk: { approval: "review" }, pull: { number: 57, state: "review" } },
+  ] } };
+  const work = piecesOf(data);
+  assert.equal(work.length, 2);
+  assert.equal(work[1].below, work[0]);
+  assert.deepEqual(work[1].earlier.map(r => r.branch), ["work@1", "work@2"]);
+  delete data.queue.requests[3].pull;
+  assert.equal(piecesOf(data).length, 4);
+});
+
+test("open a PR for the submitted branch unless one already exists", () => {
+  const data = { queue: { forge: { new_pull_url: "https://forge.example/team/repo/compare/main...{branch}?expand=1&title={title}" } } };
+  const p = { name: "changes/a#b", title: "A & B", handed: true };
+  assert.equal(compare(data, p), "https://forge.example/team/repo/compare/main...changes/a%23b?expand=1&title=A%20%26%20B");
+  assert.equal(compare(data, { ...p, pull: { number: 57 } }), "");
+  data.queue.forge.new_pull_url = "javascript:alert({branch})";
+  assert.equal(compare(data, p), "");
 });

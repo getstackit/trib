@@ -84,6 +84,11 @@ func pulls(ctx context.Context, req adapter.PullsRequest) (adapter.PullsAnswer, 
 func answer(ctx context.Context, repo github.Repo, req adapter.PullsRequest) (a adapter.PullsAnswer, err error) {
 	if repo.Web != "" {
 		a.CommitURL = repo.Web + "/commit/" + adapter.CommitMark
+		base := strings.Split(req.Target, "/")
+		for i, part := range base {
+			base[i] = url.PathEscape(part)
+		}
+		a.NewPullURL = repo.Web + "/compare/" + strings.Join(base, "/") + "...{branch}?expand=1&title={title}"
 	}
 	open, err := repo.OpenPulls(ctx)
 	if err != nil {

@@ -147,6 +147,9 @@ func TestWhereCommitsAre(t *testing.T) {
 	repo := serve(t, answers)
 	repo.Web = "https://github.com/o/r"
 	got, err := answer(t.Context(), repo, adapter.PullsRequest{Target: "main", Branches: []string{"work"}})
+	if got.NewPullURL != "https://github.com/o/r/compare/main...{branch}?expand=1&title={title}" {
+		t.Errorf("unexpected pull request form %q", got.NewPullURL)
+	}
 	if want := "https://github.com/o/r/commit/{commit}"; err != nil || got.CommitURL != want {
 		t.Errorf("got %q, %v, want %q", got.CommitURL, err, want)
 	}

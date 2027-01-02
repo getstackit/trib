@@ -22,6 +22,7 @@ export default {
     ["Handed back, one opened", stretch("back", "stock/api")],
     ["Reserved, expired and available repairs", stretch("back", "stock/api", {}, repairs)],
     ["To approve", stretch("review")],
+    ["Review the current submission", stretch("review", "page", {}, states.approvals)],
     ["A hotfix goes first", stretch("line", "", {}, states.urgent)],
     ["A check failed", stretch("aside", "stock/api", {}, states.urgent)],
     ["No answer about it, opened", stretch("aside", "mail/queue", {}, states.unanswered)],

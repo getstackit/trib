@@ -10,7 +10,7 @@ class Node {
   get firstElementChild() { return this.children.find(c => c instanceof Node); }
   get textContent() { return this.children.map(c => c.textContent ?? c).join(""); }
 }
-globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag) };
+globalThis.document = { documentElement: new Node("html"), createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag) };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { listStretch } = await import("../web/views/stretch.js");
 const { view } = await import("../web/view.js");
@@ -210,4 +210,19 @@ test("batch labels stay centered beside their dots when one run wraps", async ()
   const [a, b, c] = plan.dots;
   assert.ok(a.y < b.y && b.y < c.y);
   assert.deepEqual(plan.bands[0].centers, [(a.y + b.y) / 2, c.y]);
+});
+
+test("only a writer can approve, and only while a watcher listens", () => {
+  const data = states.approvals();
+  const actions = () => find(section(data, "review"), "go").map(n => n.textContent);
+  const html = document.documentElement;
+  assert.deepEqual(actions(), []);
+  html.dataset.person = "ann";
+  assert.deepEqual(actions(), ["Approve in TRIB", "Approve in TRIB"]);
+  html.dataset.looks = "";
+  assert.deepEqual(actions(), []);
+  delete html.dataset.looks;
+  data.reviews = false;
+  assert.deepEqual(actions(), []);
+  delete html.dataset.person;
 });

@@ -146,9 +146,21 @@ With `required: true`, ordinary work waits if the hook is missing or the policy 
 
 - `files` matches paths from the repository root. Use `*.go` for Go files at the root, `deploy/**` for a directory tree
   or `"**"` for everything. Quote patterns that start with `*`.
-- `review: required` accepts an explicit approval by the pull request author. Use `review: independent` to require someone
-  else. An approval of a parent alone never covers a new commit above it.
+- `review: required` accepts a writer’s approval in **To approve** or on the pull request, including the author’s.
+  Use `review: independent` to require another reviewer on the pull request. A parent’s approval never covers a new tip.
 - Add `checks: [scan]` for extra checks or `alone: true` to test the change by itself. All matching rules apply.
+
+### Approving queued work
+
+Sign in with push access, open **To approve** and select **View code**. Choose **Approve in TRIB** and confirm the
+commit to let it land once checks pass. The approval lasts 15 minutes for that submission, target revision and pull
+request. Review again if any of them changes. The landing records who approved it.
+
+For discussion, choose **Open a pull request** and create it on GitHub. TRIB links it by branch automatically.
+Drafts, requests for changes, combined stacks and projects with separate `approval` rules still need pull request review.
+
+Hand over the branches separately to let ready work lower in a stack land during review. Anything that includes the
+held change waits. To release an independent change above it, restack that change onto main and hand it over again.
 
 ### Writing a risk hook
 
