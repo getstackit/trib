@@ -109,7 +109,7 @@ func (t *Trib) TryRisk(ctx context.Context, target string, try RiskTrial) (*Risk
 	}
 	var v reviewed
 	if p := report.Pulls; p != nil && p.Error == "" {
-		if v, err = t.repo.reviewed(p, u, sha); err != nil {
+		if v, err = t.repo.reviewed(p, u, q); err != nil {
 			return nil, err
 		}
 	}

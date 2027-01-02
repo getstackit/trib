@@ -451,8 +451,8 @@ type RiskWork struct {
 	// request did, and "none" if nobody has. It is left out if trib doesn't know, which is so
 	// for projects without an adapter for their forge. If it changes, trib asks again.
 	Review string `json:"review,omitempty"`
-	// TipReview counts only reviews of a PR at this commit. An approved parent
-	// in a stack doesn't cover changes above it.
+	// TipReview covers this commit. A prepared combined stack can be approved
+	// as a whole or on every member at its exact commit.
 	TipReview string     `json:"tip_review,omitempty"`
 	Pulls     []RiskPull `json:"pulls,omitempty"` // its open pull requests, several for a stack
 }
