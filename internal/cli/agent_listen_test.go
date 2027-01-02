@@ -36,6 +36,26 @@ func localReturn(t *testing.T) (agentHome, subscription, engine.Request) {
 	return h, w, r
 }
 
+func TestAgentListenerDisabled(t *testing.T) {
+	h, w, _ := localReturn(t)
+	t.Setenv("HOME", string(h))
+	t.Setenv("XDG_CONFIG_HOME", string(h))
+	t.Setenv("CODEX_THREAD_ID", exampleThread)
+	t.Setenv(engine.SlotVariable, "")
+	t.Setenv("TRIB_AGENT_LISTENER", "off")
+	followHandover(w.AgentHandover)
+	t.Setenv("TRIB_AGENT_LISTENER", "")
+	t.Setenv(engine.SlotVariable, "0")
+	followHandover(w.AgentHandover)
+	home, err := userAgents()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(home.file("state.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("disabled listener touched the book: %v", err)
+	}
+}
+
 func TestAgentRouting(t *testing.T) {
 	_, w, r := localReturn(t)
 	b := agentBook{Work: map[engine.RequestID]subscription{}}

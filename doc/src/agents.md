@@ -68,6 +68,8 @@ When an agent with a session ID runs `trib land` on a branch without waiting, TR
 machine. One listener serves all your worktrees and stops when the last submission is settled. It needs continued
 access to the checkout and the remote. A later `trib status`, `trib commit` or `trib land` restarts an interrupted listener.
 
+Set `TRIB_AGENT_LISTENER=off` in scripts or tests that run TRIB on your behalf to skip automatic registration and startup.
+
 To let TRIB resume your Codex sessions, run `trib agent resume on` once on that machine. This can spend credits and
 run commands with the session's permissions. Use `trib agent resume off` to turn it off for all repositories.
 Run `trib doctor` to check support for `codex queue --resume`.
