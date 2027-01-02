@@ -301,8 +301,14 @@ func (t *Trib) evidenceFrom(ref, branch string, past []*pastCommit) (found passe
 	if err != nil {
 		return nil, nil, err
 	}
+	// A branch's own work depends on the remote tip as well as this walk.
+	// Only snapshots without that exception can share immutable results.
+	if t.repo.view != nil && branch == "" {
+		found, timings = parsedHistory.forSnapshot(past, anyone)
+		return found, timings, nil
+	}
 	if !anyone {
-		own := func(*pastCommit) bool { return false }
+		var own func(*pastCommit) bool
 		if branch != "" {
 			tip, err := t.repo.ref(t.repo.at(branch))
 			if err != nil {
@@ -322,25 +328,24 @@ func (t *Trib) evidenceFrom(ref, branch string, past []*pastCommit) (found passe
 		}
 		past = landed(past, own)
 	}
-	// Snapshot readers never append to the passes or change the timings.
-	// Check trust first, even when a previous poll saw the same head.
-	if t.repo.view != nil && branch == "" {
-		found, timings = parsedHistory.forSnapshot(past)
-	} else {
-		found, timings = collect(past)
-	}
+	found, timings = collect(past)
 	return found, timings, nil
 }
 
 type snapshotEvidence struct {
+	anyone  bool
 	past    []*pastCommit
 	found   passes
 	timings []Timing
 }
 
-// Only the identical ordered list of immutable, trusted records can hit.
-// A replacement or different shallow boundary changes the record itself.
-func (h *historyIndex) forSnapshot(past []*pastCommit) (passes, []Timing) {
+// A merge without evidence can change which commits count. Compare the
+// entire ordered walk, including the committer and parents, and its trust rule.
+func (s *snapshotEvidence) matches(past []*pastCommit, anyone bool) bool {
+	return s != nil && s.anyone == anyone && slices.Equal(s.past, past)
+}
+
+func (h *historyIndex) forSnapshot(past []*pastCommit, anyone bool) (passes, []Timing) {
 	if len(past) == 0 {
 		return passes{}, nil
 	}
@@ -348,12 +353,16 @@ func (h *historyIndex) forSnapshot(past []*pastCommit) (passes, []Timing) {
 	recent := h.recent
 	h.mu.Unlock()
 	for _, saved := range recent {
-		if saved != nil && slices.Equal(saved.past, past) {
+		if saved.matches(past, anyone) {
 			return saved.found, saved.timings
 		}
 	}
 
-	found, timings := collect(past)
+	trusted := past
+	if !anyone {
+		trusted = landed(past, nil)
+	}
+	found, timings := collect(trusted)
 	// Never keep a history alive after the index dropped it. Bound the
 	// additional maps and check times even for unusually dense logs.
 	h.mu.Lock()
@@ -367,12 +376,12 @@ func (h *historyIndex) forSnapshot(past []*pastCommit) (passes, []Timing) {
 	}
 	// Another reader may have saved this walk while we collected.
 	for i, saved := range h.recent {
-		if saved != nil && saved != recent[i] && slices.Equal(saved.past, past) {
+		if saved != recent[i] && saved.matches(past, anyone) {
 			return found, timings
 		}
 	}
 	copy(h.recent[1:], h.recent[:])
-	h.recent[0] = &snapshotEvidence{past: slices.Clone(past), found: found, timings: timings}
+	h.recent[0] = &snapshotEvidence{anyone: anyone, past: slices.Clone(past), found: found, timings: timings}
 	return found, timings
 }
 
@@ -447,7 +456,7 @@ func landed(past []*pastCommit, counts func(*pastCommit) bool) []*pastCommit {
 	}
 	trusted := make(map[string]bool, len(past))
 	for _, first := range slices.Backward(line) {
-		trust := first.committer == tribAddress || counts(first)
+		trust := first.committer == tribAddress || counts != nil && counts(first)
 		for next := []*pastCommit{first}; len(next) > 0; {
 			c := next[len(next)-1]
 			next = next[:len(next)-1]
