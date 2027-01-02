@@ -59,6 +59,35 @@ func TestSnapshotRefreshesDisproofs(t *testing.T) {
 	}
 }
 
+func TestSnapshotCombinesDisproofsByKey(t *testing.T) {
+	f := newFixture(t)
+	f.write("trib.yaml", "checks: {a: echo a, b: echo b, c: echo c}\nstages: [{name: fast, checks: [a, b, c]}]\n")
+	tree := f.git("write-tree")
+	a, b, c := evidenceKey(tree, "echo a"), evidenceKey(tree, "echo b"), evidenceKey(tree, "echo c")
+	f.git("commit", "-qm", "passed", "-m", trailer("a", a, time.Second, "")+"\n"+trailer("b", b, time.Second, "")+"\n"+trailer("c", c, time.Second, ""))
+	head := f.git("rev-parse", "HEAD")
+	progress := Report{Disproved: []Disproof{{Check: "a", Key: a, Commit: head}}}
+	if err := f.repo.publish(t.Context(), protocol.Live+"fast", asJSON(t, progress), false); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		saved []Disproof
+		want  [3]string
+	}{
+		{[]Disproof{{Check: "b", Key: b, Commit: head}}, [3]string{"", "", head}},
+		{nil, [3]string{}}, // An unreadable invalidation list rules out every pass.
+		{[]Disproof{}, [3]string{"", head, head}},
+	} {
+		if err := f.repo.publish(t.Context(), protocol.Disproved+"fast", asJSON(t, invalidations{Disproved: step.saved}), false); err != nil {
+			t.Fatal(err)
+		}
+		checks := f.see().Checks
+		if got := [3]string{checks[0].Evidence, checks[1].Evidence, checks[2].Evidence}; got != step.want {
+			t.Fatalf("evidence = %q, want %q", got, step.want)
+		}
+	}
+}
+
 func TestSnapshotRefreshesDeployment(t *testing.T) {
 	f, _, _, _, head := withDeploys(t)
 	f.git("tag", "env/production", head)

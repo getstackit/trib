@@ -96,8 +96,24 @@ func (t *Trib) disproved(stage string, key EvidenceKey) bool {
 		}
 		r.mu.Unlock()
 	}
+	// Only a snapshot with fixed refs can share the combined failures
+	// from live progress and the stage's invalidation report.
+	saved := t.repo.snapshotReports(stage)
+	if saved != nil && saved.disproved != nil {
+		return saved.disproved[key]
+	}
 	rep, _, err := evidenceReport(t.repo, stage, nil)
-	return err != nil || disprovedBy(rep.Disproved, key)
+	if err != nil {
+		return true
+	}
+	if saved == nil {
+		return disprovedBy(rep.Disproved, key)
+	}
+	saved.disproved = make(map[EvidenceKey]bool, len(rep.Disproved))
+	for _, d := range rep.Disproved {
+		saved.disproved[d.Key] = true
+	}
+	return saved.disproved[key]
 }
 
 func disprovedBy(all []Disproof, key EvidenceKey) bool {
