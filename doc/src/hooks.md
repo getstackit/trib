@@ -82,7 +82,7 @@ One JSON object on its standard input:
 |---|---|
 | `kind` | the event, except `leftovers` for `disproved`. For `blamed`, `mended` and `started`, the kind of the break they are about |
 | `why` | one sentence for people |
-| `stage`, `checks` | the stage, and its checks that failed, each with its `command` and, with [reports](setup.md#naming-the-tests-that-failed), its `tests` |
+| `stage`, `checks` | the stage, and its checks that failed, each with its `command` and, with [reports](setup.md#naming-the-tests-that-failed), its `tests`. `trib explain -json` also has its `runs` on the same files |
 | `commit`, `branch` | the commit that failed, and the branch with the work |
 | `title`, `author` | those of the commit |
 | `since` | when it began. For `flaky`, when the check passed |

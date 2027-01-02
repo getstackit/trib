@@ -57,6 +57,10 @@ type BrokenCheck struct {
 	Files   []string `json:"files,omitempty"` // all it sees, if it declares that
 	Tests   []string `json:"tests,omitempty"` // those that failed in it, if its report says so
 	Env     []string `json:"env,omitempty"`   // the variables it gets, besides the usual ones, if it declares those
+	// Runs are all that are known on the same files, oldest first, if it reports its tests.
+	Runs []CheckRun `json:"runs,omitempty"`
+	// Usual is how many seconds it takes when it passes.
+	Usual float64 `json:"usual,omitempty"`
 }
 
 const landIt = "Mend it there, then run trib commit and trib land."
@@ -312,5 +316,6 @@ func (t *Trib) Explain(ctx context.Context, branch, only string) (*Explanation, 
 			return b.Branch != only && b.Branch != earlierName(only, b.Commit) && (len(only) < 4 || !strings.HasPrefix(b.Commit, only) && !strings.HasPrefix(b.Culprit, only))
 		})
 	}
+	t.addRuns(s, e.Breaks)
 	return e, nil
 }

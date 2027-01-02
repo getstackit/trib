@@ -70,6 +70,11 @@ func writeBreak(out io.Writer, b engine.Break) {
 			}
 		}
 	}
+	for _, c := range b.Checks {
+		if len(c.Runs) > 0 {
+			section(runsTitle(c), runLines(c.Runs)...)
+		}
+	}
 	var suspects []string
 	for _, c := range b.Suspects {
 		suspects = append(suspects, fmt.Sprintf("%s %s (%s)", short(c.SHA), c.Title, c.Author))
@@ -82,4 +87,34 @@ func writeBreak(out io.Writer, b engine.Break) {
 	if b.Next != "" {
 		fmt.Fprintf(out, "\n  %s\n", b.Next)
 	}
+}
+
+func runsTitle(c engine.BrokenCheck) string {
+	title := fmt.Sprintf("%s ran %s on the same files", c.Name, plural(len(c.Runs), "time"))
+	if c.Usual > 0 {
+		title += ", and usually passes in " + seconds(c.Usual)
+	}
+	return title
+}
+
+func runLines(runs []engine.CheckRun) []string {
+	const shown = 3
+	var lines []string
+	for _, r := range runs {
+		line := r.Time.Local().Format("2006-01-02 15:04:05") + "  failed"
+		if r.Passed {
+			line = r.Time.Local().Format("2006-01-02 15:04:05") + "  passed"
+		}
+		if r.Seconds > 0 {
+			line += " in " + seconds(r.Seconds)
+		}
+		if n := len(r.Tests); n > 0 {
+			line += ": " + strings.Join(r.Tests[:min(n, shown)], ", ")
+			if n > shown {
+				line += fmt.Sprintf(" and %d more", n-shown)
+			}
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }
