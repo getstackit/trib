@@ -143,6 +143,8 @@ type QueueReport struct {
 	Returned []Verdict `json:"returned,omitempty"`
 	// Places are when branches got in line that were handed back since.
 	Places map[string]time.Time `json:"places,omitempty"`
+	// Changes records requests for changes by commit, independent of submission IDs.
+	Changes map[string]PageReview `json:"changes,omitempty"`
 	// Risks are what the project's hook made of the work in line, by commit.
 	Risks map[string]Risk `json:"risks,omitempty"`
 	Held  []Verdict       `json:"held,omitempty"`

@@ -268,7 +268,10 @@ func (t *Trib) handedBack(onto string, r Request, config *Config) Break {
 		Branch: r.Branch, Commit: r.SHA, Title: r.Title, Author: r.Author, Since: &r.Since, Why: why,
 		Checks: withTests(brokenChecks(config, r.Checks), r.Tests), Output: r.Log, Next: landIt,
 		Reproduce: append([]string{"git fetch origin", "git switch " + quote(r.Branch), "git merge " + quote(onto)}, commandsOf(config, r.Checks)...)}
-	if strings.HasSuffix(why, restacking) {
+	if r.Reason == ReasonChangesRequested && !r.reviewRefused {
+		b.Next = r.Next
+		b.Reproduce = nil
+	} else if strings.HasSuffix(why, restacking) {
 		b.Next = "Restack or mend it there, then run trib commit and trib land."
 	}
 	return b

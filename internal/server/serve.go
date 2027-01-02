@@ -155,12 +155,13 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 	cache := pageCache{trib: t, branch: branch}
 	var decided desk[engine.StageAsk]
 	var tested muteDesk
-	var reviewed desk[engine.PageReview]
+	var reviewed reviewDesk
 	say := func(reply pageStatus) ([]byte, error) {
 		reply.Page, reply.Hosted = version, hosted
 		reply.Promotes, reply.Asked = decided.open(), waitingPromotions(decided.pending(), reply.Snapshot)
 		reply.Mutes, reply.Muting = tested.open(), tested.waiting(t, branch)
 		reply.Reviews = reviewed.open()
+		reply.RequestChanges = reviewed.supportsChanges()
 		for _, a := range reviewed.pending() {
 			if reply.canReview(a.ReviewTarget) {
 				reply.Reviewing = append(reply.Reviewing, a)
@@ -358,16 +359,18 @@ func handler(ctx context.Context, t *engine.Trib, branch, password string, token
 		live.tell(engine.PageNews{Kind: engine.NewsAsked})
 		w.WriteHeader(http.StatusAccepted)
 	})))
-	mux.HandleFunc("GET "+engine.AskedReviewsPath, func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET "+engine.AskedReviewsPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(reviewed.take())
+		json.NewEncoder(w).Encode(reviewed.collect(r.URL.Query().Get("changes") == "1"))
 	})
-	mux.Handle("POST "+approvePath, sameSite.Handler(approve(&reviewed, func() pageStatus {
+	decideReview := sameSite.Handler(review(&reviewed, func() pageStatus {
 		return cache.current(ctx, 0)
 	}, func() {
 		live.poke()
 		live.tell(engine.PageNews{Kind: engine.NewsAsked})
-	})))
+	}))
+	mux.Handle("POST "+approvePath, decideReview)
+	mux.Handle("POST "+requestChangesPath, decideReview)
 	mux.HandleFunc("GET "+engine.AskedMutesPath, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(tested.take())

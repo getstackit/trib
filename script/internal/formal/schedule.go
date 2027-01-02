@@ -100,7 +100,7 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 				return s, fmt.Errorf("unsupported Depot action %s", e.name)
 			}
 		}
-	case "Resize", "Publication", "Continuity":
+	case "Resize", "Publication", "Continuity", "Review":
 		for _, e := range edges {
 			s.Actions = append(s.Actions, e.name)
 		}
