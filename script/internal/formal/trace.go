@@ -71,6 +71,16 @@ type deploymentTrace struct {
 }
 
 func (r runner) deployment(dir string) error {
+	for _, m := range []mutation{{"none", ""}, {"split", "Consistent"}} {
+		cfg := fmt.Sprintf("INIT Init\nNEXT Next\nCONSTANT Fault = %q\nINVARIANT Consistent\n", m.fault)
+		if err := os.WriteFile(filepath.Join(dir, "Completion.cfg"), []byte(cfg), 0600); err != nil {
+			return err
+		}
+		fmt.Println("Completion", m.fault)
+		if _, err := r.check(dir, "Completion", m, false, true); err != nil {
+			return err
+		}
+	}
 	var traces []deploymentTrace
 	if err := observations(dir, "deployment", &traces); err != nil {
 		return err

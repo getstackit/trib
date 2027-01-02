@@ -92,6 +92,7 @@ func TestSimulationDeploymentTrace(t *testing.T) {
 	if *simDeployTrace == "" {
 		t.Skip("run with script/formal --trace Deployment")
 	}
+	t.Run("delayed", TestDelayedDeployment)
 	seeds := []uint64{1}
 	if *traceNightly {
 		seeds = append(seeds, 2, 4, 6)

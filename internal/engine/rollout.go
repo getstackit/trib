@@ -15,6 +15,7 @@ import (
 
 	"github.com/getstackit/trib/adapter"
 	cfg "github.com/getstackit/trib/internal/config"
+	"github.com/getstackit/trib/internal/git"
 )
 
 // notYetWait is how long trib leaves such a step alone, and later up to notYetMost. Tests set it.
@@ -382,15 +383,26 @@ func (p *promoter) keep(ctx context.Context, stage Stage, rep *PromotionReport, 
 		saved := *now.Rollout
 		now.Rollout = &saved
 	}
-	rep.Past[i] = now
+	// A delayed completion can read the tag after another watcher has
+	// already finished a rollback. Lease the report and tag together.
+	var with git.Transaction
 	if was.State != PromotionStateDone && now.State == PromotionStateDone {
-		// Once this is over, hotfixes go on top of what the tag says.
-		if err := p.nowRuns(ctx, stage, now.Commit, true); err != nil {
+		tag := stage.EnvironmentTag()
+		raw, running, err := p.repo.tag(tag)
+		if err != nil {
 			return err
 		}
+		if running != now.Commit {
+			with = append(with, git.Update(git.Tag(tag), raw, now.Commit))
+		}
 	}
-	if err := p.report(ctx, stage, rep); err != nil {
+	rep.Past[i] = now
+	if err := p.report(ctx, stage, rep, with...); err != nil {
+		rep.Past[i] = was
 		return err
+	}
+	if len(with) != 0 {
+		fmt.Fprintf(p.out, "%s is now running %s\n", stage.Name, short(now.Commit))
 	}
 	// Only the watcher that recorded success can send the notification.
 	if was.State != PromotionStateDone && now.State == PromotionStateDone && p.after != nil {
