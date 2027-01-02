@@ -1,1 +1,1 @@
-[{"n":66351,"time":"2027-01-02T21:14:57.367Z","kind":"noted","changes":{"@activity/live/soak":[{"to":"0ce3efa403eb 2027-01-02T21:14:57.367Z"}],"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66351 479"}],"live/soak":[{"at":["state"],"to":"passed"},{"at":["updated"],"to":"2027-01-02T21:14:57.366558797Z"}]}}]
+[{"n":66352,"time":"2027-01-02T21:15:01.606Z","kind":"stage-passed","commit":"f504c4a7e89d0786be13cbb7ff87551a4c68e2ff","stage":"soak","stage_attempt":66253,"changes":{"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66352 481"}]}}]
