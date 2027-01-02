@@ -310,6 +310,10 @@ func (u *unlanded) behind(q Request, s *Stacks, explicit bool) string {
 // waitsFor says what some work has to wait for before trib may try it, if anything: a
 // branch below it, or an approval.
 func (l *lander) waitsFor(u *unlanded, config *Config, head string, q Request) (*Verdict, error) {
+	if wait := l.repo.waitForCommit(head, q); wait != nil {
+		wait.ordered = true
+		return wait, nil
+	}
 	on := u.behind(q, l.report.Stacks, config.Adapters.Stacks != "")
 	// A rewritten or withdrawn parent disappears from the submitted ancestry.
 	// Keep the dependency until the original base lands or the child is replaced.
@@ -384,7 +388,7 @@ func (u *unlanded) foundations(requests []Request) map[string][]Request {
 // of after that. behind is the other work that has to wait.
 func (l *lander) joins(u *unlanded, q Request, v *Verdict, behind []Verdict) bool {
 	on := v.BlockedBy
-	if on == "" || v.Restack || l.hotfix != "" || q.consolidated() || u.asks[u.tips[on]] == "" || !u.has(q.SHA, on) || l.report.Stacks.locked(q) != "" {
+	if v.ordered || on == "" || v.Restack || l.hotfix != "" || q.consolidated() || u.asks[u.tips[on]] == "" || !u.has(q.SHA, on) || l.report.Stacks.locked(q) != "" {
 		return false
 	}
 	return len(l.below[q.SHA]) > 0 && !slices.ContainsFunc(l.below[q.SHA], func(p Request) bool {

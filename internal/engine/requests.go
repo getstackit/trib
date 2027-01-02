@@ -34,6 +34,7 @@ func (q Request) id() RequestID {
 }
 
 type marker struct {
+	after       string
 	scope       string
 	proofs      []evidence
 	id          RequestID
@@ -91,7 +92,7 @@ func (r Repo) markers(target string) ([]marker, error) {
 	}
 	var found []marker
 	for _, rec := range records {
-		m := marker{scope: readScope(rec.body), proofs: parseTrailers(rec.body), id: RequestID(rec.id), head: rec.parent, title: rec.title, ref: rec.ref,
+		m := marker{after: readAfter(rec.body), scope: readScope(rec.body), proofs: parseTrailers(rec.body), id: RequestID(rec.id), head: rec.parent, title: rec.title, ref: rec.ref,
 			when: readPlace(rec.body, rec.when), first: readFirst(rec.body, rec.when), by: rec.makers(), as: rec.author}
 		if branch, ok := strings.CutPrefix(rec.ref, branches); ok {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(rec.ref, protocol.Branches)
@@ -266,7 +267,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 			}
 		}
 	}
-	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id, scope: m.scope}
+	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id, scope: m.scope, after: m.after}
 	if request.pushesBranch() {
 		request.notice = notice
 		if m.id != "" {
@@ -350,6 +351,9 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 }
 
 func (t *Trib) requestCommit(ctx context.Context, target string, m marker, trailers ...string) (string, error) {
+	if m.after != "" {
+		trailers = append(trailers, afterTrailer+": "+m.after+"\n")
+	}
 	if m.scope != "" {
 		if !validScope(m.scope) {
 			return "", fmt.Errorf("invalid scope %q", m.scope)
@@ -430,7 +434,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		}
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
-			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs, Scope: m.scope,
+			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs, Scope: m.scope, After: m.after,
 			handedBy: m.by, handedAs: m.as, asksFirst: m.first, landing: m.stack, Combines: m.stack.separate()}
 		q.autoPull = m.pull
 		if !contains(found, q.SHA) {

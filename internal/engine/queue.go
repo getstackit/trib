@@ -21,6 +21,7 @@ const (
 
 // Request is work that was handed over and hasn't landed.
 type Request struct {
+	After     string        `json:"after,omitempty"`
 	Scope     string        `json:"scope,omitempty"`
 	Repair    *Repair       `json:"repair,omitempty"`
 	Stack     *StackSummary `json:"stack,omitempty"`
@@ -224,6 +225,7 @@ func (r *QueueReport) batchSize(waiting int) int {
 }
 
 type Verdict struct {
+	ordered   bool        // cannot join this prerequisite in the same batch
 	BlockedBy string      `json:"blockedBy,omitempty"`
 	Base      string      `json:"base,omitempty"` // observed parent commit included in this request
 	Restack   bool        `json:"restack,omitempty"`
