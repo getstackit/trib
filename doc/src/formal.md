@@ -37,11 +37,14 @@ For the partial fetch in acd706604, run `script/formal --counterexamples Landing
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
 advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
 
-For the `order` fault in Landing, the second request for A must wait until B is on main. The replay checks eligibility before any checks run.
+For the `order` fault in Landing, the second request for A must wait until B is on main. In
+`resubmit`, let the first request land with B before publishing the second marker for the same commit.
+Check that cleaning up that marker leaves main alone.
 
-For Rollout, check the step log against the attempt in the published report. The fixture starts with an accepted
-promotion. It injects a lost worker result after a real effect and advances the confirmation deadline to test
-an environment still running the old commit. A fresh fetch shows which report survived a competing update.
+For Rollout, compare the step log with the attempt in the published report. The replay combines collecting
+the first result and starting the second step because they share a call to `rollOut`. It injects a lost
+worker result after a real effect and advances the confirmation deadline to test an environment still
+running the old commit. A fresh fetch shows which report survived a competing update.
 
 For Resize, run `script/formal --counterexamples Resize` to replay Railway histories against the deploy adapter.
 Check both its answer and the request to start the worker. A resize in progress and a queued deployment
@@ -49,7 +52,8 @@ both say `deploying`. The replay supplies the previous revision and infers repli
 In `skip`, an unrelated skipped attempt must leave the resize in progress. In `undated`, a missing
 creation time must not let the promotion overwrite another rollout.
 
-For Takeover, compare the repair commit with the queue restored by the new watcher. In `lease`, the new
+For Takeover, check that the old watcher can still merge and delete the marker without writing a report
+in `retain`. For repairs, compare the repair commit with the queue restored by the new watcher. In `lease`, the new
 watcher reads the log just before the repair push. Check that its first claim fails and the retry keeps the repair.
 
 Run `script/formal --counterexamples Publication` to replay failed event flushes. In `mirror`, Git accepts
@@ -118,7 +122,7 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   competing rollout, which can lack a creation time. History is complete and ordered and can include
   one unrelated attempt that never ran. Progress needs resizes to finish
   and polling to continue. Changes after the adapter reads the history fall outside this decision.
-- **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
+- **Rollout** has two watchers, two steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
   once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.
 - **Hotfix** has one hotfix, 3/4/4 commits after the first on main, 2/3/3 promotions and 1/1/2 interruptions. It assumes that
   only trib deploys and that a promotion which ended has no later effect. Going back on purpose may drop the hotfix. Progress needs

@@ -79,6 +79,12 @@ func TestUnsupportedInterruptions(t *testing.T) {
 	refuse("Hotfix", "changed during the checks", hotfix)
 	refuse("Rollout", "two rollout workers", []edge{{name: "Next", before: workers("idle", "idle"), after: workers("ready")}})
 	refuse("Rollout", "ambiguous worker", []edge{{name: "Next", before: workers("idle", "idle"), after: workers("ready", "ready")}})
+	collected := workers("idle", "idle")
+	collected["phase"] = "ready"
+	refuse("Rollout", "cannot split rollOut", []edge{
+		{name: "Next", before: workers("result", "idle"), after: collected},
+		{name: "Refuse"},
+	})
 	refuse("Rollout", "inside rollOut", []edge{
 		{name: "Next", before: workers("ready", "idle"), after: workers("start", "idle")},
 		{name: "Refuse"},

@@ -69,7 +69,7 @@ Scan(w, s) ==
     \/ s.pc = "readA" /\ Local(w, [pc |-> "markers", base |-> s.base, saw |-> s.saw, a |-> refs \cap A])
     \/ /\ s.pc = "markers"
        /\ LET seen == s.a \cup (refs \cap {B})
-              stale == {i \in seen : Work(i) \in s.base \/ (i \in A /\ ~HasA(s.saw))}
+              stale == {i \in seen : (Work(i) \in s.base /\ Fault # "resubmit") \/ (i \in A /\ ~HasA(s.saw))}
           IN \/ \E i \in stale :
                     Local(w, [pc |-> "confirm", saw |-> s.saw, id |-> i])
              \/ \E batch \in (SUBSET (seen \ stale)) \ {{}} :
@@ -145,7 +145,7 @@ Prerequisite == \A w \in 1..Watchers :
     workers[w].pc = "check" => Ordered(workers[w].base, workers[w].batch)
 
 NoSilentLoss == owed \subseteq refs
-Once == \A j,k \in DOMAIN history : j # k => history[j] \cap history[k] = {}
+Once == \A j,k \in DOMAIN history : j # k => Works(history[j]) \cap Works(history[k]) = {}
 MarkerMatched == error # "marker"
 MainMatched == error # "main"
 FinalTreeChecked == error # "check"

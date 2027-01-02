@@ -15,9 +15,9 @@ func TestRolloutCounterexamples(t *testing.T) {
 }
 
 // Start at Rollout.Init with a single accepted promotion. The live host
-// keeps running the predecessor throughout all six fast counterexamples.
+// keeps running the predecessor throughout the fast counterexamples.
 func (s protocolCase) replayRollout(t *testing.T) {
-	a, b, prod, candidate := rolling(t, "release\n    automatic: true", "  release: echo release >>LOG\n")
+	a, b, prod, candidate := rolling(t, "[release, verify]\n    automatic: true", "  release: echo release >>LOG\n  verify: echo verify >>LOG\n")
 	ctx := t.Context()
 	old := a.git("rev-parse", candidate+"^")
 	prod.running.Store(old)
@@ -94,12 +94,19 @@ func (s protocolCase) replayRollout(t *testing.T) {
 				verified = s.Fault == "identical"
 			} else {
 				must(err)
-				verified = s.Fault == "head" && head != candidate
+				verified = s.Fault == "skip" || s.Fault == "head" && head != candidate
 			}
 			claim := report().answer(id).Rollout
 			proc := p.steps.by[stage.Name]
-			if claim == nil || proc == nil || claim.Attempt == "" || claim.Attempt != proc.attempt {
+			if claim == nil || claim.Done != 0 || claim.Running != "release" || proc == nil || claim.Attempt == "" || claim.Attempt != proc.attempt {
 				t.Fatal("step does not match the published claim")
+			}
+		case "NextStep":
+			must(p.advance(ctx, config, head, stage))
+			p.steps.wg.Wait()
+			claim := report().answer(id).Rollout
+			if claim == nil || claim.Done != 1 || claim.Running != "verify" || a.stepped() != "release\nverify\n" {
+				t.Fatalf("out of order release: %+v, log %q", claim, a.stepped())
 			}
 		case "Timeout", "Finish":
 			if action == "Timeout" {
@@ -113,7 +120,7 @@ func (s protocolCase) replayRollout(t *testing.T) {
 		case "ReadResult":
 			stale = report()
 			observed = stale.answer(id)
-			if observed.State != PromotionStateDeploying || observed.Rollout == nil || observed.Rollout.Done != 1 {
+			if observed.State != PromotionStateDeploying || observed.Rollout == nil || observed.Rollout.Done != 2 {
 				t.Fatalf("waiting for confirmation: %+v", observed)
 			}
 		case "ObserveOld":

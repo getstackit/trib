@@ -39,7 +39,7 @@ Claim(w,s) ==
        IN IF ~Current(s) /\ ~identical THEN Move(w,Idle)
           ELSE /\ phase' = "running" /\ attempt' = IF Fault = "identical" THEN 1 ELSE w
                /\ UNCHANGED <<id,part,refused,latest,started,cuts,error>>
-               /\ Set(w,[pc |-> "start", job |-> <<id,part>>, plan |-> s.plan])
+               /\ Set(w,[pc |-> "start", job |-> <<id,IF Fault = "skip" THEN Parts ELSE part>>, plan |-> s.plan])
 Start(w,s) ==
     /\ s.pc = "start"
     /\ started' = started \cup {s.job}
