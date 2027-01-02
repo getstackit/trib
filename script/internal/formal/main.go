@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -131,8 +132,12 @@ func mutations(model string) ([]mutation, error) {
 		}
 		cases = append(cases, mutation{f[0], f[1]})
 	}
-	if len(cases) == 0 {
-		return nil, fmt.Errorf("no mutations for %s", model)
+	cfg, err := os.ReadFile("formal/" + model + ".cfg")
+	if err != nil {
+		return nil, err
+	}
+	if err := coverage(string(cfg), cases); err != nil {
+		return nil, fmt.Errorf("%s: %w", model, err)
 	}
 	return cases, nil
 }
@@ -257,10 +262,13 @@ func (r runner) run(model, stage string, m mutation, quiet bool) (schedule, erro
 		}
 		config.Write(data)
 	}
-	fmt.Fprintf(&config, "CONSTANT Fault = %q\n", m.fault)
-	if m.fault == "witness" {
+	fault := m.fault
+	if fault == "witness" {
+		// Reach the goal with exactly the same guards as the safety run.
+		fault = "none"
 		config.WriteString("INVARIANT NoSuccessYet\n")
 	}
+	fmt.Fprintf(&config, "CONSTANT Fault = %q\n", fault)
 	if err := os.WriteFile(filepath.Join(dir, model+".cfg"), []byte(config.String()), 0600); err != nil {
 		return schedule{}, err
 	}
@@ -333,15 +341,20 @@ func (r runner) execute(o options, models []string) error {
 	}
 	for _, model := range models {
 		cases := []mutation{{"none", ""}}
-		if o.examples {
+		if o.examples || o.stage == "fast" {
 			faults, err := mutations(model)
 			if err != nil {
 				return err
 			}
-			cases = append([]mutation{{"witness", "NoSuccessYet"}}, faults...)
+			witness := mutation{"witness", "NoSuccessYet"}
+			if o.examples {
+				cases = append([]mutation{witness}, faults...)
+			} else {
+				cases = append(cases, witness)
+			}
 		}
 		for _, c := range cases {
-			if _, err := r.run(model, o.stage, c, false); err != nil {
+			if _, err := r.run(model, o.stage, c, !o.examples); err != nil {
 				return err
 			}
 		}
@@ -364,7 +377,7 @@ var protocols = []protocol{
 }
 
 func (r runner) simulate(dir string, o options, models []string) error {
-	type suite struct{ tests, flags []string }
+	type suite struct{ tests, flags, replays []string }
 	engine := &suite{}
 	suites := map[string]*suite{"./internal/engine": engine}
 	forModel := func(model string) *suite {
@@ -405,13 +418,16 @@ func (r runner) simulate(dir string, o options, models []string) error {
 				if err != nil {
 					return err
 				}
-				if s.Fault == "" {
-					return fmt.Errorf("missing %s counterexample", model)
+				if s.Fault != m.fault {
+					return fmt.Errorf("expected %s counterexample %s, got %q", model, m.fault, s.Fault)
 				}
 				schedules = append(schedules, s)
 			}
 			s := forModel(model)
 			s.tests = append(s.tests, model+"Counterexamples")
+			for _, c := range schedules {
+				s.replays = append(s.replays, model+"Counterexamples/"+c.Fault)
+			}
 			s.flags = append(s.flags, "-sim."+strings.ToLower(model), replayCommand(model, schedules))
 		}
 	}
@@ -419,14 +435,15 @@ func (r runner) simulate(dir string, o options, models []string) error {
 		if len(s.tests) == 0 {
 			continue
 		}
-		args := []string{"go", "test", "-vet=off", pkg, "-count=1", "-run", "^Test(" + strings.Join(s.tests, "|") + ")$"}
+		args := []string{"go", "test", "-json", "-vet=off", pkg, "-count=1", "-run", "^Test(" + strings.Join(s.tests, "|") + ")$"}
 		if pkg == "./internal/engine" {
 			args = append([]string{"script/with-engine", "tests"}, args...)
 		}
 		cmd := exec.Command(args[0], append(args[1:], s.flags...)...)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			return err
+		cmd.Stderr = os.Stderr
+		data, runErr := cmd.Output()
+		if err := checkReplays(bytes.NewReader(data), append(s.tests, s.replays...), runErr); err != nil {
+			return fmt.Errorf("%s: %w", pkg, err)
 		}
 	}
 	return nil
