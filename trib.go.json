@@ -8,6 +8,7 @@
   "inputs": ["./internal/integration/inputs"],
   "other-projects": ["./internal/integration/readable"],
   "page": ["./internal/ui/design"],
+  "page-speed": ["./internal/ui/design"],
   "quickstart": ["./internal/integration/quickstart"],
   "races": ["./internal/engine"],
   "railway-template": [],
