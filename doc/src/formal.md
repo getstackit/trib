@@ -33,6 +33,11 @@ Run `script/formal Quarantine --examples` and look for the Go command after the 
 inserts a push between preparing a restoration and publishing it. Check that the competing commit remains on main.
 The fixture gets the order of operations from the model checker and the expected commits from its own Git history.
 
+Run `script/formal --trace Continuity` to restart between queue repair, landing and deployment writes.
+Compare the main tree and request marker with the restored suspect and promotion report. Each restart
+uses a fresh clone. `ArmCrash` suppresses the external effect and discards the local result after the
+running claim. `Launch` waits for the effect. The replay infers the claim from the running report.
+
 For the partial fetch in acd706604, run `script/formal --counterexamples Landing`. The watcher reads branches before
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
 advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
@@ -99,6 +104,9 @@ Neither establishes correctness of the whole Go implementation.
 
 The bounds below follow fast, soak, nightly order. Progress assumes fair scheduling and eventual availability.
 
+- **Continuity** starts with broken main, one pending request and one accepted single-step promotion.
+  It allows 1/2/4 crashes and competing compaction. Progress needs a surviving watcher, successful
+  Git operations and eventual host confirmation or a stop for manual review.
 - **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
   withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
 - **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
@@ -112,6 +120,7 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
   The model reduces each buffer to two slots. The replay fills the real buffer with 2,000 events after a
   failure or 1,999 after a pass. Validity depends on the latest observed log.
+  Progress requires timeouts and continued retries by both writers and the restarting reader.
 - **Depot** has one snapshot reader and two workers sharing one HTTP key, at most 1/2/3 service restarts and 1/2/2 evictions.
   It assumes atomic links, a persistent volume, space for the retry hint and no outside writes. It splits
   the first miss from the decision to build and collapses repeated busy probes into one wait. A delayed
