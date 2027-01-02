@@ -51,6 +51,7 @@ func TestContinuityTrace(t *testing.T) {
 		}
 	})
 	if *continuityTrace != "" {
+		t.Run("process death", TestProcessRecovery)
 		data, err := json.Marshal(traces)
 		if err != nil {
 			t.Fatal(err)
