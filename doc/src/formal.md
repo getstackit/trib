@@ -98,7 +98,8 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
 - **Landing** has two tips, one unrelated main advance, 1/2/2 watchers and 2/1/2 fresh markers for A. Rewrites
   withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
 - **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
-  Only an active newer report owner excludes older writers. Progress needs a survivor and timeouts after silence.
+  Compaction must preserve each owner’s last activity. Only an active newer owner excludes older writers.
+  Progress needs a survivor and timeouts after silence.
 - **Publication** retries one event alongside a new one, with up to 1/2/4 each of competing appends,
   compactions and failed ancestry checks. It assumes a surviving recorder with a unique ID, compaction
   by writers that preserve receipts, visible events within retention and atomic pushes with leases.

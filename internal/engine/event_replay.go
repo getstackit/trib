@@ -174,16 +174,13 @@ func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
 	kept = kept[start:]
 	copy(kept, l.events[len(l.events)-n:])
 	last := batch[len(batch)-1]
-	all := Event{N: last.N + 1, Time: last.Time, Kind: Noted, Changes: map[string][]edit{}, Writers: l.writers(), Known: l.known.clone(), Receipts: maps.Clone(l.receipts)}
+	all := Event{N: last.N + 1, Time: last.Time, Kind: Noted, Changes: map[string][]edit{}, Known: l.known.clone(), Receipts: maps.Clone(l.receipts)}
+	owners := eventHistory{heard: cloneHeard(l.heard)}
 	for _, e := range batch {
 		all.Known.take(e)
-		for name, w := range e.Writers {
-			if all.Writers == nil {
-				all.Writers = map[string]Writer{}
-			}
-			all.Writers[name] = w
-		}
+		owners.hear(e)
 	}
+	all.Writers = owners.writers()
 	for name, report := range now {
 		all.Changes[name] = []edit{{To: report}}
 	}

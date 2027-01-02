@@ -117,7 +117,16 @@ func project(model, fault, invariant string, edges []edge) (schedule, error) {
 	case "Deployment":
 		err = s.deployment(edges)
 	case "Takeover":
-		err = s.takeover(edges)
+		if invariant == "Silence" {
+			n := len(edges)
+			if n != 5 || edges[n-2].name != "Timeout" || edges[n-1].name != "Compact" {
+				return s, errors.New("expected a timeout before compaction")
+			}
+			err = s.takeover(edges[:n-2])
+			s.Actions = append(s.Actions, "Timeout", "Compact")
+		} else {
+			err = s.takeover(edges)
+		}
 	case "Hotfix":
 		err = s.hotfix(edges)
 	default:

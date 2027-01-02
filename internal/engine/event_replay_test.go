@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"encoding/json"
 	"math"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestInvalidEventListEdits(t *testing.T) {
@@ -108,5 +110,60 @@ func TestShortenWithFewVisibleEvents(t *testing.T) {
 	want := []Event{{N: 1, Kind: WorkLanded}, {N: 3, Kind: CheckStarted}}
 	if len(got) != 3 || !reflect.DeepEqual(got[:2], want) || got[2].N != 5 || got[2].Kind != Noted {
 		t.Fatalf("short history: %v", got)
+	}
+}
+
+// Compare full replay with a fresh reader of a serialized snapshot. Include
+// backdated writes, ties, handoffs and reports untouched by either event.
+func TestCompactionPreservesActivity(t *testing.T) {
+	log := newEventLog(Repo{}, "main")
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	at := time.Unix(4, 0).UTC()
+	var choices []Event
+	for _, when := range []time.Time{{}, at.Add(-time.Second), at, at.Add(time.Second)} {
+		for kind := range 4 {
+			e := Event{Time: when, Kind: Noted}
+			if kind&1 != 0 {
+				e.Writers = map[string]Writer{"q": {ID: "new"}}
+			}
+			if kind&2 != 0 {
+				e.Changes = map[string][]edit{"q": {{To: "changed"}}}
+			}
+			choices = append(choices, e)
+		}
+	}
+	for _, prior := range []bool{false, true} {
+		log.heard = map[string]heard{"other": {Writer: Writer{ID: "old"}, at: at}}
+		if prior {
+			log.heard["q"] = log.heard["other"]
+		}
+		for _, first := range choices {
+			for _, last := range choices {
+				first.N, last.N = 1, 2
+				batch := []Event{first, last}
+				want := newEventHistory()
+				want.heard = cloneHeard(log.heard)
+				want.state["other"] = "unchanged"
+				if err := want.take(batch); err != nil {
+					t.Fatal(err)
+				}
+				data, err := json.Marshal(log.shorten(batch, want.state))
+				if err != nil {
+					t.Fatal(err)
+				}
+				events, err := parseEvents([]string{string(data)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := newEventHistory()
+				if err := got.take(events); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(got.heard, want.heard) {
+					t.Fatalf("after %v: got %v, want %v", batch, got.heard, want.heard)
+				}
+			}
+		}
 	}
 }
