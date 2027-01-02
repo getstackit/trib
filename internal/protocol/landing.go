@@ -12,6 +12,7 @@ const LandedTrailer = "Trib-Landed"
 
 // Landing is the value of a Trib-Landed trailer. A recorded wait can stand alone.
 type Landing struct {
+	Scope    string
 	Branch   string
 	Request  string
 	Waited   time.Duration
@@ -56,6 +57,9 @@ func (l Landing) Trailer() string {
 	if p := l.Proof; p != nil {
 		fmt.Fprintf(&line, " trib=%s checked=%d", p.Build, p.Checked)
 	}
+	if l.Scope != "" {
+		line.WriteString(" scope=" + l.Scope)
+	}
 	return line.String()
 }
 
@@ -79,6 +83,8 @@ func ParseLanding(value string) Landing {
 		}
 		name, value, _ := strings.Cut(field, "=")
 		switch name {
+		case "scope":
+			l.Scope = value
 		case "request":
 			l.Request = value
 		case "waited":

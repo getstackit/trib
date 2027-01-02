@@ -10,6 +10,7 @@ const (
 	announcementRefs = "announcement-refs"
 	// RequestEvidence means the watcher can reuse evidence from a landing request.
 	RequestEvidence = "request-evidence"
+	requestScopes   = "request-scopes"
 )
 
 func capabilities(lands, predict bool) []string {
@@ -18,7 +19,7 @@ func capabilities(lands, predict bool) []string {
 	if !lands {
 		return names
 	}
-	names = append(names, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, RequestEvidence)
+	names = append(names, "hotfixes", "combined-stacks", "priorities", pausing, muting, announcementRefs, RequestEvidence, requestScopes)
 	if predict {
 		names = append(names, "predict-checks")
 	}

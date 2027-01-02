@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/getstackit/trib/adapter"
 	"github.com/getstackit/trib/internal/git"
@@ -33,6 +34,7 @@ func (q Request) id() RequestID {
 }
 
 type marker struct {
+	scope       string
 	proofs      []evidence
 	id          RequestID
 	head, title string
@@ -61,6 +63,19 @@ const stackTrailer = "Trib-Stack"
 // for work which is handed over while something else from its branch is in line.
 const branchTrailer = "Trib-Branch"
 
+const scopeTrailer = "Trib-Scope"
+
+// A scope is one word in the landing trailer.
+func validScope(s string) bool {
+	return s != "" && len(s) <= 128 && strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) || unicode.IsSpace(r) || r == ',' }) < 0
+}
+func readScope(body string) string {
+	if s := said(body, scopeTrailer); len(s) == 1 && validScope(s[0]) {
+		return s[0]
+	}
+	return ""
+}
+
 const submittedTrailer = "Submitted"
 
 // submittedNow makes a request differ from every other one. A retry in the same second must not
@@ -76,7 +91,7 @@ func (r Repo) markers(target string) ([]marker, error) {
 	}
 	var found []marker
 	for _, rec := range records {
-		m := marker{proofs: parseTrailers(rec.body), id: RequestID(rec.id), head: rec.parent, title: rec.title, ref: rec.ref,
+		m := marker{scope: readScope(rec.body), proofs: parseTrailers(rec.body), id: RequestID(rec.id), head: rec.parent, title: rec.title, ref: rec.ref,
 			when: readPlace(rec.body, rec.when), first: readFirst(rec.body, rec.when), by: rec.makers(), as: rec.author}
 		if branch, ok := strings.CutPrefix(rec.ref, branches); ok {
 			m.name, m.ref = branch, "refs/heads/"+strings.TrimPrefix(rec.ref, protocol.Branches)
@@ -251,7 +266,7 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 			}
 		}
 	}
-	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id}
+	request := marker{name: branch, head: head, title: title, branch: branch, stack: s.Stack, id: m.id, scope: m.scope}
 	if request.pushesBranch() {
 		request.notice = notice
 		if m.id != "" {
@@ -335,6 +350,12 @@ func (t *Trib) publishRequest(ctx context.Context, target string, m marker, trai
 }
 
 func (t *Trib) requestCommit(ctx context.Context, target string, m marker, trailers ...string) (string, error) {
+	if m.scope != "" {
+		if !validScope(m.scope) {
+			return "", fmt.Errorf("invalid scope %q", m.scope)
+		}
+		trailers = append(trailers, scopeTrailer+": "+m.scope+"\n")
+	}
 	title := strings.Join(strings.Fields(m.title), " ")
 	for _, proof := range t.localProofs(m.head, target) {
 		trailers = append(trailers, proof+"\n")
@@ -409,7 +430,7 @@ func (r Repo) scan(target, head string) (queueScan, error) {
 		}
 		used[m.ref] = true
 		q := Request{SHA: tip.sha, Branch: tip.branch, Of: tip.of, Author: tip.author, email: tip.email,
-			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs,
+			Time: m.when, Since: m.when, Title: m.title, State: QueueStateWaiting, marker: m.id, markerRef: m.ref, proofs: m.proofs, Scope: m.scope,
 			handedBy: m.by, handedAs: m.as, asksFirst: m.first, landing: m.stack, Combines: m.stack.separate()}
 		q.autoPull = m.pull
 		if !contains(found, q.SHA) {

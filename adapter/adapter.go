@@ -51,8 +51,9 @@ type StacksAnswer struct {
 
 // StackedBranch says that a branch builds on another, or directly on the target.
 type StackedBranch struct {
-	Name string `json:"name"`
-	On   string `json:"on"`
+	Scope string `json:"scope,omitempty"`
+	Name  string `json:"name"`
+	On    string `json:"on"`
 	// Locked says why the branch must not land yet, if somebody locked it in the tool.
 	Locked string `json:"locked,omitempty"`
 }

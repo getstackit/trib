@@ -125,7 +125,7 @@ func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, trailer
 	if title == "" {
 		title = "Land " + q.Branch
 	}
-	landed.Branch, landed.Request = q.Branch, q.SHA
+	landed.Branch, landed.Request, landed.Scope = q.Branch, q.SHA, q.Scope
 	fmt.Fprintf(&message, "%s\n\n%s\n\n%s\n", title, title, landed.Trailer())
 	if q.reverts != "" {
 		message.WriteString(revertTrailer + ": " + q.reverts + "\n")
