@@ -104,7 +104,7 @@ checks:
   page:
     mise: test:page
     tests: junit.xml
-    files: &page [go.mod, go.sum, mise.toml, internal/httpx, internal/ui]
+    files: &page [go.mod, go.sum, mise.toml, script/test-page, internal/httpx, internal/ui]
   # How fast it is depends on the worker too, so this doesn't hold up landing.
   page-speed:
     mise: test:page-speed

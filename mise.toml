@@ -117,11 +117,11 @@ depends = ["test:engine", "test:packages"]
 
 [tasks."test:page"]
 description = "Run the page's own tests in Chromium, and measure its contrast, sizes, edges and gaps"
-run = "TRIB_BROWSER=\"${TRIB_BROWSER:-find}\" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPage' -skip '^TestPagePerformance$' ./internal/ui/design"
+run = "script/test-page -run '^TestPage' -skip '^TestPagePerformance$'"
 
 [tasks."test:page-speed"]
 description = "Measure how long the page takes to redraw and how much memory it keeps"
-run = "TRIB_BROWSER=\"${TRIB_BROWSER:-find}\" go tool gotestsum --format pkgname-and-test-fails --hide-summary all --junitfile junit.xml -- -vet=off -count=1 -run '^TestPagePerformance$' ./internal/ui/design"
+run = "script/test-page -run '^TestPagePerformance$'"
 
 [tasks."build:viewer"]
 description = "Make the library that draws code on the page, after a change in internal/ui/viewer"
