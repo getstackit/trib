@@ -162,6 +162,9 @@ func (r Repo) makeLanding(tree git.TreeID, head git.CommitID, q Request, trailer
 // contains says whether a branch already has a commit.
 func (r Repo) contains(ref, commit string) (bool, error) {
 	if isID(commit) {
+		if n, ok := r.snapshotPast.distance(commit, ref); ok {
+			return n >= 0, nil
+		}
 		// This is only worth a look if it was asked for before.
 		if out, ok := r.recall(recent(ref)); ok && historyContains(out, commit) {
 			return true, nil

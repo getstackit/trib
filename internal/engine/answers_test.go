@@ -104,18 +104,39 @@ func TestCount(t *testing.T) {
 	f.git("commit", "-q", "--allow-empty", "-m", "second")
 	f.git("merge", "-q", "--no-ff", "-m", "merge", "side")
 	all := strings.Fields(f.git("rev-list", "main"))
-	for _, from := range append(all, "") {
-		for _, to := range all {
-			got, err := f.repo.count(from, to)
-			if err != nil {
-				t.Fatal(err)
-			}
+	reader := f.repo
+	history, err := f.snapshotHistory(all[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.snapshotPast = history
+	mainline := strings.Fields(f.git("rev-list", "--first-parent", "main"))
+	for _, to := range all {
+		parents := strings.Fields(f.git("rev-list", "--first-parent", to))
+		ancestors := strings.Fields(f.git("rev-list", to))
+		for _, from := range append(all, "") {
 			span := to
 			if from != "" {
 				span = from + ".." + to
 			}
-			if want := f.git("rev-list", "--count", "--first-parent", span); want != fmt.Sprint(got) {
-				t.Errorf("count(%q, %q) = %d, want %s", from, to, got, want)
+			want := f.git("rev-list", "--count", "--first-parent", span)
+			before := gitRuns(reader.Dir)
+			if n, err := reader.count(from, to); err != nil || want != fmt.Sprint(n) {
+				t.Errorf("snapshot count(%q, %q) = %d, %v, want %s", from, to, n, err, want)
+			}
+			if from != "" {
+				if on, err := reader.onMainline(to, from); err != nil || on != slices.Contains(parents, from) {
+					t.Errorf("snapshot mainline(%q, %q) = %t, %v", to, from, on, err)
+				}
+				if on, err := reader.contains(to, from); err != nil || on != slices.Contains(ancestors, from) {
+					t.Errorf("snapshot contains(%q, %q) = %t, %v", to, from, on, err)
+				}
+			}
+			if slices.Contains(mainline, to) && slices.Contains(mainline, from) && gitRuns(reader.Dir) != before {
+				t.Errorf("ran Git for known first parents %s", span)
+			}
+			if got, err := f.repo.count(from, to); err != nil || want != fmt.Sprint(got) {
+				t.Errorf("count(%q, %q) = %d, %v, want %s", from, to, got, err, want)
 			}
 		}
 	}

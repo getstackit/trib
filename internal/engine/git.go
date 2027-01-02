@@ -110,9 +110,10 @@ func (r Repo) count(from, to string) (n int, err error) {
 }
 
 func (r Repo) recentCount(from, to string) (int, bool) {
-	if h := r.snapshotPast; h != nil && h.head == to {
-		n, ok := h.behind()[from]
-		return n, ok
+	if h := r.snapshotPast; h != nil {
+		if n, ok := h.distance(from, to); ok || h.head == to {
+			return max(0, n), ok
+		}
 	}
 	// Polls commonly see just one new commit. Avoid reading up to
 	// a thousand commits just to count that single step.

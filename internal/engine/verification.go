@@ -16,6 +16,9 @@ func (r Repo) onMainline(head, commit string) (bool, error) {
 	if commit == head {
 		return true, nil
 	}
+	if n, ok := r.snapshotPast.distance(commit, head); ok && commit != "" {
+		return n >= 0, nil
+	}
 	if _, parents, ok := r.looseLinks(head); ok && len(parents) > 0 && parents[0] == commit && r.plainHistory() {
 		return true, nil
 	}
