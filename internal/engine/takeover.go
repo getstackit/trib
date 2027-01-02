@@ -57,6 +57,13 @@ const observing = "observing"
 
 var errTakenOver = errors.New("a newer trib watch has taken over")
 
+// A remote clock can run ahead. Remember the first local observation
+// across fetches and replacement log roots until that writer speaks again.
+type futureActivity struct {
+	id            string
+	remote, first time.Time
+}
+
 // takenOver says whether a newer writer speaks for something. If that wasn't heard for long,
 // it may be gone, and then the older one goes on.
 func (l *eventLog) takenOver(name string) bool {
@@ -66,7 +73,23 @@ func (l *eventLog) takenOver(name string) bool {
 		return false
 	}
 	by, ok := l.heard[name]
-	return ok && l.writer.before(by.Writer) && time.Since(by.at) < quietAfter
+	if !ok || !l.writer.before(by.Writer) {
+		return false
+	}
+	now := time.Now()
+	if seen, ok := l.future[name]; ok {
+		if seen.id == by.ID && seen.remote.Equal(by.at) {
+			return now.Sub(seen.first) < quietAfter
+		}
+		delete(l.future, name)
+	}
+	if by.at.After(now) {
+		if l.future == nil {
+			l.future = map[string]futureActivity{}
+		}
+		l.future[name] = futureActivity{id: by.ID, remote: by.at, first: now}
+	}
+	return now.Sub(by.at) < quietAfter
 }
 
 // allowed leaves out what is no longer for this writer to say, and puts back what it said if

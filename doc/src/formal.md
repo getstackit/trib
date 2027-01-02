@@ -121,6 +121,8 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
 - **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
   Compaction must preserve each owner’s last activity. Only an active newer owner excludes older writers.
   Progress needs a survivor and timeouts after silence.
+  Full trace checks project one prepared push across arbitrary competing claims. Measure future-dated
+  silence from first local observation, which resets on process restart.
 - **Publication** retries one event alongside a new one, with up to 1/2/4 each of competing appends,
   compactions and failed ancestry checks. It assumes a surviving recorder with a unique ID, compaction
   by writers that preserve report edits, visible events within retention and atomic pushes with leases.
@@ -153,6 +155,6 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   only trib deploys and that a promotion which ended has no later effect. Going back on purpose may drop the hotfix. Progress needs
   deployments to finish and main to accept the merge.
 - **Quarantine** allows 2/3/4 breaks and one fewer restart. Recovery assumes waiting work, independent changes,
-  repeatable failures and conflict-free replay. `script/formal --trace Quarantine` compares commit trailers, the queue
+  repeatable failures and conflict-free replay. Check induction for one good suspect across arbitrary\n  later repairs and crashes. `script/formal --trace Quarantine` compares commit trailers, the queue
   published with each repair and the actual files. It infers local checks between pushes. Reproduce the historical crash
   with `script/formal Quarantine --examples`.
