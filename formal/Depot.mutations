@@ -2,4 +2,6 @@ partial Complete
 overwrite Immutable
 lost Durable
 timeout BoundedWait
+stale NoHintOnHit
 incomplete WholeSnapshot
+clock NoRevival

@@ -143,8 +143,12 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
 		f, err := os.Open(path)
-		if err != nil {
-			if os.IsNotExist(err) && s.buildingElsewhere(path, r.Header.Get(builderHeader), start) {
+		var busy bool
+		if os.IsNotExist(err) {
+			f, busy = s.openAfterMiss(path, r.Header.Get(builderHeader))
+		}
+		if f == nil {
+			if busy {
 				w.Header().Set("Retry-After", "1")
 			}
 			status = http.StatusNotFound
@@ -161,7 +165,11 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case "HEAD":
 		status = http.StatusNotFound
-		if s.renew(path, r.Header.Get(builderHeader), start) {
+		s.mu.Lock()
+		// The lease can expire while the request waits for publication.
+		renewed := s.renew(path, r.Header.Get(builderHeader), time.Now())
+		s.mu.Unlock()
+		if renewed {
 			status = http.StatusNoContent
 		}
 		w.WriteHeader(status)
@@ -186,11 +194,21 @@ type buildHint struct {
 	until, deadline time.Time
 }
 
+// A PUT may have published and cleared the hint since the first open.
+// Recheck under the publication lock before telling a worker to build.
+func (s *service) openAfterMiss(path, owner string) (*os.File, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if f, err := os.Open(path); !os.IsNotExist(err) {
+		return f, false
+	}
+	return nil, s.buildingElsewhere(path, owner, time.Now())
+}
+
 // A miss is only a hint. Never require a claim to publish. Older clients
 // and abandoned builds leave a short hint that no peer can extend.
 func (s *service) buildingElsewhere(path, owner string, now time.Time) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	constrain.Holds(func() *sync.Mutex { return &s.mu })
 	if now.Before(s.building[path].until) {
 		return true
 	}
@@ -215,8 +233,7 @@ func (s *service) buildingElsewhere(path, owner string, now time.Time) bool {
 }
 
 func (s *service) renew(path, owner string, now time.Time) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	constrain.Holds(func() *sync.Mutex { return &s.mu })
 	hint := s.building[path]
 	if owner == "" || owner != hint.owner || !now.Before(hint.until) {
 		return false

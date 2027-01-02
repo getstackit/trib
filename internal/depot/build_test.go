@@ -153,6 +153,8 @@ func TestOverlappingBuilds(t *testing.T) {
 
 func TestAbandonedBuild(t *testing.T) {
 	s := new(service)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	now := time.Now()
 	if s.buildingElsewhere("one", "first", now) || !s.buildingElsewhere("one", "first", now) || s.buildingElsewhere("other", "second", now) || s.buildingElsewhere("one", "second", now.Add(30*time.Second)) {
 		t.Fatal("a miss must delay only simultaneous builds of the same output")

@@ -66,6 +66,8 @@ func TestLongBuild(t *testing.T) {
 
 func TestRenewalBounds(t *testing.T) {
 	s := new(service)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	now := time.Now()
 	if s.buildingElsewhere("one", "builder", now) || s.renew("one", "peer", now) || s.renew("two", "builder", now) {
 		t.Fatal("only the original builder may renew its key")

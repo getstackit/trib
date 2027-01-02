@@ -448,21 +448,31 @@ func (r runner) depot(dir string) error {
 	if err := r.match(dir, "DepotTrace", traces, ""); err != nil {
 		return err
 	}
-	corrupted := false
-	for _, rows := range traces {
-		for i, row := range rows {
-			if row.Action == "Restore" && row.Reply == "miss" {
-				rows[i].Reply = "hit"
-				if err := r.match(dir, "DepotTrace", traces, "installed an evicted part"); err != nil {
+	for _, fault := range []struct{ action, reply, wrong, reason string }{
+		{"SlowRenew", "expired", "renewed", "revived an expired lease"},
+		{"Lookup", "hit", "build", "missed a concurrent publication"},
+		{"Restore", "miss", "hit", "installed an evicted part"},
+	} {
+		found := false
+		for _, rows := range traces {
+			for i, row := range rows {
+				if row.Action != fault.action || row.Reply != fault.reply {
+					continue
+				}
+				if row.Action == "Lookup" && (rows[0].Action != "Probe" || rows[0].Worker != row.Worker) {
+					continue
+				}
+				rows[i].Reply = fault.wrong
+				if err := r.match(dir, "DepotTrace", traces, fault.reason); err != nil {
 					return err
 				}
-				rows[i].Reply = "miss"
-				corrupted = true
+				rows[i].Reply = row.Reply
+				found = true
 			}
 		}
-	}
-	if !corrupted {
-		return errors.New("no eviction during snapshot restore")
+		if !found {
+			return fmt.Errorf("missing Depot observation for %s", fault.reason)
+		}
 	}
 	for _, rows := range traces {
 		for i, row := range rows {
