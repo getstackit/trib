@@ -286,8 +286,15 @@ func TestNothingOvertakesPastTheRiskHook(t *testing.T) {
 	a.handOver()
 	files := func() string { return a.remote("ls-tree", "-r", "--name-only", "main") }
 	b.backend = arriving{b.backend, func() {
-		for _, file := range []string{"pay", "readme"} { // no check needs these
-			a.work(file, file, "")
+		// Both requests need evidence for the unchanged inputs so only
+		// the risk hook can prevent pay from overtaking the web check.
+		for _, file := range []string{"pay", "readme"} {
+			a.branchOff(file, "origin/main")
+			a.write(file, "")
+			if err := a.Commit(t.Context(), CommitOptions{}, []string{"-m", file}); err != nil {
+				t.Error(err)
+				return
+			}
 			a.handOver()
 		}
 	}, func() bool { return strings.Contains(files(), "readme") }, new(sync.Once)}
@@ -297,6 +304,7 @@ func TestNothingOvertakesPastTheRiskHook(t *testing.T) {
 	for range 3 {
 		turn()
 	}
+	a.wantLanded("readme web")
 	if got := files(); !strings.Contains(got, "readme") || strings.Contains(got, "pay") {
 		t.Errorf("landed the wrong work:\n%s\n%s", got, b.out)
 	}
