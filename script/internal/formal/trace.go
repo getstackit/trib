@@ -421,9 +421,10 @@ func (r runner) replay(dir string, o options) error {
 
 func (r runner) publication(dir string) error {
 	var traces [][]struct {
-		Action string
-		Log    []string
-		Failed bool
+		Action  string
+		Log     []string
+		Failed  bool
+		Receipt bool
 	}
 	if err := observations(dir, "publication", &traces); err != nil {
 		return err
@@ -433,6 +434,22 @@ func (r runner) publication(dir string) error {
 	}
 	if err := r.match(dir, "PublicationTrace", traces, ""); err != nil {
 		return err
+	}
+	var compacted bool
+	for _, rows := range traces {
+		for i, row := range rows {
+			if row.Action == "Compact" && row.Receipt {
+				rows[i].Receipt = false
+				if err := r.match(dir, "PublicationTrace", traces, "lost receipt after compaction"); err != nil {
+					return err
+				}
+				rows[i].Receipt = true
+				compacted = true
+			}
+		}
+	}
+	if !compacted {
+		return errors.New("missing compacted publication")
 	}
 	last := &traces[0][len(traces[0])-1]
 	last.Log = append(last.Log, "one")

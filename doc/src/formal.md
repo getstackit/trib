@@ -54,8 +54,9 @@ watcher reads the log just before the repair push. Check that its first claim fa
 
 Run `script/formal --counterexamples Publication` to replay failed event flushes. In `mirror`, Git accepts
 the push but updating local refs fails. In `ancestry`, a lost reply is followed by a failed ancestry check.
-Compare the events fetched by a second clone after each step. A rejected push must still deliver the
-event on retry. The replay infers lease recovery within a flush from the final order of events.
+Compare the events fetched by a second clone after each step. In `compact`, a competing writer
+cuts the log after a lost reply. Check the receipt from a fresh reader and the event count after retry.
+A rejected push must still deliver the event on retry. The replay infers lease recovery within a flush from the final order of events.
 
 For Evidence, compare the selected pass with the check that actually ran. The fixture supplies a trusted trailer
 or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
@@ -98,9 +99,10 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   withdraw work. Progress requires uninterrupted retries and fair selection among passing final trees.
 - **Takeover** has two watchers, one request, one possible repair, 0/1/1 replacements and 1/1/2 interruptions.
   Only an active newer report owner excludes older writers. Progress needs a survivor and timeouts after silence.
-- **Publication** retries one event alongside a new one, with up to 1/2/4 competing appends and
-  1/2/4 failed ancestry checks. It assumes one surviving recorder, an uncompacted log and atomic
-  pushes with leases. Progress requires continued retries and eventual access to Git history.
+- **Publication** retries one event alongside a new one, with up to 1/2/4 each of competing appends,
+  compactions and failed ancestry checks. It assumes a surviving recorder with a unique ID, compaction
+  by writers that preserve receipts, visible events within retention and atomic pushes with leases.
+  Progress requires continued retries and eventual access to Git history.
 - **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
   legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.

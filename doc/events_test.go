@@ -17,7 +17,7 @@ import (
 )
 
 // What trib keeps for itself. The commands and the page leave it out.
-var internalEvents = []string{"noted", "changes", "writers", "known"}
+var internalEvents = []string{"noted", "changes", "writers", "known", "receipts"}
 
 // EVENTS.md lists every kind of event and every field of one, and none that is gone.
 func TestEventsAreDocumented(t *testing.T) {

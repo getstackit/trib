@@ -19,14 +19,16 @@ type publicationCase struct {
 }
 
 type publicationRow struct {
-	Action string
-	Log    []string
-	Failed bool
+	Action  string
+	Log     []string
+	Failed  bool
+	Receipt bool
 }
 
 func TestPublicationCounterexamples(t *testing.T) {
 	publicationFaults(t)
 	cases := []publicationCase{
+		{"compact", []string{"LostReply", "Compact", "Compact", "Retry"}},
 		{"mirror", []string{"MirrorFailure", "Retry"}},
 		{"ancestry", []string{"LostReply", "Other", "Refresh", "ReadFailure", "Retry"}},
 		{"forget", []string{"MirrorFailure", "Refresh", "Other", "Retry"}},
@@ -53,6 +55,8 @@ func TestPublicationTrace(t *testing.T) {
 		{"MirrorFailure", "Other", "Retry"},
 		{"LostReply", "Refresh", "ReadFailure", "Other", "Retry"},
 		{"Rejected", "Other", "Refresh", "ReadFailure", "Retry"},
+		{"LostReply", "Compact", "Retry"},
+		{"Rejected", "Compact", "Retry"},
 		{"Rejected", "Retry"},
 	} {
 		traces = append(traces, replayPublication(t, actions))
@@ -108,6 +112,16 @@ func replayPublication(t *testing.T, actions []string) []publicationRow {
 	for _, action := range actions {
 		var err error
 		switch action {
+		case "Compact":
+			// A new writer knows only the fetched history. Force the same
+			// threshold as TestReadersAcrossCompactions without filler events.
+			writer := newEventLog(b.repo, "main")
+			if _, err := writer.read(); err != nil {
+				t.Fatal(err)
+			}
+			writer.since = 2 * keepEvents
+			err = writer.add(ctx, []Event{{Kind: "compact"}}, nil)
+			want = append(want, "compact")
 		case "Other":
 			err = newEventLog(b.repo, "main").add(ctx, []Event{{Kind: "other"}}, nil)
 			want = append(want, "other")
@@ -131,11 +145,21 @@ func replayPublication(t *testing.T, actions []string) []publicationRow {
 			t.Fatalf("unknown publication action %q", action)
 		}
 		got := append([]string{}, b.happened()...)
-		wantError := action != "Retry" && action != "Other" && action != "Refresh"
+		wantError := action != "Retry" && action != "Other" && action != "Compact" && action != "Refresh"
 		if !slices.Equal(got, want) || (err != nil) != wantError {
 			t.Fatalf("%s: remote %v, want %v, flush error %v", action, got, want, err)
 		}
-		rows = append(rows, publicationRow{action, got, err != nil})
+		fresh := newEventLog(b.repo, "main")
+		visible, readErr := fresh.read()
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		for _, event := range visible {
+			if event.Receipts != nil {
+				t.Fatal("internal receipt in visible events")
+			}
+		}
+		rows = append(rows, publicationRow{action, got, err != nil, fresh.receipts[r.log.sender] != 0})
 	}
 	return rows
 }

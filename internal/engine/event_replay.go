@@ -17,12 +17,14 @@ const keepEvents = 5000
 // eventHistory holds the reports and visible events reconstructed from the log.
 // The owning eventLog guards it with mu.
 type eventHistory struct {
-	events []Event // oldest first, without the ones that aren't shown and without changes
-	last   int64   // the number of the newest one, shown or not
-	since  int     // how many there are, shown or not, since the log was cut short
-	state  state
-	heard  map[string]heard // who speaks for the reports
-	known  *knownWork       // what they say about the refs
+	events   []Event // oldest first, without the ones that aren't shown and without changes
+	last     int64   // the number of the newest one, shown or not
+	since    int     // how many there are, shown or not, since the log was cut short
+	state    state
+	heard    map[string]heard // who speaks for the reports
+	known    *knownWork       // what they say about the refs
+	cut      int64            // newest snapshot number
+	receipts map[string]int64 // last accepted publication per recorder
 }
 
 func newEventHistory() eventHistory {
@@ -46,6 +48,11 @@ func (s state) take(e Event) error {
 }
 
 func (l *eventHistory) take(added []Event) error {
+	// A new root can start entirely beyond the last event we saw.
+	// The snapshot follows its retained prefix in the same commit.
+	if l.last > 0 && slices.ContainsFunc(added, func(e Event) bool { return e.Known != nil }) {
+		*l = newEventHistory()
+	}
 	visible := added
 	for i, e := range added {
 		if e.N <= l.last {
@@ -56,8 +63,7 @@ func (l *eventHistory) take(added []Event) error {
 		if err := l.state.take(e); err != nil {
 			return err
 		}
-		l.hear(e)
-		l.known.take(e)
+		l.observeEvent(e)
 		l.last = e.N
 		l.since++
 	}
@@ -66,6 +72,20 @@ func (l *eventHistory) take(added []Event) error {
 		l.events = slices.Clone(l.events[len(l.events)-keepEvents:])
 	}
 	return nil
+}
+
+func (l *eventHistory) observeEvent(e Event) {
+	l.hear(e)
+	l.known.take(e)
+	if e.Known != nil {
+		l.cut = e.N
+		l.receipts = maps.Clone(e.Receipts)
+	} else if len(e.Receipts) != 0 {
+		if l.receipts == nil {
+			l.receipts = make(map[string]int64)
+		}
+		maps.Copy(l.receipts, e.Receipts)
+	}
 }
 
 // Both replay and a successful publication can start a history with thousands
@@ -89,6 +109,7 @@ func (l *eventHistory) appendVisible(batch []Event) {
 
 // plain leaves out what an event changes in the reports.
 func (e Event) plain() Event {
+	e.Receipts = nil
 	e.lease = nil
 	e.prior = nil
 	e.Changes, e.Writers, e.Known, e.about, e.now, e.part, e.once = nil, nil, nil, "", nil, "", 0
@@ -153,7 +174,7 @@ func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
 	kept = kept[start:]
 	copy(kept, l.events[len(l.events)-n:])
 	last := batch[len(batch)-1]
-	all := Event{N: last.N + 1, Time: last.Time, Kind: Noted, Changes: map[string][]edit{}, Writers: l.writers(), Known: l.known.clone()}
+	all := Event{N: last.N + 1, Time: last.Time, Kind: Noted, Changes: map[string][]edit{}, Writers: l.writers(), Known: l.known.clone(), Receipts: maps.Clone(l.receipts)}
 	for _, e := range batch {
 		all.Known.take(e)
 		for name, w := range e.Writers {

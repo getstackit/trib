@@ -81,6 +81,9 @@ type Event struct {
 	// Known has what the events that are gone said about the refs, where the log was cut short.
 	Known *knownWork `json:"known,omitempty"`
 
+	// Receipts survive a new log root, which has no Git ancestry to check.
+	Receipts map[string]int64 `json:"receipts,omitempty"`
+
 	prior  *invalidations // disproofs known before this pending change
 	lease  *reportLease   // publish only against the report we read
 	about  string         // the ref of a report, if that changed
@@ -160,6 +163,7 @@ type eventLog struct {
 	repo Repo
 	ref  string
 
+	sender   string        // unique to one recorder, which serializes its flushes
 	writer   *Writer       // nil unless this is trib watch
 	replayed atomic.Uint64 // fetched changes to disproofs, independent of our own publications
 
