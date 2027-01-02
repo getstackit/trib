@@ -76,6 +76,11 @@ trib times -json
 
 Use the per-landing results to pick checks to try in [`trib bottlenecks`](#trib-bottlenecks).
 
+Use `trib times -compare BEFORE AFTER` with two finished run IDs from `trib events -json`. Put `-json` before
+the IDs for seconds and the signed change in elapsed time. The start offset includes everything before the
+first attempt, including setup and waiting for workers. Check times include retries and can overlap.
+A dash means the log has no observation for that check. Both runs must still be in the event log.
+
 ## trib tests
 
 Find tests that sometimes fail on unchanged inputs and see what retries cost. If the list is empty,
