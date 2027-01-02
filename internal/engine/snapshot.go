@@ -148,7 +148,23 @@ type snapshotHistory struct {
 	timings []Timing
 	behind  func() map[string]int
 	flakes  []Flake
-	reports map[string]*Report
+	reports map[string]*snapshotReports
+}
+
+type snapshotReports struct {
+	live       *Report
+	promotions *PromotionReport
+}
+
+func (r Repo) snapshotReports(stage string) *snapshotReports {
+	if r.snapshotPast == nil || r.snapshotPast.reports == nil {
+		return nil
+	}
+	reports := r.snapshotPast.reports
+	if reports[stage] == nil {
+		reports[stage] = &snapshotReports{}
+	}
+	return reports[stage]
 }
 
 func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
@@ -219,10 +235,10 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only a fixed ref view lets the queue, checks and stage display
-	// share one decoded report per stage for this refresh.
+	// Only a fixed ref view lets planning and display share decoded
+	// check and deployment reports for this refresh.
 	if t.repo.view != nil {
-		t.repo.snapshotPast.reports = make(map[string]*Report)
+		t.repo.snapshotPast.reports = make(map[string]*snapshotReports)
 	}
 	var lines map[string]*HotfixLine
 	if shared {
@@ -283,13 +299,17 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 const recentPromotions = 50
 
 func (r PromotionReport) snapshotPromotions() []Promotion {
-	recent := r.Past[:min(len(r.Past), recentPromotions)]
+	if len(r.Past) <= recentPromotions {
+		return r.Past
+	}
+	recent := r.Past[:recentPromotions]
 	if (PromotionReport{Past: recent}).lastDeployment() == nil {
 		if last := r.lastDeployment(); last != nil {
 			return slices.Concat(recent, []Promotion{*last})
 		}
 	}
-	return recent
+	// A retained snapshot shouldn't keep the rest of the deployment log alive.
+	return slices.Clone(recent)
 }
 
 func (t *Trib) environmentSnapshot(head string, config *Config, stage Stage) (*EnvironmentSnapshot, error) {
