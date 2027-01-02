@@ -78,6 +78,22 @@ jobs:
           publish trib "$REPOSITORY"
           publish worker "$REPOSITORY-worker"
 
+  # The public API can edit listing metadata only. Prepare the service edits
+  # after publishing both images. The separate release-template check gates TRIB.
+  railway:
+    needs: [commit, images]
+    if: needs.commit.outputs.version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.commit.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: deploy/railway/check --summary >> "$GITHUB_STEP_SUMMARY"
+
   programs:
     needs: [commit, images]
     runs-on: ubuntu-latest

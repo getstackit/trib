@@ -3,17 +3,21 @@ set -eu
 case ${1:-} in
 	"") version=$(script/check-release --published-version) ;;
 	--test) version=1.2.3 ;;
-	*) echo "usage: deploy/railway/check [--test]" >&2; exit 2 ;;
+	--summary)
+		version=${GITHUB_REF_NAME#v}
+		test "v$version" = "$GITHUB_REF_NAME"
+		printf '%s' "$version" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$' ;;
+	*) echo "usage: deploy/railway/check [--test|--summary]" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-./prepare "$version" "$dir"
+./prepare "$version" "$dir" >&2
 cp template.mjs "$dir/"
 if [ "${1:-}" = --test ]; then
 	cp template.test.mjs "$dir/"
 	node --test "$dir/template.test.mjs"
 else
 	cd "$dir"
-	node --input-type=module -e "import { check } from './template.mjs'; await check()"
+	node --input-type=module -e "import { check } from './template.mjs'; await check(process.argv[1] === '--summary')" -- "${1:-}"
 fi

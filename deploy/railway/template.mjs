@@ -66,7 +66,18 @@ export function changes({ data, errors }) {
   return edits;
 }
 
-export async function check() {
+export function summary(edits) {
+  if (!edits.length) return "The [TRIB template](https://railway.com/deploy/trib) matches this release.";
+  return [
+    "### Publish both images together in the [Railway template editor](https://railway.com/workspace/templates/f66b73d9-1707-42f2-80f4-e89f338c9a90)",
+    "",
+    ...edits.map(edit => `- [ ] \`${edit}\``),
+    "",
+    "Save the template. TRIB checks the public listing every five minutes until it matches.",
+  ].join("\n");
+}
+
+export async function check(report = false) {
   const response = await fetch("https://backboard.railway.com/graphql/v2", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -75,7 +86,9 @@ export async function check() {
   });
   if (!response.ok) throw new Error(`Railway returned HTTP ${response.status}`);
   const edits = changes(await response.json());
-  if (edits.length) {
+  if (report) {
+    console.log(summary(edits));
+  } else if (edits.length) {
     console.error("Edit the existing TRIB template in Railway and publish these changes:");
     for (const edit of edits) console.error(" -", edit);
     process.exitCode = 1;

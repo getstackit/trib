@@ -195,9 +195,8 @@ The watcher's login has to be able to write contents and actions on GitHub. The 
 
 ### Publishing the Railway template
 
-After both images are public, edit the existing [TRIB template](https://railway.com/deploy/trib) in the Railway
-workspace. Apply the changes listed by `release-template` and publish both image tags together. trib retries a failed
-check every five minutes. To check it yourself, run `deploy/railway/check` from the latest release tag with Node.js 24 and npm.
+Follow the **Release** workflow summary’s editor link and publish both image tags together with the listed changes.
+`release-template` retries every five minutes. To check locally, run `deploy/railway/check` at the release tag with Node.js 24 and npm.
 
 To test a draft, run `deploy/railway/create WORKSPACE --template` from a tagged checkout with Node.js 22.6 or newer,
 npm and the [Railway CLI](https://docs.railway.com/cli) signed in. This creates a billable project and an unpublished draft.
