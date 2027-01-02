@@ -104,7 +104,12 @@ checks:
   page:
     mise: test:page
     tests: junit.xml
-    files: [go.mod, go.sum, mise.toml, internal/httpx, internal/ui]
+    files: &page [go.mod, go.sum, mise.toml, internal/httpx, internal/ui]
+  # How fast it is depends on the worker too, so this doesn't hold up landing.
+  page-speed:
+    mise: test:page-speed
+    tests: junit.xml
+    files: *page
   # Run two simulations at a time with new seeds each hour, giving way to landing checks.
   # Stop at the budget once at least one simulation has finished. A hotfix runs one at
   # a time at full priority. The simulator is in the engine's tests, so it has their inputs.
@@ -171,7 +176,7 @@ stages:
   - name: fast
     checks: [format, inputs, static-analysis, test, test-2, test-3, test-4, test-adapters, test-packages, events-doc, docs, quickstart, page, railway-template, formal]
   - name: soak
-    checks: [soak, races, formal-soak, formal-conformance]
+    checks: [soak, races, page-speed, formal-soak, formal-conformance]
   - name: staging
     environment: https://staging-page-staging.up.railway.app/version
     checks: [staging-page, other-projects]
