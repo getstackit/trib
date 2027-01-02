@@ -475,3 +475,46 @@ func TestReplayWithExplicitBase(t *testing.T) {
 		t.Fatalf("missing replay target: %q, %v", replayed, err)
 	}
 }
+
+// An outage can make a check fail twice. Once the check says that it can't tell, that failure
+// no longer shows that the work is wrong, so trib must check it again before taking it out.
+func TestQuarantineChecksAgainAfterNoAnswer(t *testing.T) {
+	a, b := quarantining(t, "", "x")
+	status := func(code string) {
+		if err := os.WriteFile(a.log+".exit", []byte(code), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.checking("echo ran >>LOG; exit $(cat LOG.exit)")
+	a.pushAll("y")
+	head := a.remoteMain()
+	onFakeClock(t, func(t *testing.T) {
+		ctx := t.Context()
+		step := func() error {
+			ref, shared, err := b.sync(ctx, "main")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = b.step(ctx, "main", ref, "fast", shared)
+			return err
+		}
+		status("1")
+		if err := step(); !errors.Is(err, ErrChecksFailed) {
+			t.Fatalf("%v\n%s", err, b.out)
+		}
+		b.retry.confirmed = true // as if it had failed twice
+		status("75")
+		b.searches.retry(head)
+		if _, ok := errors.AsType[*Untold](step()); !ok {
+			t.Fatalf("it has an answer\n%s", b.out)
+		}
+		status("0")
+		l := &lander{Trib: b.Trib, branch: "main", stage: "fast"}
+		if _, err := l.quarantine(ctx, head, 1); err != nil {
+			t.Fatal(err)
+		}
+		if a.remoteMain() != head || !strings.Contains(b.out.String(), "failed and then passed") {
+			t.Errorf("good work was taken out\n%s", b.out)
+		}
+	}, a, b)
+}

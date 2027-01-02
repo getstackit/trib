@@ -31,21 +31,26 @@ func TestHistoryIndexSharesOnlyUnchangedRecords(t *testing.T) {
 	}
 }
 
-func BenchmarkHistoryIndex(b *testing.B) {
+func benchmarkHistoryLog(n int) string {
 	var log strings.Builder
-	for i := range mostPast {
+	for i := range n {
 		fmt.Fprintf(&log, "%040x\ntree\nparent\n2026-01-01T00:00:00Z\nc@example.com\nsubject\nTrib-Evidence: test passed key=%d run=2s\x00\n", i, i)
 	}
+	return log.String()
+}
+
+func BenchmarkHistoryIndex(b *testing.B) {
+	log := benchmarkHistoryLog(mostPast)
 	for _, warm := range []bool{false, true} {
 		b.Run(fmt.Sprintf("warm=%t", warm), func(b *testing.B) {
 			var h historyIndex
-			h.parse(log.String())
+			h.parse(log)
 			b.ReportAllocs()
 			for b.Loop() {
 				if !warm {
 					h.entries = nil
 				}
-				h.parse(log.String())
+				h.parse(log)
 			}
 		})
 	}
@@ -150,8 +155,26 @@ func TestSnapshotEvidenceNeedsSameTrustedHistory(t *testing.T) {
 	h.bytes = historyBytes
 	h.parse("new\nnext\nb\n2026-01-03T00:00:00Z\nx@example.com\nmessage\x00")
 	h.forSnapshot(full)
-	if h.recent[0] != nil || h.recent[1] != nil {
-		t.Fatal("retained evidence after record eviction")
+	for _, saved := range h.recent {
+		if saved != nil {
+			t.Fatal("retained evidence after record eviction")
+		}
+	}
+}
+
+// Each refresh visits the same targets in order. A cache smaller than
+// the number of targets can miss on every stage of every refresh.
+func BenchmarkStaggeredEvidence(b *testing.B) {
+	var h historyIndex
+	past := h.parse(benchmarkHistoryLog(mostPast + 3))
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range 4 {
+			found, _ := h.forSnapshot(past[i : i+mostPast])
+			if len(found) != mostPast {
+				b.Fatal("missing evidence")
+			}
+		}
 	}
 }
 
