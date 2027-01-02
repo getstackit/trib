@@ -29,6 +29,7 @@ const (
 // metadata is the part of a branch's metadata that matters here. stackit describes
 // all of it in docs/metadata.md.
 type metadata struct {
+	Scope  string `json:"scope"`
 	Parent string `json:"parentBranchName"`
 	Base   string `json:"parentBranchRevision"`
 	Type   string `json:"branchType"`
@@ -51,7 +52,7 @@ func stacks(ctx context.Context, req adapter.StacksRequest) (a adapter.StacksAns
 	}
 	for _, name := range req.Branches {
 		if on := parent(known, name); on != "" {
-			b := adapter.StackedBranch{Name: name, On: on}
+			b := adapter.StackedBranch{Name: name, On: on, Scope: scope(known, name)}
 			// stackit sets its other reasons while it lands a stack, also when trib asks it to.
 			if known[name].Lock == "user" {
 				b.Locked = "it is locked in Stackit. Run stackit unlock on " + name
@@ -60,6 +61,24 @@ func stacks(ctx context.Context, req adapter.StacksRequest) (a adapter.StacksAns
 		}
 	}
 	return a, nil
+}
+
+// Inherit through worktree anchors before flattening the parent chain.
+func scope(known map[string]metadata, name string) string {
+	seen := map[string]bool{}
+	for name != "" && !seen[name] {
+		seen[name] = true
+		m := known[name]
+		switch m.Scope {
+		case "none", "clear":
+			return ""
+		case "":
+			name = m.Parent
+		default:
+			return m.Scope
+		}
+	}
+	return ""
 }
 
 // parent returns the branch that another builds on. It passes over those that are only

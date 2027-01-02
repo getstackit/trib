@@ -11,6 +11,8 @@ Use a stack adapter to tell trib which branch each change builds on. See [Landin
 {"branches": [{"name": "user-api", "on": "user-model"}, {"name": "user-model", "on": "main"}]}
 ```
 
+An optional `scope` on each branch names its task. Resolve inherited scopes before returning them.
+
 Leave out branches that the tool doesn't know, and trib goes by their commits. To hold a branch that somebody locked in the tool, say why and
 what to do about it, as in `"locked": "it is locked in Stackit. Run stackit unlock on user-api"`.
 

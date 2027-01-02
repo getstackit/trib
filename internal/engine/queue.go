@@ -21,6 +21,7 @@ const (
 
 // Request is work that was handed over and hasn't landed.
 type Request struct {
+	Scope     string        `json:"scope,omitempty"`
 	Repair    *Repair       `json:"repair,omitempty"`
 	Stack     *StackSummary `json:"stack,omitempty"`
 	Combines  bool          `json:"combines,omitempty"` // this is one pull request with a whole stack
@@ -86,6 +87,7 @@ type Request struct {
 
 // Landing is work that landed.
 type Landing struct {
+	Scope   string       `json:"scope,omitempty"`
 	Commit  string       `json:"commit"`
 	Request git.CommitID `json:"request"` // submitted tip recorded in the landing trailer
 	Branch  string       `json:"branch"`
@@ -271,6 +273,7 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 // read takes in what a landed trailer says.
 func (l *Landing) read(trailer string) {
 	record := protocol.ParseLanding(trailer)
+	l.Scope = record.Scope
 	l.Branch, l.Request, l.Waited = record.Branch, git.CommitID(record.Request), record.Waited.Seconds()
 	l.Together, l.Run, l.ID = record.Together, record.Run, record.ID
 	if p := record.Proof; p != nil && isID(p.Build) {
