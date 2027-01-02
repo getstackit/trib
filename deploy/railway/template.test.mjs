@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changes } from "./template.mjs";
+import { changes, summary } from "./template.mjs";
 
 function listing() {
   const services = {
@@ -79,4 +79,15 @@ test("reject partial errors, drafts and duplicate services", () => {
   template.status = "PUBLISHED";
   template.serializedConfig.services.a.name = "Host";
   assert.ok(changes({ data: { template } }).length);
+});
+
+test("the release checklist shows only expected settings, including the two exact pins", () => {
+  const template = listing();
+  for (const service of Object.values(template.serializedConfig.services)) service.source.image = "old";
+  const report = summary(changes({ data: { template } }));
+  assert.match(report, /railway.com\/workspace\/templates/);
+  assert.match(report, /trib:1\.2\.3/);
+  assert.match(report, /trib-worker:1\.2\.3/);
+  assert.doesNotMatch(report, /old/);
+  assert.doesNotMatch(summary([]), /editor/);
 });
