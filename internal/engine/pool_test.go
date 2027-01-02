@@ -10,7 +10,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,8 +23,8 @@ const testPassword = "a password for the tests"
 // pooled makes a fixture hand its checks to workers, which connect to the returned address.
 func pooled(t *testing.T, f *fixture) (p *Pool, address string) {
 	t.Helper()
+	// Keep the normal silence limit. These workers use the real heartbeat interval.
 	p = newPool(f.repo, testPassword, f.Trib.out)
-	p.quiet = 5 * time.Second
 	f.backend = p
 	server := httptest.NewServer(p)
 	t.Cleanup(server.Close)
@@ -276,23 +275,33 @@ func TestAJobSurvivesItsWorker(t *testing.T) {
 func TestAJobCanTakeLongerThanACall(t *testing.T) {
 	a, b := twoMachines(t)
 	p, address := pooled(t, b)
-	p.quiet = 500 * time.Millisecond
+	dir := t.TempDir()
 	at, err := url.Parse(address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	proxy := httputil.NewSingleHostReverseProxy(at)
+	const wantCalls = 5
 	var calls atomic.Int32
 	between := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, JobPath) {
-			calls.Add(1)
-			ctx, cancel := context.WithTimeout(r.Context(), 400*time.Millisecond)
-			defer cancel()
-			defer context.AfterFunc(ctx, func() { http.NewResponseController(w).SetReadDeadline(time.Now()) })()
+			// Allow for a busy machine while still cutting off an unbroken stream.
+			control := http.NewResponseController(w)
+			if err := control.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+				t.Error(err)
+				return
+			}
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
+				t.Errorf("buffering worker report: %v", err)
 				http.Error(w, "that took too long", http.StatusRequestTimeout)
 				return
+			}
+			// Count complete calls while the command is running, excluding checkout.
+			if _, err := os.Stat(dir + "/log"); err == nil && calls.Add(1) == wantCalls {
+				if err := os.WriteFile(dir+"/go", nil, 0o644); err != nil {
+					t.Error(err)
+				}
 			}
 			r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 		}
@@ -305,49 +314,47 @@ func TestAJobCanTakeLongerThanACall(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); w.run(ctx, ctx) }()
 	defer func() { stop(); <-done }()
-	dir := t.TempDir()
-	res, err := p.Run(context.Background(), b.unpushed("echo ran >> "+dir+"/log; sleep 1.5; echo said", "fast"), &bytes.Buffer{})
-	if ran, _ := os.ReadFile(dir + "/log"); err != nil || !res.Passed() || string(ran) != "ran\n" || calls.Load() < 5 {
-		t.Errorf("%+v, %v, ran %q in %d calls", res, err, ran, calls.Load())
+	run, cancelRun := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancelRun()
+	job := b.unpushed("echo ran >> "+dir+"/log; until test -e "+dir+"/go; do sleep 0.02; done; echo said", "fast")
+	var out bytes.Buffer
+	res, err := p.Run(run, job, &out)
+	if ran, _ := os.ReadFile(dir + "/log"); err != nil || !res.Passed() || string(ran) != "ran\n" || calls.Load() < wantCalls || out.String() != "said\n" {
+		t.Fatalf("%+v, %v, ran %q in %d calls, output %q", res, err, ran, calls.Load(), &out)
 	}
 
 	// Nobody wants to know any more, which the next call finds out.
-	ctx2, cancel := context.WithCancel(context.Background())
-	ended := make(chan error, 1)
-	go func() {
-		_, err := p.Run(ctx2, b.unpushed("echo $$ > "+dir+"/pid; sleep 30", "fast"), &bytes.Buffer{})
-		ended <- err
-	}()
-	eventually(t, "it runs", func() bool { data, _ := os.ReadFile(dir + "/pid"); return len(data) > 1 })
-	cancel()
-	<-ended
-	eventually(t, "it stops", func() bool {
-		data, _ := os.ReadFile(dir + "/pid")
-		return exec.Command("kill", "-0", strings.TrimSpace(string(data))).Run() != nil
-	})
+	checkWorkerCancellation(t, p, b)
 }
 
 func TestAJobThatStopsWorkersFails(t *testing.T) {
 	a, b := twoMachines(t)
 	p, address := pooled(t, b)
-	p.quiet = 100 * time.Millisecond
 	// These take a job, say that they have it, and are never heard of again.
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	job := b.unpushed("true", "fast")
 	ended := make(chan outcome, 1)
 	var out bytes.Buffer
 	go func() {
-		res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &out)
+		res, err := p.Run(ctx, job, &out)
 		ended <- outcome{res: res, err: err}
 	}()
 	w := &workshop{Trib: a.Trib, client: workClient, base: address, password: testPassword}
 	// The first two are the same worker, which is there again, so it only lost its connection.
 	for _, name := range []string{"a", "a", "b"} {
 		w.offer = Offer{Name: name, Take: map[string]int{"fast": 1}, Most: 1}
-		sent, err := w.next(context.Background(), w.offer)
+		sent, err := w.next(ctx, w.offer)
 		if err != nil || sent == nil {
 			t.Fatal(sent, err)
 		}
-		if _, err := w.post(context.Background(), JobPath+sent.ID, strings.NewReader("{}\n")); err != nil {
+		res, err := w.post(ctx, JobPath+sent.ID, strings.NewReader("{}\n"))
+		if err != nil {
 			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusGone {
+			t.Fatalf("worker %s hung up, got %s", name, res.Status)
 		}
 	}
 	if o := <-ended; o.err != nil || o.res.Passed() || !strings.Contains(out.String(), "went away") {
@@ -359,11 +366,18 @@ func TestAWorkerStopsWhatNobodyWaitsFor(t *testing.T) {
 	a, b := twoMachines(t)
 	p, address := pooled(t, b)
 	worker(t, a, address, "fast=1", 1)
+	checkWorkerCancellation(t, p, b)
+}
+
+func checkWorkerCancellation(t *testing.T, p *Pool, b *fixture) {
+	t.Helper()
 	dir := t.TempDir()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	job := b.unpushed("trap 'touch "+dir+"/stopped; exit 1' TERM; touch "+dir+"/runs; while :; do sleep 0.02; done", "fast")
 	ended := make(chan error, 1)
 	go func() {
-		_, err := p.Run(ctx, b.unpushed("trap 'touch "+dir+"/stopped; exit 1' TERM; touch "+dir+"/runs; while :; do sleep 0.02; done", "fast"), &bytes.Buffer{})
+		_, err := p.Run(ctx, job, io.Discard)
 		ended <- err
 	}()
 	there := func(name string) bool {
@@ -376,7 +390,9 @@ func TestAWorkerStopsWhatNobodyWaitsFor(t *testing.T) {
 		t.Errorf("Run returned %v", err)
 	}
 	eventually(t, "it was stopped", func() bool { return there("stopped") })
-	if res, err := p.Run(context.Background(), b.unpushed("true", "fast"), &bytes.Buffer{}); err != nil || !res.Passed() {
+	again, stop := context.WithTimeout(t.Context(), 15*time.Second)
+	defer stop()
+	if res, err := p.Run(again, b.unpushed("true", "fast"), io.Discard); err != nil || !res.Passed() {
 		t.Errorf("the worker takes nothing after that: %+v, %v", res, err)
 	}
 }
