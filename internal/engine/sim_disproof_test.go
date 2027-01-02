@@ -24,6 +24,9 @@ type disproofCase struct {
 func TestDisproofCounterexamples(t *testing.T) {
 	cases := []disproofCase{
 		{Fault: "overflow", Actions: []string{"Claim", "Fail", "FloodFailure", "Stage/Publish"}, Failure: 2, Needed: []int{1, 2}},
+		{Fault: "echo", Actions: []string{"Claim", "Fresh", "Timeout", "Prepare/Retire", "Heartbeat", "Restart/ReadProgress"}},
+		{Fault: "stale", Actions: []string{"Claim", "Fail", "Fresh", "Timeout", "Prepare/Retire", "Stage/Publish", "Restart/ReadProgress"}, Failure: 2, Needed: []int{2}},
+		{Fault: "repeat", Actions: []string{"Claim", "Fail", "Fresh", "Timeout", "Prepare/Retire", "Stage/Publish", "Restart/ReadProgress"}, Failure: 1, Needed: []int{1}},
 		{Fault: "live", Actions: []string{"Fresh", "FloodPass", "Prepare/Retire", "Restart/ReadProgress"}},
 	}
 	if *disproofCases != "" {
@@ -80,6 +83,9 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 				t.Fatal("publication without a claim")
 			}
 			flushTrace(t, next)
+		case "Heartbeat":
+			next.live.update(func(*Report) {})
+			flushTrace(t, next)
 		case "Fresh":
 			old.live.trust(plannedCheck{key: keys[1]})
 		case "Timeout":
@@ -116,7 +122,11 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 		if reader != nil {
 			blocked = reader.disproved(stage, keys[k])
 		}
-		if want := slices.Contains(s.Needed, k); blocked != want {
+		want := slices.Contains(s.Needed, k)
+		if (s.Fault == "stale" || s.Fault == "echo") && next.disproved(stage, keys[k]) != want {
+			t.Errorf("publishing watcher has stale decision for key %d", k)
+		}
+		if blocked != want {
 			t.Errorf("key %d blocked = %t, want %t after %v", k, blocked, want, s.Actions)
 		}
 	}

@@ -46,28 +46,28 @@ func (t *Trib) openStage(ctx context.Context, stage string, shared bool) error {
 }
 
 // Include disproofs from watchers that only wrote live reports, which b7e7d9ca was the last to do. The second
-// return says whether the next publication should carry them forward.
-func evidenceReport(repo Repo, stage string, events *recorder) (Report, bool, error) {
+// return distinguishes previously published failures from ones still needing migration.
+func evidenceReport(repo Repo, stage string, events *recorder) (Report, []Disproof, error) {
 	last, err := repo.report(stage)
 	if err != nil {
-		return last, false, err
+		return last, nil, err
 	}
 	var data json.RawMessage
 	if err := events.readClaimed(repo, protocol.Disproved+stage, &data); err != nil {
-		return last, false, err
+		return last, nil, err
 	}
 	if data == nil {
-		return last, len(last.Disproved) > 0, nil
+		return last, nil, nil
 	}
 	var saved invalidations
 	if err := json.Unmarshal(data, &saved); err != nil {
-		return last, false, err
+		return last, nil, err
 	}
 	if saved.Disproved == nil {
-		return last, false, fmt.Errorf("missing disproofs for %s", stage)
+		return last, nil, fmt.Errorf("missing disproofs for %s", stage)
 	}
 	last.Disproved = disproving(saved.Disproved, last.Disproved)
-	return last, !slices.Equal(last.Disproved, saved.Disproved), nil
+	return last, saved.Disproved, nil
 }
 
 // A surviving watcher can learn of another writer's disproof after
@@ -88,7 +88,10 @@ func (r *reporter) refreshDisproofs(repo Repo) {
 		return
 	}
 	if saved != nil {
-		r.report.Disproved = disproving(r.report.Disproved, saved.Disproved)
+		// Replace the last observed set while retaining unpublished failures.
+		local := slices.DeleteFunc(slices.Clone(r.report.Disproved), knownFailures(r.observed))
+		r.report.Disproved = disproving(local, saved.Disproved)
+		r.observed = saved.Disproved
 	}
 	r.replayed = version
 }
@@ -103,10 +106,30 @@ func (r *reporter) invalidations(before []Disproof) []Event {
 	if err != nil {
 		return nil
 	}
-	r.migrate = false
+	if r.migrate {
+		// A failure seen only in legacy progress is an addition, even
+		// when another stage report is already in the log.
+		known := knownFailures(r.observed)
+		before = slices.DeleteFunc(slices.Clone(before), func(d Disproof) bool { return !known(d) })
+		r.migrate = false
+	}
 	events := changing(nil, invalidationName(r.stage), data)
 	events[0].prior = &invalidations{Disproved: before}
 	return events
+}
+
+// Match the exact occurrence, including its timestamp. JSON strips the
+// monotonic clock and can change the time zone.
+func knownFailures(all []Disproof) func(Disproof) bool {
+	seen := make(map[Disproof]bool, len(all))
+	for _, d := range all {
+		d.Time = d.Time.UTC()
+		seen[d] = true
+	}
+	return func(d Disproof) bool {
+		d.Time = d.Time.UTC()
+		return seen[d]
+	}
 }
 
 // After quietAfter an older watcher may publish again. Its clean pass
@@ -130,14 +153,57 @@ func (e *Event) keepDisproofs(current any) error {
 	if err := json.Unmarshal(e.now, &next); err != nil {
 		return err
 	}
-	unseen := slices.DeleteFunc(saved.Disproved, func(d Disproof) bool {
-		return slices.ContainsFunc(e.prior.Disproved, func(old Disproof) bool {
-			return old.Key == d.Key && old.Commit == d.Commit && old.Check == d.Check && old.Time.Equal(d.Time)
-		})
+	// Drop unchanged entries retired by a competing pass. Preserve
+	// outstanding failures that this writer never saw.
+	prior, currentFailure := knownFailures(e.prior.Disproved), knownFailures(saved.Disproved)
+	next.Disproved = slices.DeleteFunc(next.Disproved, func(d Disproof) bool {
+		return prior(d) && !currentFailure(d)
 	})
-	if len(unseen) > 0 {
-		next.Disproved = disproving(next.Disproved, unseen)
-		e.now, err = json.Marshal(next)
-	}
+	unseen := slices.DeleteFunc(saved.Disproved, prior)
+	next.Disproved = disproving(next.Disproved, unseen)
+	e.now, err = json.Marshal(next)
 	return err
+}
+
+// A restart also reads live progress for compatibility with older writers.
+// Use the reconciled failures there, including on a heartbeat that has no
+// invalidation event of its own. A pending invalidation may follow progress.
+func (s state) alignDisproofs(name string, report any, following []Event) error {
+	stage, live := strings.CutPrefix(name, "live/")
+	progress, ok := report.(map[string]any)
+	if !live || !ok || progress["disproved"] == nil {
+		return nil
+	}
+	ref := invalidationName(stage)
+	var data []byte
+	for _, e := range following {
+		if e.about == ref {
+			data = e.now
+			break
+		}
+	}
+	if data == nil {
+		if s[ref] == nil {
+			return nil
+		}
+		// Log replay edits nested objects in place. Give progress its own copy.
+		var err error
+		data, err = json.Marshal(s[ref])
+		if err != nil {
+			return err
+		}
+	}
+	var saved struct{ Disproved []any }
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	if saved.Disproved == nil {
+		return fmt.Errorf("missing disproofs for %s", stage)
+	}
+	if len(saved.Disproved) == 0 {
+		delete(progress, "disproved")
+	} else {
+		progress["disproved"] = saved.Disproved
+	}
+	return nil
 }
