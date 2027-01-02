@@ -9,7 +9,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The rules are the ones at https://agentskills.io/specification.
+// Keep the header readable by both Agent Skills and Codex's skill validator,
+// which rejects the optional compatibility field.
 func TestSkillIsOneThatAgentsCanRead(t *testing.T) {
 	parts := strings.SplitN(skills.Trib, "---\n", 3)
 	if len(parts) != 3 || parts[0] != "" {
@@ -19,7 +20,7 @@ func TestSkillIsOneThatAgentsCanRead(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(parts[1]), &about); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(about["description"]); about["name"] != "trib" || n == 0 || n > 1024 || len(about["compatibility"]) > 500 || len(about) != 3 {
+	if n := len(strings.TrimSpace(about["description"])); about["name"] != "trib" || n == 0 || n > 1024 || len(about) != 2 {
 		t.Errorf("front matter = %v", about)
 	}
 	// It would mislead if it named something that trib doesn't have.
