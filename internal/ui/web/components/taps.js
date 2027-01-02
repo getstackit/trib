@@ -52,6 +52,8 @@ export async function pressed(tick) {
       at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     }
     if (!await until(happened)) return [`Pressing: ${what} didn’t do what it should`];
+    // Let browser_test.go time a stalled step even when the whole sequence takes longer.
+    document.documentElement.dataset.reached = what;
   }
   return [];
 }
