@@ -27,14 +27,15 @@ import (
 
 // Writer is a run of trib watch. The one that began last speaks for a report.
 type Writer struct {
-	ID    string    `json:"id"`
-	Began time.Time `json:"began"`
+	Last  *time.Time `json:"last,omitempty"` // Per-report activity, only in snapshots.
+	ID    string     `json:"id"`
+	Began time.Time  `json:"began"`
 }
 
 func newWriter() *Writer {
 	id := make([]byte, 6)
 	rand.Read(id)
-	return &Writer{hex.EncodeToString(id), time.Now().UTC()}
+	return &Writer{ID: hex.EncodeToString(id), Began: time.Now().UTC()}
 }
 
 // before says whether another one began later.
@@ -162,7 +163,15 @@ func (l *eventLog) speaks(e *Event, name string, now map[string]heard) {
 // hear takes in who speaks for what.
 func (l *eventHistory) hear(e Event) {
 	for name, w := range e.Writers {
-		l.heard[name] = heard{w, e.Time}
+		at := e.Time // Older snapshots only have the time of the cut.
+		if e.Known != nil && w.Last != nil {
+			at = *w.Last
+			w.Last = nil
+		}
+		l.heard[name] = heard{w, at}
+	}
+	if e.Known != nil {
+		return // The full report in a snapshot isn't a new change.
 	}
 	for name := range e.Changes {
 		if by, ok := l.heard[name]; ok && e.Time.After(by.at) {
@@ -178,7 +187,9 @@ func (l *eventHistory) writers() map[string]Writer {
 	}
 	all := map[string]Writer{}
 	for name, by := range l.heard {
-		all[name] = by.Writer
+		w := by.Writer
+		w.Last = &by.at
+		all[name] = w
 	}
 	return all
 }

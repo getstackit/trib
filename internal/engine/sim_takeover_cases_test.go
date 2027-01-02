@@ -17,6 +17,10 @@ func TestTakeoverCounterexamples(t *testing.T) {
 
 func (s protocolCase) replayTakeover(t *testing.T) {
 	a, b := twoMachines(t)
+	if s.Fault == "heartbeat" {
+		onFakeClock(t, func(t *testing.T) { s.replaySilence(t, a, b) }, a, b)
+		return
+	}
 	ctx := t.Context()
 	client := a.again()
 	client.work("pending", "file", "work")
@@ -146,5 +150,39 @@ func (s protocolCase) replayTakeover(t *testing.T) {
 	}
 	if s.Fault == "lease" && (!interrupted || claims != 2) {
 		t.Fatalf("expected a rejected claim and a retry, saw %d pushes", claims)
+	}
+}
+
+func (s protocolCase) replaySilence(t *testing.T, a, b *fixture) {
+	ctx := t.Context()
+	older, newer := asWatch(a, time.Hour), asWatch(b, 0)
+	for _, action := range s.Actions {
+		switch action {
+		case "ReadNew":
+			if _, err := newer.log.read(); err != nil {
+				t.Fatal(err)
+			}
+		case "Claim":
+			if err := newer.claim(ctx, "queue/main"); err != nil {
+				t.Fatal(err)
+			}
+		case "Timeout":
+			time.Sleep(quietAfter + time.Second)
+		case "Compact":
+			newer.log.since = 2 * keepEvents
+			if err := newer.flush(ctx, nil, Event{Kind: "unrelated"}); err != nil {
+				t.Fatal(err)
+			}
+		default:
+			t.Fatalf("unexpected timeout action %s", action)
+		}
+		if action != "ReadNew" {
+			if err := a.repo.fetchEvents(ctx, older.log.ref); err != nil {
+				t.Fatal(err)
+			}
+			if got := older.takenOver("queue/main"); got != (action == "Claim") {
+				t.Fatalf("after %s, taken over = %t", action, got)
+			}
+		}
 	}
 }

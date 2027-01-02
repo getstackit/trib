@@ -5,17 +5,17 @@ CONSTANTS Restarts, Interruptions, Fault
 \* One queue, one ordinary request, at most one protected repair of the
 \* original main. Writer numbers abstract (Began, ID). The log retains
 \* only changes of writer, repair decisions and landing reports.
-VARIABLES log, quiet, main, marker, landed, local, failures, error
-refs == <<log, quiet, main, marker, landed, error>>
+VARIABLES log, quiet, silent, main, marker, landed, local, failures, error
+refs == <<log, quiet, silent, main, marker, landed, error>>
 vars == <<refs, local, failures>>
 Owner == IF log = <<>> THEN 1 ELSE log[Len(log)].writer
-Active(w) == w < Owner /\ ~quiet
+Active(w) == w < Owner /\ ~silent
 Decisions(events) == {j \in DOMAIN events : events[j].kind = "repair"}
 Idle == [pc |-> "idle"]
 Claim == [pc |-> "read", kind |-> "claim", base |-> 0]
 Stopped == [pc |-> "stopped"]
 Init ==
-    /\ log = <<>> /\ quiet = FALSE /\ main = 0 /\ marker = TRUE /\ landed = 0
+    /\ log = <<>> /\ quiet = FALSE /\ silent = FALSE /\ main = 0 /\ marker = TRUE /\ landed = 0
     /\ local = <<Idle, Claim>> /\ failures = 0 /\ error = ""
 
 Set(w,s) == local' = [local EXCEPT ![w] = s]
@@ -36,7 +36,7 @@ Read(w,s) ==
 \* loses the right to publish the report, not the ordinary merge.
 Allow(w,s) ==
     /\ s.pc = "allow"
-    /\ LET blocked == w < s.owner /\ ~quiet /\ Fault # "ownership"
+    /\ LET blocked == w < s.owner /\ ~silent /\ Fault # "ownership"
        IN IF blocked /\ s.kind # "land" THEN Move(w,Idle)
           ELSE Move(w,[pc |-> "push", kind |-> s.kind, base |-> s.base,
                        parent |-> s.parent, writes |-> ~blocked])
@@ -55,6 +55,7 @@ Publish(w,s) ==
                    THEN Append(SubSeq(log,1,s.parent),[writer |-> w, kind |-> s.kind])
                    ELSE log
          /\ quiet' = IF s.writes THEN FALSE ELSE quiet
+         /\ silent' = IF s.writes THEN FALSE ELSE silent
          /\ main' = IF s.kind = "claim" THEN main ELSE main + 1
          /\ marker' = (marker /\ (s.kind # "land" \/ (Fault = "retain" /\ ~s.writes)))
          /\ landed' = IF s.kind = "land" THEN landed + 1 ELSE landed
@@ -85,13 +86,20 @@ Interrupt(w) ==
 Restart ==
     /\ Len(local) < 2 + Restarts /\ Cardinality(Live) < 2
     /\ local' = Append(local,Claim) /\ UNCHANGED <<refs, failures>>
-Timeout == ~quiet /\ quiet' = TRUE /\ UNCHANGED <<log, main, marker, landed, local, failures, error>>
+Timeout == ~quiet /\ quiet' = TRUE /\ silent' = TRUE /\ UNCHANGED <<log, main, marker, landed, local, failures, error>>
+
+\* quiet is elapsed time. silent is what replay infers from the
+\* writer timestamps. Compaction by an unrelated stage is not a claim.
+Compact ==
+    /\ silent' = (quiet /\ Fault # "heartbeat")
+    /\ UNCHANGED <<log, quiet, main, marker, landed, local, failures, error>>
+Silence == Owner > 1 => quiet = silent
 
 Next ==
     \/ \E w \in 1..(2+Restarts) :
          LET s == IF w \in DOMAIN local THEN local[w] ELSE Stopped IN
          Plan(w,s) \/ Read(w,s) \/ Allow(w,s) \/ Publish(w,s) \/ Recover(w,s) \/ Interrupt(w)
-    \/ Restart \/ Timeout
+    \/ Restart \/ Timeout \/ Compact
     \/ (~marker \/ Live = {}) /\ UNCHANGED vars
 
 \* Finite faults. At least one process survives or restarts and is
