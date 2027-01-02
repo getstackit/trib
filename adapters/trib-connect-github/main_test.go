@@ -192,3 +192,19 @@ func testTheAppsLogin(t *testing.T, host string) {
 		t.Error("it takes what GitHub didn't sign:", w, err)
 	}
 }
+
+func TestCommentPermissions(t *testing.T) {
+	has := map[string]string{"issues": "write", "pull_requests": "write"}
+	t.Setenv(github.CommentVariable, "")
+	if got := wanted(has); got["issues"] != "read" || got["pull_requests"] != "read" {
+		t.Fatal(got)
+	}
+	t.Setenv(github.CommentVariable, "watcher")
+	if got := wanted(has); got["issues"] != "write" || got["pull_requests"] != "read" {
+		t.Fatal(got)
+	}
+	delete(has, "issues")
+	if got := wanted(has); got["issues"] != "read" || got["pull_requests"] != "write" {
+		t.Fatal(got)
+	}
+}

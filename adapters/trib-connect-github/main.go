@@ -56,6 +56,13 @@ var extras = []string{"checks", "actions"}
 // wanted returns the permissions for a login, out of those that the app has.
 func wanted(has map[string]string) map[string]string {
 	all := maps.Clone(permissions)
+	if os.Getenv(github.CommentVariable) != "" {
+		if has["issues"] == "write" {
+			all["issues"] = "write"
+		} else if has["pull_requests"] == "write" {
+			all["pull_requests"] = "write"
+		}
+	}
 	for _, name := range extras {
 		if has[name] == "write" {
 			all[name] = "write"

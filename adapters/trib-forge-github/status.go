@@ -30,6 +30,9 @@ func tell(ctx context.Context, repo github.Repo, req adapter.StatusRequest) erro
 		return errors.New("status needs a full commit ID")
 	}
 	err := sendCheck(ctx, repo, req)
+	if app := commentApp(); err == nil && app != "" && req.Number > 0 && req.State != "error" {
+		return postProgress(ctx, repo, req, app)
+	}
 	if !errors.Is(err, github.ErrForbidden) {
 		return err
 	}

@@ -25,6 +25,8 @@ import (
 const perPage = 100
 
 const (
+	// CommentVariable names the GitHub App that maintains landing comments.
+	CommentVariable = adapter.PrivatePrefix + "GITHUB_COMMENT"
 	// WebhookVariable has what GitHub signs its webhooks with.
 	WebhookVariable = adapter.PrivatePrefix + "GITHUB_WEBHOOK_SECRET"
 	// TokenFileVariable names a file with a token, which somebody else keeps up to date.
@@ -226,6 +228,14 @@ func OpenAs(ctx context.Context, remote string) (Repo, error) {
 		}
 	}
 	return r, err
+}
+
+// GraphQL queries the same host with the repository's token. On GitHub Enterprise
+// Server the GraphQL endpoint is /api/graphql alongside REST's /api/v3.
+func (r Repo) GraphQL(ctx context.Context, query string, variables map[string]any, into any) error {
+	base, _, _ := strings.Cut(r.API, "/repos/")
+	r.API = strings.TrimSuffix(base, "/v3")
+	return r.Send(ctx, http.MethodPost, "/graphql", map[string]any{"query": query, "variables": variables}, into)
 }
 
 // Get reads one answer.
