@@ -296,13 +296,13 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 		}
 	}
 	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
-	matched, ok := index.simpleMatches(patterns)
+	matched, unchecked := index.simpleMatches(patterns)
 	var err error
-	if !ok {
+	if matched == "" {
 		matched, err = source("", append(slices.Clone(list), pathspecs(patterns)...)...)
 	}
 	if exitCode(err) == 1 {
-		for _, p := range patterns {
+		for _, p := range unchecked {
 			if strings.HasPrefix(p, "!") {
 				continue
 			}
@@ -334,8 +334,8 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 }
 
 func (index *fileIndex) literalTreeID(patterns []string, width int) (string, bool) {
-	matched, ok := index.simpleMatches(patterns)
-	if !ok {
+	matched, _ := index.simpleMatches(patterns)
+	if matched == "" {
 		return "", false
 	}
 	return git.IndexTreeID(index.rows(index.keep(matched)), width)

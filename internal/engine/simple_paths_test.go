@@ -31,10 +31,10 @@ func TestSnapshotSimpleMatchesAgreeWithGit(t *testing.T) {
 			{"src/a", "src/b/link"}, {"!*.go", "!src/a"}, {"src", "!src/**/*_test.go"},
 			{"!src/b", "**/*.go"}, {"src/a/tool", "**/*.go", "src"}, {"!missing"}, {"src/b/tab\tand\nnewline.go"},
 		} {
-			got, ok := index.simpleMatches(paths)
+			got, unchecked := index.simpleMatches(paths)
 			want, err := r.run(append([]string{"ls-files", "-z", "--error-unmatch", "--"}, pathspecs(paths)...)...)
-			if !ok || err != nil || got != want {
-				t.Errorf("%s %q: got %q (%v), Git gave %q (%v)", format, paths, got, ok, want, err)
+			if len(unchecked) != 0 || err != nil || got != want {
+				t.Errorf("%s %q: got %q (unchecked %q), Git gave %q (%v)", format, paths, got, unchecked, want, err)
 			}
 		}
 		for _, tc := range []struct {
@@ -46,7 +46,9 @@ func TestSnapshotSimpleMatchesAgreeWithGit(t *testing.T) {
 			{[]string{"!src/a"}, nil, 2},
 			{[]string{"src/?/*.go"}, nil, 3},
 			{[]string{"src/*.go", "!src"}, nil, 3},
-			{[]string{"src/*.go", "missing"}, nil, 5},
+			{[]string{"src/*.go", "missing"}, nil, 4},
+			{[]string{"src", "src/a/tool", "**/*.go", "missing", "also-missing"}, nil, 4},
+			{[]string{"src/a", "!src/a", "src/?/tool", "missing"}, nil, 6},
 		} {
 			before := gitRuns(r.Dir)
 			got, note, err := r.only(tree, tc.paths, tc.always, fileSelection{preview: true, matches: &pathMatches{}, cache: subsetCache{}})
@@ -64,24 +66,24 @@ func TestSnapshotSimpleMatchesAgreeWithGit(t *testing.T) {
 func TestSnapshotSimpleMatchesFallback(t *testing.T) {
 	index := fileIndex{matches: map[string][]bool{}, all: []string{"100644 id 0\tfile.go", "100644 id 0\tsrc/a.go"}}
 	for _, p := range []string{"", "!", "!a\x00b", "file.go/", "src/../file.go", "src/**", "src**/*.go", "**/**/a.go", "src/*/*.go", "f*.go", "file.?o", "[a-z]*", ":file.go", "file\\.go"} {
-		if _, ok := index.simpleMatches([]string{"file.go", p}); ok {
+		if got, _ := index.simpleMatches([]string{"file.go", p}); got != "" {
 			t.Errorf("accepted %q", p)
 		}
 	}
 	paths := []string{"*.go"}
 	index.all = append(index.all, "160000 id 0\tmodule")
-	if _, ok := index.simpleMatches(paths); ok {
+	if got, _ := index.simpleMatches(paths); got != "" {
 		t.Error("accepted submodule")
 	}
 	for _, name := range []string{".gitignore/child", "src/.gitattributes/child"} {
 		index.all[2] = "100644 id 0\t" + name
-		if _, ok := index.simpleMatches([]string{"src"}); ok {
+		if got, _ := index.simpleMatches([]string{"src"}); got != "" {
 			t.Errorf("accepted metadata directory %q", name)
 		}
 	}
 	index.all = index.all[:2]
 	t.Setenv("GIT_ICASE_PATHSPECS", "1")
-	if _, ok := index.simpleMatches(paths); ok {
+	if got, _ := index.simpleMatches(paths); got != "" {
 		t.Error("ignored pathspec override")
 	}
 }
