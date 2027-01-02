@@ -122,9 +122,10 @@ type reporter struct {
 	stage      string
 	shared     bool
 	report     Report
-	replayed   uint64 // last disproof replay included in this report
-	migrate    bool   // copy legacy disproofs on the first publication
-	unreadable bool   // preserve a report whose disproofs we could not load
+	replayed   uint64     // last disproof replay included in this report
+	observed   []Disproof // failures known to have reached the invalidation ref
+	migrate    bool       // copy legacy disproofs on the first publication
+	unreadable bool       // preserve a report whose disproofs we could not load
 	wake       chan struct{}
 	events     *recorder
 }
@@ -135,6 +136,7 @@ func _() {
 	constrain.GuardedBy(&r.shared, &r.mu)
 	constrain.GuardedBy(&r.report, &r.mu)
 	constrain.GuardedBy(&r.replayed, &r.mu)
+	constrain.GuardedBy(&r.observed, &r.mu)
 	constrain.GuardedBy(&r.migrate, &r.mu)
 	constrain.GuardedBy(&r.unreadable, &r.mu)
 }
@@ -190,8 +192,9 @@ func (r *reporter) open(repo Repo, stage string, shared bool) {
 	if r.events != nil {
 		r.replayed = r.events.log.replayed.Load()
 	}
-	last, migrate, err := evidenceReport(repo, stage, r.events)
-	r.migrate = migrate
+	last, saved, err := evidenceReport(repo, stage, r.events)
+	r.observed = saved
+	r.migrate = !slices.Equal(last.Disproved, saved)
 	r.unreadable = err != nil
 	r.stage, r.shared = stage, shared
 	r.report.Timings, r.report.Outages, r.report.Error = last.Timings, last.Outages, last.Error

@@ -58,7 +58,9 @@ whether that decision reaches other watchers.
 
 Run `script/formal --counterexamples Disproof` to test a full event buffer. In `overflow`, check the
 published invalidations after a burst of unrelated events. In `live`, restart after a fresh pass and
-check that stale progress cannot bring back the failure.
+check that stale progress cannot bring back the failure. In `stale` and `echo`, let the original watcher
+publish a recovery after the replacement goes quiet. Have the replacement publish another failure or
+send a heartbeat. Check that both the replacement and a restarted watcher still recognize the recovery.
 
 For Depot, run `script/formal --counterexamples Depot` to replay partial uploads, competing publishers,
 lost files and expired waits. Run `script/formal --trace Depot` to compare HTTP replies with the file

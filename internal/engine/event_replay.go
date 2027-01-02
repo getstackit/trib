@@ -101,11 +101,16 @@ func (l *eventLog) batch(events []Event) (batch []Event, now state, err error) {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	now = maps.Clone(l.state)
 	by := cloneHeard(l.heard)
-	for _, e := range events {
+	for i, e := range events {
 		if e.about != "" {
 			var report any
 			if err := json.Unmarshal(e.now, &report); err != nil {
 				return nil, nil, err
+			}
+			if l.writer != nil {
+				if err := now.alignDisproofs(e.about, report, events[i+1:]); err != nil {
+					return nil, nil, err
+				}
 			}
 			if changes := edits(now[e.about], report); len(changes) > 0 {
 				e.Changes = map[string][]edit{e.about: changes}

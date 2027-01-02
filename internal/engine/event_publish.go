@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 
 	"miren.dev/proof/constrain"
@@ -115,7 +116,7 @@ func (l *eventLog) settleAttempts() {
 }
 
 // A competing writer changes the log parent and event numbers. The report
-// commits describe the same final values and can be reused across attempts.
+// commits can be reused unless they carry disproofs reconciled against that parent.
 func (l *eventLog) preparePublication(ctx context.Context, events []Event, with git.Transaction, reports map[string]string) (*publication, error) {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	batch, now, err := l.batch(events)
@@ -159,7 +160,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			continue // or the ref says that already, and a newer one may have changed it since
 		}
 		ref := protocol.Root + e.about
-		if reports[ref] == "" || e.prior != nil { // disproofs can change on retry
+		if reports[ref] == "" || e.prior != nil || strings.HasPrefix(ref, protocol.Live) {
 			data, err := json.Marshal(now[e.about])
 			if err != nil {
 				return nil, err

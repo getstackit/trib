@@ -3,3 +3,5 @@ cache Refreshed
 progress Survives
 overflow Recorded
 live Retired
+stale Retired
+echo Retired

@@ -144,3 +144,32 @@ func TestUnreadableInvalidationsRequireFreshEvidence(t *testing.T) {
 		}
 	}
 }
+
+// A legacy writer can still add a failure to progress after the stage
+// already has an invalidation ref. Its failure has never been retired.
+func TestDisproofMigrationAlongsideSavedFailures(t *testing.T) {
+	a, b := twoMachines(t)
+	onFakeClock(t, func(t *testing.T) {
+		first := traceWatcher(t, a, "fast")
+		first.live.cleaned(CleanCheck{}, Timing{}, nil, []Disproof{{Key: "saved", Time: time.Now()}})
+		flushTrace(t, first)
+		time.Sleep(time.Second)
+		progress := Report{Disproved: []Disproof{{Key: "legacy", Time: time.Now()}}}
+		replace := func(rep Report) {
+			t.Helper()
+			if err := a.repo.publish(t.Context(), protocol.Live+"fast", asJSON(t, rep), true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		replace(progress)
+		next := traceWatcher(t, b, "fast")
+		next.live.trust(plannedCheck{key: "saved"})
+		flushTrace(t, next)
+		replace(Report{})
+		time.Sleep(time.Second)
+		reader := traceWatcher(t, a, "fast")
+		if reader.disproved("fast", "saved") || !reader.disproved("fast", "legacy") {
+			t.Fatal("expected only the legacy failure after migration and recovery")
+		}
+	}, a, b)
+}

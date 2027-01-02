@@ -48,13 +48,25 @@ Retry ==
     /\ new.pc = "push" /\ new.parent # tip
     /\ new' = [pc |-> "fail", saw |-> new.saw, key |-> new.key, extra |-> new.extra]
     /\ UNCHANGED <<saved,live,needed,owner,quiet,tip,old,reader>>
+\* A retry must apply the new failure to the leased parent. A second
+\* stale snapshot can escape through progress alone on the same push.
 Publish ==
     /\ new.pc = "push" /\ new.parent = tip
-    /\ saved' = IF Kept(new.extra,Saved) THEN Add(new.saw,new.key) ELSE saved
-    /\ live' = IF Kept(new.extra,Live) THEN Add(new.saw,new.key) ELSE live
+    /\ LET update == Add(IF Fault = "stale" THEN new.saw ELSE saved, new.key)
+       IN /\ saved' = IF Kept(new.extra,Saved) THEN update ELSE saved
+          /\ live' = IF ~Kept(new.extra,Live) THEN live
+                     ELSE IF Fault = "echo" THEN Add(new.saw,new.key) ELSE update
     /\ needed' = Add(needed,new.key)
     /\ owner' = 2 /\ quiet' = FALSE /\ tip' = tip+1
     /\ new' = [pc |-> "done"] /\ UNCHANGED <<old,reader>>
+
+\* A heartbeat has no pending invalidation. The active watcher can
+\* still carry a stale copy from when it opened the stage.
+Heartbeat ==
+    /\ new.pc = "open"
+    /\ live' = IF Fault = "echo" THEN new.saw ELSE saved
+    /\ new' = [pc |-> "done"] /\ tip' = tip+1
+    /\ UNCHANGED <<saved,needed,owner,quiet,old,reader>>
 
 \* checks.go trust, then eventLog.add on the retiring watcher
 Fresh ==
@@ -96,12 +108,12 @@ ReadProgress ==
                    due |-> reader.due, retired |-> reader.retired]
     /\ UNCHANGED <<old,new,saved,live,needed,owner,quiet,tip>>
 
-Next == FloodFailure \/ FloodPass \/ Claim \/ (\E k \in Failures : Fail(k)) \/ Stage \/ Retry \/ Publish \/ Fresh \/ Prepare
+Next == FloodFailure \/ FloodPass \/ Claim \/ (\E k \in Failures : Fail(k)) \/ Stage \/ Retry \/ Publish \/ Heartbeat \/ Fresh \/ Prepare
         \/ Retire \/ Replan \/ Timeout \/ ReplaceProgress \/ Restart \/ ReadProgress
         \/ UNCHANGED vars
-\* After a clean publication, a restart with no competing writer must
-\* not resurrect the retired key from either report.
-Retired == (reader.pc = "ready" /\ reader.retired /\ new = Idle) => 1 \notin reader.blocked
+\* A later publication may record another failure, including failure 0
+\* for the same key. Neither report may revive the original failure.
+Retired == (reader.pc = "ready" /\ reader.retired) => 1 \notin reader.blocked
 Recorded == needed \subseteq saved
 Refreshed == old.pc = "done" => old.due \subseteq old.blocked
 NoSuccessYet == ~(owner = 1 /\ new.pc = "done" /\ reader.pc = "ready"
