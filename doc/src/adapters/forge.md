@@ -62,6 +62,7 @@ With `trib watch -land -forge-status URL`, trib asks this for each open pull req
  "place": "line", "description": "2nd in line", "details": "", "url": "https://trib.example.com/queue"}
 ```
 
+Use `number` to update the pull request and `approved_by` to name approvers when supplied.
 Answer `{"sent": true}`. The same can come twice. `state` is `pending`, `success`, `failure` or `error`. For a forge that can show more,
 `place` is `outside` (not queued), `approval`, `line`, `checks`, `back` (handed back) or `landed`.
 

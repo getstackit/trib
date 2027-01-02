@@ -102,7 +102,7 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 		return err
 	}
 	updates := map[string]adapter.StatusRequest{}
-	put := func(sha string, p standing) {
+	put := func(sha string, p standing, pull *Pull) {
 		switch p.place {
 		case adapter.PlaceApproval, adapter.PlaceLine, adapter.PlaceOutside:
 			if p.state != "pending" {
@@ -121,8 +121,18 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 			}
 			text = string(all[:139]) + "…"
 		}
-		updates[sha] = adapter.StatusRequest{Version: adapter.Version, Ask: "status", Remote: remoteName, Target: branch, Commit: sha,
+		update := adapter.StatusRequest{Version: adapter.Version, Ask: "status", Remote: remoteName, Target: branch, Commit: sha,
 			State: p.state, Place: p.place, Description: text, Details: p.details, URL: url}
+		if pull != nil {
+			update.Number = pull.Number
+			if pull.State == "approved" {
+				update.ApprovedBy = strings.Join(pull.By, ", ")
+			}
+		} else if open, ok := updates[sha]; ok {
+			// A new request can appear before the watcher attaches its pull request.
+			update.Number, update.ApprovedBy = open.Number, open.ApprovedBy
+		}
+		updates[sha] = update
 	}
 	open := map[string]bool{}
 	if p := q.report.Pulls; p != nil && p.Error == "" {
@@ -139,7 +149,7 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 			if err != nil {
 				return err
 			}
-			put(a.Head, said)
+			put(a.Head, said, pull)
 			open[a.Head] = true
 		}
 	}
@@ -147,7 +157,7 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 	ahead := 0
 	for _, req := range q.Requests {
 		if _, told := sent[req.SHA]; told || open[req.SHA] || req.Pull != nil {
-			put(req.SHA, standingOf(q, req, ahead))
+			put(req.SHA, standingOf(q, req, ahead), req.Pull)
 		}
 		if req.State == QueueStateWaiting || req.State == QueueStateChecking {
 			ahead++
@@ -156,13 +166,17 @@ func (r Repo) sendProgress(ctx context.Context, branch, url string, since time.T
 	for _, l := range landed {
 		sha := string(l.Request)
 		if _, told := sent[sha]; !l.Time.Before(since) && updates[sha].Commit == "" && (told || l.pull) {
-			put(sha, standing{"success", adapter.PlaceLanded, "Landed on " + branch + " as " + short(l.Commit), ""})
+			number := l.pullNumber
+			if told && sent[sha].Number != 0 {
+				number = sent[sha].Number
+			}
+			put(sha, standing{"success", adapter.PlaceLanded, "Landed on " + branch + " as " + short(l.Commit), ""}, &Pull{Number: number})
 		}
 	}
 	for sha, prev := range sent {
 		if _, ok := updates[sha]; !ok {
 			if prev.State == "pending" {
-				put(sha, standing{"error", adapter.PlaceOutside, "No longer queued for this commit", ""})
+				put(sha, standing{"error", adapter.PlaceOutside, "No longer queued for this commit", ""}, nil)
 			} else {
 				delete(sent, sha)
 			}

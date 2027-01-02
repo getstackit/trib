@@ -55,7 +55,7 @@ func TestPullsOutsideTheQueueHaveAStatusToo(t *testing.T) {
 		if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent, nobody); err != nil {
 			t.Fatal(err)
 		}
-		if got := sent[head]; got.Place != place || !strings.Contains(got.Description, text) {
+		if got := sent[head]; got.Number != 1 || got.Place != place || !strings.Contains(got.Description, text) {
 			t.Fatalf("got %+v, want %s: %s", got, place, text)
 		}
 	}
@@ -63,6 +63,9 @@ func TestPullsOutsideTheQueueHaveAStatusToo(t *testing.T) {
 	b.pulls(adapter.Pull{Branch: "work", Head: head, Reviews: approved(head)})
 	b.mustTick()
 	says(adapter.PlaceOutside, "It isn't queued")
+	if sent[head].ApprovedBy == "" {
+		t.Fatal("missing approver", sent)
+	}
 	a.handOver()
 	says(adapter.PlaceLine, "Next in line")
 	b.mustTick()
@@ -71,7 +74,7 @@ func TestPullsOutsideTheQueueHaveAStatusToo(t *testing.T) {
 
 	clear(sent) // the watcher started again
 	a.queued()
-	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent, nobody); err != nil || len(sent) != 1 || sent[head].Place != adapter.PlaceLanded {
+	if err := a.repo.sendProgress(t.Context(), "main", "https://example.com", time.Now().Add(-time.Hour), sent, nobody); err != nil || len(sent) != 1 || sent[head].Number != 1 || sent[head].Place != adapter.PlaceLanded {
 		t.Fatal(sent, err)
 	}
 }

@@ -12,6 +12,9 @@ type StatusRequest struct {
 	State       string `json:"state"`
 	Description string `json:"description"`
 	URL         string `json:"url"`
+	// Number identifies the pull request when known. ApprovedBy names its approvers for display.
+	Number     int    `json:"number,omitempty"`
+	ApprovedBy string `json:"approved_by,omitempty"`
 	// Place is where the work is, if the forge can show more than State.
 	Place string `json:"place,omitempty"`
 	// Details are for whoever wants to know more than Description says, in plain lines.
