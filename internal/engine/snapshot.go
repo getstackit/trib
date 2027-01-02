@@ -147,6 +147,7 @@ type snapshotHistory struct {
 	timings []Timing
 	behind  func() map[string]int
 	flakes  []Flake
+	reports map[string]*Report
 }
 
 func (t *Trib) snapshotHistory(head string) (*snapshotHistory, error) {
@@ -203,6 +204,11 @@ func (t *Trib) snapshot(branch, ref string, shared bool) (*Snapshot, error) {
 	t.repo.snapshotPast, err = t.snapshotHistory(head)
 	if err != nil {
 		return nil, err
+	}
+	// Only a fixed ref view lets the queue, checks and stage display
+	// share one decoded report per stage for this refresh.
+	if t.repo.view != nil {
+		t.repo.snapshotPast.reports = make(map[string]*Report)
 	}
 	var lines map[string]*HotfixLine
 	if shared {
