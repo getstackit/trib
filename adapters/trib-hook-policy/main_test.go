@@ -26,6 +26,11 @@ func TestTribsPolicy(t *testing.T) {
 		{"trib.yaml", "none", true},
 		{"trib.yaml", "own", false},
 		{"trib.yaml", "reviewed", false},
+		{".trib/risk.yaml", "", true},
+		{".trib/risk.yaml", "none", true},
+		{".trib/risk.yaml", "own", false},
+		{".trib/risk.yaml", "reviewed", false},
+		{".trib/risk.yaml.example", "none", false},
 		{"dir/trib.yaml", "none", false},
 		{"trib.yaml.example", "none", false},
 		{"README.md", "none", false},
@@ -33,7 +38,12 @@ func TestTribsPolicy(t *testing.T) {
 		// The stack as a whole can have an approval even if the tip has none.
 		w := adapter.RiskWork{Commit: "tip", Files: []string{tc.file}, Review: "reviewed", TipReview: tc.tip}
 		a := p.judge("base", w)
-		if a.Commit != w.Commit || a.ForHead != "base" || a.PageReview != tc.held || (a.Approval != "") != tc.held || a.Alone || len(a.Checks) != 0 {
+		var files []string
+		if tc.held {
+			files = w.Files
+		}
+		if !slices.Equal(a.ApprovalFiles, files) || a.Commit != w.Commit || a.ForHead != "base" ||
+			a.PageReview != tc.held || (a.Approval != "") != tc.held || a.Alone || len(a.Checks) != 0 {
 			t.Errorf("%+v got %+v", w, a)
 		}
 	}
