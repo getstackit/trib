@@ -27,7 +27,7 @@ func (s protocolCase) replayLanding(t *testing.T) {
 	ctx := t.Context()
 	l := lander{Trib: b.Trib, branch: "main"}
 	var base, name string
-	var m marker
+	var m, delayed marker
 	var current RequestID
 	var scan queueScan
 	var ready *preparedLanding
@@ -55,6 +55,55 @@ func (s protocolCase) replayLanding(t *testing.T) {
 	for i, action := range s.Actions {
 		t.Logf("%d %s", i+1, action)
 		switch action {
+		case "SubmitPair":
+			a.work("A", "A", "work")
+			name = protocol.RequestPrefix("main") + "A"
+			m = marker{name: "A", branch: "A", head: a.git("rev-parse", "HEAD"), title: "first"}
+			other := a.again()
+			other.work("B", "B", "work")
+			delayed = m
+			delayed.title = "second"
+			delayed.after = other.git("rev-parse", "HEAD") + " B"
+			submit()
+			other.handOver()
+		case "LandPair":
+			if _, _, err := b.sync(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			base = a.remoteMain()
+			pair, err := b.repo.scan("main", base)
+			if err != nil || len(pair.requests) != 2 {
+				t.Fatalf("expected both requests: %v, %v", pair.requests, err)
+			}
+			plan, err := l.planLanding(pendingWork(base, pair.requests), &attempt{head: base})
+			if err != nil || plan == nil {
+				t.Fatalf("planning pair: %v", err)
+			}
+			checked, err := l.prepareLanding(ctx, plan)
+			if err != nil || checked == nil {
+				t.Fatalf("checking pair: %v", err)
+			}
+			landed, err := checked.apply(ctx)
+			if err != nil || len(landed) != 2 || a.atRemote(name) != "" || a.remoteMain() != landed[1] {
+				t.Fatalf("landing pair: %v, %v", landed, err)
+			}
+			base = landed[1]
+		case "ResubmitAndScan":
+			// The empty marker lease matches again, even though A landed.
+			m = delayed
+			submit()
+			if _, _, err := b.sync(ctx, "main"); err != nil {
+				t.Fatal(err)
+			}
+			fresh, err := b.repo.scan("main", base)
+			if err != nil || len(fresh.requests) != 0 || len(fresh.stale) != 1 || fresh.stale[0].id != current {
+				t.Fatalf("already landed work: %+v, %v", fresh, err)
+			}
+			l.cleanRequests(ctx, fresh.stale)
+			if a.atRemote(name) != "" || a.remoteMain() != base {
+				t.Fatal("expected only the duplicate marker to be removed")
+			}
+			return
 		case "PrepareOrdered":
 			a.work("B", "B", "work")
 			tip := a.git("rev-parse", "HEAD")

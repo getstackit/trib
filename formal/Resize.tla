@@ -55,6 +55,7 @@ Poll ==
     /\ decision' = IF Len(Rollouts) = 1 THEN "start"
        ELSE IF Fault = "undated" /\ Rollouts[1] = "undated" THEN "start"
        ELSE IF ~OnlyResizes /\ ~(Fault = "overwrite" /\ Rollouts[1] = "scale" /\ ~busy) THEN "failed"
+       ELSE IF busy /\ Fault = "start" THEN "start"
        ELSE IF busy THEN IF Fault = "busy" THEN "failed" ELSE "waiting"
        ELSE IF Fault = "recent" THEN "failed" ELSE "start"
     /\ UNCHANGED <<page,history,busy,replaced>>

@@ -56,7 +56,7 @@ Publish(w,s) ==
                    ELSE log
          /\ quiet' = IF s.writes THEN FALSE ELSE quiet
          /\ main' = IF s.kind = "claim" THEN main ELSE main + 1
-         /\ marker' = (marker /\ s.kind # "land")
+         /\ marker' = (marker /\ (s.kind # "land" \/ (Fault = "retain" /\ ~s.writes)))
          /\ landed' = IF s.kind = "land" THEN landed + 1 ELSE landed
          /\ error' = CASE s.writes /\ s.parent # Len(log) -> "fork"
                          [] s.writes /\ Active(w) -> "stale"

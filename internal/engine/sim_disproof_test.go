@@ -59,6 +59,11 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 			events[i] = Event{Kind: CheckSkipped, Run: "other", Check: "other"}
 		}
 		w.events.record(events...)
+		w.events.mu.Lock()
+		defer w.events.mu.Unlock()
+		if n := len(w.events.pending); n != maxPending {
+			t.Fatalf("buffer after %d ordinary events has %d entries, want %d", count, n, maxPending)
+		}
 	}
 	// Disproof.Init starts with the first failure already published.
 	old := traceWatcher(t, a, stage)
@@ -103,6 +108,12 @@ func (s disproofCase) replay(t *testing.T, a, b *fixture) {
 		default:
 			t.Fatalf("unsupported Disproof action %q", action)
 		}
+	}
+	if s.Fault == "unbounded" {
+		if !slices.Contains(s.Actions, "FloodPass") && !slices.Contains(s.Actions, "FloodFailure") {
+			t.Fatal("missing buffer overflow")
+		}
+		return
 	}
 	// Recorded concerns the actual invalidation ref. The other invariants
 	// concern what a watcher will trust without an extra sync.

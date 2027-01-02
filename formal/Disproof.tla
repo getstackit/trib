@@ -18,8 +18,10 @@ Init ==
 Live == 1
 Saved == 2
 Disposable(i) == i > Saved \/ Fault = "overflow" \/ (i = Live /\ Fault = "live")
-Kept(extra,i) == ~Disposable(i) \/ Cardinality({j \in 1..i : Disposable(j)}) > extra
-Bounded == \A extra \in 0..2 : Cardinality({i \in 1..(2+extra) : Kept(extra,i)}) = 2
+Kept(extra,i) == Fault = "unbounded" \/ ~Disposable(i) \/ Cardinality({j \in 1..i : Disposable(j)}) > extra
+Fits(extra) == Cardinality({i \in 1..(2+extra) : Kept(extra,i)}) = 2
+Bounded == /\ (old.pc = "clean" => Fits(old.extra))
+           /\ (new.pc = "fail" => Fits(new.extra))
 
 FloodFailure ==
     /\ new.pc = "fail" /\ new.extra = 0

@@ -153,6 +153,8 @@ func (s *schedule) disproof(edges []edge, invariant string) error {
 	last := edges[len(edges)-1].after
 	var needed any
 	switch invariant {
+	case "Bounded":
+		return nil
 	case "Recorded":
 		needed = last["needed"]
 	case "Refreshed", "Survives", "Retired":
@@ -251,6 +253,16 @@ func (s *schedule) landing(edges []edge, invariant string) error {
 		}
 		steps = append(steps, name)
 	}
+	if invariant == "Once" {
+		// Both clients read the empty marker slot. The second publish
+		// can still succeed after the first landing empties it again.
+		const land = "idle branch readA markers check guard leases leaseB Push"
+		if !slices.Equal(steps, strings.Fields("PrepareA PrepareAgain SubmitA PrepareB SubmitB "+land+" SubmitAgain "+land)) {
+			return fmt.Errorf("unexpected resubmission: %v", steps)
+		}
+		s.Actions = []string{"SubmitPair", "LandPair", "ResubmitAndScan"}
+		return nil
+	}
 	if invariant == "Prerequisite" {
 		// The second marker alone was selected before B reached the base.
 		if !slices.Equal(steps, []string{"PrepareAgain", "SubmitAgain", "idle", "branch", "readA", "markers"}) {
@@ -347,6 +359,8 @@ func (s *schedule) rollout(edges []edge) error {
 				name = fmt.Sprintf("Start%d", i)
 			case i != 1:
 				return errors.New("unexpected second worker after release")
+			case transition == "result idle" && e.after["phase"] == "ready":
+				name = "Collect"
 			case transition == "result idle" && e.after["phase"] == "confirm":
 				name = "Finish"
 			case transition == "result idle" && e.after["phase"] == "unknown":
@@ -370,6 +384,14 @@ func (s *schedule) rollout(edges []edge) error {
 			return fmt.Errorf("unsupported Rollout action %s", name)
 		}
 		s.Actions = append(s.Actions, name)
+	}
+	// rollOut collects the previous result and starts the next step
+	// in one call. Reject a trace that interrupts that call.
+	if i := slices.Index(s.Actions, "Collect"); i >= 0 {
+		if i+3 > len(s.Actions) || !slices.Equal(s.Actions[i:i+3], []string{"Collect", "Read1", "Start1"}) {
+			return fmt.Errorf("cannot split rollOut at %v", s.Actions[i:])
+		}
+		s.Actions = slices.Replace(s.Actions, i, i+3, "NextStep")
 	}
 	if slices.Contains(s.Actions, "Claim1") || slices.Contains(s.Actions, "Claim2") {
 		return errors.New("incomplete claim")
@@ -441,6 +463,10 @@ func (s *schedule) grouped(steps []string, groups []group) error {
 }
 
 func (s *schedule) takeover(edges []edge) error {
+	first := "repair"
+	if s.Fault == "retain" {
+		first = "land"
+	}
 	var steps []string
 	for _, e := range edges {
 		i, old, next, err := actor(e, "local", "takeover")
@@ -450,10 +476,16 @@ func (s *schedule) takeover(edges []edge) error {
 		if e.name == "Plan" {
 			old = next
 		}
-		if e.name != "Recover" && old["kind"] != []string{"repair", "claim"}[i-1] {
+		if e.name != "Recover" && old["kind"] != []string{first, "claim"}[i-1] {
 			return fmt.Errorf("unsupported takeover operation %v", old["kind"])
 		}
 		steps = append(steps, fmt.Sprintf("%s%d", e.name, i))
+	}
+	if first == "land" {
+		return s.grouped(steps, []group{
+			{"Plan1", "PlanLand"}, {"Read2", "ReadNew"}, {"Allow2 Publish2", "Claim"},
+			{"Read1", "ReadOld"}, {"Allow1 Publish1", "Land"},
+		})
 	}
 	return s.grouped(steps, []group{
 		{"Plan1", "PlanRepair"}, {"Read1", "ReadOld"}, {"Read2", "ReadNew"},

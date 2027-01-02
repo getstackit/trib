@@ -1,3 +1,4 @@
 ownership Protected
 forget Durable
 lease LinearLog
+retain Once

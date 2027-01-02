@@ -43,6 +43,7 @@ func (s protocolCase) replayTakeover(t *testing.T) {
 		_, err := f.events.log.read()
 		must(err)
 	}
+	var work Request
 	var base, repair, claimed, decided string
 	var restored, interrupted, blocked bool
 	claims := 0
@@ -51,6 +52,26 @@ func (s protocolCase) replayTakeover(t *testing.T) {
 	for i, action := range s.Actions {
 		t.Logf("%d %s", i+1, action)
 		switch action {
+		case "PlanLand":
+			_, _, err := a.sync(ctx, "main")
+			must(err)
+			base = a.remoteMain()
+			scan, err := a.repo.scan("main", base)
+			must(err)
+			if len(scan.requests) != 1 || string(scan.requests[0].id()) != pending {
+				t.Fatal("expected the pending request")
+			}
+			work = scan.requests[0]
+		case "Land":
+			if claimed == "" || !a.events.takenOver("queue/main") {
+				t.Fatal("missing takeover before the ordinary landing")
+			}
+			moved, err := l.push(ctx, base, work.SHA, work)
+			must(err)
+			if moved || b.remoteMain() != work.SHA || b.atRemote(marker) != "" || b.atRemote(logRef) != claimed {
+				t.Fatal("expected the merge and marker deletion without a stale report")
+			}
+			return
 		case "PlanRepair":
 			base = a.remoteMain()
 			a.write("repair", "restored")

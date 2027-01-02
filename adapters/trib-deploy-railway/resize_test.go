@@ -104,7 +104,7 @@ func TestResizeCounterexamples(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Fault, func(t *testing.T) {
 			rows := replayResize(t, c.Actions)
-			want := map[string]string{"recent": "start", "busy": "waiting", "overwrite": "failed", "skip": "waiting", "undated": "failed"}[c.Fault]
+			want := map[string]string{"recent": "start", "busy": "waiting", "start": "waiting", "overwrite": "failed", "skip": "waiting", "undated": "failed"}[c.Fault]
 			if want == "" || len(rows) == 0 || rows[len(rows)-1].Decision != want {
 				t.Fatalf("%v: want %s", rows, want)
 			}
