@@ -1,1 +1,1 @@
-[{"n":65550,"time":"2027-01-02T19:45:31.047Z","kind":"noted","changes":{"live/soak":[{"at":["updated"],"to":"2027-01-02T19:45:31.046526845Z"}]}}]
+[{"n":65551,"time":"2027-01-02T19:45:52.054Z","kind":"work-started","branch":"feat/keyboard-navigation","commit":"fa4e19d65ee764d74d8fef63468f0c99c8369ebc","title":"Navigate projects, dashboard sections, river rows and events from the keyboard","by":"jonnii","actor":"jonnii","agent":{"name":"codex","session":"01a2d7e9-8c5c-7931-a1d9-5a71d6776b61"}}]
