@@ -155,13 +155,13 @@ func (s *schedule) disproof(edges []edge, invariant string) error {
 	switch invariant {
 	case "Recorded":
 		needed = last["needed"]
-	case "Refreshed", "Survives":
-		who := map[string]string{"Refreshed": "old", "Survives": "reader"}[invariant]
+	case "Refreshed", "Survives", "Retired":
+		who := map[string]string{"Refreshed": "old", "Survives": "reader", "Retired": "reader"}[invariant]
 		state, _ := last[who].(object)
 		needed = state["due"]
 	}
-	keys, _ := needed.([]any)
-	if len(keys) == 0 {
+	keys, ok := needed.([]any)
+	if !ok || len(keys) == 0 && invariant != "Retired" {
 		return errors.New("missing outstanding keys")
 	}
 	for _, k := range keys {

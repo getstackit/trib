@@ -56,6 +56,10 @@ For Evidence, compare the selected pass with the check that actually ran. The fi
 or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
 whether that decision reaches other watchers.
 
+Run `script/formal --counterexamples Disproof` to test a full event buffer. In `overflow`, check the
+published invalidations after a burst of unrelated events. In `live`, restart after a fresh pass and
+check that stale progress cannot bring back the failure.
+
 For Depot, run `script/formal --counterexamples Depot` to replay partial uploads, competing publishers,
 lost files and expired waits. Run `script/formal --trace Depot` to compare HTTP replies with the file
 visible after each action. The fixture pauses uploads after one byte, advances a virtual clock and
@@ -90,7 +94,8 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
 - **Evidence** varies 1/2/3 inputs across two platforms and one restart. It trusts producers, declared inputs,
   legacy platformless passes and distinct keys. Reuse needs stable compatible inputs and unmuted recovery.
 - **Disproof** races two publishers and a restarting reader over 2/2/3 keys, repeating failures from soak.
-  Validity depends on the latest observed log.
+  The model reduces each buffer to two slots. The replay fills the real buffer with 2,000 events after a
+  failure or 1,999 after a pass. Validity depends on the latest observed log.
 - **Depot** has one snapshot reader and two workers sharing one HTTP key, at most 1/2/3 service restarts and 1/2/2 evictions.
   It assumes atomic links, a persistent volume, space for the retry hint and no outside writes. It splits
   the first miss from the decision to build and collapses repeated busy probes into one wait. A delayed

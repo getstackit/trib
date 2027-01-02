@@ -149,6 +149,29 @@ func testEventsFromTwoWriters(t *testing.T, machines func(*testing.T) (*fixture,
 	}
 }
 
+func TestLimitPendingKeepsReportsAndNewestEvents(t *testing.T) {
+	r := newRecorder(Repo{}, "main")
+	r.record(changing(nil, "live/fast", []byte("old"))...)
+	r.record(Event{Kind: "oldest"})
+	r.record(changing(nil, "disproved/fast", []byte("failure"))...)
+	r.record(changing([]Event{{Kind: "update"}}, "live/fast", []byte("latest"))...)
+	burst := make([]Event, maxPending)
+	for i := range burst {
+		burst[i] = Event{Kind: "activity", Try: i}
+	}
+	r.record(burst...)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.pending) != maxPending || r.pending[0].about != "disproved/fast" || string(r.pending[1].now) != "latest" {
+		t.Fatal("lost or duplicated pending reports")
+	}
+	for i, e := range r.pending[2:] {
+		if e.Kind != "activity" || e.Try != i+2 {
+			t.Fatalf("event %d: got %s %d", i, e.Kind, e.Try)
+		}
+	}
+}
+
 // Many are read with git, and then the log is cut short under someone who read it before.
 // If a push gets there but its reply doesn't, and then nothing gets through for a while, what it
 // brought isn't written down again along with what happened since.
