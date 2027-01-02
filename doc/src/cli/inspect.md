@@ -33,6 +33,18 @@ trib events -work cart -since 2h -n 10
 Combine filters to narrow the results. To stream only **new** failures, use `trib events -failed -n 0 -follow -json`.
 Each line is one [event](../events.md). Use its `landing` or `run` ID to find related events.
 
+## trib who
+
+Find the branch, agents and pull requests behind a commit on the target. Give the original commit or the merge.
+
+```sh
+trib who -json HEAD
+```
+
+Use `landing.run` with `trib events -run` to investigate the batch. A state of `off-target` means the target does
+not contain the commit. With `unrecorded`, the target contains it but has no matching TRIB landing.
+Agent names and sessions are self-reported. Evidence lists checks recorded on the merge itself.
+
 ## trib evidence
 
 Find out which checks passed for a commit and where they ran. Omit the commit for `HEAD`.
