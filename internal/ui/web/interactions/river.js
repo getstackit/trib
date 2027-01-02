@@ -3,7 +3,7 @@ import { tipOf } from "../stream.js";
 
 const $ = id => document.getElementById(id);
 
-export function riverControls(layout, mobile, show) {
+export function riverControls(layout, mobile, show, focusDetails) {
   let cursor = "";
 
   // under returns the dot that a mouse is on.
@@ -59,6 +59,7 @@ export function riverControls(layout, mobile, show) {
   });
   $("bands").addEventListener("focusout", () => tip());
   $("bands").addEventListener("keydown", e => {
+    if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     const key = e.target.dataset.show;
     const dots = layout().dots.filter(d => d.band === key && d.name === d.piece.name);
     if (!dots.length) return;
@@ -67,6 +68,7 @@ export function riverControls(layout, mobile, show) {
       const name = cursor;
       tip();
       show(key, name);
+      focusDetails(name);
     } else if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       const i = dots.findIndex(d => d.piece.name === cursor);

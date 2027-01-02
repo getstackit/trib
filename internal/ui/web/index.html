@@ -13,7 +13,7 @@
 </div>
 <header>
   <div class="side">
-    <a id="front" data-show="events" aria-label="River"><img src="./favicon.svg" alt="" width="24" height="24"></a>
+    <a id="front" data-show="events" aria-label="River" aria-keyshortcuts="r"><img src="./favicon.svg" alt="" width="24" height="24"></a>
     <h1 id="repo">trib</h1>
     <span id="hosted" class="pick plain" hidden><select id="project" aria-label="Project" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
     <nav id="sections" aria-label="Sections"></nav>
@@ -28,6 +28,7 @@
   <div class="side">
     <span id="whose" class="pick plain"><svg class="icon filter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m3 0h6M2 12h6m3 0h3"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg><select id="me" aria-label="Whose work stands out" autocomplete="off"></select><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg></span>
     <button id="panel" class="fold" type="button" aria-controls="events" aria-expanded="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-9a1 1 0 0 1 1 -1zM9.8 2.5v11"/></svg><span>Events</span></button>
+    <button class="fold" id="shortcuts" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" aria-haspopup="dialog">?</button>
     <p id="fresh" role="status">Loading</p>
     <button id="enter" class="enter" type="button" hidden>Sign in</button>
     <button id="person" type="button" popovertarget="account" aria-label="Your account" hidden>
