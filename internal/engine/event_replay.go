@@ -21,10 +21,11 @@ type eventHistory struct {
 	last     int64   // the number of the newest one, shown or not
 	since    int     // how many there are, shown or not, since the log was cut short
 	state    state
-	heard    map[string]heard // who speaks for the reports
-	known    *knownWork       // what they say about the refs
-	cut      int64            // newest snapshot number
-	receipts map[string]int64 // last accepted publication per recorder
+	heard    map[string]heard  // who speaks for the reports
+	known    *knownWork        // what they say about the refs
+	cut      int64             // newest snapshot number
+	receipts map[string]int64  // receipts from older recorders
+	metadata map[string]string // private reports carried through older snapshots
 }
 
 func newEventHistory() eventHistory {
@@ -36,6 +37,9 @@ type state map[string]any
 
 func (s state) take(e Event) error {
 	for name, changes := range e.Changes {
+		if privateReport(name) {
+			continue
+		}
 		for _, change := range changes {
 			now, err := change.make(s[name])
 			if err != nil {
@@ -75,6 +79,7 @@ func (l *eventHistory) take(added []Event) error {
 }
 
 func (l *eventHistory) observeEvent(e Event) {
+	l.readMetadata(e)
 	l.hear(e)
 	l.known.take(e)
 	if e.Known != nil {
@@ -181,6 +186,7 @@ func (l *eventLog) shorten(batch []Event, now state) (kept []Event) {
 		owners.hear(e)
 	}
 	all.Writers = owners.writers()
+	l.keepMetadata(&all)
 	for name, report := range now {
 		all.Changes[name] = []edit{{To: report}}
 	}

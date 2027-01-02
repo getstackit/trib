@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -27,9 +28,10 @@ type publication struct {
 
 // sentEvents tracks a push that may be on the remote but was not applied locally.
 type sentEvents struct {
-	old, tip      string
-	once          []int64
-	last, receipt int64
+	old, tip string
+	once     []int64
+	last     int64
+	receipt  string
 }
 
 const maxEventRetries = 5
@@ -92,7 +94,7 @@ func (l *eventLog) attempted(p *publication, events []Event) {
 		return
 	}
 	last := p.batch[len(p.batch)-1]
-	a := sentEvents{old: l.tip, tip: p.tip, last: last.N, receipt: last.Receipts[l.sender]}
+	a := sentEvents{old: l.tip, tip: p.tip, last: last.N, receipt: last.private(receiptKey + l.sender)}
 	for _, e := range events {
 		if e.once != 0 {
 			a.once = append(a.once, e.once)
@@ -116,14 +118,17 @@ func (l *eventLog) settleAttempts() error {
 		}
 		// After compaction even an accepted push is no longer an ancestor.
 		// Only one proposal against a given parent can have won its lease.
-		there := a.receipt != 0 && l.receipts[l.sender] == a.receipt
-		if a.receipt == 0 || l.cut < a.last {
+		there := l.metadata[receiptKey+l.sender] == a.receipt
+		if a.receipt == "" || l.cut < a.last {
 			var err error
 			there, err = l.repo.contains(l.tip, a.tip)
 			if err != nil {
 				checkErr = err
 				return false // retry the ancestry check before sending anything
 			}
+		} else if !there && a.last <= sequence(l.metadata[expiredKey]) && l.metadata[receiptKey+l.sender] == "" {
+			checkErr = fmt.Errorf("cannot safely retry event %d: publication receipt expired", a.last)
+			return false
 		}
 		if there {
 			if l.written == nil {
@@ -156,15 +161,7 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 		} else if tip == "" {
 			before = nil
 		}
-		if l.sender != "" {
-			// A fresh number per proposal distinguishes a rejected batch
-			// from a later one with additional pending events.
-			last := &batch[len(batch)-1]
-			if last.Receipts == nil {
-				last.Receipts = make(map[string]int64)
-			}
-			last.Receipts[l.sender] = recorded.Add(1)
-		}
+		l.stamp(batch)
 		data, err := json.Marshal(batch)
 		if err != nil {
 			return nil, err

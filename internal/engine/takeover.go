@@ -167,6 +167,12 @@ func (l *eventHistory) hear(e Event) {
 		if e.Known != nil && w.Last != nil {
 			at = *w.Last
 			w.Last = nil
+		} else if e.Known != nil {
+			if id, stamp, ok := strings.Cut(l.metadata[activityKey+name], " "); ok && id == w.ID {
+				if last, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
+					at = last
+				}
+			}
 		}
 		l.heard[name] = heard{w, at}
 	}

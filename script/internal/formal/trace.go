@@ -420,6 +420,9 @@ func (r runner) replay(dir string, o options) error {
 }
 
 func (r runner) publication(dir string) error {
+	if err := r.induction(dir, "ReceiptProof", mutation{"legacy", "Inductive"}, mutation{"guess", "Inductive"}); err != nil {
+		return err
+	}
 	var traces [][]struct {
 		Action  string
 		Log     []string
@@ -599,4 +602,24 @@ func (r runner) depot(dir string) error {
 		}
 	}
 	return errors.New("no competing uploads in Depot replay")
+}
+
+// Check closure from the full induction hypothesis. Each fault must
+// also produce a reachable violation from the actual initial state.
+func (r runner) induction(dir, model string, faults ...mutation) error {
+	for _, m := range append([]mutation{{"none", ""}}, faults...) {
+		start, inv := "Start", "Inductive"
+		if m.invariant != "" {
+			start, inv = "Init", m.invariant
+		}
+		cfg := fmt.Sprintf("INIT %s\nNEXT Next\nCONSTANT Fault = %q\nINVARIANT %s\n", start, m.fault, inv)
+		if err := os.WriteFile(filepath.Join(dir, model+".cfg"), []byte(cfg), 0600); err != nil {
+			return err
+		}
+		fmt.Println(model, m.fault)
+		if _, err := r.check(dir, model, m, false, true); err != nil {
+			return err
+		}
+	}
+	return nil
 }

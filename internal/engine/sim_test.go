@@ -890,6 +890,9 @@ func (w *world) checkPublications() {
 						return
 					}
 					for name := range e.Changes {
+						if privateReport(name) {
+							continue
+						}
 						touched[name] = true
 					}
 				}
