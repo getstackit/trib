@@ -1,1 +1,1 @@
-[{"n":65495,"time":"2027-01-02T19:30:47.335Z","kind":"noted","changes":{"promote/done/staging":[{"at":["past",0,"why"],"to":"staging-page is deploying"}]}}]
+[{"n":65496,"time":"2027-01-02T19:31:04.783Z","kind":"noted","changes":{"promote/done/staging":[{"at":["past",0,"url"],"gone":true},{"at":["past",0,"why"],"gone":true},{"at":["past",0,"ended"],"to":"2027-01-02T19:31:03.023908768Z"},{"at":["past",0,"state"],"to":"done"}]}}]
