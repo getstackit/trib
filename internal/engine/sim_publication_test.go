@@ -163,3 +163,61 @@ func replayPublication(t *testing.T, actions []string) []publicationRow {
 	}
 	return rows
 }
+
+// All proposals have the same parent and include the previous pending
+// events. A receipt from an earlier successful flush is not a match.
+// Only the accepted prefix may be skipped when the writer retries.
+func TestCompactedPublicationChoice(t *testing.T) {
+	publicationFaults(t)
+	names := []string{"one", "two", "three"}
+	for winner, label := range []string{"none", "first", "second", "third"} {
+		t.Run(label, func(t *testing.T) {
+			a, b := shareFixture(t, newSerialFixture(t))
+			a.useGitTransport()
+			ctx := t.Context()
+			r := newRecorder(a.repo, "main")
+			r.record(Event{Kind: "prior"})
+			if err := r.flush(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+			for i, name := range names {
+				r.record(Event{Kind: EventKind(name)})
+				fault := "Rejected"
+				if i+1 == winner {
+					fault = "LostReply"
+				}
+				t.Setenv("PUBLICATION_FAULT", fault)
+				if err := r.flush(ctx, nil); err == nil {
+					t.Fatal("expected uncertain push")
+				}
+				t.Setenv("PUBLICATION_FAULT", "")
+			}
+			if len(r.log.unsure) != len(names) {
+				t.Fatalf("expected three unresolved proposals, got %d", len(r.log.unsure))
+			}
+			want := append([]string{"prior"}, names[:winner]...)
+			if got := b.happened(); !slices.Equal(got, want) {
+				t.Fatalf("before cut: got %v, want %v", got, want)
+			}
+			compactor := newRecorder(b.repo, "main")
+			if _, err := compactor.log.read(); err != nil {
+				t.Fatal(err)
+			}
+			compactor.log.since = 2 * keepEvents
+			compactor.record(Event{Kind: "cut"})
+			if err := compactor.flush(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+			if compactor.log.cut == 0 {
+				t.Fatal("expected a new log root")
+			}
+			if err := r.flush(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+			want = append(append(want, "cut"), names[winner:]...)
+			if got := b.happened(); !slices.Equal(got, want) {
+				t.Fatalf("after retry: got %v, want %v", got, want)
+			}
+		})
+	}
+}
