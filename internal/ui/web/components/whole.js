@@ -68,8 +68,10 @@ connect(data);
 if (asked.has("at")) history.replaceState(null, "", `../${asked.get("at")}${location.search}`);
 const { tick } = await import("../page.js");
 if (benchmark) {
+  document.documentElement.dataset.reached = "loaded";
   const { measure } = await import("./performance.js");
   await drawn();
+  document.documentElement.dataset.reached = "drawn";
   // Only the clock samples should advance dashboard time. Otherwise its
   // 30-second redraw can replace the river in the middle of a slow search.
   const now = Date.now, start = now();

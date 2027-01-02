@@ -54,6 +54,10 @@ export async function measure(count, tick) {
       Date.now = () => start + i * 1000;
       references.push(reference());
       clock.push(sample(tick));
+      if (i % 5 === 0) {
+        document.documentElement.dataset.reached = "clock " + i;
+        await new Promise(requestAnimationFrame);
+      }
     }
   } finally {
     Date.now = now;
