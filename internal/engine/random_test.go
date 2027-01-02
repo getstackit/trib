@@ -161,6 +161,46 @@ func TestACleanCheckWithAlternatingFailuresNeedsAFreshPass(t *testing.T) {
 	}
 }
 
+// A slow machine can fail good work each time, so trib asks only that check again later.
+func TestACleanCheckWithoutAnAnswerIsTriedAgain(t *testing.T) {
+	for name, cmd := range map[string]string{
+		"other tests fail each time": `n=$(wc -l <LOG)
+      test "$n" = 1 || test "$n" -gt 5 && exit 0
+      if test "$n" = 2; then bad=a; good=b; else bad=b; good=a; fi
+      echo "<testsuite><testcase name='$bad'><failure/></testcase><testcase name='$good'/></testsuite>" >junit.xml
+      exit 1`,
+		"it says so":                 `n=$(wc -l <LOG); test "$n" = 2 && exit 75; exit 0`,
+		"it says so after a failure": `n=$(wc -l <LOG); test "$n" = 2 && exit 1; test "$n" = 3 && exit 75; exit 0`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, b := twoMachines(t)
+			other := a.log + ".other"
+			config := strings.ReplaceAll(strings.Replace(reports, "! ls fail-* 2>/dev/null", cmd, 1), "LOG", a.log)
+			config = strings.Replace(config, "stages:", "  other: echo ran >> "+other+"\nstages:", 1)
+			a.write("trib.yaml", strings.Replace(config, "[good]", "[good, other]", 1))
+			a.git("commit", "-q", "-m", "no answer")
+			_, c, out := verifyClean(t, a, b, 1)
+			if c.Passed != "" || len(c.Unsure) != 1 || c.RanBy != b.version {
+				t.Fatalf("%+v\n%s", c, out)
+			}
+			if disproved := len(a.reported().Disproved); disproved != len(c.Failed) {
+				t.Fatalf("%d disproved, %+v", disproved, c)
+			}
+			b.schedule.interval, b.schedule.lastAttempt = time.Millisecond, time.Time{}
+			stop := b.watch()
+			eventually(t, "it has an answer", func() bool { c = a.see().Clean; return c.Passed == c.Commit })
+			stop()
+			if len(c.Failed)+len(c.Unsure)+len(c.Broke) > 0 || c.VerifiedBy != b.version || len(a.reported().Disproved) > 0 {
+				t.Errorf("%+v, disproved %+v\n%s", c, a.reported().Disproved, b.out)
+			}
+			ran, err := os.ReadFile(other)
+			if err != nil || strings.Count(string(ran), "ran") != 2 {
+				t.Errorf("the check with an answer ran again: %q, %v", ran, err)
+			}
+		})
+	}
+}
+
 func TestACleanCheckSaysThatNoCommitBrokeIt(t *testing.T) {
 	a, b := twoMachines(t)
 	outage := a.log + ".outage"

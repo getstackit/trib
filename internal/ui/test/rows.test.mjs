@@ -87,6 +87,9 @@ test("a check that failed when it ran again says what to do, and leads to its ou
   assert.match(known.Trib, /c1 broke it/);
   assert.match(known.You, /^Fix or revert c1\. Until then/);
   assert.equal(known.show, null);
+  const unsure = again({ unsure: ["fast"], broke: ["fast: inconclusive after 4 runs. trib tries again after 1h"] }, 0);
+  assert.match(unsure.Trib, /tries again after 1h/);
+  assert.match(unsure.You, /^Nothing to do yet\. Until then/);
   // An older trib watch only has words.
   assert.match(again({ broke: ["soak: already fails at c2"] }).Trib, /^says already fails at c2$/);
 });

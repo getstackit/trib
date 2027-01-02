@@ -26,6 +26,12 @@ type CleanCheck struct {
 	Culprits map[string]string `json:"culprits,omitempty"`
 	// Changed are the checks that now also fail on Passed, so no commit since then broke them.
 	Changed []string `json:"changed,omitempty"`
+	// Unsure are the checks that gave no answer. trib runs those again later on the same commit.
+	// The ones that failed are in Failed too, as others need a fresh pass until then.
+	Unsure []string `json:"unsure,omitempty"`
+	Tries  int      `json:"tries,omitempty"` // how often trib tried for an answer on this commit
+	// RanBy is the watcher that ran all the checks, if only the unsure ones are still missing.
+	RanBy string `json:"ran_by,omitempty"`
 	// Random says which checks gave different answers for the same files. Those aren't in Failed.
 	Random []string `json:"random,omitempty"`
 	Log    string   `json:"output,omitempty"` // the end of what those printed
@@ -73,13 +79,24 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 		defer finish()
 		defer t.live.cleaning(nil)
 		began := time.Now()
-		result := CleanCheck{Commit: p.target, Passed: last.Passed}
+		result, checks := CleanCheck{Commit: p.target, Passed: last.Passed}, p.checks
+		retry := last.Commit == p.target
+		if retry {
+			result, checks = last.without(last.Unsure), nil
+			for _, c := range p.checks {
+				if slices.Contains(last.Unsure, c.name) {
+					checks = append(checks, c)
+				}
+			}
+		}
+		result.Tries++
+		wait := result.retryAfter(t.schedule.interval)
 		lacking := map[string]string{} // checks that need files they don't declare, with what they ask
 		var wrong []Disproof
 		timing := Timing{Commit: p.target, By: "clean"}
 		// One at a time, to leave room for whatever arrives in the meantime.
-		for i, c := range p.checks {
-			t.live.cleaning(&Cleaning{Commit: p.target, By: t.version, Started: began, Check: c.name, Done: i, Of: len(p.checks)})
+		for i, c := range checks {
+			t.live.cleaning(&Cleaning{Commit: p.target, By: t.version, Started: began, Check: c.name, Done: i, Of: len(checks)})
 			job := c.jobFor(p.target)
 			job.Aside, job.Muted = true, t.mutedOf(c)
 			var output bytes.Buffer
@@ -88,8 +105,14 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			if job.Command, err = t.commandWith(ctx, c, p.target); err == nil {
 				res, err = t.runForgiving(ctx, backend, c, job, &output)
 			}
+			if untold(err) != nil {
+				result.Unsure = append(result.Unsure, c.name)
+				fmt.Fprintf(t.out, "  %v\n", err)
+				continue
+			}
 			var n tries
 			var past checkHistory
+			silent := false // a later run had no answer
 			if err == nil {
 				n.add(res.Passed(), res.Tests)
 			}
@@ -98,8 +121,12 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 				was := c
 				was.tests = res.Tests
 				past.recordFailure(was, failureOf(res.Tests, output.String()))
-				output.Reset()
-				if res, err = t.runForgiving(ctx, backend, c, job, &output); err == nil {
+				var more bytes.Buffer
+				next, problem := t.runForgiving(ctx, backend, c, job, &more)
+				if silent = untold(problem) != nil; silent {
+					break // what failed before still counts
+				}
+				if res, err, output = next, problem, more; err == nil {
 					n.add(res.Passed(), res.Tests)
 				}
 			}
@@ -114,13 +141,23 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			var answer, culprit string
 			var changed bool
 			if err == nil && !res.Passed() {
-				if res.Late == 0 && t.uncertain(c, &n) {
-					answer = fmt.Sprintf("inconclusive after %d runs. Every failing test also passed on these files. A fresh pass is required", n.runs)
+				why := ""
+				if silent {
+					why = "The next one couldn't tell"
+				} else if res.Late == 0 && t.uncertain(c, &n) {
+					why = "Every failing test also passed on these files"
 				} else {
 					var lacks bool
 					if lacks, changed, answer, culprit, err = side.explain(ctx, c, last.Passed, p.target); lacks {
 						lacking[c.name] = c.Asks()
 					}
+					if untold(err) != nil {
+						why, err = "Looking for the cause got no answer", nil
+					}
+				}
+				if why != "" {
+					answer = fmt.Sprintf("inconclusive after %s. %s. A fresh pass is required, and trib tries again after %s", plural(n.runs, "run"), why, inWords(wait))
+					result.Unsure = append(result.Unsure, c.name)
 				}
 			}
 			if ctx.Err() != nil {
@@ -132,6 +169,9 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 			}
 			t.saw(c, p.target, res, before, true)
 			state := CheckStatePassed
+			if res.Passed() && len(res.Muted) == 0 && t.doubts(c) {
+				t.live.trust(c)
+			}
 			if !res.Passed() {
 				state = "failed"
 				result.Failed = append(result.Failed, c.name)
@@ -154,11 +194,20 @@ func (t *Trib) checkClean(ctx context.Context, p *plan) {
 		}
 		result.Time, timing.Time = time.Now(), time.Now()
 		result.Log = tail(result.Log)
-		if len(result.Failed) == 0 && !slices.ContainsFunc(timing.Checks, func(c CheckTime) bool { return c.State != CheckStatePassed }) {
-			result.Passed = p.target
-			if len(timing.Checks) > 0 && isID(t.version) {
+		whole := isID(t.version) && (!retry || last.RanBy == t.version)
+		switch {
+		case len(result.Failed) == 0 && len(result.Unsure) == 0:
+			result.Passed, result.RanBy = p.target, ""
+			if len(timing.Checks) > 0 && whole {
 				result.VerifiedBy = t.version
 			}
+		case whole && !slices.ContainsFunc(result.Failed, func(name string) bool { return !slices.Contains(result.Unsure, name) }):
+			result.RanBy = t.version
+		default:
+			result.RanBy = ""
+		}
+		if retry {
+			timing.Checks = nil // others compare whole runs
 		}
 		t.live.cleaned(result, timing, lacking, wrong)
 		fmt.Fprintf(t.out, "%s\n", result)
@@ -226,12 +275,37 @@ func ShortCheckWarning(check string) string {
 	return check + " needs files that it doesn't declare, so it gets all of them until its files or what to ignore in " + config.File + " change"
 }
 
+// without returns what is left without some checks.
+func (c CleanCheck) without(names []string) CleanCheck {
+	gone := func(name string) bool { return slices.Contains(names, name) }
+	c.Failed = slices.DeleteFunc(slices.Clone(c.Failed), gone)
+	c.Changed = slices.DeleteFunc(slices.Clone(c.Changed), gone)
+	c.Unsure = slices.DeleteFunc(slices.Clone(c.Unsure), gone)
+	c.Broke = slices.DeleteFunc(slices.Clone(c.Broke), func(said string) bool { name, _, _ := strings.Cut(said, ": "); return gone(name) })
+	c.Culprits = maps.Clone(c.Culprits)
+	for _, name := range names {
+		delete(c.Culprits, name)
+	}
+	if len(c.Failed) == 0 {
+		c.Log, c.Broke = "", nil
+	}
+	return c
+}
+
+// retryAfter is how long trib waits before it runs the unsure checks again, which gets longer.
+func (c CleanCheck) retryAfter(interval time.Duration) time.Duration {
+	return interval << min(max(0, c.Tries-1), 4)
+}
+
 func (c CleanCheck) String() string {
 	if len(c.Failed) > 0 {
 		return fmt.Sprintf("%s passed on %s, but failed when run again in a fresh checkout with all files", strings.Join(c.Failed, ", "), short(c.Commit))
 	}
 	if len(c.Random) > 0 {
 		return fmt.Sprintf("%s was checked from nothing. %s", short(c.Commit), strings.Join(c.Random, ". "))
+	}
+	if len(c.Unsure) > 0 {
+		return fmt.Sprintf("%s was checked from nothing, but %s couldn't tell. trib tries again", short(c.Commit), strings.Join(c.Unsure, ", "))
 	}
 	return fmt.Sprintf("%s also passed from nothing", short(c.Commit))
 }
@@ -271,7 +345,9 @@ func (r *reporter) cleaned(c CleanCheck, timing Timing, short map[string]string,
 		}
 		maps.Copy(all, short)
 		rep.Short = all
-		rep.Timings = newest(append([]Timing{timing}, rep.Timings...))
+		if len(timing.Checks) > 0 {
+			rep.Timings = newest(append([]Timing{timing}, rep.Timings...))
+		}
 	})
 }
 
@@ -289,14 +365,7 @@ func (r *reporter) trust(check plannedCheck) {
 		if rep.Clean == nil {
 			return
 		}
-		c := *rep.Clean
-		c.Failed = slices.DeleteFunc(slices.Clone(c.Failed), func(name string) bool { return name == check.name })
-		c.Changed = slices.DeleteFunc(slices.Clone(c.Changed), func(name string) bool { return name == check.name })
-		c.Culprits = maps.Clone(c.Culprits)
-		delete(c.Culprits, check.name)
-		if len(c.Failed) == 0 {
-			c.Log, c.Broke = "", nil
-		}
+		c := rep.Clean.without([]string{check.name})
 		rep.Clean = &c
 	})
 }
