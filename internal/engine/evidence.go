@@ -214,7 +214,7 @@ const historyBytes = 8 << 20
 
 type historyIndex struct {
 	generation uint64
-	recent     [2]*snapshotEvidence // head and one staggered stage
+	recent     [4]*snapshotEvidence // the head and staggered stages
 	mu         sync.Mutex
 	entries    map[string]*pastCommit
 	bytes      int
@@ -268,7 +268,7 @@ func (h *historyIndex) lookup(entry string) *pastCommit {
 		h.entries = make(map[string]*pastCommit)
 		h.bytes = 0
 		h.generation++
-		h.recent = [2]*snapshotEvidence{}
+		clear(h.recent[:])
 	}
 	c.generation = h.generation
 	h.entries[entry] = c
@@ -365,11 +365,13 @@ func (h *historyIndex) forSnapshot(past []*pastCommit) (passes, []Timing) {
 			return found, timings
 		}
 	}
-	// Another reader can have filled the same slot while we collected.
-	if h.recent[0] != recent[0] && h.recent[0] != nil && slices.Equal(h.recent[0].past, past) {
-		return found, timings
+	// Another reader may have saved this walk while we collected.
+	for i, saved := range h.recent {
+		if saved != nil && saved != recent[i] && slices.Equal(saved.past, past) {
+			return found, timings
+		}
 	}
-	h.recent[1] = h.recent[0]
+	copy(h.recent[1:], h.recent[:])
 	h.recent[0] = &snapshotEvidence{past: slices.Clone(past), found: found, timings: timings}
 	return found, timings
 }
