@@ -28,6 +28,7 @@ var hostCmd = command{
       -connect name                      let people connect accounts on the page, with the
                                          adapter trib-connect-<name>; with -watch, let that
                                          log in to the projects whose addresses are https://
+      -update name                       check for releases with trib-update-<name>
       -workers :7338                     also listen for workers for all projects here
                                          with TRIB_WORK_PASSWORD, on a private network
       -pages                             only show the projects in TRIB_PROJECTS, each
@@ -51,7 +52,7 @@ var hostCmd = command{
 }
 
 func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error {
-	var dir, addr, connect, people, public, workers string
+	var dir, addr, connect, update, people, public, workers string
 	var pages, watch bool
 	var page, statusPage, share, deploys, scale, scaleWith string
 	var forWatch []string
@@ -69,11 +70,19 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	flags.BoolVar(&pages, "pages", false, "")
 	flags.StringVar(&dir, "dir", "trib-host", "")
 	flags.StringVar(&connect, "connect", "", "")
+	flags.StringVar(&update, "update", "", "")
 	flags.StringVar(&people, "people", "", "")
 	flags.StringVar(&public, "public", "", "")
 	flags.StringVar(&addr, "addr", "127.0.0.1:7337", "")
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	token := os.Getenv(host.UpdateTokenVariable)
+	if err := os.Unsetenv(host.UpdateTokenVariable); err != nil {
+		return err
+	}
+	if update != "" && (pages || watch) {
+		return errors.New("-update needs a combined host")
 	}
 	if pages && connect != "" {
 		return errors.New("-connect doesn't go with -pages, which changes nothing about the projects")
@@ -122,6 +131,10 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if err != nil {
 		return err
 	}
+	updater, err := findAdapter("update", update)
+	if err != nil {
+		return err
+	}
 	signIn, err := findAdapter("people", people)
 	if err != nil {
 		return err
@@ -130,7 +143,7 @@ func hostCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	if set && pools == "" {
 		return fmt.Errorf("set %s to the worker pools or remove it", engine.WorkPoolsVariable)
 	}
-	h, err := host.Open(host.Options{Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Public: strings.Fields(public), Watching: watching,
+	h, err := host.Open(host.Options{Updater: updater, UpdateToken: token, Connector: connector, Dir: dir, Password: os.Getenv(engine.PasswordVariable), Out: os.Stdout, Program: program, OnlyPages: pages, People: signIn, Public: strings.Fields(public), Watching: watching,
 		Scale: limits, ScaleWith: scaleWith, Shared: share, Deploys: deploys, Workers: workers, PoolPassword: os.Getenv(engine.WorkPasswordVariable), WorkPools: pools})
 	if err != nil {
 		return err

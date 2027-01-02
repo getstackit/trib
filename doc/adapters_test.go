@@ -21,6 +21,7 @@ var contract = map[string][2]any{
 	"status":    {&adapter.StatusRequest{}, &adapter.StatusAnswer{}},
 	"obstacles": {&adapter.ObstaclesRequest{}, &adapter.ObstaclesAnswer{}},
 	"merge":     {&adapter.MergeRequest{}, &adapter.MergeAnswer{}},
+	"update":    {&adapter.UpdateRequest{}, &adapter.UpdateAnswer{}},
 	"deploy":    {&adapter.DeployRequest{}, &adapter.DeployAnswer{}},
 	"running":   {&adapter.RunningRequest{}, &adapter.RunningAnswer{}},
 	"promotion": {&adapter.PromotionRequest{}, &adapter.PromotionAnswer{}},

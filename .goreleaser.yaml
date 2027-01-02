@@ -68,6 +68,10 @@ builds:
     main: ./adapters/trib-traces-otlp
     binary: trib-traces-otlp
   - <<: *common
+    id: trib-update-railway
+    main: ./adapters/trib-update-railway
+    binary: trib-update-railway
+  - <<: *common
     id: trib-workers-local
     main: ./adapters/trib-workers-local
     binary: trib-workers-local

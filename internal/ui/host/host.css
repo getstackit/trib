@@ -1,6 +1,8 @@
 @media (min-width: 900px) { body { max-width: 74rem; padding-top: 1.5rem; } }
 main { padding-top: 1.5rem; }
 main > :is(section, ul):empty { display: none; }
+#update { margin-bottom: var(--around); }
+#update .presses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--between); margin-top: var(--near); }
 #needed { container-type: inline-size; }
 #needed .line { padding-block: var(--beside); }
 #projects { container-type: inline-size; }
