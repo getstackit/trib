@@ -70,3 +70,16 @@ func TestInvalidRules(t *testing.T) {
 		}
 	}
 }
+
+func TestApprovalFiles(t *testing.T) {
+	p, err := parse("rules:\n  - {files: ['*.go'], review: required}\n  - {files: [auth.go], review: independent}\n  - {files: [docs], alone: true}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tip, want := range map[string][]string{"none": {"auth.go", "code.go"}, "own": {"auth.go"}, "reviewed": nil} {
+		a := p.judge("main", adapter.RiskWork{Files: []string{"docs", "auth.go", "code.go"}, TipReview: tip})
+		if !slices.Equal(a.ApprovalFiles, want) || a.PageReview || (a.Approval == "") != (len(want) == 0) {
+			t.Errorf("for %s got %+v", tip, a)
+		}
+	}
+}

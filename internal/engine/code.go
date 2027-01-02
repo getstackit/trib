@@ -15,21 +15,53 @@ const (
 
 // Code is what a commit, a piece of work or a release changes in the files.
 type Code struct {
-	From   string    `json:"from"` // empty for the first commit of all
-	To     string    `json:"to"`
-	Title  string    `json:"title"`
-	Author string    `json:"author"`
-	Time   time.Time `json:"time"`
-	Branch string    `json:"branch,omitempty"` // if it is about the work on one
-	Range  bool      `json:"range,omitempty"`  // if somebody asked for both ends
-	Diff   string    `json:"diff"`
-	Cut    bool      `json:"cut,omitempty"` // there is more than fits here
+	Approval *CodeApproval `json:"approval,omitempty"`
+	From     string        `json:"from"` // empty for the first commit of all
+	To       string        `json:"to"`
+	Title    string        `json:"title"`
+	Author   string        `json:"author"`
+	Time     time.Time     `json:"time"`
+	Branch   string        `json:"branch,omitempty"` // if it is about the work on one
+	Range    bool          `json:"range,omitempty"`  // if somebody asked for both ends
+	Diff     string        `json:"diff"`
+	Cut      bool          `json:"cut,omitempty"` // there is more than fits here
+}
+
+// CodeApproval identifies the hold on the submitted tip shown in the drawer.
+type CodeApproval struct {
+	Reason string   `json:"reason"`
+	Files  []string `json:"files,omitempty"`
+}
+
+func (q *Queue) codeApproval(c *Code) *CodeApproval {
+	if q == nil {
+		return nil
+	}
+	for _, r := range q.Requests {
+		if r.SHA != c.To || c.Branch != "" && r.Branch != c.Branch || r.State != QueueStateHeld ||
+			(r.Reason != ReasonNeedsApproval && r.Reason != ReasonNeedsPull) {
+			continue
+		}
+		if r.Risk != nil && r.Risk.Approval != "" {
+			return &CodeApproval{Reason: r.Risk.Approval, Files: r.Risk.ApprovalFiles}
+		}
+		if r.Pull != nil && r.Pull.Number == r.AboutPull {
+			return &CodeApproval{Reason: "Pull request #" + strconv.Itoa(r.Pull.Number) + " needs approval"}
+		}
+		return &CodeApproval{Reason: r.Why}
+	}
+	return nil
 }
 
 // Code returns the changes of what a name stands for: those of a commit, by its hash or the
 // start of that, those between two commits as "a..b", or the work on a branch that isn't on
 // the target yet. With "a..b" for two branches, it is the work on b that isn't on a.
 func (t *Reader) Code(ctx context.Context, target, name string) (*Code, error) {
+	return t.CodeInQueue(ctx, target, name, nil)
+}
+
+// CodeInQueue puts files waiting for review ahead of the size limit.
+func (t *Reader) CodeInQueue(ctx context.Context, target, name string, queue *Queue) (*Code, error) {
 	ref := t.Here(target)
 	c := &Code{}
 	var err error
@@ -76,10 +108,64 @@ func (t *Reader) Code(ctx context.Context, target, name string) (*Code, error) {
 		}
 	}
 	// A person's settings could change what a diff looks like, and the page has to read it.
-	out, err := t.repo.commands().Run(ctx, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames", "--submodule=short",
-		"--src-prefix=a/", "--dst-prefix=b/", "--unified=3", from, c.To)
+	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames", "--submodule=short",
+		"--src-prefix=a/", "--dst-prefix=b/", "--unified=3"}
+	c.Approval = queue.codeApproval(c)
+	order := c.Approval != nil && len(c.Approval.Files) > 0
+	if order {
+		args = append(args, "--raw", "-z", "--patch")
+	}
+	out, err := t.repo.commands().Run(ctx, append(args, from, c.To)...)
+	if order {
+		out = approvalFirst(out, c.Approval.Files)
+	}
 	c.Diff, c.Cut = cutDiff(out, mostCode)
 	return c, err
+}
+
+// Git emits raw records and patches in the same order. Use the NUL-delimited
+// paths so spaces, quoting and either side of a rename work without parsing headers.
+func approvalFirst(out string, paths []string) string {
+	raw, patch, ok := strings.Cut(out, "\x00\x00")
+	if !ok {
+		return out
+	}
+	pending := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		pending[path] = true
+	}
+	var first, rest strings.Builder
+	tail := patch
+	for raw != "" {
+		var header, path string
+		header, raw, _ = strings.Cut(raw, "\x00")
+		path, raw, _ = strings.Cut(raw, "\x00")
+		needs := pending[path]
+		if strings.ContainsAny(header, "RC") {
+			path, raw, _ = strings.Cut(raw, "\x00")
+			needs = needs || pending[path]
+		}
+		end := len(tail)
+		if i := strings.Index(tail, "\ndiff --git "); i >= 0 {
+			end = i + 1
+		}
+		if end == 0 {
+			return patch
+		}
+		dest := &rest
+		if needs {
+			dest = &first
+		}
+		dest.WriteString(tail[:end])
+		if tail[end-1] != '\n' {
+			dest.WriteByte('\n')
+		}
+		tail = tail[end:]
+	}
+	if tail != "" {
+		return patch
+	}
+	return first.String() + rest.String()
 }
 
 // cutDiff leaves out the files at the end of a diff that is too long. If that would be all of
