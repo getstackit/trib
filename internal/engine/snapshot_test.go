@@ -58,3 +58,29 @@ func TestSnapshotRefreshesDisproofs(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotRefreshesDeployment(t *testing.T) {
+	f, _, _, _, head := withDeploys(t)
+	f.git("tag", "env/production", head)
+	f.git("tag", "confidence/staging", head)
+	ref := protocol.Done + "production"
+	rep := PromotionReport{Past: make([]Promotion, recentPromotions+1)}
+	for _, state := range []PromotionState{PromotionStateDeploying, PromotionStateDone} {
+		rep.Past[0] = Promotion{Commit: head, State: state}
+		if err := f.repo.publish(t.Context(), ref, asJSON(t, rep), false); err != nil {
+			t.Fatal(err)
+		}
+		s, err := f.snapshot("main", "refs/heads/main", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stage := s.Stages[2]
+		if (stage.Waiting != "") != (state == PromotionStateDeploying) {
+			t.Fatalf("deployment %s, waiting %q", state, stage.Waiting)
+		}
+		got := stage.Environment.Promotions
+		if len(got) != recentPromotions || got[0].State != state {
+			t.Fatalf("deployment %s, got %d promotions", state, len(got))
+		}
+	}
+}

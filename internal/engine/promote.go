@@ -154,10 +154,17 @@ func (s Stray) String() string {
 }
 
 func (r Repo) promotions(stage string) (rep PromotionReport, err error) {
+	saved := r.snapshotReports(stage)
+	if saved != nil && saved.promotions != nil {
+		return *saved.promotions, nil
+	}
 	ref := protocol.Done + stage
 	rep.revision, err = r.ref(ref)
 	if err == nil && rep.revision != "" {
 		err = r.readReportAt(ref, rep.revision, &rep)
+	}
+	if err == nil && saved != nil {
+		saved.promotions = &rep
 	}
 	return rep, err
 }
