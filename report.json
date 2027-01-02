@@ -1,1 +1,1 @@
-[{"n":66006,"time":"2027-01-02T20:19:34.849Z","kind":"noted","changes":{"@activity/live/staging":[{"to":"5f8c6ac33736 2027-01-02T20:19:34.849Z"}],"@receipt/DEFTOTL6K5RE2P547DVA5QNT4M":[{"to":"66006 159"}],"live/staging":[{"at":["state"],"to":"passed"},{"at":["updated"],"to":"2027-01-02T20:19:34.848356237Z"}]}}]
+[{"n":66007,"time":"2027-01-02T20:19:39.471Z","kind":"stage-passed","commit":"42e01a9859573e858e6d62165e75210841246338","stage":"staging","stage_attempt":65999,"changes":{"@receipt/DEFTOTL6K5RE2P547DVA5QNT4M":[{"to":"66007 161"}]}}]
