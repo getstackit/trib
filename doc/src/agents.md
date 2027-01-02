@@ -62,6 +62,24 @@ to correct it:
 This is in the commit, for anyone who can read the repository, and nothing checks that it is true. On the page, **By person**
 and **By session** group the work by it. `trib status -json` has it as `agents` and `person`.
 
+## Resuming the submitting agent
+
+When an agent with a session ID runs `trib land` on a branch without waiting, TRIB follows the submission on that
+machine. One listener serves all your worktrees and stops when the last submission is settled. It needs continued
+access to the checkout and the remote. A later `trib status`, `trib commit` or `trib land` restarts an interrupted listener.
+
+To let TRIB resume your Codex sessions, run `trib agent resume on` once on that machine. This can spend credits and
+run commands with the session's permissions. Use `trib agent resume off` to turn it off for all repositories.
+Run `trib doctor` to check support for `codex queue --resume`.
+
+- TRIB asks the submitting session to handle requested changes, failed checks, merge conflicts and restacks.
+  Work waiting for a person's approval stays quiet.
+- Only local submissions from a Codex thread qualify. TRIB sends the request ID so the agent can check the current
+  feedback and ownership. An expired or transferred repair claim needs manual attention.
+- Check `trib agent status` if the agent doesn't respond. A queued message doesn't guarantee the session resumed.
+  TRIB tries once per submission and at most twice per branch in 24 hours. After that, use `trib failures`.
+- `trib agent stop` pauses the listener until the next agent submission. `trib agent start` resumes it sooner.
+
 ## Sending work back to an agent
 
 For [shared repairs](recovery.md#sharing-repairs), install a fixer on a machine you trust with your repository.

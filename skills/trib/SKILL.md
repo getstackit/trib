@@ -71,7 +71,7 @@ decides by your answers. Leave promoting to them. [Hotfixes](https://getstackit.
 
 ## Mending a break
 
-1. For a handoff, check the request and owner with `trib failures -json`. Follow
+1. On [handoff](https://getstackit.github.io/trib/agents/index.md#resuming-the-submitting-agent), check the request and owner with `trib failures -json`. Follow
    [sharing repairs](https://getstackit.github.io/trib/recovery/index.md#sharing-repairs) before taking available work.
 2. `trib explain -compact` gives a short report. Use `trib explain -only branch` for details. Review the commands before
    reproducing the failure in your own checkout.

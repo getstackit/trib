@@ -119,5 +119,8 @@ func landCommand(ctx context.Context, flags *flag.FlagSet, args []string) error 
 	}
 	// Landing goes on by itself. A stack and a hotfix have more to do here once they landed.
 	wait.NoWait = wait.Timeout == 0
+	if wait.NoWait {
+		t.OnHandover = followHandover
+	}
 	return t.Land(ctx, repo.ref, engine.LandOptions{Title: title, Again: again, Below: below, Wait: *wait})
 }
