@@ -11,6 +11,8 @@ Advance ==
        CASE r.Action = "PageReady" -> PageReady
          [] r.Action = "StartResize" -> StartResize
          [] r.Action = "FinishResize" -> FinishResize
+         [] r.Action = "Skip" -> Skip
+         [] r.Action = "Undated" -> Undated
          [] r.Action = "Replace" -> Replace
          [] r.Action = "Poll" -> Poll /\ decision' = r.Decision
          [] OTHER -> FALSE
