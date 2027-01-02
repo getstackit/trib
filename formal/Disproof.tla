@@ -113,6 +113,13 @@ ReadProgress ==
 Next == FloodFailure \/ FloodPass \/ Claim \/ (\E k \in Failures : Fail(k)) \/ Stage \/ Retry \/ Publish \/ Heartbeat \/ Fresh \/ Prepare
         \/ Retire \/ Replan \/ Timeout \/ ReplaceProgress \/ Restart \/ ReadProgress
         \/ UNCHANGED vars
+\* A started flush or read must drain once competing writes stop.
+\* Neither a claim nor the arrival of a new failure is required.
+Spec == Init /\ [][Next]_vars /\ WF_vars(Timeout)
+        /\ WF_vars(Stage \/ Retry \/ Publish)
+        /\ WF_vars(Prepare \/ Retire \/ Replan) /\ WF_vars(ReadProgress)
+Drained == <>[](old.pc \in {"idle","done"} /\ new.pc \notin {"fail","push"} /\ reader.pc # "open")
+
 \* A later publication may record another failure, including failure 0
 \* for the same key. Neither report may revive the original failure.
 Retired == (reader.pc = "ready" /\ reader.retired) => 1 \notin reader.blocked

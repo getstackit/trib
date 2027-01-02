@@ -316,7 +316,7 @@ func parse(models []string) options {
 		invalid("use --counterexamples alone or with one model")
 	}
 	if o.trace && (o.examples || o.model != "" && !slices.ContainsFunc(protocols, func(p protocol) bool { return p.model == o.model })) {
-		invalid("use --trace alone, with Depot, Deployment, Publication, Resize, Rollout, Quarantine or --seed")
+		invalid("use --trace alone, with Continuity, Depot, Deployment, Publication, Resize, Rollout, Quarantine or --seed")
 	}
 	return o
 }
@@ -368,6 +368,7 @@ type protocol struct {
 }
 
 var protocols = []protocol{
+	{"Continuity", "ContinuityTrace", "continuityTrace", runner.continuity},
 	{"Depot", "DepotTrace", "depotTrace", runner.depot},
 	{"Publication", "PublicationTrace", "publicationTrace", runner.publication},
 	{"Resize", "ResizeTrace", "resizeTrace", runner.resize},

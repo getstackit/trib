@@ -439,6 +439,47 @@ func (r runner) publication(dir string) error {
 	return r.match(dir, "PublicationTrace", traces, "duplicate event after retry")
 }
 
+func (r runner) continuity(dir string) error {
+	var traces [][]struct {
+		Action, Queue, Phase string
+		Marker, Restored     bool
+		Effects              int
+	}
+	if err := observations(dir, "continuity", &traces); err != nil {
+		return err
+	}
+	if len(traces) != 7 {
+		return fmt.Errorf("expected seven recovery traces, got %d", len(traces))
+	}
+	if err := r.match(dir, "ContinuityTrace", traces, ""); err != nil {
+		return err
+	}
+	var lost, repeated bool
+	for _, rows := range traces {
+		for i, row := range rows {
+			switch {
+			case !lost && row.Action == "Restart" && row.Restored:
+				rows[i].Restored = false
+				if err := r.match(dir, "ContinuityTrace", traces, "lost quarantine on restart"); err != nil {
+					return err
+				}
+				lost = true
+			case !repeated && row.Phase == "held" && row.Effects == 1:
+				rows[i].Effects++
+				if err := r.match(dir, "ContinuityTrace", traces, "second deployment after lost result"); err != nil {
+					return err
+				}
+				repeated = true
+			}
+			rows[i] = row
+		}
+	}
+	if !lost || !repeated {
+		return errors.New("missing repair or interrupted step after restart")
+	}
+	return nil
+}
+
 func (r runner) resize(dir string) error {
 	var traces [][]struct{ Action, Decision string }
 	if err := observations(dir, "resize", &traces); err != nil {
