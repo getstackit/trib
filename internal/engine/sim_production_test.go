@@ -471,16 +471,38 @@ func (c *client) bring(w *work) {
 		c.count("hotfixes made again for main")
 	}
 	files := c.files()
-	for _, o := range c.mine {
-		if o == w || o.on(files) != "none" && o.on(c.main()) == "none" {
-			o.mend(files)
-			o.apply(files)
-		}
-	}
+	c.applyHotfixes(w, files, c.main())
 	c.mendRest(files)
 	c.save(files, w.title("Mend "+w.id))
 	w.commit = c.mustCommit("HEAD")
 	c.deliver(w)
+}
+
+func (c *client) applyHotfixes(w *work, files, main code) {
+	for _, o := range c.mine {
+		// Main may already have a replacement for a hotfix on the
+		// merged branch. Git can keep both copies at different offsets
+		// without a conflict. Apply the fix once before handing it over.
+		on, before := o.on(files), o.on(main)
+		if o == w || on == "some" && before == "all" || on != "none" && before == "none" {
+			o.mend(files)
+			o.apply(files)
+		}
+	}
+}
+
+func TestSimulatedHotfixAlreadyReplacedOnMain(t *testing.T) {
+	first := &work{change: &change{id: "first", file: "src/a/one", uses: "base0"}}
+	second := &work{change: &change{id: "second", file: "docs/notes", notes: 3}}
+	c := client{mine: []*work{first, second}}
+	main := newCode()
+	second.apply(main)
+	files := main.clone()
+	files[second.file] = append(files[second.file], second.lines()...)
+	c.applyHotfixes(first, files, main)
+	if first.on(files) != "all" || second.on(files) != "all" {
+		t.Fatal(files)
+	}
 }
 
 // checkProduction makes sure that production only got what may go there, by the code alone.
