@@ -295,26 +295,29 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 			return index.rows(keep), "", nil
 		}
 	}
-	list := []string{"ls-files", "-z", "--error-unmatch", "--"}
-	matched, unchecked := index.simpleMatches(patterns)
-	var err error
-	if matched == "" {
-		matched, err = source("", append(slices.Clone(list), pathspecs(patterns)...)...)
-	}
-	if exitCode(err) == 1 {
-		for _, p := range unchecked {
-			if strings.HasPrefix(p, "!") {
-				continue
-			}
-			if _, err := source("", append(slices.Clone(list), ":(top,glob)"+p)...); exitCode(err) == 1 {
-				return "", fmt.Sprintf("nothing matches %q", p), nil
+	keep, unchecked := index.simpleMatches(patterns)
+	if keep == nil {
+		list := []string{"ls-files", "-z", "--error-unmatch", "--"}
+		matched, err := source("", append(slices.Clone(list), pathspecs(patterns)...)...)
+		if exitCode(err) == 1 {
+			for _, p := range unchecked {
+				if strings.HasPrefix(p, "!") {
+					continue
+				}
+				if _, err := source("", append(slices.Clone(list), ":(top,glob)"+p)...); exitCode(err) == 1 {
+					return "", fmt.Sprintf("nothing matches %q", p), nil
+				}
 			}
 		}
-	}
-	if exitCode(err) == 1 || err == nil && matched == "" {
-		return "", "nothing is left", nil
-	} else if err != nil {
-		return "", "", err
+		if exitCode(err) == 1 || err == nil && matched == "" {
+			return "", "nothing is left", nil
+		} else if err != nil {
+			return "", "", err
+		}
+		keep = make([]bool, len(index.all))
+		if err := index.mark(keep, matched); err != nil {
+			return "", "", err
+		}
 	}
 	if len(always) > 0 {
 		if !slices.Equal(always, index.always) {
@@ -324,9 +327,11 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 			}
 			index.always, index.more = slices.Clone(always), more
 		}
-		matched += index.more
+		if err := index.mark(keep, index.more); err != nil {
+			return "", "", err
+		}
 	}
-	keep := index.keep(matched)
+	index.includeMetadata(keep)
 	if index.matches != nil && matches.reserve(len(key)+len(keep)+64) {
 		index.matches[string(key)] = keep
 	}
@@ -334,29 +339,61 @@ func (index *fileIndex) selectedEntries(source func(string, ...string) (string, 
 }
 
 func (index *fileIndex) literalTreeID(patterns []string, width int) (string, bool) {
-	matched, _ := index.simpleMatches(patterns)
-	if matched == "" {
+	keep, _ := index.simpleMatches(patterns)
+	if keep == nil {
 		return "", false
 	}
-	return git.IndexTreeID(index.rows(index.keep(matched)), width)
+	index.includeMetadata(keep)
+	return git.IndexTreeID(index.rows(keep), width)
 }
 
-// Include Git metadata in directories leading to the selected files.
-func (index *fileIndex) keep(matched string) []bool {
-	files, dirs := map[string]bool{}, map[string]bool{}
-	for file := range strings.SplitSeq(strings.TrimSuffix(matched, "\x00"), "\x00") {
-		files[file] = true
-		for dir := path.Dir(file); !dirs[dir]; dir = path.Dir(dir) {
-			dirs[dir] = true
+// Each ls-files result is a subsequence of the same stage-zero index.
+// Merge it into the selected rows in index order.
+func (index *fileIndex) mark(keep []bool, matched string) error {
+	next, rest, _ := strings.Cut(matched, "\x00")
+	for i, row := range index.all {
+		if next == "" {
+			return nil
+		}
+		_, file, _ := strings.Cut(row, "\t")
+		if file == next {
+			keep[i] = true
+			next, rest, _ = strings.Cut(rest, "\x00")
 		}
 	}
-	keep := make([]bool, len(index.all))
-	for i, entry := range index.all {
-		_, file, _ := strings.Cut(entry, "\t")
-		name := path.Base(file)
-		keep[i] = files[file] || dirs[path.Dir(file)] && (name == ".gitignore" || name == ".gitattributes")
+	if next != "" {
+		return fmt.Errorf("git ls-files returned %q outside the source index order", next)
 	}
-	return keep
+	return nil
+}
+
+// A directory's files are contiguous in index order. If any were selected,
+// the nearest selected path before or after its metadata shares that prefix.
+func (index *fileIndex) includeMetadata(keep []bool) {
+	previous, next := -1, 0
+	for i, row := range index.all {
+		if keep[i] {
+			previous = i
+			continue
+		}
+		if !strings.HasSuffix(row, ".gitignore") && !strings.HasSuffix(row, ".gitattributes") {
+			continue
+		}
+		_, file, _ := strings.Cut(row, "\t")
+		dir, name := path.Split(file)
+		if name != ".gitignore" && name != ".gitattributes" {
+			continue
+		}
+		below := func(pos int) bool {
+			_, file, _ := strings.Cut(index.all[pos], "\t")
+			return strings.HasPrefix(file, dir)
+		}
+		next = max(next, i+1)
+		for next < len(keep) && !keep[next] {
+			next++
+		}
+		keep[i] = previous >= 0 && below(previous) || next < len(keep) && below(next)
+	}
 }
 
 func (index *fileIndex) rows(keep []bool) string {
