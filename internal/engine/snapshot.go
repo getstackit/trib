@@ -153,6 +153,7 @@ type snapshotHistory struct {
 
 type snapshotReports struct {
 	live       *Report
+	disproved  map[EvidenceKey]bool
 	promotions *PromotionReport
 }
 
