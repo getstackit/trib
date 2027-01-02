@@ -1,0 +1,141 @@
+package engine
+
+import (
+	"encoding/json"
+	"flag"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+var publicationCases = flag.String("sim.publication", "", "Publication counterexamples from script/formal")
+var publicationTrace = flag.String("sim.publicationTrace", "", "write event publication observations")
+
+type publicationCase struct {
+	Fault   string
+	Actions []string
+}
+
+type publicationRow struct {
+	Action string
+	Log    []string
+	Failed bool
+}
+
+func TestPublicationCounterexamples(t *testing.T) {
+	publicationFaults(t)
+	cases := []publicationCase{
+		{"mirror", []string{"MirrorFailure", "Retry"}},
+		{"ancestry", []string{"LostReply", "Other", "Refresh", "ReadFailure", "Retry"}},
+		{"forget", []string{"MirrorFailure", "Refresh", "Other", "Retry"}},
+		{"assume", []string{"Rejected", "Other", "Retry"}},
+	}
+	if *publicationCases != "" {
+		cases = nil
+		if err := json.Unmarshal([]byte(*publicationCases), &cases); err != nil || len(cases) == 0 {
+			t.Fatalf("invalid Publication schedules: %v", err)
+		}
+	}
+	for _, c := range cases {
+		t.Run(c.Fault, func(t *testing.T) { replayPublication(t, c.Actions) })
+	}
+}
+
+func TestPublicationTrace(t *testing.T) {
+	if *publicationTrace == "" {
+		t.Skip("use script/formal --trace Publication")
+	}
+	publicationFaults(t)
+	var traces [][]publicationRow
+	for _, actions := range [][]string{
+		{"MirrorFailure", "Other", "Retry"},
+		{"LostReply", "Refresh", "ReadFailure", "Other", "Retry"},
+		{"Rejected", "Other", "Refresh", "ReadFailure", "Retry"},
+		{"Rejected", "Retry"},
+	} {
+		traces = append(traces, replayPublication(t, actions))
+	}
+	data, err := json.Marshal(traces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(*publicationTrace, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Use real Git for the lease and the ancestry test. Lose the reply only
+// after a successful push and keep the immediate recovery fetch offline.
+func publicationFaults(t *testing.T) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	const wrapper = `#!/bin/sh
+case "$PUBLICATION_FAULT:$1" in
+    MirrorFailure:update-ref|ReadFailure:merge-base|Rejected:push|Rejected:fetch|LostReply:fetch) exit 128 ;;
+    LostReply:push) "$REAL_GIT" "$@"; exit 128 ;;
+esac
+exec "$REAL_GIT" "$@"
+`
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(wrapper), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REAL_GIT", git)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("GIT_REPLACE_REF_BASE", "refs/replace/") // bypass the loose-object ancestry shortcut
+}
+
+func replayPublication(t *testing.T, actions []string) []publicationRow {
+	t.Helper()
+	a, b := shareFixture(t, newSerialFixture(t))
+	a.useGitTransport()
+	ctx := t.Context()
+	r := newRecorder(a.repo, "main")
+	r.record(Event{Kind: "one"})
+	flush := func(action string) error {
+		t.Setenv("PUBLICATION_FAULT", action)
+		err := r.flush(ctx, nil)
+		t.Setenv("PUBLICATION_FAULT", "")
+		return err
+	}
+	var rows []publicationRow
+	want := []string{}
+	for _, action := range actions {
+		var err error
+		switch action {
+		case "Other":
+			err = newEventLog(b.repo, "main").add(ctx, []Event{{Kind: "other"}}, nil)
+			want = append(want, "other")
+		case "LostReply", "MirrorFailure", "Rejected":
+			err = flush(action)
+			if action != "Rejected" {
+				want = append(want, "one")
+			}
+			r.record(Event{Kind: "two"})
+		case "Refresh":
+			err = a.repo.fetchEvents(ctx, r.log.ref)
+		case "ReadFailure", "Retry":
+			err = flush(action)
+			if action == "Retry" {
+				if !slices.Contains(want, "one") {
+					want = append(want, "one")
+				}
+				want = append(want, "two")
+			}
+		default:
+			t.Fatalf("unknown publication action %q", action)
+		}
+		got := append([]string{}, b.happened()...)
+		wantError := action != "Retry" && action != "Other" && action != "Refresh"
+		if !slices.Equal(got, want) || (err != nil) != wantError {
+			t.Fatalf("%s: remote %v, want %v, flush error %v", action, got, want, err)
+		}
+		rows = append(rows, publicationRow{action, got, err != nil})
+	}
+	return rows
+}

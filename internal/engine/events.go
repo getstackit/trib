@@ -167,7 +167,7 @@ type eventLog struct {
 	tip     string         // the commit that has the newest of these
 	said    map[string]any // what the reports say as far as the writer knows
 	others  bool           // someone else added events since those were compared
-	unsure  []sentEvents   // pushes that may have got there, though they said otherwise
+	unsure  []sentEvents   // pushes to reconcile with the fetched log
 	written map[int64]bool // the events that such a push did bring, by once
 	eventHistory
 }

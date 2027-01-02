@@ -419,6 +419,26 @@ func (r runner) replay(dir string, o options) error {
 	return nil
 }
 
+func (r runner) publication(dir string) error {
+	var traces [][]struct {
+		Action string
+		Log    []string
+		Failed bool
+	}
+	if err := observations(dir, "publication", &traces); err != nil {
+		return err
+	}
+	if len(traces) == 0 || len(traces[0]) == 0 {
+		return errors.New("missing publication observations")
+	}
+	if err := r.match(dir, "PublicationTrace", traces, ""); err != nil {
+		return err
+	}
+	last := &traces[0][len(traces[0])-1]
+	last.Log = append(last.Log, "one")
+	return r.match(dir, "PublicationTrace", traces, "duplicate event after retry")
+}
+
 func (r runner) resize(dir string) error {
 	var traces [][]struct{ Action, Decision string }
 	if err := observations(dir, "resize", &traces); err != nil {

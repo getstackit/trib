@@ -25,7 +25,7 @@ type publication struct {
 	now   state
 }
 
-// sentEvents is a push that failed. If only the reply was lost, its events are there all the same.
+// sentEvents tracks a push that may be on the remote but was not applied locally.
 type sentEvents struct {
 	old, tip string
 	once     []int64
@@ -43,7 +43,9 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 		if err := l.catchUp(); err != nil {
 			return err
 		}
-		l.settleAttempts()
+		if err := l.settleAttempts(); err != nil {
+			return err
+		}
 		mine, err := l.allowed(events)
 		if err != nil {
 			return err
@@ -60,8 +62,10 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 			return l.remember(events)
 		}
 		if pushErr := l.pushPublication(ctx, p.tx, len(with) > 0); pushErr != nil {
-			l.attempted(p.tip, mine)
 			retry, err := l.recoverPublication(ctx, p.tip, try, pushErr)
+			if err != nil || retry {
+				l.attempted(p.tip, mine)
+			}
 			if err != nil {
 				return err
 			}
@@ -70,6 +74,8 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 			}
 		}
 		if err := l.applyPublication(p); err != nil {
+			// flush requeues the batch even though the remote accepted it.
+			l.attempted(p.tip, mine)
 			return err
 		}
 		l.written = nil
@@ -77,7 +83,7 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 	}
 }
 
-// attempted notes a push that said it failed.
+// attempted keeps the event IDs until catchUp can see the outcome.
 func (l *eventLog) attempted(tip string, events []Event) {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
@@ -90,20 +96,28 @@ func (l *eventLog) attempted(tip string, events []Event) {
 			a.once = append(a.once, e.once)
 		}
 	}
-	l.unsure = append(l.unsure, a)
+	if len(a.once) > 0 {
+		l.unsure = append(l.unsure, a)
+	}
 }
 
 // settleAttempts finds out which of those got there after all, once the log has moved on.
 // Until then they still can. What they brought stays in written until nobody has it to
 // write down any more.
-func (l *eventLog) settleAttempts() {
+func (l *eventLog) settleAttempts() error {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
+	var checkErr error
 	l.unsure = slices.DeleteFunc(l.unsure, func(a sentEvents) bool {
-		if l.tip == a.old || l.tip == "" {
+		if checkErr != nil || l.tip == a.old || l.tip == "" {
 			return false
 		}
-		if there, err := l.repo.contains(l.tip, a.tip); err == nil && there {
+		there, err := l.repo.contains(l.tip, a.tip)
+		if err != nil {
+			checkErr = err
+			return false // retry the ancestry check before sending anything
+		}
+		if there {
 			if l.written == nil {
 				l.written = map[int64]bool{}
 			}
@@ -113,6 +127,7 @@ func (l *eventLog) settleAttempts() {
 		}
 		return true
 	})
+	return checkErr
 }
 
 // A competing writer changes the log parent and event numbers. The report

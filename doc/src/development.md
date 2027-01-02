@@ -97,7 +97,7 @@ local steps. It also replays staging passes and a production rollback with one w
 checks. Two-clone fixtures compare interrupted and retried releases with step logs. Quarantine simulations
 restart the watcher immediately after the second repair or after restoring work.
 
-Run `script/formal --trace`. Add `Depot`, `Quarantine`, `Deployment`, `Resize` or `Rollout` for one protocol, `--seed 3` for one
+Run `script/formal --trace`. Add `Depot`, `Publication`, `Quarantine`, `Deployment`, `Resize` or `Rollout` for one protocol, `--seed 3` for one
 two-client landing run or `--stage nightly` for 16 landing, four deployment and four quarantine seeds.
 Find the failing `index` and `cursor` in the observations.
 
