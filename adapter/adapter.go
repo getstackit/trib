@@ -484,6 +484,8 @@ type Risk struct {
 	// asks again once the reviews change, and every few minutes. The work goes on when the
 	// answer leaves this out.
 	Approval string `json:"approval,omitempty"`
+	// PageReview allows a writer to satisfy this hold on the page for this exact submission.
+	PageReview bool `json:"page_review,omitempty"`
 	// Checks are names of checks in trib.yaml that the work has to pass before it lands,
 	// besides the usual ones. It is then tested by itself.
 	Checks []string `json:"checks,omitempty"`

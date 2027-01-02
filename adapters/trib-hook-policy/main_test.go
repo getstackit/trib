@@ -33,7 +33,7 @@ func TestTribsPolicy(t *testing.T) {
 		// The stack as a whole can have an approval even if the tip has none.
 		w := adapter.RiskWork{Commit: "tip", Files: []string{tc.file}, Review: "reviewed", TipReview: tc.tip}
 		a := p.judge("base", w)
-		if a.Commit != w.Commit || a.ForHead != "base" || (a.Approval != "") != tc.held || a.Alone || len(a.Checks) != 0 {
+		if a.Commit != w.Commit || a.ForHead != "base" || a.PageReview != tc.held || (a.Approval != "") != tc.held || a.Alone || len(a.Checks) != 0 {
 			t.Errorf("%+v got %+v", w, a)
 		}
 	}
@@ -48,7 +48,7 @@ func TestRulesCombine(t *testing.T) {
 	for _, tip := range []string{"none", "own", "reviewed"} {
 		w.TipReview = tip
 		a := p.judge("base", w)
-		if !a.Alone || !slices.Equal(a.Checks, []string{"scan", "vet"}) || strings.Contains(a.Approval, "other than") != (tip != "reviewed") {
+		if a.PageReview || !a.Alone || !slices.Equal(a.Checks, []string{"scan", "vet"}) || strings.Contains(a.Approval, "other than") != (tip != "reviewed") {
 			t.Errorf("tip %q got %+v", tip, a)
 		}
 	}

@@ -59,6 +59,9 @@ func (l *lander) commitTimed(clock landingClock, tree git.TreeID, head git.Commi
 	for _, p := range pulls {
 		trailers = append(trailers, p.trailer())
 	}
+	if by := l.pageReviewer(l.report.Risks[q.SHA].ForHead, q); by != "" {
+		trailers = append(trailers, "Trib-Approved-By: "+by+" "+q.SHA)
+	}
 	waited, p := clock.split(q.Time, time.Now(), l.report.GateWait[q.id()])
 	p.Retries = min(p.Queue, l.report.Retried[q.id()].Round(time.Millisecond))
 	landed := protocol.Landing{Waited: waited, Together: together, Phases: &p, Run: string(run), ID: string(q.id())}

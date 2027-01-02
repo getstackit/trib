@@ -44,9 +44,10 @@ type Request struct {
 	On    string     `json:"on,omitempty"`  // the branch it is stacked on, if that hasn't landed either
 	Why   string     `json:"why,omitempty"` // what has to change before it can land
 	// Reason is that for programs, and AboutPull the number of the pull request that it is about.
-	Reason    Reason `json:"reason,omitempty"`
-	AboutPull int    `json:"aboutPull,omitempty"`
-	Log       string `json:"output,omitempty"` // the end of what the failing checks printed
+	Reason    Reason        `json:"reason,omitempty"`
+	AboutPull int           `json:"aboutPull,omitempty"`
+	Review    *ReviewTarget `json:"review,omitempty"`
+	Log       string        `json:"output,omitempty"` // the end of what the failing checks printed
 	// Checks are the ones that failed, if it was handed back for that or is about to be.
 	Checks []string `json:"checks,omitempty"`
 	// Tests are those that failed in them, as far as their reports say.

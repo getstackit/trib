@@ -528,3 +528,60 @@ func TestTryingTheRiskHook(t *testing.T) {
 		}
 	}
 }
+
+func TestApproveOnPage(t *testing.T) {
+	for _, pr := range []bool{false, true} {
+		t.Run(map[bool]string{false: "branch", true: "pull"}[pr], func(t *testing.T) {
+			a, b := withForge(t, "hooks: {risk: {use: policy, required: true}}\n")
+			buildAdapter(t, "trib-hook-policy", "trib-hook-policy")
+			a.write(".trib/risk.yaml", "rules: [{files: [sensitive], review: required}]\n")
+			a.recordStaged("require review")
+			a.git("push", "-q", "origin", "main")
+			a.onTop("before", "origin/main", "one")
+			a.handOver()
+			a.onTop("work", "before", "sensitive")
+			a.handOver()
+			a.onTop("after", "work", "three")
+			a.handOver()
+			sha := a.git("rev-parse", "work")
+			if pr {
+				b.pulls(adapter.Pull{Branch: "work", Head: sha})
+			}
+			l, turn := b.watcher()
+			l.page = newPageLink(nil)
+			var target ReviewTarget
+			eventually(t, "only the safe prefix lands", func() bool {
+				turn()
+				q := a.queued()
+				if a.landed() != "before" || len(q.Requests) != 2 || q.Requests[0].Review == nil {
+					return false
+				}
+				target = *q.Requests[0].Review
+				return target.Commit == sha && (target.Pull != 0) == pr
+			})
+			approve := func(r ReviewTarget, at time.Time) {
+				l.page.approved = []PageReview{{ReviewTarget: r, By: "ann", Time: at}}
+				turn()
+			}
+			stale := target
+			stale.Request = "old"
+			approve(stale, time.Now())
+			stale = target
+			stale.Head = "old"
+			approve(stale, time.Now())
+			approve(target, time.Now().Add(-2*AskFresh))
+			a.wantLanded("before")
+			if pr {
+				b.pulls(adapter.Pull{Branch: "work", Head: sha, Draft: true})
+				approve(target, time.Now())
+				a.wantLanded("before")
+				b.pulls(adapter.Pull{Branch: "work", Head: sha})
+			}
+			approve(target, time.Now())
+			eventually(t, "the approved change and then its child land", func() bool { turn(); return a.landed() == "before work after" })
+			if !strings.Contains(a.git("log", "origin/main", "--format=%B"), "Trib-Approved-By: ann "+sha) {
+				t.Error("approval absent from history")
+			}
+		})
+	}
+}

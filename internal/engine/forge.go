@@ -365,7 +365,9 @@ func (l *lander) pullApproval(u *unlanded, config *Config, head string, q Reques
 			return nil, err
 		}
 		if pull != nil {
-			if why := pull.ApprovalReason(); why != "" {
+			local := branch == q.Branch && pull.State == "review" && len(config.Approval) == 0 &&
+				l.report.Risks[q.SHA].applies(config.Hooks["risk"].Use, head) && l.pageReviewer(head, q) != ""
+			if why := pull.ApprovalReason(); why != "" && !local {
 				return &Verdict{Why: about + why, Reason: pull.reason(), Pull: pull.Number, Refused: pull.State == "refused"}, nil
 			}
 		}

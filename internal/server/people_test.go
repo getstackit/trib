@@ -283,6 +283,9 @@ func TestLosingAccess(t *testing.T) {
 	f.public, f.can = false, adapter.CanRead
 	want("may only read, which trib finds out when they promote", 200, 403)
 	want("may only read", 200, 403)
+	if w := b.do("POST", approvePath); w.Code != 403 {
+		t.Errorf("approving without the right to push gives %d", w.Code)
+	}
 	if w := b.do("POST", "/mute"); w.Code != 403 {
 		t.Errorf("muting without the right to push gives %d", w.Code)
 	}
@@ -309,7 +312,7 @@ func TestLosingAccess(t *testing.T) {
 
 func TestThePasswordIsForPrograms(t *testing.T) {
 	_, _, b := signingIn(t)
-	for path, method := range map[string]string{"/": "GET", "/status.json": "GET", "/live": "GET", engine.OutputPath: "GET", "/promote": "POST", mutePath: "POST"} {
+	for path, method := range map[string]string{"/": "GET", "/status.json": "GET", "/live": "GET", engine.OutputPath: "GET", "/promote": "POST", mutePath: "POST", approvePath: "POST"} {
 		if w := b.do(method, path, withPassword); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "" {
 			t.Errorf("the password gives %d at %s", w.Code, path)
 		}
@@ -317,7 +320,7 @@ func TestThePasswordIsForPrograms(t *testing.T) {
 	if w := b.do("GET", "/with-password", withPassword); w.Code != 401 {
 		t.Errorf("the old way in answers %d", w.Code)
 	}
-	for path, method := range map[string]string{engine.AskedPath: "GET", engine.AskedMutesPath: "GET", engine.WatchPath: "GET", engine.NewsPath: "POST", engine.OutputPath: "POST", "/metrics": "GET"} {
+	for path, method := range map[string]string{engine.AskedPath: "GET", engine.AskedMutesPath: "GET", engine.AskedReviewsPath: "GET", engine.WatchPath: "GET", engine.NewsPath: "POST", engine.OutputPath: "POST", "/metrics": "GET"} {
 		if w := b.do(method, path, withPassword); w.Code != 200 || w.Body.String() != "" {
 			t.Errorf("trib watch gets %d %q at %s", w.Code, w.Body, path)
 		}

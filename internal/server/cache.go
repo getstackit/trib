@@ -18,8 +18,10 @@ type pageStatus struct {
 	Hosted      bool                            `json:"hosted,omitempty"`
 	// Promotes says that trib watch asks this page what to promote. Asked
 	// lists decisions the watcher hasn't reported on yet.
-	Promotes bool              `json:"promotes,omitempty"`
-	Asked    []engine.StageAsk `json:"asked,omitempty"`
+	Promotes  bool                `json:"promotes,omitempty"`
+	Asked     []engine.StageAsk   `json:"asked,omitempty"`
+	Reviews   bool                `json:"reviews,omitempty"`
+	Reviewing []engine.PageReview `json:"reviewing,omitempty"`
 	// Mutes and Muting are the same about tests.
 	Mutes  bool             `json:"mutes,omitempty"`
 	Muting []engine.MuteAsk `json:"muting,omitempty"`

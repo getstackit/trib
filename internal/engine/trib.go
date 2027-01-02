@@ -373,6 +373,9 @@ func (t *Trib) Watch(ctx context.Context, branch, stageName string, every time.D
 	defer t.startTestBook(ctx, branch, remote)()
 	if remote && t.page != nil {
 		defer t.startMuting(ctx, branch, every)()
+		if land {
+			defer t.startReviews(ctx)()
+		}
 	}
 	defer t.environments.wg.Wait()
 	defer t.searches.wg.Wait()
