@@ -204,8 +204,10 @@ stages:
 
 hooks:
   promoted: release-notes
+  # .trib/risk.yaml requires an approved pull request for changes to this file.
+  risk: {use: policy, required: true}
 
-# An open pull request asks for a person's approval. Without one, work just lands.
+# An open pull request always needs approval.
 optional: [adapters.graph]
 adapters:
   graph: [go, ui]
