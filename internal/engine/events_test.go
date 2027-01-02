@@ -289,6 +289,9 @@ func TestEventsAreCutShort(t *testing.T) {
 	if err != nil || len(fresh) != keepEvents || fresh[len(fresh)-1].N != last {
 		t.Errorf("someone new reads %d events: %v", len(fresh), err)
 	}
+	if len(events) != len(fresh) || len(writer.events) != len(fresh) {
+		t.Fatalf("after compaction: writer %d, incremental %d, restarted %d", len(writer.events), len(events), len(fresh))
+	}
 }
 
 // Whatever a report changes to, the edits get there, also after they were written down.

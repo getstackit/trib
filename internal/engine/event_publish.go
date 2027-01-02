@@ -27,8 +27,9 @@ type publication struct {
 
 // sentEvents tracks a push that may be on the remote but was not applied locally.
 type sentEvents struct {
-	old, tip string
-	once     []int64
+	old, tip      string
+	once          []int64
+	last, receipt int64
 }
 
 const maxEventRetries = 5
@@ -64,7 +65,7 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 		if pushErr := l.pushPublication(ctx, p.tx, len(with) > 0); pushErr != nil {
 			retry, err := l.recoverPublication(ctx, p.tip, try, pushErr)
 			if err != nil || retry {
-				l.attempted(p.tip, mine)
+				l.attempted(p, mine)
 			}
 			if err != nil {
 				return err
@@ -75,7 +76,7 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 		}
 		if err := l.applyPublication(p); err != nil {
 			// flush requeues the batch even though the remote accepted it.
-			l.attempted(p.tip, mine)
+			l.attempted(p, mine)
 			return err
 		}
 		l.written = nil
@@ -84,13 +85,14 @@ func (l *eventLog) add(ctx context.Context, events []Event, with git.Transaction
 }
 
 // attempted keeps the event IDs until catchUp can see the outcome.
-func (l *eventLog) attempted(tip string, events []Event) {
+func (l *eventLog) attempted(p *publication, events []Event) {
 	constrain.Holds(func() *sync.Mutex { return &l.mu })
 	held.Must(&l.mu)
-	if tip == l.tip {
+	if len(p.batch) == 0 {
 		return
 	}
-	a := sentEvents{old: l.tip, tip: tip}
+	last := p.batch[len(p.batch)-1]
+	a := sentEvents{old: l.tip, tip: p.tip, last: last.N, receipt: last.Receipts[l.sender]}
 	for _, e := range events {
 		if e.once != 0 {
 			a.once = append(a.once, e.once)
@@ -112,10 +114,16 @@ func (l *eventLog) settleAttempts() error {
 		if checkErr != nil || l.tip == a.old || l.tip == "" {
 			return false
 		}
-		there, err := l.repo.contains(l.tip, a.tip)
-		if err != nil {
-			checkErr = err
-			return false // retry the ancestry check before sending anything
+		// After compaction even an accepted push is no longer an ancestor.
+		// Only one proposal against a given parent can have won its lease.
+		there := a.receipt != 0 && l.receipts[l.sender] == a.receipt
+		if a.receipt == 0 || l.cut < a.last {
+			var err error
+			there, err = l.repo.contains(l.tip, a.tip)
+			if err != nil {
+				checkErr = err
+				return false // retry the ancestry check before sending anything
+			}
 		}
 		if there {
 			if l.written == nil {
@@ -147,6 +155,15 @@ func (l *eventLog) preparePublication(ctx context.Context, events []Event, with 
 			batch, before = l.shorten(batch, now), nil
 		} else if tip == "" {
 			before = nil
+		}
+		if l.sender != "" {
+			// A fresh number per proposal distinguishes a rejected batch
+			// from a later one with additional pending events.
+			last := &batch[len(batch)-1]
+			if last.Receipts == nil {
+				last.Receipts = make(map[string]int64)
+			}
+			last.Receipts[l.sender] = recorded.Add(1)
 		}
 		data, err := json.Marshal(batch)
 		if err != nil {
@@ -238,12 +255,11 @@ func (l *eventLog) applyPublication(p *publication) error {
 		return err
 	}
 	if len(batch) > 0 {
-		if first := batch[0].N; first <= l.last {
-			l.events, l.since = nil, 0 // the batch has them again
+		if batch[len(batch)-1].Known != nil {
+			l.eventHistory = newEventHistory() // the snapshot replaces the old root
 		}
 		for _, e := range batch {
-			l.hear(e)
-			l.known.take(e)
+			l.observeEvent(e)
 		}
 		l.appendVisible(batch)
 		l.tip, l.last = p.tip, batch[len(batch)-1].N

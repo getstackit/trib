@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"slices"
 	"sync"
@@ -45,7 +46,9 @@ func _() {
 }
 
 func newRecorder(repo Repo, branch string) *recorder {
-	return &recorder{log: newEventLog(repo, branch), wake: make(chan struct{}, 1), tries: checkTries{}}
+	log := newEventLog(repo, branch)
+	log.sender = rand.Text()
+	return &recorder{log: log, wake: make(chan struct{}, 1), tries: checkTries{}}
 }
 
 // record notes that something happened. Events without a time happened now.
