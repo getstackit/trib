@@ -40,20 +40,29 @@ test("match a published release by service name", () => {
   assert.deepEqual(changes({ data: { template: listing() } }), []);
 });
 
-test("report both stale images and missing or oversized limits together", () => {
+test("a marketplace export without replica limits still checks both images and the Worker command", () => {
   const template = listing();
   const { a, b } = template.serializedConfig.services;
+  delete a.deploy.limitOverride;
+  delete b.deploy.limitOverride;
+  assert.deepEqual(changes({ data: { template } }), []);
   a.source.image = "latest";
   a.deploy.startCommand = "tini -s -- trib-start work -most 2";
   b.source.image = "previous";
-  delete a.deploy.limitOverride;
-  b.deploy.limitOverride.containers.cpu = 32;
   assert.deepEqual(changes({ data: { template } }), [
     "Host image should be ghcr.io/getstackit/trib:1.2.3",
-    "Host CPU limit (vCPU) should be 1",
     "Worker image should be ghcr.io/getstackit/trib-worker:1.2.3",
     "Worker start command should be tini -s -- trib-start work -most 1",
-    "Worker CPU limit (vCPU) should be 2",
+  ]);
+});
+
+test("check explicit overrides against the CPU and memory settings in railway.ts", () => {
+  const template = listing();
+  const { a, b } = template.serializedConfig.services;
+  delete a.deploy.limitOverride.containers.memoryBytes;
+  b.deploy.limitOverride.containers.cpu = 32;
+  assert.deepEqual(changes({ data: { template } }), [
+    "Host CPU limit (vCPU) should be 1",
     "Worker memory limit (bytes) should be 4000000000",
   ]);
 });

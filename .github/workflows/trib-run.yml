@@ -79,6 +79,10 @@ jobs:
           case "$CHECK_NAME" in
             release-rehearsal) script/check-release --snapshot ;;
             release-downloads) script/check-release --published ;;
-            release-template) deploy/railway/check ;;
+            release-template)
+              # Use the workflow's marketplace reader with the promoted
+              # commit's version check, SDK and expected railway.ts.
+              git restore --source="$GITHUB_SHA" --worktree -- deploy/railway/template.mjs
+              deploy/railway/check ;;
             *) exit 1 ;;
           esac

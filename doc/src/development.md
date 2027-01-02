@@ -196,12 +196,13 @@ The watcher's login has to be able to write contents and actions on GitHub. The 
 ### Publishing the Railway template
 
 Follow the **Release** workflow summary’s editor link and publish both image tags together with the listed changes.
-`release-template` retries every five minutes. To check locally, run `deploy/railway/check` at the release tag with Node.js 24 and npm.
+`release-template` retries every five minutes. To reproduce, run `deploy/railway/check` with Node.js 24 and npm
+at the release tag with `deploy/railway/template.mjs` from main.
 
 To test a draft, run `deploy/railway/create WORKSPACE --template` from a tagged checkout with Node.js 22.6 or newer,
 npm and the [Railway CLI](https://docs.railway.com/cli) signed in. This creates a billable project and an unpublished draft.
 
-Check the draft's [resource limits](railway.md#deploy-a-release) and expose only Host port 8080.
+Expose only Host port 8080. Set [replica limits](railway.md#deploy-a-release) on deployed services.
 Deploy without entering variables, run [the first check](railway.md#check-a-github-repository), redeploy Host and
 check another commit. Delete test projects after verifying the [published template](https://docs.railway.com/templates/publish-and-share).
 
