@@ -70,8 +70,16 @@ const { tick } = await import("../page.js");
 if (benchmark) {
   const { measure } = await import("./performance.js");
   await drawn();
-  const faults = await measure(count, tick);
-  report([...broken, ...faults]);
+  // Only the clock samples should advance dashboard time. Otherwise its
+  // 30-second redraw can replace the river in the middle of a slow search.
+  const now = Date.now, start = now();
+  Date.now = () => start;
+  try {
+    const faults = await measure(count, tick);
+    report([...broken, ...faults]);
+  } finally {
+    Date.now = now;
+  }
 } else if (asked.has("check")) {
   await drawn();
   const faults = trip ? await walked(trip) : asked.has("press") ? await pressed(tick) : [...faultsOf(document.body), ...filled(document.body), ...pageFaults(), ...asked.get("state") === "healthy" ? calmFaults(document.body) : []];
