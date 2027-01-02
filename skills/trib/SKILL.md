@@ -41,10 +41,10 @@ Use `trib commit -wait 90s -m "what it does"` in place of `git commit` so landin
 Land by default where instructed. Hold work when asked.
 `trib land` queues the branch. Continue without polling. Your next `trib start`, `trib commit` or
 `trib land` flags returned work. Fix that first. Submit later commits separately.
-Before reporting a landing, check the submitted commit's state in `trib reconcile`. Exit 0 only confirms the query succeeded.
+Verify landing with `trib reconcile`. Exit 0 only confirms the query succeeded.
 
-- **If review is needed**, open a pull request before submitting. If one exists, use it. Report that approval is pending and stop.
-  Never approve work yourself, write `/trib land` on a pull request, or close one to bypass review.
+- **If review is needed**, open or reuse a PR before submitting. Report pending approval and stop.
+  Never approve work yourself, comment `/trib land`, or close a PR to bypass review.
 - **Never push or merge to main yourself,** and use `--no-verify` only if a person asks for that.
 - Use `trib prioritize`, `trib pause`, `trib resume` and `trib promote` **only when a person asks**.
   Give their name with `-by "their name"` where supported.
@@ -52,12 +52,13 @@ Before reporting a landing, check the submitted commit's state in `trib reconcil
 
 ## Landing a stack
 
-- Keep each branch independently deployable. Run `trib land` bottom up as branches become ready.
-  Don't wait for parents or restack when main advances.
+- Keep branches independently deployable. Run `trib land` bottom up without waiting for parents or restacking as main advances.
   For [one combined landing](https://getstackit.github.io/trib/landing/index.md#landing-a-stack-together), skip individual submissions.
+- After a parent lands, check your open PRs. Retarget direct children to the landing branch (usually `main`).
+  Restack only if commits need rewriting.
 - Before rewriting, check `trib impact` for affected branches, worktrees and reviews.
-- If a parent comes back, commit the fix. With the Stackit adapter and queued children, **before pushing the fix**,
-  preview `trib land -heal TOP -dry-run` through the highest child.
+- If a parent comes back, commit the fix. With the Stackit adapter and queued children, run
+  `trib land -heal TOP -dry-run` through the highest child **before pushing**.
   Check [ownership and rewrite conditions](https://getstackit.github.io/trib/landing/index.md#restacking-after-a-failure) before applying.
   For manual recovery, use the project's stacking tool. Respect locks and ownership. Resubmit changed branches bottom up.
 
