@@ -31,3 +31,14 @@
   .file { border-width: 1px 0 0; border-radius: 0; }
   .file > .line, .file > .lines > .detail { padding-inline: 1rem; }
 }
+
+/* The same shield marks the decision on the list and in the diff. */
+.code-review { display: flex; align-items: center; flex-wrap: wrap; gap: var(--near) var(--beside); margin-top: var(--between); padding: var(--between); background: var(--late-ground); border-radius: var(--round); overflow-wrap: anywhere; }
+.code-review .icon { color: var(--late); }
+.code-review > strong { flex: 1 1 12rem; }
+.flagged > .line { box-shadow: inset 3px 0 var(--late); }
+.flagged > .line > .by { flex: 1 1 auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--beside); white-space: normal; overflow-wrap: anywhere; }
+.approval-label { padding: .125rem var(--beside); border-radius: var(--round); font: 600 var(--small)/1.5 system-ui, sans-serif; color: var(--late); background: var(--late-ground); }
+@media (max-width: 899px) {
+  .code-review { margin-inline: var(--around); }
+}

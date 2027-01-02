@@ -14,6 +14,7 @@ export default {
   code: "code.js drawCode, parts/code.css",
   examples: [
     ["A commit", coded()],
+    ["A renamed file needs approval", coded({ approval: { reason: "Review the rounding rules", files: ["checkout/NOTES.md", "checkout/basket.go"] } })],
     ["A release", coded({ range: true })],
     ["Work on a branch, cut short", coded({ branch: "cart/total", cut: true })],
     ["Nothing changed", coded({ range: true, diff: "" })],

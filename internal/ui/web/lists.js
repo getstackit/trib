@@ -106,19 +106,26 @@ function repairOf(p) {
   return `repair reserved for ${owner} until ${clock(until)}`;
 }
 
-// work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
-// where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
-// its checks, for a list that says how they are doing.
-export function work(p, { step, end, elsewhere, holds, by, bare, review } = {}) {
+export function followBranch(p) {
   const track = el("button", "fold", view.track === p.name ? "Stop following" : "Follow branch");
   track.type = "button";
   track.dataset.track = p.name;
   track.dataset.key = `track ${p.name}`;
-  const repair = repairOf(p), summary = review ? [p.author, p.sha && short(p.sha), by].filter(Boolean).join(" · ") : step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · ");
+  return track;
+}
+
+export const previous = p => p.earlier?.length ? more(`previous ${p.name}`, plural(p.earlier.length, "earlier submission"),
+  ...p.earlier.map(old => el("p", "detail", commit(old.sha, old.url), ` · ${old.title}`))) : null;
+
+// work draws a piece of work. As a step of a stack it has its number for a sign and says at the end
+// where it is, and its key is another one if it is listed as work elsewhere. A bare one leaves out
+// its checks, for a list that says how they are doing.
+export function work(p, { step, end, elsewhere, holds, by, bare } = {}) {
+  const repair = repairOf(p), summary = step ? p.trouble || "" : [p.author, by, brief(p, by)].filter(Boolean).join(" · ");
   const d = more(`${elsewhere ? "step" : "piece"} ${p.name}`, line("summary", {
     sign: step ? el("span", "step", `${step}`) : dot(`${p.state}${p.dormant ? " dormant" : ""}${p.trouble ? " trouble" : ""}`), title: p.title,
     by: repair ? [summary, el("span", "detail", summary ? " · " : "", repair)] : summary,
-    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(review || p.trouble || p.mends || p.first || step || repair) }),
+    time: end ?? age(since(p.at)).replace("under ", "<"), loud: Boolean(p.trouble || p.mends || p.first || step || repair) }),
     el("p", "detail", ...p.url ? [commit(p.sha, p.url), " · "] : [], `${p.name} · ${p.author} · ${progress(p)}`),
     p.person && p.person !== p.author ? el("p", "detail", `For ${p.person}`) : null,
     ...(p.agents ?? []).map(a => el("p", "detail", sessionName(a))),
@@ -126,16 +133,14 @@ export function work(p, { step, end, elsewhere, holds, by, bare, review } = {}) 
     p.folders?.length ? el("p", "detail", `changes ${p.lines ? `${plural(p.lines, "line")} in ` : ""}${p.folders.map(folderName).join(", ")}`) : null,
     bare ? null : p.running?.length ? checksOf(p.running) : p.ring ? el("p", "detail", checksText(p)) : null,
     p.run ? runLink(p.run, p.name) : null,
-    review ? null : codeOf(p),
-    p.earlier?.length ? more(`previous ${p.name}`, plural(p.earlier.length, "earlier submission"),
-      ...p.earlier.map(old => el("p", "detail", commit(old.sha, old.url), ` · ${old.title}`))) : null,
+    codeOf(p), previous(p),
     p.evidence ? el("p", "detail", "Evidence for this tip · ", p.passed.map(name => `${name} @ ${short(p.evidence[name])}`).join(", ")) : null,
     p.unproven?.length ? el("p", "detail", `No matching evidence · ${p.unproven.join(", ")}`) : null,
     p.on ? el("p", "detail", `Builds on ${p.on}${p.onSource ? ` (${p.onSource})` : ""}`) : null,
     p.above.length ? el("p", "detail", `${p.above.length} more ${p.above.length > 1 ? "build" : "builds"} on it`) : null,
-    p.stack ? linked({ ...linkOf(p.pull), note: approvalOf(p.stack) }) : linked(linkOf(p.pull)), p.state === "closed" ? null : track,
+    p.stack ? linked({ ...linkOf(p.pull), note: approvalOf(p.stack) }) : linked(linkOf(p.pull)), p.state === "closed" ? null : followBranch(p),
     p.risk ? el("p", "detail", `Risk: ${[p.risk.level, p.risk.reason, p.risk.checks?.length ? `also has to pass ${p.risk.checks.join(", ")}` : "", p.risk.alone ? "tested by itself" : ""].filter(Boolean).join(" · ")}`) : null,
-    p.why && !review ? el("p", "why", p.why) : null,
+    p.why ? el("p", "why", p.why) : null,
     p.next ? el("p", "detail", p.next) : null,
     p.output ? more(`output ${p.name}`, "Output", el("pre", "", p.output)) : null);
   d.firstElementChild.dataset.work = p.name;

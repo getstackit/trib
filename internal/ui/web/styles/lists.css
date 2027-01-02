@@ -39,10 +39,3 @@ h2 + .part, #happened > .part:first-child { padding-top: var(--beside); }
   #list .part [data-show^="worker "] { font-weight: 600; }
 }
 .piece[open] > summary { color: var(--link); }
-
-.to-review { padding: var(--between) 0; overflow-wrap: anywhere; }
-.to-review + .to-review { border-top: 1px solid var(--line); }
-.to-review .title { font-weight: 600; }
-.review-body { margin-left: var(--indent); }
-.review-body .decide { margin-top: var(--beside); }
-.review-body a.fold { gap: var(--beside); }
