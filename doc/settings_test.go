@@ -63,7 +63,7 @@ var notInDocs = []string{
 
 // notInImages has variables that deploy/start needn't pass on.
 var notInImages = []string{
-	"TRIB_AGENT", "TRIB_SESSION", "TRIB_PERSON", "TRIB_LOCAL_JOBS", "TRIB_SHADOW", // where people and agents commit
+	"TRIB_AGENT", "TRIB_AGENT_LISTENER", "TRIB_SESSION", "TRIB_PERSON", "TRIB_LOCAL_JOBS", "TRIB_SHADOW", // where people and agents commit
 	"TRIB_DEPOT_REPORT", "TRIB_DEPOT_TOKEN", "TRIB_DEPOT_BLOB_TOKEN", "TRIB_DEPOT_PACK_TOKEN", "TRIB_DEPOT_PREVIOUS_TOKEN", "TRIB_BEGAN", "TRIB_SLOT", "TRIB_GIVES", "TRIB_COMMIT_TREE", // trib sets these itself
 	"TRIB_ADAPTER_LOGIN_",            // a prefix, see the others
 	"TRIB_ADAPTER_LOCAL_WORKER",      // for one machine without images

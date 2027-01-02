@@ -18,6 +18,8 @@ import (
 
 // The hooks run this binary as trib.
 func TestMain(m *testing.M) {
+	// A test posing as trib must never start the user's background listener.
+	os.Setenv("TRIB_AGENT_LISTENER", "off")
 	if os.Getenv("TRIB_TEST_AS_TRIB") == "1" {
 		Main()
 		return

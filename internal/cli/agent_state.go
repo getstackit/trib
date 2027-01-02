@@ -128,8 +128,15 @@ func (b *agentBook) active() bool {
 	return false
 }
 
-// Only restart on interactive client commands, never inside a worker.
+// A check can inherit a submitting session when it runs locally.
+func automaticListener() bool {
+	return os.Getenv("TRIB_AGENT_LISTENER") != "off" && os.Getenv(engine.SlotVariable) == ""
+}
+
 func restartAgent() {
+	if !automaticListener() {
+		return
+	}
 	h, err := userAgents()
 	if err != nil {
 		return
@@ -201,6 +208,9 @@ func agentRepo(ctx context.Context, dir string) (string, error) {
 var threadID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
 func followHandover(a engine.AgentHandover) {
+	if !automaticListener() {
+		return
+	}
 	if a.Agent.Name == "codex" && (!threadID.MatchString(a.Agent.Session) || a.Agent.Session != os.Getenv("CODEX_THREAD_ID")) {
 		return
 	}

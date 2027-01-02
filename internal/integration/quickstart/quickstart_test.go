@@ -18,6 +18,8 @@ import (
 
 // TestMain is trib itself when the test runs its own program under that name.
 func TestMain(m *testing.M) {
+	// A test posing as trib must never start the user's background listener.
+	os.Setenv("TRIB_AGENT_LISTENER", "off")
 	if filepath.Base(os.Args[0]) == "trib" {
 		cli.Main()
 		return

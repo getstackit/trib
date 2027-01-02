@@ -22,6 +22,8 @@ import (
 
 // The tests run this program as trib, since a host runs one for each project.
 func TestMain(m *testing.M) {
+	// A test posing as trib must never start the user's background listener.
+	os.Setenv("TRIB_AGENT_LISTENER", "off")
 	if strings.HasPrefix(filepath.Base(os.Args[0]), "trib-people-") {
 		signIn.Main()
 		return
