@@ -246,6 +246,11 @@ func (t *Trib) planCommit(target string, config *Config, stage Stage, work ...Re
 	p.timings = timings
 	if stage.Environment == "" {
 		p.checks, err = t.planChecks(config, stage, target, found)
+		if t.repo.snapshotPast != nil && len(work) == 0 {
+			// Status needs the evidence and raw timings, but never schedules
+			// checks or explains a change of worker platform.
+			return p, err
+		}
 		for i := range p.checks {
 			c := &p.checks[i]
 			t.requestProof(c, work)

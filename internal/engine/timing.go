@@ -34,8 +34,17 @@ func newest(timings []Timing) []Timing {
 func stageTimings(stage Stage, sources ...[]Timing) []Timing {
 	// Order the records before copying checks. Older matches beyond the
 	// display limit can stay in the source history.
-	ordered := slices.Concat(sources...)
-	slices.SortStableFunc(ordered, func(a, b Timing) int { return b.Time.Compare(a.Time) })
+	n := 0
+	for _, source := range sources {
+		n += len(source)
+	}
+	ordered := make([]*Timing, 0, n)
+	for _, source := range sources {
+		for i := range source {
+			ordered = append(ordered, &source[i])
+		}
+	}
+	slices.SortStableFunc(ordered, func(a, b *Timing) int { return b.Time.Compare(a.Time) })
 	var recent []Timing
 	for _, t := range ordered {
 		var checks []CheckTime
@@ -48,8 +57,12 @@ func stageTimings(stage Stage, sources ...[]Timing) []Timing {
 			}
 		}
 		if len(checks) > 0 {
-			t.Checks = checks
-			recent = append(recent, t)
+			if recent == nil {
+				recent = make([]Timing, 0, min(n, keepTimings))
+			}
+			record := *t
+			record.Checks = checks
+			recent = append(recent, record)
 			if len(recent) == keepTimings {
 				break
 			}
