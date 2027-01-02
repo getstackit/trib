@@ -38,6 +38,12 @@ Compare the main tree and request marker with the restored suspect and promotion
 uses a fresh clone. `ArmCrash` suppresses the external effect and discards the local result after the
 running claim. `Launch` waits for the effect. The replay infers the claim from the running report.
 
+The same command checks induction in `ContinuityProof`. With `Limit = 0`, crashes stay enabled whenever
+the watcher is up and the model forgets their count. Check both `Init` and every state satisfying
+`Inductive` against all successors. Keep the type bounds inside the invariant so overflow is visible.
+When adding an action, include it in the progress argument. After the last crash, work must remain
+enabled until settled and decrease `Rank` at each step. Compaction cannot increase it.
+
 For the partial fetch in acd706604, run `script/formal --counterexamples Landing`. The watcher reads branches before
 submission and markers afterwards. Other schedules replace a marker just before Git receives the old deletion,
 advance main or try to land a failing tree. Check the surviving request ID as well as the tip of main.
