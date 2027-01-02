@@ -66,18 +66,51 @@ func (l *lander) reviewed(u *unlanded, q Request) (reviewed, error) {
 	if p == nil || p.Error != "" && !l.pullsKnown[q.id()] {
 		return reviewed{}, nil
 	}
-	return l.repo.reviewed(p, u, q.SHA)
+	return l.repo.reviewed(p, u, q)
 }
 
-func (r Repo) reviewed(p *Pulls, u *unlanded, sha string) (reviewed, error) {
-	reach := u.reach(sha)
+func independentReviewer(author, reviewer string) bool {
+	return author != "" && reviewer != "" && !strings.EqualFold(author, reviewer)
+}
+
+// combinedReview describes the strongest approval covering the whole change.
+// The landing gate separately verifies the prepared merge and all branch tips.
+func (s *stackLanding) combinedReview(p *Pulls) string {
+	combined, blocked := exactStackReview(s.Pull, p.Open[s.Pull.Branch])
+	if blocked != nil {
+		return notReviewed
+	}
+	allApproved, allIndependent := true, true
+	for _, m := range s.Members {
+		review, blocked := exactStackReview(m, p.Open[m.Branch])
+		if blocked != nil {
+			return notReviewed
+		}
+		allApproved = allApproved && review != notReviewed
+		allIndependent = allIndependent && review == reviewedByOthers
+	}
+	switch {
+	case combined == reviewedByOthers || allIndependent:
+		return reviewedByOthers
+	case combined == reviewedByAuthor || allApproved:
+		return reviewedByAuthor
+	default:
+		return notReviewed
+	}
+}
+
+func (r Repo) reviewed(p *Pulls, u *unlanded, q Request) (reviewed, error) {
+	reach := u.reach(q.SHA)
 	pulls, err := r.landedPulls(p, func(sha string) bool { return reach[sha] })
 	if err != nil {
 		return reviewed{}, err
 	}
+	if q.landing.separate() && q.matchesLanding() {
+		return reviewed{pulls: pulls, review: reviewOf(pulls), tip: q.landing.combinedReview(p)}, nil
+	}
 	atTip := map[int]bool{}
 	for branch, pr := range p.Open {
-		if p.Seen[branch].Commit == sha {
+		if p.Seen[branch].Commit == q.SHA {
 			atTip[pr.Number] = true
 		}
 	}
@@ -87,8 +120,8 @@ func (r Repo) reviewed(p *Pulls, u *unlanded, sha string) (reviewed, error) {
 			continue
 		}
 		// With no author, we can confirm approval but not independence.
-		if pull.By == "" || !slices.ContainsFunc(pull.Approved, func(by string) bool {
-			return by != "" && !strings.EqualFold(by, pull.By)
+		if !slices.ContainsFunc(pull.Approved, func(by string) bool {
+			return independentReviewer(pull.By, by)
 		}) {
 			tip = reviewedByAuthor
 			break

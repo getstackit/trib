@@ -69,20 +69,24 @@ func (l *lander) stackApproval(u *unlanded, head string, q Request) (*Verdict, e
 
 // An approval of a separate landing PR can cover every member. Check the
 // exact reviews and original bases of all of them before allowing that.
-func exactStackReview(m adapter.StackMember, open adapter.Pull) (bool, *Verdict) {
-	if open.Into != m.Into || open.Head != m.Commit || !strings.EqualFold(open.URL, m.URL) {
-		return false, &Verdict{Reason: ReasonStackChanged, Why: fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number)}
+func exactStackReview(m adapter.StackMember, open adapter.Pull) (string, *Verdict) {
+	if open.Number != m.Number || open.Into != m.Into || open.Head != m.Commit || !strings.EqualFold(open.URL, m.URL) {
+		return notReviewed, &Verdict{Reason: ReasonStackChanged, Why: fmt.Sprintf("waiting for matching head, base and repository on pull request #%d", m.Number)}
 	}
 	if open.Draft {
-		return false, &Verdict{Reason: ReasonDraft, Pull: m.Number, Why: fmt.Sprintf("pull request #%d is still a draft", m.Number)}
+		return notReviewed, &Verdict{Reason: ReasonDraft, Pull: m.Number, Why: fmt.Sprintf("pull request #%d is still a draft", m.Number)}
 	}
-	approved := false
+	approved := notReviewed
 	for _, review := range open.Reviews {
 		if review.Says == adapter.Changes {
-			return false, &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Reason: ReasonChangesRequested, Pull: m.Number, Refused: true}
+			return notReviewed, &Verdict{Why: fmt.Sprintf("%s asked for changes in pull request #%d", review.By, m.Number), Reason: ReasonChangesRequested, Pull: m.Number, Refused: true}
 		}
 		if review.Says == adapter.Approved && review.Commit == m.Commit {
-			approved = true
+			if independentReviewer(open.Author, review.By) {
+				approved = reviewedByOthers
+			} else if approved == notReviewed {
+				approved = reviewedByAuthor
+			}
 		}
 	}
 	return approved, nil

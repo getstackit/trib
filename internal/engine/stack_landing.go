@@ -117,8 +117,8 @@ func (r Repo) inspectStack(u *unlanded, head string, q Request, pulls *Pulls, su
 		}
 		var approved bool
 		if separate {
-			var blocked *Verdict
-			approved, blocked = exactStackReview(m, open)
+			review, blocked := exactStackReview(m, open)
+			approved = review != notReviewed
 			if blocked != nil {
 				return blocked, nil
 			}

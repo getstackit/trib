@@ -174,7 +174,8 @@ It gets up to 100 pieces of work, in a clone that has the commits:
 
 - `queued` says whether an `agent` or a `person` handed it over, by [what the work says about itself](agents.md#who-made-each-change).
   It is missing if trib took it from an approved pull request.
-- `tip_review` covers just the pull requests at this commit. `review` covers the stack.
+- `tip_review` counts approvals covering this commit. For a [combined stack](landing.md#landing-a-stack-together),
+  that means approval of the combined pull request or every member at its exact commit. `review` summarizes the stack.
 - `review` is `reviewed` if somebody else approved it, `own` if only its author did, and `none` otherwise. It and `pulls` are
   missing without a [forge](landing.md#asking-for-a-persons-approval) or while that doesn't answer. Don't take that for `none`.
 

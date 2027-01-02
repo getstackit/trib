@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getstackit/trib/adapter"
@@ -127,6 +128,62 @@ func TestStackSummaryFollowsThePreparedPulls(t *testing.T) {
 			u.tips[bottom.Branch] = head
 			check("")
 			u.tips[bottom.Branch] = bottom.Head
+		})
+	}
+}
+
+func TestRiskPolicyForCombinedStack(t *testing.T) {
+	for _, mode := range []string{"member approvals", "combined approval", "independent"} {
+		t.Run(mode, func(t *testing.T) {
+			a, b, plan, pulls := preparedStack(t)
+			buildAdapter(t, "trib-hook-policy", "trib-hook-policy")
+			review := "required"
+			if mode == "independent" {
+				review = "independent"
+			}
+			a.git("switch", "-q", "main")
+			a.write("trib.yaml", a.git("show", "main:trib.yaml")+"\nhooks: {risk: {use: policy, required: true}}\n")
+			a.write(".trib/risk.yaml", "rules: [{files: [one], review: "+review+"}]\n")
+			a.recordStaged("require review")
+			a.git("push", "-q", "origin", "main")
+
+			sha := plan.Combined.Commit
+			id, err := a.repo.emptyCommit(t.Context(), sha, "stack\n\nTrib-Stack: "+asJSON(t, plan)+"\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.git("push", "-q", "origin", id+":"+protocol.RequestPrefix("main")+plan.Combined.Branch)
+			for i := range pulls {
+				pulls[i].Author = "kim"
+			}
+			pulls[0].Reviews = approved(pulls[0].Head)
+			b.stackReviews(pulls)
+			_, turn := b.watcher()
+			turn()
+			a.wantState("held", "or approve #2 individually")
+
+			switch mode {
+			case "combined approval":
+				pulls[2].Reviews = approved(sha)
+			case "member approvals":
+				pulls[1].Author = "ann"
+				pulls[1].Reviews = approved(pulls[1].Head)
+			case "independent":
+				pulls[1].Reviews = approved(pulls[1].Head)
+				pulls[1].Reviews[0].By = "kim"
+				b.stackReviews(pulls)
+				eventually(t, "self-approval does not give independent coverage", func() bool {
+					turn()
+					q := a.queued().Requests
+					return len(q) == 1 && strings.Contains(q[0].Why, "other than")
+				})
+				pulls[1].Reviews = approved(pulls[1].Head)
+			}
+			b.stackReviews(pulls)
+			eventually(t, "the stack lands", func() bool {
+				turn()
+				return a.landed() == plan.Combined.Branch
+			})
 		})
 	}
 }
