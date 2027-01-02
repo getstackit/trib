@@ -74,6 +74,8 @@ type Options struct {
 	Program string
 	// Connector is the adapter that connects accounts, or empty if there is none.
 	Connector string
+	// Only the update adapter gets this token.
+	Updater, UpdateToken string
 	// OnlyPages is for projects whose trib watch runs elsewhere. Then the projects are always
 	// those that it starts with, and nothing about them can be changed on the page.
 	OnlyPages bool

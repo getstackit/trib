@@ -58,9 +58,20 @@ Landing starts off. [Try your own checks](adopt.md#1-try-your-existing-checks) a
 
 ## Upgrade both services
 
+Railway leaves existing projects on their pinned images when the template changes. From 0.5.0, opening **Projects**
+checks GitHub for a newer stable TRIB release at most once an hour. Read the release notes for settings to change.
+
 Back up the Host volume first. It contains the GitHub App key, connections and project settings. Keep the volume, domain
-and variables. Wait for active checks and landings to finish. Stage the same exact release number on both image sources
-and apply the changes together. Check that the repositories are still listed and a new commit passes. To roll back,
+and variables. Wait for active checks and landings to finish.
+
+- **Dashboard upgrade**. For a dedicated project with only the stock Host and Worker, set `TRIB_UPDATE_TOKEN`
+  on Host alone to a Railway project token for this environment and redeploy Host. Anyone with the Host password
+  can then confirm an update of both images. Remove the token to disable this option.
+- **Manual upgrade**. Stage the same exact release number on both image sources and apply the changes together.
+  Use this path for 0.4.0 and for [custom workers](#add-tools-to-worker). When leaving 0.4.0, also set the
+  [limits and Worker command](#deploy-a-release).
+
+Both paths leave your other settings alone. Follow both deployments in Railway. Check that the repositories are still listed and a new commit passes. To roll back,
 restore both previous image tags together.
 
 ## Add tools to Worker

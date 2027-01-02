@@ -25,6 +25,7 @@ const trip = await journey(asked);
 const [projects, shop, stock] = moments[trip?.state ?? asked.get("state")] ?? moments.broken;
 const answers = {
   "projects.json": projects,
+  "update.json": { current: "0.5.0", latest: "0.6.0", notes: "https://example.org/releases", guide: "https://example.org/upgrade", can_apply: true },
   "p/shop/status.json": shop(),
   "p/stock/status.json": stock(),
   "connections.json": { can: true, connections: [
@@ -40,6 +41,7 @@ if (asked.has("check") && trip) {
   report([...broken, ...await walked(trip)]);
 } else if (asked.has("check")) {
   await drawn();
+  if (!document.querySelector("#update button")?.textContent.includes("0.6.0")) broken.push("Missing the update for both services");
   if (!document.querySelectorAll("#projects > li").length) broken.push("Broken: it lists no projects");
   if (asked.get("state") === "busy" && document.querySelector("#needed .by > :first-child")?.textContent !== "Blocks 2 others")
     broken.push("The review should lead with the work it blocks");

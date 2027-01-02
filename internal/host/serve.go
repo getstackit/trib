@@ -124,6 +124,7 @@ func (h *Host) Handler() http.Handler {
 	if !h.OnlyPages {
 		h.addChanges(mux)
 	}
+	h.addUpdates(mux)
 	index, err := fs.ReadFile(files, "index.html")
 	if err != nil {
 		panic(err)

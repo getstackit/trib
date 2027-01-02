@@ -62,3 +62,18 @@ stages:
 - Connect the services to the repository, and turn off deploying new commits by themselves.
 - Don't leave changes staged in Railway. The adapter then can't save the promoted commit, and Railway may go back to an older one when
   somebody changes a setting.
+
+## Updating the host
+
+`trib host -update name` asks `trib-update-<name>` from the host directory. Set `TRIB_UPDATE_ENVIRONMENT` and `TRIB_UPDATE_SERVICE` to the environment and Host IDs when running outside the image. Return an empty `latest` when up to date.
+
+```json
+{"version": 1, "ask": "update", "current": "0.5.0"}
+```
+
+```json
+{"latest":"0.5.1","notes":"https://example.org/releases/0.5.1","guide":"https://example.org/upgrade/0.5.1","can_apply":true}
+```
+
+Only change the installation if the request also includes `"apply":"0.5.1"`. Check that it still names the latest release
+and that the installation still runs `current`. Return the same answer once the deployment is accepted.

@@ -196,6 +196,48 @@ async function connections() {
 }
 addEventListener("focus", () => { if (connected) connections(); });
 
+// Keep release discovery independent of the project list. A slow update
+// check must never hold up somebody looking for a failed check.
+async function updates() {
+  const box = $("update");
+  try {
+    const reply = await fetch("update.json", { signal: AbortSignal.timeout(30_000) });
+    if (!reply.ok || reply.status === 204) return;
+    const { current, latest, guide, notes, can_apply, submitted } = await reply.json();
+    if (!latest) {
+      box.replaceChildren();
+      return;
+    }
+    const release = el("a", "", "Release notes"), how = el("a", "", "Upgrade instructions");
+    release.href = notes;
+    how.href = guide;
+    const actions = el("div", "presses", release, how);
+    const title = el("h2", "", `TRIB ${latest} is available`);
+    const detail = el("p", "detail", `You’re running ${current}. Review the release notes before upgrading.`);
+    box.replaceChildren(title, detail, actions);
+    function accepted() {
+      title.textContent = `Requested TRIB ${latest}`;
+      detail.textContent = "Follow both deployments and reload Projects when Host restarts.";
+      apply.remove();
+    }
+    const apply = button(`Update both to ${latest}`, "go", async () => {
+      if (!confirm(`Update Host and Worker from ${current} to ${latest}? Back up the Host volume and wait for checks and landings to finish first. Both services will restart. Only the image tags will change.`)) return;
+      apply.disabled = true;
+      try {
+        const result = await fetch(`update/${encodeURIComponent(latest)}`, { method: "POST", headers: { "X-Trib-Update": current } });
+        if (result.ok) accepted();
+        else detail.textContent = await result.text();
+      } catch {
+        detail.textContent = "Lost touch with Host. Check both deployments before trying again.";
+      }
+    });
+    if (submitted) accepted();
+    else if (can_apply) actions.prepend(apply);
+  } catch { /* An unavailable release service needn't interrupt the dashboard. */ }
+}
+updates();
+setInterval(updates, 3_600_000);
+
 async function keepLooking() {
   // Not while someone selects the command.
   if (getSelection().isCollapsed) await look();

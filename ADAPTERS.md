@@ -10,6 +10,7 @@ Choose a setup guide to use an existing adapter. To write your own in any langua
 | <a id="forge"></a><a id="news-from-the-forge"></a><a id="showing-progress-on-the-forge"></a><a id="what-is-in-the-way"></a><a id="with-github"></a>[Forge](doc/src/adapters/forge.md) | Which pull requests are open and who approved them? | Anyone who can push can land | [GitHub][forge] |
 | <a id="merging"></a>[Merging](doc/src/adapters/merge.md) | Can you resolve this conflict? | Hands the work back | [Mergiraf][mergiraf] |
 | <a id="deployment"></a><a id="with-githubs-releases"></a><a id="with-railway"></a>[Deployment](doc/src/adapters/deploy.md) | Deploy this commit or report what runs there | Checks a URL and never deploys | [Railway][railway], [GitHub releases][releases] |
+| [Host updates](doc/src/adapters/deploy.md#updating-the-host) | Is there a newer release of trib? | Leaves upgrades to the operator | [Railway](doc/src/railway.md#upgrade-both-services) |
 | <a id="promotion-hooks"></a>[Promotion hooks](doc/src/adapters/promotion.md) | May this commit go to this environment? | Goes by its checks | [Write a hook][promotion] |
 | <a id="workers"></a>[Workers](doc/src/adapters/workers.md) | Keep this many machines ready for checks | Uses the workers that connect | [Local][local], [Railway][railway-workers] |
 | <a id="on-demand-workers"></a>[On-demand workers](doc/src/adapters/exec.md) | Run this check or step | Uses its workers | [GitHub Actions][actions] |

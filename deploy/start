@@ -41,11 +41,16 @@ if [ "$1" = host ]; then
 	set -- trib host -connect github -dir "${TRIB_HOST_DIR:-/data}" -addr "0.0.0.0:${PORT:-8080}" \
 		${TRIB_WORKERS:+-workers "$TRIB_WORKERS"} -share TRIB_ADAPTER_GITHUB_ ${TRIB_DEPLOYS:+-deploys "$TRIB_DEPLOYS"} \
 		${TRIB_SCALE:+-scale "$TRIB_SCALE" -scale-with railway} "$@"
+	if [ -n "${RAILWAY_SERVICE_ID:-}" ] && [ -n "${RAILWAY_ENVIRONMENT_ID:-}" ] && [ -n "${TRIB_VERSION:-}" ]; then
+		set -- "$@" -update railway
+	fi
 	for name in $railway; do
 		set -- "$name=$(printenv "$name")" "$@"
 	done
 	exec env -i TRIB_DIRECT_READS="${TRIB_DIRECT_READS:-}" PATH="$PATH" HOME="$HOME" TRIB_PASSWORD="$TRIB_PASSWORD" TRIB_PROJECTS="${TRIB_PROJECTS:-}" \
 		TRIB_VERSION="${TRIB_VERSION:-${RAILWAY_GIT_COMMIT_SHA:-}}" \
+		TRIB_UPDATE_SERVICE="${RAILWAY_SERVICE_ID:-}" TRIB_UPDATE_ENVIRONMENT="${RAILWAY_ENVIRONMENT_ID:-}" \
+		TRIB_UPDATE_TOKEN="${TRIB_UPDATE_TOKEN:-}" \
 		TRIB_ADAPTER_GITHUB_TOKEN="${TRIB_ADAPTER_GITHUB_TOKEN:-}" \
 		TRIB_ADAPTER_GITHUB_HOST="${TRIB_ADAPTER_GITHUB_HOST:-}" \
 		TRIB_WORK_PASSWORD="${TRIB_WORK_PASSWORD:-}" \
