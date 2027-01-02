@@ -12,6 +12,8 @@ trib agent install
 This finds Claude Code and Codex by their folders in your home directory. If there are none yet, use `--format claude,codex`. After
 updating trib, `--force` replaces the old copy and any edits in it.
 
+If your team [uses Stackit](stackit.md), [install both skills](setup.md#install-the-cli).
+
 For everybody on a project, `trib init` adds it to the repository for Claude Code, Codex, Gemini CLI and GitHub Copilot. For
 another agent, put what `trib skill` prints where it looks for skills.
 

@@ -21,6 +21,8 @@ If you use Claude Code or Codex, you can install the [TRIB skill](agents.md) for
 trib agent install
 ```
 
+If your team [uses Stackit](stackit.md), run `stackit agent install` too. The local demo works without either skill.
+
 ## Define one check
 
 This one looks for a line with exactly `hello`:

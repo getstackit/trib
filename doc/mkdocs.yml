@@ -25,6 +25,7 @@ nav:
       - Checks and evidence: checks.md
       - Dependency graphs: graph.md
       - Landing and approvals: landing.md
+      - Using TRIB with Stackit: stackit.md
       - Coding agents: agents.md
       - Monitoring: monitoring.md
       - Recover from failures: recovery.md
@@ -104,6 +105,7 @@ plugins:
           - checks.md: What a check sees, when a pass is reused, caches, time limits
           - graph.md: Choose or write a dependency graph driver for trib impact
           - landing.md: The queue, conflicts, stacks, approvals, commands on pull requests
+          - stackit.md: Set up Stackit, preview dependent branches, publish for review and repair a stack
           - agents.md: The skill, sandboxes, who made each change
           - monitoring.md: The dashboard, servers, workers, GitHub Actions, finding what is slow
           - recovery.md: Work that came back, a broken main, reverting, quarantine
