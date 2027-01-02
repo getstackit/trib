@@ -171,6 +171,7 @@ func startWorker(t *testing.T, address, secret string) {
 }
 
 func TestProjectsAreCheckedAndLandApart(t *testing.T) {
+	t.Parallel()
 	h, srv := started(t)
 	one, clone := project(t, "test ! -e broken")
 	two, _ := project(t, "'true'")
