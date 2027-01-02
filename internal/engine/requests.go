@@ -284,6 +284,9 @@ func (t *Trib) submit(ctx context.Context, state *submissionState, s submission,
 		return "", err
 	}
 	state.published = id
+	if t.OnHandover != nil && len(t.by.Agents) > 0 && t.by.Agents[0].Session != "" {
+		t.OnHandover(AgentHandover{ID: id, Target: target, Branch: branch, Commit: head, Dir: t.repo.Dir, Agent: t.by.Agents[0]})
+	}
 	if request.pushesBranch() {
 		fmt.Fprintf(t.out, "handed over %s, to land on %s\n", branch, target)
 	}

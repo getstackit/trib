@@ -51,6 +51,9 @@ trib agent install --format claude,codex
 
 Without `--format` TRIB looks for existing Claude Code and Codex directories. Save any local edits before using `--force`.
 
+See [Resuming the submitting agent](../agents.md#resuming-the-submitting-agent) for `trib agent status`,
+`trib agent resume`, `trib agent stop` and `trib agent start`.
+
 ## trib skill
 
 Print the installed CLI's instructions for coding agents. To use them with a different agent, save the output

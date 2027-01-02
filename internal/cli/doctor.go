@@ -70,6 +70,16 @@ func doctorCommand(ctx context.Context, flags *flag.FlagSet, args []string) erro
 	if err != nil {
 		return err
 	}
+	if h, err := userAgents(); err == nil {
+		if err := h.status(os.Stdout); err != nil {
+			fmt.Fprintln(os.Stdout, "Agent listener unavailable:", err)
+		}
+	}
+	if _, err := codexQueue(ctx); err != nil {
+		fmt.Fprintln(os.Stdout, "Codex automatic resumption unavailable:", err)
+	} else {
+		fmt.Fprintln(os.Stdout, "Codex supports automatic resumption with trib agent resume on.")
+	}
 	repo := git.Repository{Dir: root}
 	return errors.Join(diagnose(ctx, repo, *ref, os.Stdout), landingTimes(ctx, repo, *ref, os.Stdout))
 }

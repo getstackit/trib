@@ -27,6 +27,12 @@ func Main() {
 		signals = append(signals, syscall.SIGTERM)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), signals...)
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "land", "start", "commit", "reconcile", "failures", "status", "doctor":
+			restartAgent()
+		}
+	}
 	err := run(ctx, os.Args[1:], os.Stdout)
 	stop()
 	if code := exitCode(err); code != 0 {
