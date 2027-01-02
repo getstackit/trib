@@ -1,2 +1,4 @@
 github:
   stack: true
+stack:
+  shape: linear
