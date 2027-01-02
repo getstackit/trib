@@ -1,1 +1,1 @@
-[{"n":66187,"time":"2027-01-02T20:58:58.531Z","kind":"noted","changes":{"@activity/promote/done/release":[{"to":"0ce3efa403eb 2027-01-02T20:58:58.531Z"}],"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66187 199"}],"promote/done/release":[{"at":["reviews",0,"hooks",0,"checked"],"to":"2027-01-02T20:58:48.56792236Z"}]}}]
+[{"n":66188,"time":"2027-01-02T20:59:06.302Z","kind":"branches-deleted","commits":["5de6eb403d91cbeac816f392f61b6252ceb0d46d"],"branches":["feat/github-landing-comment"],"automatic":true,"changes":{"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66188 201"}]}}]
