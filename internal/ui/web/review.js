@@ -1,15 +1,17 @@
 // Approval belongs to one submission. A live update must never retarget the confirmation.
 import { below } from "./address.js";
-import { more, work } from "./lists.js";
-import { opens } from "./parts/commit.js";
+import { folderName, followBranch, more, previous, sessionName } from "./lists.js";
+import { checksText } from "./parts/checks.js";
+import { dot, line } from "./parts/line.js";
+import { commit, opens } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { standing } from "./work.js";
-import { el, isWeb, plural, short } from "./words.js";
+import { age, el, isWeb, plural, sentence, short, since } from "./words.js";
 
 let deciding = {};
 
 function button(label, what, about) {
-  const b = Object.assign(el("button", what === "cancel" ? "fold" : "go", label), { type: "button" });
+  const b = Object.assign(el("button", what === "cancel" ? "fold" : "go", what === "cancel" ? null : icon("passed"), label), { type: "button" });
   Object.assign(b.dataset, { do: what, about, key: `${what} ${about}` });
   return b;
 }
@@ -54,11 +56,39 @@ function actions(data, p) {
       button(`Approve ${short(p.sha)}`, "confirm", about), button("Cancel", "cancel", about));
   }
   const url = p.pull?.url || (writer && compare(data, p));
-  const link = isWeb(url) ? Object.assign(el("a", "fold", p.pull ? `PR #${p.pull.number}` : "Open a pull request", " ", icon("leaves")), { href: url }) : null;
+  const code = p.sha ? opens(p.name, [icon("code"), "View code"]) : null;
+  const link = isWeb(url) ? Object.assign(el("a", "fold", icon("pull"), p.pull ? `PR #${p.pull.number}` : "Open a pull request", " ", icon("leaves")), { href: url }) : null;
   return el("div", "decide", current.error ? el("p", "why", current.error) : null,
-    writer && data.reviews && target ? button("Approve in TRIB", "approve", about) : null,
-    p.sha ? opens(p.name) : null, link,
-    link && !p.pull ? el("p", "detail", "TRIB will link the pull request when you create it.") : null);
+    code, link, writer && data.reviews && target ? button("Approve in TRIB", "approve", about) : null);
+}
+
+function details(p, by, stack) {
+  const meta = el("span", "review-meta", p.author,
+    p.sha ? el("span", "revision", icon("commit"), commit(p.sha, p.url)) : null, by ? el("span", "", by) : null);
+  const summary = line("summary", { sign: dot("review"), title: p.title, by: [meta],
+    end: el("span", "time", age(since(p.at)).replace("under ", "<"), icon("down")), loud: true });
+  summary.dataset.work = p.name;
+  const fact = (label, ...value) => el("div", "review-fact", el("dt", "detail", label), el("dd", "", ...value));
+  const risk = p.risk;
+  const testing = [checksText(p), risk?.checks?.length ? `Also requires ${risk.checks.join(", ")}` : "", risk?.alone ? "tested by itself" : ""].filter(Boolean);
+  const branch = el("div", "review-branch", el("code", "", icon("branch"), p.name), followBranch(p));
+  const panel = el("dl", "review-facts",
+    fact("Branch", branch),
+    p.person && p.person !== p.author ? fact("For", p.person) : null,
+    p.on ? fact("Builds on", p.on) : null,
+    p.folders?.length ? fact("Changes", p.lines ? `${plural(p.lines, "line")} in ` : "", p.folders.map(folderName).join(", ")) : null,
+    risk ? fact("Risk", [risk.level && sentence(risk.level), !risk.page_review && risk.reason].filter(Boolean).join(" · ")) : null,
+    testing.length ? fact("Checks", testing.join(" · ")) : null,
+    p.evidence ? fact("Evidence", p.passed.map(name => `${name} @ ${short(p.evidence[name])}`).join(", ")) : null,
+    p.unproven?.length ? fact("Needs checks", p.unproven.join(", ")) : null,
+    p.first?.why ? fact("Priority", p.first.why) : null,
+    p.next && !p.review ? fact("Next step", p.next) : null);
+  const sessions = p.agents?.length ? more(`agents ${p.name}`, plural(p.agents.length, "agent session"),
+    ...p.agents.map(agent => el("p", "detail", sessionName(agent)))) : null;
+  const row = more(`piece ${p.name}`, summary, panel,
+    p.earlier?.length || stack || sessions ? el("div", "review-links", previous(p), stack, sessions) : null);
+  row.className = "piece";
+  return row;
 }
 
 export function review(data, p) {
@@ -70,7 +100,7 @@ export function review(data, p) {
   const blocked = p.above.filter(o => o.handed && o.state === "held").length;
   const progress = [moving ? `${plural(moving, "earlier change")} can land now` : "", blocked ? `${plural(blocked, "dependent change")} waiting` : ""].filter(Boolean).join(" · ");
   const why = (p.risk?.page_review ? p.risk.approval : p.why) || (p.pull?.state === "changed" ? "New commits need another approval" : "");
-  return el("section", "to-review", work(p, { review: true, by }),
-    el("div", "review-body", why ? el("p", "decision", why) : null,
-      actions(data, p), progress ? el("p", "detail", progress) : null, stack));
+  return el("section", "to-review", details(p, by, stack),
+    el("div", "review-body", why ? el("p", "decision", icon("review"), el("span", "", why)) : null,
+      actions(data, p)), progress ? el("p", "detail review-progress", progress) : null);
 }

@@ -20,7 +20,7 @@ const closed = pieces => {
 };
 
 export function listStretch(data, stretch, pieces, by) {
-  const title = el("h2", "", stretch.name, el("span", "detail", ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
+  const title = el("h2", "", stretch.name, el("span", "detail", stretch.key === "review" ? ` ${plural(stretch.pieces.length, "change")}` : ` ${plural(stretch.pieces.length, "piece")} of work`)), of = stretch.pieces;
   const left = stretch.key === "drafts" ? closed(pieces) : [];
   if (!of.length) return left.length ? left : [title, none("Nothing here right now.")];
   if (stretch.key === "checking") return landing(data, stretch, pieces, by);

@@ -6,7 +6,7 @@ import { commit } from "./parts/commit.js";
 import { icon } from "./parts/icon.js";
 import { line } from "./parts/line.js";
 import { stats } from "./parts/stats.js";
-import { age, el, short, since } from "./words.js";
+import { age, el, plural, short, since } from "./words.js";
 
 let drawer = document.getElementById("code");
 // How many lines are drawn before anybody asks for more, over all files.
@@ -89,12 +89,20 @@ function drawAbout() {
 }
 
 function content(library) {
-  if (!known.files.length) return [el("p", "none", known.cut ? "This changes too much to show here." : "The files are the same.")];
+  const approval = known.approval, paths = new Set(approval?.files);
+  const needs = f => paths.has(f.name) || paths.has(f.was);
+  const count = known.files.filter(needs).length;
+  const notice = approval ? el("div", "code-review", icon("review"), el("strong", "decision", approval.reason),
+    count > 1 ? el("span", "detail", `${plural(count, "file")} marked below`) : null) : null;
+  if (!known.files.length) return [notice, el("p", "none", known.cut ? "This changes too much to show here." : "The files are the same.")];
   // Somebody can close the drawer while this still draws.
   const code = known;
   let room = atFirst;
   files = known.files.map(file => {
-    const box = el("div", "lines"), node = el("details", "file", line("summary", { sign: icon("down"), title: file.name, by: [file.was ? `was ${file.was}` : ["new", "deleted"].includes(file.type) ? file.type : ""], end: stats({ added: file.added, cut: file.cut }) }), box);
+    const label = needs(file) ? el("span", "approval-label", "Needs approval") : null;
+    const change = file.was ? `was ${file.was}` : ["new", "deleted"].includes(file.type) ? file.type : "";
+    const box = el("div", "lines"), node = el("details", label ? "file flagged" : "file",
+      line("summary", { sign: icon("down"), title: file.name, by: [label, change], end: stats({ added: file.added, cut: file.cut }) }), box);
     const f = { file, node, box, draw() {
       if (f.drawn || !node.open) return;
       if (!file.diff.hunks.length) return box.replaceChildren(el("p", "detail", file.was ? "Only its name changed." : "It has no lines to show."));
@@ -108,7 +116,7 @@ function content(library) {
     node.addEventListener("toggle", f.draw);
     return f;
   });
-  return [...files.map(f => f.node), known.cut ? el("p", "why", "There is more, which is too long to show here.") : null];
+  return [notice, ...files.map(f => f.node), known.cut ? el("p", "why", "There is more, which is too long to show here.") : null];
 }
 
 // fill draws the open files one after the other, so that the first is there at once.

@@ -16,7 +16,7 @@ export default {
     };
     d.queue.forge.new_pull_url = "https://forge.example/shop/compare/main...{branch}?title={title}";
     d.queue.branches = [];
-    d.queue.requests = [earlier, held("page", title, { on: earlier.branch, pull: pull(57, title, "review"), aboutPull: 57 }),
+    d.queue.requests = [earlier, held("page", title, { agents: [{ name: "assistant", session: "session-1" }], on: earlier.branch, pull: pull(57, title, "review"), aboutPull: 57 }),
       held("deploy/checks", "Check the deployment before sending traffic")];
   }),
   depot: () => busy(d => {

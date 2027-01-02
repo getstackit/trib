@@ -12,7 +12,8 @@ const $ = id => document.getElementById(id);
 const plain = text => text.replace(/\s+/g, " ").trim();
 
 // top is what somebody can read: a sheet covers the page, and a drawer both.
-const top = () => [...document.querySelectorAll("dialog[open], #pane.sheet")].find(n => n.checkVisibility()) ?? document.body;
+const visible = selector => [...document.querySelectorAll(selector)].find(n => n.checkVisibility());
+const top = () => visible("dialog[open]") ?? visible("#pane.sheet") ?? document.body;
 const said = () => plain(top().innerText);
 
 // named finds what says exactly these words, or else the first that begins with them or has them.
