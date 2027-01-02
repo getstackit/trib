@@ -104,7 +104,8 @@ type Landing struct {
 	Trib    string `json:"trib,omitempty"`    // build commit of the watcher that landed it
 	Checked *int   `json:"checked,omitempty"` // checks it ran for the batch, including zero
 
-	pull bool // it had a pull request
+	pull       bool // it had a pull request
+	pullNumber int  // only when a single pull request came with this landing
 }
 
 // Queue is the work on its way to a branch.
@@ -267,7 +268,13 @@ func (r Repo) landings(ref, request string, n int) ([]Landing, error) {
 		l.Time, _ = time.Parse(time.RFC3339, f[1])
 		l.Title, _, _ = strings.Cut(f[3], "\n")
 		l.read(f[2])
-		l.pull = len(said(f[3], pullTrailer)) > 0
+		pulls := said(f[3], pullTrailer)
+		l.pull = len(pulls) > 0
+		if len(pulls) == 1 {
+			if parsed := readLandedPulls(pulls); len(parsed) == 1 {
+				l.pullNumber = parsed[0].Number
+			}
+		}
 		if l.Request != "" {
 			found = append(found, l)
 		}
