@@ -43,10 +43,10 @@ Put flags before positional arguments, as in `trib releases -n 3 production`. Co
 
 | Code | What happened | What to do |
 | --- | --- | --- |
-| `0` | The command succeeded. Ordinary `trib land` can return as soon as it queues the branch. | Use `trib reconcile` to see whether it landed. |
+| `0` | The command succeeded. Ordinary `trib land` can return as soon as it queues the branch. | If you need to know whether it landed, use `trib reconcile`. |
 | `1` | A check failed, TRIB handed work back or refused a request. | Follow the reason printed. For returned work, run `trib explain`. |
 | `2` | TRIB couldn't complete the command. | Check the arguments, configuration or connection named in the error. |
-| `3` | The wait ended while work continues. | Repeat the same command to wait again. Leave the staged files alone while `trib commit` checks them. |
+| `3` | The wait ended while work continues. | Repeat `trib commit`, and leave the staged files alone until it is done. After `trib land`, the work is queued and you can go on. |
 
 For a script that needs to know whether a branch **landed**, use `trib land -wait 90s`. To inspect several branches,
 read the rows from `trib reconcile -json`. Its exit status tells you whether the query worked.

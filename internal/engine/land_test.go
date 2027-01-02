@@ -600,7 +600,7 @@ func TestWaitingCanStopAndGoOn(t *testing.T) {
 	if err := wait(200 * time.Millisecond); !errors.Is(err, ErrWaiting) {
 		t.Fatalf("err = %v\n%s", err, a.out)
 	}
-	if out := a.out.String(); !strings.Contains(out, "still queued; to go on waiting, run trib land -wait 90s again") {
+	if out := a.out.String(); !strings.Contains(out, "still queued and needs nothing more from you") {
 		t.Errorf("got:\n%s", out)
 	}
 	asked := a.git("rev-parse", "work")

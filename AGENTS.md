@@ -9,12 +9,14 @@ something fails. What is particular to this repository:
   `command -v stackit` finds something, use `stackit worktree create NAME --no-open --no-interactive`, go to
   `stackit worktree open NAME`, and run `stackit create BRANCH --no-interactive` before you edit. Else use `git worktree add`.
 - Look at `script/trib status` first, for work on the same files.
-- **Commit with `script/trib commit -wait 90s -m "..."`, also for follow-ups.** With `git commit`, landing has to run the checks again.
+- **Commit with `script/trib commit -wait 9m -m "..."`, also for follow-ups,** and give your tool the 10 minutes that this can take.
+  With `git commit`, landing has to run the checks again.
   If this machine can't run a check, say which one when you report.
 - Split a feature so that each step can run in production by itself.
 - Land what is ready without asking, unless you were told to hold it. `script/trib land` may push a branch under `trib/requests/`,
   even if you were told to push only to your own.
-- Go on while work is in the queue. Look at `script/trib reconcile` once before you report, and say what is queued and what has landed.
+- Once `script/trib land` says that work is queued, you are done with it. Report it as queued. Don't wait or check whether it landed,
+  unless your next step needs it on main.
 - If the client needs something new from the watcher, land the watcher's part first, and wait until it is deployed.
 - trib deploys staging by itself. A person promotes production.
 

@@ -42,7 +42,7 @@ counts toward the next commit. Use `trib check -clean web` to rule out files lef
 Check the staged files and make a Git commit with [evidence](../checks.md#evidence) for each pass. Unstaged edits stay out.
 
 ```sh
-trib commit -wait 90s -m "Round cart totals"
+trib commit -m "Round cart totals"
 ```
 
 Look for `skip` next to checks you already ran. Here the web test passed in `trib check web`.

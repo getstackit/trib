@@ -42,7 +42,7 @@ func TestLandingWithoutWaitingSaysWhereItIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantAll(t, out, "handed over one", nextInQueue, "No need to wait", "Skip polling", "trib reconcile")
+	wantAll(t, out, "handed over one", nextInQueue, "No need to wait", "Stop here", "the next trib command here says so")
 	a.git("switch", "-q", "-c", "two")
 	a.write("y", "")
 	a.git("commit", "-q", "-m", "add y")
