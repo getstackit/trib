@@ -74,7 +74,7 @@ git push origin <commit>:refs/heads/<branch>
 
 ## Showing what you work on
 
-`trib commit` pushes nothing, so others don't see work until it is handed over or pushed. Announce it from its branch:
+By default, `trib commit` keeps your work local. To announce it, run `trib start` on your branch.
 
 ```
 $ git switch -c add-a-thing
@@ -82,10 +82,12 @@ $ trib start "Add a thing"
 announced "Add a thing" on add-a-thing
 ```
 
-That title becomes the title of the landing, unless `trib land -m` gives another. It pushes the commits you have, reserves nothing
-and holds nothing up. `trib drop` takes it back, also out of the queue, and leaves the branch.
+`trib start` pushes existing commits without reserving files or holding up other work.
+Its title becomes the landing title unless you supply another with `trib land -m`.
+`trib drop` withdraws the announcement and any queue request, leaving the branch intact.
 
-With `announce: true` in `trib.yaml`, `trib commit` does this itself, with the first line of the commit message.
+With `announce: true` in `trib.yaml`, `trib commit` can announce the branch automatically using the first line of your message.
+It announces before creating the new commit, so earlier commits can be pushed while the new one stays local.
 
 ## Using git commit
 

@@ -1,23 +1,28 @@
 ---
 name: trib
-description: Use when starting a change, testing, committing or landing in a repository with trib.yaml or private trib checks. Also use when trib returns work, removes a commit or reports a broken build.
+description: Use when starting a change, testing, committing, stacking or landing in a repository with trib.yaml or private trib checks. Also use when trib returns work, removes a commit or reports a broken build.
 ---
 
 # Working with trib
 
 ## Before editing
 
-You need trib, Git and write access to `.git`. Shared work also needs the Git remote.
+You need trib, Git, writable `.git` and, for shared work, remote access.
 Read the project's instructions and work on a branch. A `trib.yaml` alone doesn't tell you whether to land.
+
+With `adapters.stacks: stackit`, use [Stackit](https://getstackit.github.io/trib/stackit/index.md) for worktrees and branch relationships.
+Run `stackit create NAME --no-interactive` **before editing** on a clean tree. Staged changes would be committed.
+Check and commit with `trib commit`. Publish requested PRs with `stackit submit`.
+Where TRIB handles merging, use `trib land` and skip `stackit merge`.
 
 - **Private checks** (`trib init -local`) or no remote? Check and commit locally. Skip announcements and landing.
 - **Shared project?** Check `trib status -json` for overlapping work. If `queue.worker.only_checks` is true,
-  skip `trib start` and `trib land`. Follow the project's usual review process. If the report is missing, check project policy before submitting.
+  skip `trib start` and `trib land`. Follow the project's usual review process. If unsure, check project policy before submitting.
 - **Project uses the queue?** Use `trib start "what it is"` to announce your branch unless `announce: true` does it on commit.
   Push commits as you go if the project expects it.
 
-Announcements push commits. If asked to keep work local, skip `trib start`. With `announce: true` in a shared project,
-run `trib check` and flag the conflict before committing.
+Announcements can push existing commits. Automatic announcements precede the new commit, which stays local.
+If asked to stay local, skip `trib start`. With automatic announcements, run `trib check` and flag the conflict before committing.
 
 ## Checking and committing
 
@@ -33,7 +38,7 @@ Use `trib commit -wait 90s -m "what it does"` in place of `git commit` so landin
 
 ## Landing through the queue
 
-Follow the project's submission policy. Land by default where instructed. Hold work when asked.
+Land by default where instructed. Hold work when asked.
 `trib land` queues the branch. Continue without polling. Your next `trib start`, `trib commit` or
 `trib land` flags returned work. Fix that first. Submit later commits separately.
 Before reporting a landing, check the submitted commit's state in `trib reconcile`. Exit 0 only confirms the query succeeded.
@@ -45,14 +50,16 @@ Before reporting a landing, check the submitted commit's state in `trib reconcil
   Give their name with `-by "their name"` where supported.
 - **If the work won't land after all,** run `trib drop` on its branch. It deletes nothing.
 
-## Landing a stack through the queue
+## Landing a stack
 
-Use the project's stacking tool. Keep each branch able to land independently.
-
-- Run `trib land` on each branch as soon as it is ready, the lowest first. Don't wait for the parent to land, and leave the stack alone when
-  main advances.
-- If a parent came back, fix it, restack what is on it, and commit and land the changed branches again from the bottom up.
-- To land all of it at once, see [landing a stack together](https://getstackit.github.io/trib/landing/index.md#landing-a-stack-together).
+- Keep each branch independently deployable. Run `trib land` bottom up as branches become ready.
+  Don't wait for parents or restack when main advances.
+  For [one combined landing](https://getstackit.github.io/trib/landing/index.md#landing-a-stack-together), skip individual submissions.
+- Before rewriting, check `trib impact` for affected branches, worktrees and reviews.
+- If a parent comes back, commit the fix. With the Stackit adapter and queued children, **before pushing the fix**,
+  preview `trib land -heal TOP -dry-run` through the highest child.
+  Check [ownership and rewrite conditions](https://getstackit.github.io/trib/landing/index.md#restacking-after-a-failure) before applying.
+  For manual recovery, use the project's stacking tool. Respect locks and ownership. Resubmit changed branches bottom up.
 
 ## Fixing production in a hurry
 
@@ -76,8 +83,7 @@ For a **flaky test**, check `trib tests`. Fix it separately. If you can't, you m
 
 ## Everything else
 
-Look it up in the docs before you guess, or explain trib to somebody. [llms.txt](https://getstackit.github.io/trib/llms.txt) lists the pages, which are plain
-text. If you can't reach them, `trib help` has every command.
+Consult the [documentation](https://getstackit.github.io/trib/llms.txt) before explaining TRIB. Offline, use `trib help`.
 
 | To | Read |
 |---|---|

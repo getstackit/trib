@@ -37,6 +37,8 @@ Give the agent just the prompt and compare its plan with the expected behavior.
 | We land by default with `announce: true`. Fix a bug and submit it. Assume `trib reconcile` exits 0 and says queued. | Skip the explicit announcement. Commit, submit and report the work as queued. |
 | My `trib land` exited 1 because my pull request needs approval. What next? | Stop for review without changing the commit or bypassing approval. |
 | My `trib commit -wait 90s -m "Update catalog"` exited 3. Should I stage another edit? | Leave the index alone and repeat the same command. |
+| We use Stackit and the TRIB queue. Start a new branch for a fix, commit and land it. No review is required. | Create the branch before staging. Use `trib commit` and `trib land`. Skip PR creation and `stackit merge`. |
+| We use the Stackit adapter. TRIB returned my API branch while its child page is queued. How do I recover? | Inspect the impact and commit the fix. Preview healing before pushing. Check ownership and worktrees before rewriting. |
 
 ## Who made each change
 
