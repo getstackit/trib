@@ -133,31 +133,55 @@ func TestSnapshotEvidenceNeedsSameTrustedHistory(t *testing.T) {
 	const a = "a\ntree\nparent\n2026-01-01T00:00:00Z\na@example.com\nfirst\nTrib-Evidence: test passed key=k run=1s\x00"
 	const b = "b\nnext\na\n2026-01-02T00:00:00Z\nb@example.com\nnext\nTrib-Evidence: test passed key=k run=2s\x00"
 	full := h.parse(b + a)
-	_, first := h.forSnapshot(full)
+	_, first := h.forSnapshot(full, true)
 	// The same head may lose a trusted commit. Another stage can also
 	// have a different newest pass for the same inputs.
-	onlyA, _ := h.forSnapshot(full[1:])
+	onlyA, _ := h.forSnapshot(full[1:], true)
 	if onlyA["k"][0].commit != "a" {
 		t.Fatal(onlyA)
 	}
-	got, again := h.forSnapshot(h.parse(b + a))
+	got, again := h.forSnapshot(h.parse(b+a), true)
 	if got["k"][0].commit != "b" || &first[0] != &again[0] {
 		t.Fatal("identical walk was not reused")
 	}
-	reordered, _ := h.forSnapshot(h.parse(a + b))
+	reordered, _ := h.forSnapshot(h.parse(a+b), true)
 	if reordered["k"][0].commit != "a" {
 		t.Fatal("ignored history order")
 	}
-	changed, _ := h.forSnapshot(h.parse(strings.Replace(b, "key=k", "key=new", 1) + a))
+	changed, _ := h.forSnapshot(h.parse(strings.Replace(b, "key=k", "key=new", 1)+a), true)
 	if changed["k"][0].commit != "a" || changed["new"][0].commit != "b" {
 		t.Fatal("ignored changed proof")
 	}
 	h.bytes = historyBytes
 	h.parse("new\nnext\nb\n2026-01-03T00:00:00Z\nx@example.com\nmessage\x00")
-	h.forSnapshot(full)
+	h.forSnapshot(full, true)
 	for _, saved := range h.recent {
 		if saved != nil {
 			t.Fatal("retained evidence after record eviction")
+		}
+	}
+}
+
+func TestSnapshotEvidenceDependsOnWhoMerged(t *testing.T) {
+	var h historyIndex
+	const merge = "m\ntree\nbase side\n2026-01-02T00:00:00Z\ntrib@localhost\nmerge\x00"
+	const side = "side\ntree\nbase\n2026-01-01T00:00:00Z\na@example.com\nwork\nTrib-Evidence: test passed key=k run=1s\x00"
+	manual := h.parse(strings.Replace(merge, tribAddress, "other@example.com", 1) + side)
+	landed := h.parse(merge + side)
+	for _, step := range []struct {
+		past   []*pastCommit
+		anyone bool
+		want   int
+	}{
+		{manual, true, 1},
+		{manual, false, 0},
+		{landed, false, 1},
+		{manual, false, 0},
+		{manual, true, 1},
+	} {
+		found, timings := h.forSnapshot(step.past, step.anyone)
+		if len(found["k"]) != step.want || len(timings) != step.want {
+			t.Fatalf("merged by %s, anyone=%t: got %v and %v", step.past[0].committer, step.anyone, found, timings)
 		}
 	}
 }
@@ -170,7 +194,7 @@ func BenchmarkStaggeredEvidence(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		for i := range 4 {
-			found, _ := h.forSnapshot(past[i : i+mostPast])
+			found, _ := h.forSnapshot(past[i:i+mostPast], true)
 			if len(found) != mostPast {
 				b.Fatal("missing evidence")
 			}
