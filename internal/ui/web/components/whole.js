@@ -49,6 +49,7 @@ const answers = {
   "away.json": missed(),
   mute: "taken",
   approve: "taken",
+  "request-changes": "taken",
   "projects.json": [{ name: "shop" }, { name: "returns-and-refunds" }],
 };
 // With away, somebody looks who wasn't here for three hours.

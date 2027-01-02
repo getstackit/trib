@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { holder, needs, piecesOf, standing, stretches, unsteady } from "../web/work.js";
-import { compare } from "../web/review.js";
+import { act, compare } from "../web/review.js";
 import { placeName } from "../web/words.js";
 
 function approvals(branches) {
@@ -145,4 +145,42 @@ test("open a PR for the submitted branch unless one already exists", () => {
   assert.equal(compare(data, { ...p, pull: { number: 57 } }), "");
   data.queue.forge.new_pull_url = "javascript:alert({branch})";
   assert.equal(compare(data, p), "");
+});
+
+test("requests for changes require feedback, stay on the reviewed commit and never post an approval", async () => {
+  const target = { request: "id", commit: "current", branch: "work", target: "main", head: "base", pull: 57 };
+  const about = JSON.stringify(target), draw = () => {};
+  const sent = [];
+  const fetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    sent.push([url.pathname.split("/").pop(), JSON.parse(init.body)]);
+    return { ok: true };
+  };
+  const send = (action, feedback, to = about) => act({ do: action, about: to }, feedback, draw);
+  try {
+    await send("changes");
+    await send("confirm");
+    await send("send", "   ");
+    await send("send", "wrong", JSON.stringify({ ...target, head: "moved" }));
+    await send("cancel");
+    await send("send", "cancelled");
+    assert.deepEqual(sent, []);
+    await send("changes");
+    await send("send", "  cover the timeout  ");
+    await send("send", "repeated");
+    assert.deepEqual(sent, [["request-changes", { ...target, feedback: "cover the timeout" }]]);
+  } finally {
+    globalThis.fetch = fetch;
+    await send("cancel");
+  }
+});
+
+test("the submitter sees feedback on returned work with or without a pull request", () => {
+  const why = "ann requested changes to abc12345: add a test";
+  for (const pull of [undefined, { number: 57, state: "review" }]) {
+    const request = { branch: "work", sha: "abc12345", state: "returned", reason: "changes-requested", why, pull };
+    const [piece] = piecesOf({ stages: [], queue: { requests: [request] } });
+    assert.equal(piece.state, "back");
+    assert.equal(piece.why, why);
+  }
 });

@@ -11,7 +11,8 @@ import { age, el, isWeb, plural, sentence, short, since } from "./words.js";
 let deciding = {};
 
 function button(label, what, about) {
-  const b = Object.assign(el("button", what === "cancel" ? "fold" : "go", what === "cancel" ? null : icon("passed"), label), { type: "button" });
+  const iconName = { approve: "passed", confirm: "passed", changes: "returned" }[what];
+  const b = Object.assign(el("button", what === "approve" || what === "confirm" ? "go" : "fold", iconName ? icon(iconName) : null, label), { type: "button" });
   Object.assign(b.dataset, { do: what, about, key: `${what} ${about}` });
   return b;
 }
@@ -19,11 +20,24 @@ function button(label, what, about) {
 export async function act({ do: what, about }, typed, changed) {
   if (what === "cancel") deciding = {};
   if (what === "approve") deciding = { about, confirm: true };
-  if (what === "confirm" && deciding.confirm && deciding.about === about) {
-    const decision = deciding = { about, sending: true };
+  if (what === "changes") {
+    deciding = { about, changes: true };
+    changed();
+    globalThis.document?.querySelector(".to-review textarea")?.focus();
+    return;
+  }
+  const request = what === "send" && deciding.changes;
+  if ((request || (what === "confirm" && deciding.confirm)) && deciding.about === about && !deciding.sending && !deciding.sent) {
+    const feedback = request ? typed?.trim() : "";
+    if (request && !feedback) {
+      deciding.error = "Describe what needs to change.";
+      return changed();
+    }
+    const decision = deciding = { about, changes: request, feedback, sending: true };
     changed();
     try {
-      const response = await fetch(below("approve"), { method: "POST", headers: { "Content-Type": "application/json" }, body: about });
+      const body = request ? JSON.stringify({ ...JSON.parse(about), feedback }) : about;
+      const response = await fetch(below(request ? "request-changes" : "approve"), { method: "POST", headers: { "Content-Type": "application/json" }, body });
       if (!response.ok) throw new Error((await response.text()).trim() || response.status);
       decision.sent = Date.now();
     } catch (err) {
@@ -32,6 +46,18 @@ export async function act({ do: what, about }, typed, changed) {
     decision.sending = false;
   }
   changed();
+}
+
+function feedbackForm(p, current, about) {
+  const field = Object.assign(el("textarea", "typed"), { required: true, maxLength: 500, rows: 3, value: current.feedback ?? "" });
+  field.dataset.key = `feedback ${about}`;
+  const question = el("label", "question", `What needs to change in ${short(p.sha)}?`, field);
+  const send = Object.assign(el("button", "go", icon("returned"), "Send back"), { type: "submit" });
+  const form = el("form", "decide feedback", question,
+    el("p", "detail", "This blocks the commit. Anyone who can view this project can read your feedback."),
+    current.error ? el("p", "why", current.error) : null, send, button("Cancel", "cancel", about));
+  Object.assign(form.dataset, { do: "send", about });
+  return form;
 }
 
 // The forge creates the PR under the writer's account and associates it by branch.
@@ -46,12 +72,19 @@ function actions(data, p) {
   const { person, looks } = document.documentElement.dataset;
   const target = p.review, about = JSON.stringify(target);
   const writer = person && looks === undefined;
-  const by = target && data.reviewing?.find(a => a.request === target.request && a.head === target.head)?.by;
+  const pending = target && data.reviewing?.find(a => a.request === target.request && a.head === target.head && a.commit === target.commit && a.pull === target.pull);
   const current = target && deciding.about === about ? deciding : {};
-  if (by || current.sending || Date.now() - current.sent < 30000) {
-    return el("p", "detail", by ? `Approved by ${by}. Waiting for the watcher.` : current.sending ? "Sending approval…" : "Approval sent.");
+  if (pending) {
+    const message = pending.feedback ? `${pending.by} requested changes.` : `Approved by ${pending.by}.`;
+    return el("p", "detail", `${message} Waiting for the watcher.`);
   }
-  if (current.confirm && writer && data.reviews) {
+  if (current.sending || Date.now() - current.sent < 30000) {
+    const message = current.changes ? ["Sending feedback…", "Feedback sent. Waiting for the watcher."] : ["Sending approval…", "Approval sent."];
+    return el("p", "detail", message[current.sending ? 0 : 1]);
+  }
+  const canReview = writer && data.reviews && target;
+  if (current.changes && canReview && data.requestChanges) return feedbackForm(p, current, about);
+  if (current.confirm && canReview) {
     return el("div", "decide", el("p", "question", `Allow ${short(p.sha)} on ${p.name} to land on ${target.target} once checks pass?`),
       button(`Approve ${short(p.sha)}`, "confirm", about), button("Cancel", "cancel", about));
   }
@@ -59,7 +92,8 @@ function actions(data, p) {
   const code = p.sha ? opens(p.name, [icon("code"), "View code"]) : null;
   const link = isWeb(url) ? Object.assign(el("a", "fold", icon("pull"), p.pull ? `PR #${p.pull.number}` : "Open a pull request", " ", icon("leaves")), { href: url }) : null;
   return el("div", "decide", current.error ? el("p", "why", current.error) : null,
-    code, link, writer && data.reviews && target ? button("Approve in TRIB", "approve", about) : null);
+    code, link, canReview && data.requestChanges ? button("Request changes", "changes", about) : null,
+    canReview ? button("Approve in TRIB", "approve", about) : null);
 }
 
 function details(p, by, stack) {

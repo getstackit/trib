@@ -318,7 +318,7 @@ code.closes(() => {
 const does = (node, typed) => current?.looked.act?.(node.dataset, typed, draw);
 $("work").addEventListener("submit", e => {
   e.preventDefault();
-  does(e.target, e.target.querySelector("input")?.value);
+  does(e.target, e.target.querySelector("input, textarea")?.value);
 });
 $("work").addEventListener("click", e => {
   const pressed = e.target.closest("button[data-do]");

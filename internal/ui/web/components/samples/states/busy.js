@@ -7,7 +7,7 @@ import { crew, pool } from "../workers.js";
 export default {
   busy: () => busy(),
   approvals: () => busy(d => {
-    d.reviews = true;
+    d.reviews = d.requestChanges = true;
     const title = "Give the page check longer on a slow machine";
     const earlier = request("page@old", title, named.ann, "held", { of: "page", reason: "newer-commits" });
     const held = (branch, title, extra) => {

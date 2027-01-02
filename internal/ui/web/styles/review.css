@@ -29,6 +29,8 @@
 .review-body .decide { margin: 0; gap: var(--near) var(--around); }
 .review-body .decide .fold { font-size: var(--decision); font-weight: 500; }
 .review-body .go { border-color: var(--link); font-size: var(--decision); }
+.review-body .feedback .typed { height: auto; padding: var(--beside); resize: vertical; }
+.review-body .feedback .detail { margin-bottom: var(--beside); }
 .review-body .fold:hover { text-decoration: underline; }
 .review-body:has(.question, .why) .decide { flex-basis: 100%; }
 .review-progress { padding-block: var(--near) var(--beside); }
@@ -37,11 +39,21 @@
   .review-body { padding: var(--between) var(--between) var(--near); }
   .review-body .decide { flex: 1 1 100%; justify-content: space-between; }
   .review-body .go { justify-content: center; }
+  .review-body .decide:has([data-do="changes"]) {
+    display: grid; grid-template-columns: 1fr 1.12fr; justify-items: center; column-gap: var(--beside);
+  }
+  .review-body .decide .why { grid-column: 1 / -1; }
+  .review-body .decide .icon { flex-shrink: 0; }
   .to-review .time { gap: var(--near); margin-left: var(--beside); }
 }
 @container (max-width: 26rem) {
   .review-fact { grid-template-columns: 5rem minmax(0, 1fr); }
-  .review-body .go { flex: 1 1 100%; }
+  .review-body .decide:not(.feedback) .go { flex: 1 1 100%; }
+  .review-body .decide:has([data-do="changes"]) .go { padding-inline: var(--beside); }
+  .review-body .decide:has([data-do="changes"]) .fold { text-align: left; }
   .review-body .decide { justify-content: space-around; }
   .review-body { padding-bottom: var(--between); }
+}
+@container (max-width: 21rem) {
+  .review-body .decide:has([data-do="changes"]) :is([data-do], a) .icon { display: none; }
 }
