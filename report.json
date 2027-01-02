@@ -1,1 +1,1 @@
-[{"n":66163,"time":"2027-01-02T20:53:53.473Z","kind":"noted","changes":{"@activity/promote/done/release":[{"to":"0ce3efa403eb 2027-01-02T20:53:53.473Z"}],"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66163 151"}],"promote/done/release":[{"at":["reviews",0,"hooks",0,"checked"],"to":"2027-01-02T20:53:43.511596465Z"}]}}]
+[{"n":66164,"time":"2027-01-02T20:53:57.384Z","kind":"branches-deleted","commits":["f7dadd90d8703e9023b94eccdd7c92478c6aad0d"],"branches":["feat/pr-comment-controls"],"automatic":true,"changes":{"@receipt/FCGLRFTFFLGDGMANW7XJRFIOBL":[{"to":"66164 153"}]}}]
