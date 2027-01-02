@@ -9,16 +9,18 @@ import (
 // A snapshot already has all the stage-zero paths. Handle literal files
 // and directories, dir/*.ext and dir/**/*.ext here. Let Git handle every
 // other pathspec and diagnose missing inputs and empty selections.
-func (index *fileIndex) simpleMatches(patterns []string) (string, bool) {
+// On fallback the second result lists the patterns Git may still need to
+// diagnose individually, starting at the first unconfirmed match.
+func (index *fileIndex) simpleMatches(patterns []string) (string, []string) {
 	if index.matches == nil || len(patterns) == 0 || len(patterns) > 32 || !defaultPathspecs() {
-		return "", false
+		return "", patterns
 	}
 	specs := make([]simplePath, 0, len(patterns))
 	onlyExclusions := true
 	for _, pattern := range patterns {
 		spec, ok := simplePattern(pattern)
 		if !ok {
-			return "", false
+			return "", patterns
 		}
 		onlyExclusions = onlyExclusions && spec.exclude
 		specs = append(specs, spec)
@@ -28,13 +30,13 @@ func (index *fileIndex) simpleMatches(patterns []string) (string, bool) {
 	var matched strings.Builder
 	for _, row := range index.all {
 		if strings.HasPrefix(row, "160000 ") {
-			return "", false // leave submodule pathspecs to Git
+			return "", patterns // leave submodule pathspecs to Git
 		}
 		_, file, _ := strings.Cut(row, "\t")
 		// ls-tree would include these directories whole, whereas
 		// ls-files treats the metadata as individual files.
 		if strings.Contains(file, ".gitignore/") || strings.Contains(file, ".gitattributes/") {
-			return "", false
+			return "", patterns
 		}
 		keep := onlyExclusions
 		for i, spec := range specs {
@@ -54,10 +56,10 @@ func (index *fileIndex) simpleMatches(patterns []string) (string, bool) {
 	}
 	for i, spec := range specs {
 		if !spec.exclude && !seen[i] {
-			return "", false
+			return "", patterns[i:]
 		}
 	}
-	return matched.String(), matched.Len() > 0
+	return matched.String(), nil
 }
 
 type simplePath struct {
