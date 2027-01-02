@@ -53,6 +53,16 @@ func (a RestackAnswer) check() error {
 	return nil
 }
 
+// StacksWithLocal also handles read-only questions about the client's own branches.
+func StacksWithLocal(stacks func(context.Context, StacksRequest) (StacksAnswer, error),
+	prepare func(context.Context, PrepareRequest) (StackPlan, error),
+	finish func(context.Context, FinishRequest) (FinishAnswer, error),
+	restack func(context.Context, RestackRequest) (RestackAnswer, error)) {
+	run(func(ctx context.Context) error {
+		return oneOf(ctx, on("stacks", stacks), on("local-stacks", stacks), on("prepare", prepare), on("finish", finish), on("restack", restack))
+	})
+}
+
 // StacksThatRestack also lets the client repair a queued stack.
 func StacksThatRestack(stacks func(context.Context, StacksRequest) (StacksAnswer, error),
 	prepare func(context.Context, PrepareRequest) (StackPlan, error),

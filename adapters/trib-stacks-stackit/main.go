@@ -35,24 +35,31 @@ type metadata struct {
 	Type   string `json:"branchType"`
 	Lock   string `json:"lockReason"`
 	PR     struct {
-		State string `json:"state"`
+		Number int    `json:"number"`
+		State  string `json:"state"`
 	} `json:"prInfo"`
 }
 
-func main() { adapter.StacksThatRestack(stacks, prepare, finish, restack) }
+func main() { adapter.StacksWithLocal(stacks, prepare, finish, restack) }
 
 func stacks(ctx context.Context, req adapter.StacksRequest) (a adapter.StacksAnswer, err error) {
-	if _, err := git(ctx, "", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--prune",
+	prefix := copyRefs
+	if req.Ask == "local-stacks" {
+		prefix = remoteRefs
+	} else if _, err := git(ctx, "", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--prune",
 		req.Remote, "+"+remoteRefs+"*:"+copyRefs+"*"); err != nil {
 		return a, err
 	}
-	known, err := read(ctx)
+	known, err := read(ctx, prefix)
 	if err != nil {
 		return a, err
 	}
 	for _, name := range req.Branches {
 		if on := parent(known, name); on != "" {
 			b := adapter.StackedBranch{Name: name, On: on, Scope: scope(known, name)}
+			if req.Ask == "local-stacks" && known[name].PR.State == "OPEN" {
+				b.Pull = known[name].PR.Number
+			}
 			// stackit sets its other reasons while it lands a stack, also when trib asks it to.
 			if known[name].Lock == "user" {
 				b.Locked = "it is locked in Stackit. Run stackit unlock on " + name
@@ -98,8 +105,8 @@ func parent(known map[string]metadata, name string) string {
 }
 
 // read returns the metadata of every branch.
-func read(ctx context.Context) (map[string]metadata, error) {
-	out, err := git(ctx, "", "for-each-ref", "--format=%(objectname) %(refname)", copyRefs)
+func read(ctx context.Context, prefix string) (map[string]metadata, error) {
+	out, err := git(ctx, "", "for-each-ref", "--format=%(objectname) %(refname)", prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +115,7 @@ func read(ctx context.Context) (map[string]metadata, error) {
 	for line := range strings.Lines(out) {
 		id, ref, _ := strings.Cut(strings.TrimSpace(line), " ")
 		ids.WriteString(id + "\n")
-		names = append(names, strings.TrimPrefix(ref, copyRefs))
+		names = append(names, strings.TrimPrefix(ref, prefix))
 	}
 	if out, err = git(ctx, ids.String(), "cat-file", "--batch"); err != nil {
 		return nil, err

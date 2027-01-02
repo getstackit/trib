@@ -60,6 +60,22 @@ func writeImpact(out io.Writer, p *engine.ImpactPreview) error {
 		kind = "planned"
 	}
 	fmt.Fprintf(w, "%s against %s at %s\n", plural(len(p.Files), kind+" file"), p.Target, short(p.Base))
+	if p.StackWarning != "" {
+		fmt.Fprintln(w, "Local stack information unavailable:", p.StackWarning)
+	}
+	for _, d := range p.Dependents {
+		fmt.Fprintf(w, "A rewrite may require restacking %s", d.Branch)
+		if d.Worktree != "" {
+			fmt.Fprintf(w, " in %q", d.Worktree)
+		}
+		if d.Pull > 0 {
+			fmt.Fprintf(w, " (PR #%d)", d.Pull)
+		}
+		if d.Approved {
+			fmt.Fprint(w, ", which would need fresh approval")
+		}
+		fmt.Fprintln(w)
+	}
 	if p.Restack != "" {
 		fmt.Fprintf(w, "Restack on %s before landing.\n", p.Restack)
 	}
