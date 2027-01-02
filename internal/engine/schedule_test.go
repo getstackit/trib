@@ -45,3 +45,29 @@ func TestCleanSchedule(t *testing.T) {
 		t.Fatal("deferred longer than one interval")
 	}
 }
+
+func TestCleanScheduleAsksAgainWithoutAnAnswer(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		about string
+		last  CleanCheck
+		after time.Duration
+		want  bool
+	}{
+		{"an answer", CleanCheck{Failed: []string{"test"}, Tries: 1}, 9 * time.Hour, false},
+		{"no answer, too early", CleanCheck{Unsure: []string{"test"}, Tries: 1}, 59 * time.Minute, false},
+		{"no answer", CleanCheck{Unsure: []string{"test"}, Tries: 1}, time.Hour, true},
+		{"no answer twice, too early", CleanCheck{Unsure: []string{"test"}, Tries: 2}, time.Hour, false},
+		{"no answer twice", CleanCheck{Unsure: []string{"test"}, Tries: 2}, 2 * time.Hour, true},
+	} {
+		s := cleanSchedule{interval: time.Hour}
+		c.last.Commit, c.last.Time = "same", now.Add(-c.after)
+		_, finish, ok := s.start(t.Context(), now, c.last, "same")
+		if ok != c.want {
+			t.Errorf("%s: started is %t", c.about, ok)
+		}
+		if ok {
+			finish()
+		}
+	}
+}

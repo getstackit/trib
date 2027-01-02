@@ -580,6 +580,9 @@ func (t *Trib) verify(ctx context.Context, branch string, p *plan, shared bool) 
 			if err := t.blame(ctx, branch, p, f.checks); err != nil {
 				fmt.Fprintf(t.out, "couldn't look for what broke: %v\n", err)
 			}
+		} else if p.target == t.retry.commit {
+			t.retry.confirmed = false // it may have failed for the same reason as it gives no answer now
+			t.searches.unconfirm(p.target)
 		}
 		return err
 	}

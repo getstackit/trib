@@ -45,7 +45,14 @@ type cleanSchedule struct {
 }
 
 func (s *cleanSchedule) start(ctx context.Context, now time.Time, last CleanCheck, target string) (context.Context, func(), bool) {
-	if s.interval <= 0 || last.Commit == target || now.Sub(last.Time) < s.interval || now.Sub(s.lastAttempt) < min(s.interval, maxRetry) || !s.running.CompareAndSwap(false, true) {
+	wait := s.interval
+	if last.Commit == target {
+		if len(last.Unsure) == 0 {
+			return ctx, nil, false
+		}
+		wait = last.retryAfter(s.interval)
+	}
+	if s.interval <= 0 || now.Sub(last.Time) < wait || now.Sub(s.lastAttempt) < min(s.interval, maxRetry) || !s.running.CompareAndSwap(false, true) {
 		return ctx, nil, false
 	}
 	s.lastAttempt = now

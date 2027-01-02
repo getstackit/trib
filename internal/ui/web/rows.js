@@ -77,13 +77,13 @@ export function investigationText({ candidates, text }) {
 // recheck says what to do about checks that had passed, and failed when they ran once more in a
 // fresh checkout. An older trib watch only says what it found in words.
 function recheck(s, goes) {
-  const { failed, commit, time, passed, culprits = {}, changed = [], broke = [] } = s.clean, one = failed.length === 1;
-  const names = [...new Set(failed.map(c => culprits[c]).filter(Boolean))].map(short), left = failed.filter(c => !culprits[c]), undeclared = failed.filter(c => s.short?.includes(c));
+  const { failed, commit, time, passed, culprits = {}, changed = [], broke = [], unsure = [] } = s.clean, one = failed.length === 1;
+  const names = [...new Set(failed.map(c => culprits[c]).filter(Boolean))].map(short), left = failed.filter(c => !culprits[c] && !unsure.includes(c)), undeclared = failed.filter(c => s.short?.includes(c));
   const found = failed.map(c => [c, culprits[c] ? `${short(culprits[c])} broke it` : changed.includes(c) ? `no commit broke it, as it now fails on ${short(passed)} too, which passed before`
     : broke.find(b => b.startsWith(`${c}: `))?.slice(c.length + 2)]).filter(([, says]) => says).map(([c, says]) => one ? says : `${c}: ${says}`);
   const broken = `${list(failed)} passed on ${short(commit)}, then failed there ${age(since(time))} ago in a fresh checkout`;
   const investigation = { text: found.length ? `says ${found.join("\n")}` : "doesn’t know yet what broke it" };
-  const action = [names.length ? `Fix or revert ${list(names)}.` : "", left.length ? `Fix ${list(left)}.` : ""].filter(Boolean).join(" ");
+  const action = [names.length ? `Fix or revert ${list(names)}.` : "", left.length ? `Fix ${list(left)}.` : ""].filter(Boolean).join(" ") || null; // trib tries unsure ones again
   const guidance = [left.length && left.every(c => changed.includes(c)) ? "Look for a test that differs each time, or something it needs outside the repository." : "",
     undeclared.length ? `List all files that ${list(undeclared)} ${undeclared.length > 1 ? "need" : "needs"} in trib.yaml.` : "", goes].filter(Boolean).join(" ");
   return { title: `${list(failed)} failed when checked again`, bad: true, text: "", problem: { broken, investigation, action, guidance }, show: printed(s) };
