@@ -6,9 +6,7 @@
 Set both images to `0.5.0` and apply the changes together. Keep the existing volume, domain and variables.
 Set the Worker command to `tini -s -- trib-start work -most 1`. Start with 1 vCPU and 1 GB for Host and 2 vCPUs and 4 GB for Worker.
 
-For later releases, **Projects** links to the release notes and upgrade instructions. To let anyone with the dashboard password
-update both stock images, [enable dashboard upgrades](https://github.com/getstackit/trib/blob/v0.5.0/doc/src/railway.md#upgrade-both-services)
-with a project token on Host alone.
+**Use the [manual upgrade](doc/src/railway.md#upgrade-both-services) again when leaving 0.5.0.** This release does not include the dashboard updater.
 
 **Review worker parallelism.** The [Railway template](doc/src/railway.md#deploy-a-release) now runs one check per Worker.
 Existing deployments keep their start command. On Linux, remove fixed build job counts from `with` to use
