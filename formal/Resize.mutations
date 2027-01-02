@@ -1,3 +1,5 @@
 recent ResizeSafe
 busy ResizeSafe
 overwrite ConflictSafe
+skip ResizeSafe
+undated ConflictSafe

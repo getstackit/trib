@@ -46,6 +46,8 @@ an environment still running the old commit. A fresh fetch shows which report su
 For Resize, run `script/formal --counterexamples Resize` to replay Railway histories against the deploy adapter.
 Check both its answer and the request to start the worker. A resize in progress and a queued deployment
 both say `deploying`. The replay supplies the previous revision and infers replica changes from Railway's scale marker.
+In `skip`, an unrelated skipped attempt must leave the resize in progress. In `undated`, a missing
+creation time must not let the promotion overwrite another rollout.
 
 For Takeover, compare the repair commit with the queue restored by the new watcher. In `lease`, the new
 watcher reads the log just before the repair push. Check that its first claim fails and the retry keeps the repair.
@@ -98,7 +100,8 @@ The bounds below follow fast, soak, nightly order. Progress assumes fair schedul
   rollback. Progress needs deployments to end and staging to stay on the latest passing commit.
   Environment observations can age before publication.
 - **Resize** checks the worker deployment decision after the page updates, with up to 2/3/6 resizes and one
-  competing rollout. It assumes complete, ordered history for the same revision. Progress needs resizes to finish
+  competing rollout, which can lack a creation time. History is complete and ordered and can include
+  one unrelated attempt that never ran. Progress needs resizes to finish
   and polling to continue. Changes after the adapter reads the history fall outside this decision.
 - **Rollout** has two watchers, 1/2/2 steps, 2/2/3 promotions and 1/1/2 interruptions. A non-shared step starts at most
   once per promotion. Progress needs a result or timeout. Unknown outcomes require manual promotion.

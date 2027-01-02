@@ -380,19 +380,25 @@ func empty(value any) bool {
 // onlyResized follows consecutive Railway scale events back to the deployment
 // before the promotion. A resize can hide a competing rollout of the same SHA.
 // Missing history or an unknown revision cannot establish continuity.
-func onlyResized(all api.List[deployment], hash string, since time.Time) bool {
+func onlyResized(all api.List[deployment], hash string, req adapter.DeployRequest) bool {
 	if hash == "" {
 		return false
 	}
-	for i, e := range all.Edges {
+	seenResize := false
+	for _, e := range all.Edges {
 		d := e.Node
+		// A failed or skipped attempt for another revision never replaced
+		// the running worker. It cannot establish continuity either.
+		if (d.Status == "FAILED" || d.Status == "SKIPPED") && d.Meta.CommitHash != "" && d.Meta.CommitHash != req.Commit {
+			continue
+		}
 		if d.Meta.CommitHash != hash || d.CreatedAt.IsZero() {
 			return false
 		}
-		if i > 0 {
+		if seenResize {
 			switch d.Status {
 			case "SUCCESS", "SLEEPING", "REMOVING", "REMOVED":
-				if d.CreatedAt.Before(since) {
+				if d.CreatedAt.Before(req.Since) {
 					return true
 				}
 			default:
@@ -402,6 +408,7 @@ func onlyResized(all api.List[deployment], hash string, since time.Time) bool {
 		if !d.Meta.VMScaleRedeploy || d.Meta.Reason != "redeploy" {
 			return false
 		}
+		seenResize = true
 	}
 	return false
 }
@@ -412,13 +419,14 @@ func judge(all api.List[deployment], req adapter.DeployRequest) (string, deploym
 	for _, e := range all.Edges {
 		d := e.Node
 		hash := d.Meta.CommitHash
-		recent := !d.CreatedAt.Before(req.Since)
+		// An absent timestamp cannot show that a rollout predates the request.
+		recent := d.CreatedAt.IsZero() || !d.CreatedAt.Before(req.Since)
 		switch d.Status {
 		case "SUCCESS", "SLEEPING":
 			if hash == req.Commit && hash != "" {
 				return adapter.Deployed, d
 			}
-			if recent && !onlyResized(all, hash, req.Since) {
+			if recent && !onlyResized(all, hash, req) {
 				return adapter.Failed, d
 			}
 			return "", d
@@ -437,7 +445,7 @@ func judge(all api.List[deployment], req adapter.DeployRequest) (string, deploym
 			}
 		default:
 			// Unknown states and builds without a commit are treated as pending.
-			if hash != "" && hash != req.Commit && !onlyResized(all, hash, req.Since) {
+			if hash != "" && hash != req.Commit && !onlyResized(all, hash, req) {
 				return adapter.Failed, d
 			}
 			return adapter.Deploying, d

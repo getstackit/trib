@@ -424,14 +424,37 @@ func (r runner) resize(dir string) error {
 	if err := observations(dir, "resize", &traces); err != nil {
 		return err
 	}
-	if len(traces) != 2 || len(traces[0]) == 0 || len(traces[1]) == 0 {
-		return errors.New("expected a worker resize and a competing deployment")
+	if len(traces) == 0 {
+		return errors.New("missing Railway resize observations")
 	}
 	if err := r.match(dir, "ResizeTrace", traces, ""); err != nil {
 		return err
 	}
-	traces[0][len(traces[0])-1].Decision = "failed"
-	return r.match(dir, "ResizeTrace", traces, "resize refused")
+	for _, fault := range []struct{ action, decision, wrong, reason string }{
+		{"FinishResize", "start", "failed", "resize refused"},
+		{"FinishResize", "failed", "start", "competing rollout hidden by a resize"},
+		{"Undated", "failed", "start", "undated rollout overwritten"},
+		{"Skip", "waiting", "failed", "skipped attempt stopped a resize"},
+	} {
+		found := false
+		for _, rows := range traces {
+			for i, row := range rows {
+				if i == 0 || rows[i-1].Action != fault.action || row.Action != "Poll" || row.Decision != fault.decision {
+					continue
+				}
+				rows[i].Decision = fault.wrong
+				if err := r.match(dir, "ResizeTrace", traces, fault.reason); err != nil {
+					return err
+				}
+				rows[i].Decision = row.Decision
+				found = true
+			}
+		}
+		if !found {
+			return fmt.Errorf("missing poll after %s", fault.action)
+		}
+	}
+	return nil
 }
 
 func (r runner) depot(dir string) error {
