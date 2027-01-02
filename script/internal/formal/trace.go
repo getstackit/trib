@@ -447,7 +447,7 @@ func (r runner) publication(dir string) error {
 	var compacted bool
 	for _, rows := range traces {
 		for i, row := range rows {
-			if row.Action == "Compact" && row.Receipt {
+			if !compacted && row.Action == "Compact" && row.Receipt {
 				rows[i].Receipt = false
 				if err := r.match(dir, "PublicationTrace", traces, "lost receipt after compaction"); err != nil {
 					return err

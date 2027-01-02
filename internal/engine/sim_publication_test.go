@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"flag"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,20 +47,84 @@ func TestPublicationCounterexamples(t *testing.T) {
 	}
 }
 
+var publicationSample = flag.String("sim.publicationSample", "", "one encoded publication schedule")
+
+// Decode bytes into enabled actions only. Drop disabled choices so
+// deleting bytes while shrinking never requires a special repair pass.
+func publicationSchedule(code []byte) []string {
+	if len(code) == 0 {
+		code = []byte{0}
+	}
+	first := []string{"LostReply", "MirrorFailure", "Rejected"}[code[0]%3]
+	actions := []string{first}
+	dirty, seen := first != "Rejected", false
+	var others, cuts, failures int
+	for _, b := range code[1:] {
+		switch b % 4 {
+		case 0:
+			if others < 4 {
+				actions = append(actions, "Other")
+				others++
+				dirty = true
+			}
+		case 1:
+			if cuts < 4 {
+				actions = append(actions, "Compact")
+				cuts++
+				dirty = true
+			}
+		case 2:
+			if dirty {
+				actions = append(actions, "Refresh")
+				seen = true
+				dirty = false
+			}
+		case 3:
+			if seen && cuts == 0 && failures < 4 {
+				actions = append(actions, "ReadFailure")
+				failures++
+			}
+		}
+	}
+	return append(actions, "Retry")
+}
+
 func TestPublicationTrace(t *testing.T) {
 	if *publicationTrace == "" {
 		t.Skip("use script/formal --trace Publication")
 	}
 	publicationFaults(t)
 	var traces [][]publicationRow
-	for _, actions := range [][]string{
+	cases := [][]string{
 		{"MirrorFailure", "Other", "Retry"},
 		{"LostReply", "Refresh", "ReadFailure", "Other", "Retry"},
 		{"Rejected", "Other", "Refresh", "ReadFailure", "Retry"},
 		{"LostReply", "Compact", "Retry"},
 		{"Rejected", "Compact", "Retry"},
 		{"Rejected", "Retry"},
-	} {
+	}
+	if *publicationSample != "" {
+		code, err := hex.DecodeString((*publicationSample)[1:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		cases = [][]string{publicationSchedule(code)}
+	} else {
+		rng := rand.New(rand.NewPCG(14, 83))
+		n := 8
+		if *traceNightly {
+			n = 48
+		}
+		for range n {
+			var code [13]byte
+			for i := range code {
+				code[i] = byte(rng.Uint32())
+			}
+			cases = append(cases, publicationSchedule(code[:]))
+		}
+	}
+	for _, actions := range cases {
+		t.Log(actions)
 		traces = append(traces, replayPublication(t, actions))
 	}
 	data, err := json.Marshal(traces)

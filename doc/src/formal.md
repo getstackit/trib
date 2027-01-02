@@ -73,6 +73,10 @@ Compare the events fetched by a second clone after each step. In `compact`, a co
 cuts the log after a lost reply. Check the receipt from a fresh reader and the event count after retry.
 A rejected push must still deliver the event on retry. The replay infers lease recovery within a flush from the final order of events.
 
+Run `TRIB_FORMAL_FUZZ=1 go test ./script/internal/formal -run=^$ -fuzz=FuzzPublication -parallel=1 -fuzztime=1m`
+to compare randomized Git schedules with PublicationTrace. Go minimizes a failing input and saves it
+under `testdata/fuzz`. Keep the environment variable set when replaying the printed command.
+
 For Evidence, compare the selected pass with the check that actually ran. The fixture supplies a trusted trailer
 or a cancellable preview. For `stale`, it records a disproof between planning and use. Use Disproof to check
 whether that decision reaches other watchers.
