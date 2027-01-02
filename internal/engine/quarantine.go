@@ -587,6 +587,15 @@ func (s *searches) wasRetried(commit string) bool {
 	return s.retried == commit
 }
 
+// unconfirm forgets that a commit was verified again, when that gave no answer.
+func (s *searches) unconfirm(commit string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.retried == commit {
+		s.retried = ""
+	}
+}
+
 // respond records what trib does about a broken stage, and why that.
 func (r *reporter) respond(response, why string) {
 	r.update(func(rep *Report) {
