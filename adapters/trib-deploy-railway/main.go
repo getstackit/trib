@@ -184,11 +184,20 @@ func (r railway) deploy(ctx context.Context, req adapter.DeployRequest, services
 		a.State = state
 		a.URL = link(at, name, d.ID)
 		a.Why = fmt.Sprintf("%s is %s", name, strings.ToLower(strings.ReplaceAll(d.Status, "_", " ")))
-		if hash := d.Meta.CommitHash; hash != "" && hash != req.Commit && state == adapter.Failed {
-			a.Why += fmt.Sprintf(" on %.8s, which conflicts with promotion of %.8s", hash, req.Commit)
-		}
-		if state == adapter.Failed && i > 0 {
-			a.Why += fmt.Sprintf(", but %s already runs %.8s", strings.Join(services[:i], " and "), req.Commit)
+		if state == adapter.Failed {
+			conflict := d.Meta.CommitHash != "" && d.Meta.CommitHash != req.Commit
+			if conflict {
+				if d.Status == "SUCCESS" && d.Meta.Reason == "redeploy" {
+					a.Why = name + " was redeployed"
+				}
+				a.Why += fmt.Sprintf(" on %.8s, which conflicts with promotion of %.8s", d.Meta.CommitHash, req.Commit)
+			}
+			if i > 0 {
+				a.Why += fmt.Sprintf(", but %.8s is already running on %s", req.Commit, strings.Join(services[:i], " and "))
+			}
+			if conflict {
+				a.Why += ". Check Railway activity before retrying the promotion"
+			}
 		}
 		return a, nil
 	}
