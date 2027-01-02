@@ -35,6 +35,7 @@ func watching(t *testing.T, w host.Watching, projects ...host.Project) (*host.Ho
 
 // One worker does the checks of two projects, and work lands in both.
 func TestOneWorkerForAllProjects(t *testing.T) {
+	t.Parallel()
 	one, cloneOfOne := project(t, "'true'")
 	two, cloneOfTwo := project(t, "'true'")
 	_, srv := watching(t, host.Watching{Flags: []string{"-land"}, StatusPage: "https://trib.example.com"}, host.Project{Name: "one", URL: one}, host.Project{Name: "two", URL: two})
@@ -157,7 +158,7 @@ func TestPrivateWorkersOnDashboardHost(t *testing.T) {
 	}
 	page := runHost(t, h, out).URL
 	workers := httptest.NewServer(h.ForWorkers())
-	defer workers.Close()
+	t.Cleanup(workers.Close) // Stop the worker before waiting for its long polls to end.
 	list := workers.URL + "/work/projects"
 	if code, said := ask(t, "GET", list, forWorkers, ""); code != http.StatusOK || strings.TrimSpace(said) != "[]" {
 		t.Fatal(code, said)
